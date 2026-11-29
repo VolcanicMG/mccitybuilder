@@ -263,10 +263,10 @@ final class PlanView {
     // Single pieces that clash with a planned, built or other player's piece (worked out with the line pieces' clashes).
     static java.util.Set<Plan.Entry> singleBad = java.util.Set.of();
 
-    /** @return true when a single piece mustn't be sent: it clashes with a piece, or overlaps an existing building */
+    /** @return true when a single piece mustn't be sent: it clashes with a piece, overlaps an existing building or another planned entry */
     static boolean singleBlocked(int i) {
         Plan.Entry e = entries.get(i);
-        return e.single() && (singleBad.contains(e) || i < conflicts.size() && conflicts.get(i) == Plan.Conflict.OVERLAP_BUILDING);
+        return e.single() && (singleBad.contains(e) || i < conflicts.size() && (conflicts.get(i) == Plan.Conflict.OVERLAP_BUILDING || conflicts.get(i) == Plan.Conflict.OVERLAP_PLAN));
     }
 
     /** Adds a single piece (the Single piece tool) to the plan, one undo step; the tool stays picked. */
@@ -307,6 +307,8 @@ final class PlanView {
     static void move(int dx, int dy, int dz) {
         if (!hasSelection()) return;
         entries.set(selected, entries.get(selected).moved(dx, dy, dz));
+        // A single's clash with the pieces is worked out again with theirs.
+        linesDirty = true;
         save();
     }
 
@@ -317,6 +319,7 @@ final class PlanView {
         rm = mirror ? rm.mirrorate() : rm.rotate(Rotation.CLOCKWISE_90);
         // The box follows once the newly rotated bounds are known (refresh); until then the old box stays.
         entries.set(selected, e.with(e.path(), e.level(), rm.ordinal(), e.box()));
+        linesDirty = true;
         save();
     }
 
@@ -336,6 +339,7 @@ final class PlanView {
         if (!hasSelection()) return;
         entries.remove(selected);
         selected = -1;
+        linesDirty = true;
         save();
     }
 
@@ -395,6 +399,8 @@ final class PlanView {
             if (!java.util.Arrays.equals(box, e.box())) {
                 entries.set(i, e.with(e.path(), e.level(), e.rot(), box));
                 dirty = true;
+                // A single's box changed: its clash record (keyed by the entry) is worked out again.
+                if (e.single()) linesDirty = true;
             }
         }
         // Single pieces show with the road / wall tools too: a tool turned on or off queues the previews again.
