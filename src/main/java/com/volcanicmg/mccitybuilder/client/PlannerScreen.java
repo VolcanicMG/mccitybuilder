@@ -1593,6 +1593,8 @@ final class PlannerScreen extends Screen {
             warnColour = 0xFFFF8080;
         }
         if (warn == null || overPanel(mx, my)) return;
+        String fullWarn = warn;
+        warn = com.volcanicmg.mccitybuilder.planner.EndMark.fit(fullWarn, width - 14, font::width);
         int w = font.width(warn);
         // Left of the cursor when it would run into the line panel or off the screen.
         int lx = mx + 10, limit = linePanelBox != null && my + 23 > linePanelBox[1] ? linePanelBox[0] : width - 4;
@@ -1600,6 +1602,7 @@ final class PlannerScreen extends Screen {
         // Always fully on screen.
         lx = Math.max(4, Math.min(lx, width - 4 - w - 6));
         int ly = my + 10 + 13 > height - 4 ? my - 23 : my + 10;
+        if (!warn.equals(fullWarn)) fitTips.add(new Hit(lx, ly, w + 6, 13, null, Component.literal(fullWarn)));
         g.fill(lx, ly, lx + w + 6, ly + 13, 0xC0202020);
         g.drawString(font, warn, lx + 3, ly + 3, LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour, false);
     }

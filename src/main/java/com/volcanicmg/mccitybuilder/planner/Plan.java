@@ -315,17 +315,23 @@ public final class Plan {
      * The designed overlap of a new joint with a built segment's plain end: a built segment's pieces are frozen, so the
      * joint placed on its free end cell overlaps the frozen end piece (an unbuilt partner would be laid out short of it).
      *
-     * @param jointBox the joint piece's box (x0, z0, x1, z1) of the unbuilt segment {@code unbuilt}
-     * @param isJoint  false when the piece of {@code unbuilt} is not a joint piece (never exempt)
-     * @param plain    false when the frozen piece of {@code built} is itself a joint piece (never exempt)
-     * @return true when a joint piece of an unbuilt segment overlapping a plain frozen piece of the built segment is that
-     * designed overlap: the joint's box covers one of the built segment's end cells and no built joint piece stands there
+     * @param jointBox   the joint piece's box (x0, z0, x1, z1) of the unbuilt segment {@code unbuilt}
+     * @param isJoint    false when the piece of {@code unbuilt} is not a joint piece (never exempt)
+     * @param jointLevel the joint's level; it must equal {@code plainLevel}, else it sits above or below the built end's deck
+     * @param plain      false when the frozen piece of {@code built} is itself a joint piece (never exempt)
+     * @return true when a joint piece of an unbuilt segment overlapping a plain frozen piece of the built segment of the same
+     * tool and level is that designed overlap: the joint's box covers an end cell of the built segment that is also an end of
+     * the joint's own segment, and no built joint piece stands there
      */
-    public static boolean builtEndExempt(Line unbuilt, boolean isJoint, int[] jointBox, Line built, boolean plain,
+    public static boolean builtEndExempt(Line unbuilt, boolean isJoint, int[] jointBox, int jointLevel, Line built, boolean plain, int plainLevel,
                                          java.util.Collection<List<BuiltPiece>> builtPieces) {
-        if (!isJoint || !plain || unbuilt == null || built == null || unbuilt.built() || !built.built()) return false;
-        for (int[] e : built.ends())
-            if (e[0] >= jointBox[0] && e[0] <= jointBox[2] && e[1] >= jointBox[1] && e[1] <= jointBox[3] && !builtJointAt(builtPieces, e)) return true;
+        if (!isJoint || !plain || unbuilt == null || built == null || unbuilt.built() || !built.built() || jointLevel != plainLevel
+                || !unbuilt.tool().equals(built.tool())) return false;
+        for (int[] e : built.ends()) {
+            boolean own = false;
+            for (int[] u : unbuilt.ends()) own |= u[0] == e[0] && u[1] == e[1];
+            if (own && e[0] >= jointBox[0] && e[0] <= jointBox[2] && e[1] >= jointBox[1] && e[1] <= jointBox[3] && !builtJointAt(builtPieces, e)) return true;
+        }
         return false;
     }
 

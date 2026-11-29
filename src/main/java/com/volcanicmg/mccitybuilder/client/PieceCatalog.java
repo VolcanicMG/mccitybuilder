@@ -1546,8 +1546,8 @@ final class PieceCatalog {
      * {@link Plan#builtEndExempt}); {@code la} / {@code lb} are the segments the pieces belong to (null: unknown, never exempt)
      */
     static boolean endExempt(Placed a, Plan.Line la, Placed b, Plan.Line lb) {
-        return Plan.builtEndExempt(la, a.joint(), a.box(), lb, !b.joint(), builtPieces.values())
-                || Plan.builtEndExempt(lb, b.joint(), b.box(), la, !a.joint(), builtPieces.values());
+        return Plan.builtEndExempt(la, a.joint(), a.box(), a.level(), lb, !b.joint(), b.level(), builtPieces.values())
+                || Plan.builtEndExempt(lb, b.joint(), b.box(), b.level(), la, !a.joint(), a.level(), builtPieces.values());
     }
 
     /** @return {@link #clash}, but true while either piece's blocks are unknown (a run never reaches into what it can't check) */

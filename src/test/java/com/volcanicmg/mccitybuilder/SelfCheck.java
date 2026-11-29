@@ -2495,13 +2495,19 @@ public final class SelfCheck {
         int[] jbox = {-2, -2, 2, 2}, farBox = {-12, -2, -8, 2};
         var noBuilt = java.util.Map.<String, List<Plan.BuiltPiece>>of();
         var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 64, 0, -2, -2, 2, 2, "CORNER")));
-        check(Plan.builtEndExempt(nl, true, jbox, bl, true, noBuilt.values()), "joint over a built plain end: exempt");
-        check(!Plan.builtEndExempt(nl, true, jbox, bl, true, jointAtEnd.values()), "joint over a built joint piece: clash");
-        check(!Plan.builtEndExempt(nl, true, jbox, bl, false, noBuilt.values()), "joint over a built joint piece (frozen piece is one): clash");
-        check(!Plan.builtEndExempt(nl, false, jbox, bl, true, noBuilt.values()), "straight over a built piece: clash");
-        check(!Plan.builtEndExempt(nl, true, farBox, bl, true, noBuilt.values()), "joint mid-segment, off the end cells: clash");
-        check(!Plan.builtEndExempt(nl, true, jbox, nl, true, noBuilt.values()) && !Plan.builtEndExempt(bl, true, jbox, bl, true, noBuilt.values()),
+        var nb = noBuilt.values();
+        check(Plan.builtEndExempt(nl, true, jbox, 5, bl, true, 5, nb), "joint over a built plain end: exempt");
+        check(!Plan.builtEndExempt(nl, true, jbox, 5, bl, true, 5, jointAtEnd.values()), "joint over a built joint piece: clash");
+        check(!Plan.builtEndExempt(nl, true, jbox, 5, bl, false, 5, nb), "joint over a built joint piece (frozen piece is one): clash");
+        check(!Plan.builtEndExempt(nl, false, jbox, 5, bl, true, 5, nb), "straight over a built piece: clash");
+        check(!Plan.builtEndExempt(nl, true, farBox, 5, bl, true, 5, nb), "joint mid-segment, off the end cells: clash");
+        check(!Plan.builtEndExempt(nl, true, jbox, 5, nl, true, 5, nb) && !Plan.builtEndExempt(bl, true, jbox, 5, bl, true, 5, nb),
                 "an unbuilt partner is unaffected (no built segment, or the joint's own segment is built)");
+        Plan.Line wallNew = new Plan.Line("wall", 0, 0, 0, 12, "p", "f", 1, -1, false, false);
+        check(!Plan.builtEndExempt(wallNew, true, jbox, 5, bl, true, 5, nb), "joint of another tool over a built end: clash");
+        Plan.Line elsewhere = new Plan.Line("road", 1, 5, 1, 17, "p", "f", 1, -1, false, false);
+        check(!Plan.builtEndExempt(elsewhere, true, jbox, 5, bl, true, 5, nb), "joint whose segment doesn't end at the built end: clash");
+        check(!Plan.builtEndExempt(nl, true, jbox, 6, bl, true, 5, nb), "joint raised above the built end's deck: clash");
         // A diagonal run crosses nothing (no shared cell on both axes); a road through the cell isn't split by a wall.
         Plan.Line diag = new Plan.Line("wall", -5, -5, 5, 5, "p", "f", 1, -1, false, false);
         check(Plan.crossings(List.of(h, diag), diag, l -> false).isEmpty(), "a diagonal run makes no intersection");
