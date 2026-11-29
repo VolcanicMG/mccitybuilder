@@ -3698,7 +3698,11 @@ public final class SelfCheck {
         int[] two = PieceLayout.clampClimb(new int[]{0, 2}, new int[1], new boolean[2]);
         check(clampOk(two, new int[1]) && java.util.Arrays.equals(two, new int[]{1, 2}), "climb: 0,2 leaves no 2-block step (tie raised) " + java.util.Arrays.toString(two));
         int[] wall = PieceLayout.clampClimb(new int[]{0, 3, 3, 3}, new int[3], new boolean[4]);
-        check(java.util.Arrays.equals(wall, new int[]{1, 2, 3, 3}), "climb: 0,3,3,3 spreads, half raised, half cut " + java.util.Arrays.toString(wall));
+        check(java.util.Arrays.equals(wall, new int[]{0, 1, 2, 3}), "climb: 0,3,3,3 spreads, its ends on their ground " + java.util.Arrays.toString(wall));
+        int[] mid = PieceLayout.clampClimb(new int[]{0, 0, 0, 3, 3, 3}, new int[5], new boolean[6]);
+        check(java.util.Arrays.equals(mid, new int[]{0, 1, 1, 2, 3, 3}), "climb: a terrace mid-run is half raised, half cut " + java.util.Arrays.toString(mid));
+        int[] steep = PieceLayout.clampClimb(new int[]{0, 3, 6}, new int[2], new boolean[3]);
+        check(clampOk(steep, new int[2]) && java.util.Arrays.equals(steep, new int[]{2, 3, 4}), "climb: too steep for its ends: they leave the ground " + java.util.Arrays.toString(steep));
         int[] flat = {4, 5, 5, 4, 3, 3};
         check(java.util.Arrays.equals(PieceLayout.clampClimb(flat, new int[5], new boolean[6]), flat), "climb: steps of 1 are left as they are");
         // A joint pins its end tile: the climb spreads away from it (raising toward a high joint, cutting from a low one).

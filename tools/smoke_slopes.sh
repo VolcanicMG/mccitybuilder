@@ -4,7 +4,8 @@
 # Builds a test hill inside the colony (fill commands, a fresh world copy each launch), then per pack (Fortress,
 # Caledonia's roads): Follow ground draws plain steps, Follow ground (slopes) swaps slope pieces in, Materials change,
 # the S row survives a reload, it builds in Instant mode with a deck that never jumps more than one hill step; Medieval
-# Birch's walls refuse the mode. Leaves the hill (tools/smoke_single.sh places its pieces on it).
+# Birch's walls refuse the mode. Also: no built road seam steps over 1 block on 3-block terraces (Caledonia, both modes)
+# and Shogun's end cap at a terrace's foot gets a slope beside it. Leaves the hill (tools/smoke_single.sh places its pieces on it).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
   fails=0; passes=0; failed=()
@@ -78,6 +79,36 @@ for spec in "Fortress|road:infrastructure/roads|16|3|34|1|-4600|-3518|-3436|1" "
     bad=$(sl_deck $((xa + 8)) $((xb - 8)) $z 60 76 $maxstep)
     [ "$bad" = 0 ] && step "slopes $pk: built deck continuous (steps <= $maxstep)" ok || step "slopes $pk: built deck continuous" fail "$bad bad columns; $(B blocks "$xa 62 $z $xb 72 $z" | tr '\n' '|' | cut -c1-300)"
   else step "slopes $pk: builds" fail "$(B lineinfo)"; fi
+  B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B clearlines "" >/dev/null
+done
+B slopes off >/dev/null
+# No road seam steps over one block (a player jumps one): Caledonia on 3-block terraces (no slope rises 3), plain Follow
+# and with slopes; Shogun's avenue with its end cap at the foot of a 2-block terrace (the cap's tile takes the slope,
+# its low end at the cap's level). Built, the deck along the middle never jumps more than 1 between neighbours.
+z=-4600
+for spec in "Caledonia|road:infrastructure/roads|3|-3518|-3436|off" "Caledonia|road:infrastructure/roads|3|-3518|-3436|on" "Shogun|road:infrastructure/avenue|2|-3512|-3470|on"; do
+  IFS='|' read -r pk fam rise xa xb sl <<< "$spec"
+  sl_hill -3530 -4616 -4586 64 19 2 30 $rise
+  ans=$(B pack "$pk")
+  [[ "$ans" == "$pk of "* ]] || { step "climb $pk: pack not in this instance (skipped)" ok; continue; }
+  sleep 4; B tool off >/dev/null; B tool road >/dev/null; sleep 6
+  B slopes "family $fam" >/dev/null; sleep 2
+  B clearlines "" >/dev/null; B clearlines "" >/dev/null
+  B slopes $sl >/dev/null
+  B drawline "road $xa,$z $xb,$z" >/dev/null; sleep 5
+  ps=$(sl_pieces)
+  if [ "$pk" = Shogun ]; then
+    # The first two pieces along the run: the cap, then a slope at its level.
+    first=$(sed 's/ \([A-Z]*@\)/\n\1/g' <<< "$ps" | awk 'NR > 1 { split($1, a, "[@,/]"); print a[2], a[1], $2 }' | sort -n | head -2 | tr '\n' ' ')
+    [[ "$first" =~ ^-?[0-9]+\ END\ (L[0-9]+)\ -?[0-9]+\ SLOPE\ (L[0-9]+) ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] \
+      && step "climb $pk: the cap's tile slopes from the cap's level ($first)" ok || step "climb $pk: the cap's tile slopes" fail "$first"
+  fi
+  sl_build || { step "climb $pk slopes=$sl: Build button" fail "no build anchor"; continue; }
+  if sl_built; then
+    sleep 3
+    bad=$(sl_deck $((xa + 1)) $((xb - 1)) $z 60 80 1)
+    [ "$bad" = 0 ] && step "climb $pk slopes=$sl: no seam steps over 1 block" ok || step "climb $pk slopes=$sl: no seam steps over 1 block" fail "$bad bad columns; $ps"
+  else step "climb $pk slopes=$sl: builds" fail "$(B lineinfo)"; fi
   B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B clearlines "" >/dev/null
 done
 B slopes off >/dev/null

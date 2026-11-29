@@ -526,8 +526,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   steps by hand, `slopeSwaps` (pure, never re-tiles) replaces 1-3 low-side tiles at each step whose rises sum to it:
   a slope of the tile's length, or a shorter one plus a straight of the rest (the straight on the low side); gentlest
   first, then fewest pieces, then path order. Steady grades climb continuously; opposite-way slopes keep a plain tile
-  between them (else neither); a one-tile bump keeps its steps. Never swapped: gates, caps and their seam tiles, Fill
-  gap crops, built, stepped by hand; end tiles at a joint are fixed by it (it re-levels them). The live preview lays out
+  between them (else neither); a one-tile bump keeps its steps. Never swapped: gates and their seam tiles, caps, Fill
+  gap crops, built, stepped by hand; end tiles at a joint are fixed by it (it re-levels them). A cap's seam tile may
+  slope: shareSeams left it at the cap's level, so the slope's end meets the cap's deck (the cap is never tilted). The live preview lays out
   the same way. Ctrl + wheel on a slope is refused ("step the straights beside it"). The height picker skips the option
   with a flash (and greys it, with the reason as its tooltip) when the set has no slope piece that fits.
 - Joints, reserved before the runs (`PieceLayout.reach / square / owner / offset`, SelfCheck covers L both ways, T,
@@ -591,7 +592,18 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   joint piece stands as high as its own ground or the first piece of any run meeting it (`jointLevel`), and those
   first pieces (follow / smooth runs) rise to it; a cap or gate and the pieces next to it take their highest level
   (`shareSeams`); runs step only further from a joint (Ethan's sloped L: the horizontal run sat a block above the
-  vertical one at the corner). The panel reads "Y 72 (+3)" for flat modes. Air under a
+  vertical one at the corner). Roads in Follow ground (either kind; walls and the other modes unchanged) never step
+  more than 1 block at a seam a slope doesn't cover (a player jumps one): after the joints have levelled the runs' ends
+  (`PieceCatalog.climb`), two segments meeting with no joint piece get the lower end raised to within one of the other,
+  then each run goes through `PieceLayout.clampClimb` (pure): seams a slope covers count their rise as flat, caps and
+  the end tiles at a joint / another segment are pinned, and the rest take the midpoint of the raised envelope (an
+  embankment) and the cut one (into the hill), ties raised: road blueprints carry their own foundation below the deck
+  (Caledonia: 8 layers of dirt) and air above it, so a raised tile stands on a filled bank and a cut one leaves a clean
+  trench; splitting the two halves either on long tiles (a 3-block terrace under 19-long tiles is 2 up / 2 down, not 4
+  either way). The run's two end tiles are pinned too when the climb fits between them (a road end meets the land,
+  not a bank), else only the real pins hold. Pins too close for their difference: the lower is raised (the step lands at its joint seam, least bad).
+  Hand steps (pieceDy) ride on top untouched; a slope's filler straight moves with it. Not covered: a flat / chain run
+  meeting a follow run at a joint (the flat run doesn't move), T / cross butt joints. The panel reads "Y 72 (+3)" for flat modes. Air under a
   raised piece (2+ blocks over the lowest ground under it) is drawn as an amber box: builders and pastes don't fill
   it, the blueprint stays as it is (a "fill foundations" option could come later).
 - Flip (R, per segment): straights and gates turned 180° (a wall's other side out); joints re-score their turn

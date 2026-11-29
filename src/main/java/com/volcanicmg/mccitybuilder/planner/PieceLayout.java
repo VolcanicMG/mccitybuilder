@@ -1417,8 +1417,10 @@ public final class PieceLayout {
      * Road levels with no hard step over one block at any seam (a player jumps one; two is a wall). A climb too steep
      * is spread half by raising the low side (an embankment: blueprints carry their own foundation) and half by cutting
      * into the high side (their air clears the hill), ties raised; tiles already within reach are left as they are.
-     * Pinned tiles keep their level and the climb spreads away from them. When two pins are too close for their
-     * difference, the lower one is raised (its seam then steps at the joint, never between these tiles).
+     * Pinned tiles keep their level and the climb spreads away from them. The run's end tiles stay on their ground too
+     * when the climb fits between them (a road end meets the land, not a bank); else only the pins hold. When two pins
+     * are too close for their difference, the lower one is raised (its seam then steps at the joint, never between
+     * these tiles).
      *
      * @param lv    the run's levels (without the player's hand steps)
      * @param seam  per seam (tile i to i + 1) the rise a slope there covers, signed as {@code lv[i + 1] - lv[i]}; 0 plain
@@ -1426,6 +1428,15 @@ public final class PieceLayout {
      * @return the levels; every seam's step {@code lv[i + 1] - lv[i] - seam[i]} within 1
      */
     public static int[] clampClimb(int[] lv, int[] seam, boolean[] fixed) {
+        int n = lv.length;
+        if (n == 0) return lv.clone();
+        boolean[] ends = fixed.clone();
+        ends[0] = ends[n - 1] = true;
+        int[] out = clampPinned(lv, seam, ends);
+        return out[0] == lv[0] && out[n - 1] == lv[n - 1] ? out : clampPinned(lv, seam, fixed);
+    }
+
+    private static int[] clampPinned(int[] lv, int[] seam, boolean[] fixed) {
         int n = lv.length;
         // Each seam's covered rise taken out: every seam then wants its two sides level.
         int[] off = new int[n], g = new int[n], lo = new int[n], hi = new int[n];
