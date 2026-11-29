@@ -119,7 +119,7 @@ public final class PlanShare {
             for (Plan.Line l : lines) {
                 buf.writeUtf(l.tool(), 16);
                 buf.writeUtf(l.pack(), Plan.MAX_NAME);
-                buf.writeUtf(l.family(), Plan.MAX_NAME);
+                buf.writeUtf(l.family() == null ? "" : l.family(), Plan.MAX_NAME);
                 for (int v : new int[]{l.x0(), l.z0(), l.x1(), l.z1(), l.level(), l.variant(), l.height(), l.dy(), l.base()}) buf.writeVarInt(v);
                 buf.writeBoolean(l.towers());
                 buf.writeBoolean(l.gate());

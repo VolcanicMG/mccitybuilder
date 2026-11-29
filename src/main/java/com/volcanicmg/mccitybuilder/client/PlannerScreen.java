@@ -988,7 +988,11 @@ final class PlannerScreen extends Screen {
         iy = caption(g, ix, iy, iw, Component.translatable("mccitybuilder.line.sec.shape").getString());
         int mode = sel != null ? sel.height() : LineView.heightMode, hdy = sel != null ? sel.dy() : LineView.dy;
         int flatY = sel != null ? selectedFlatY() : LineView.liveY;
-        String hText = Component.translatable("mccitybuilder.line.height_s." + mode).getString()
+        // Follow ground (slopes): greyed, its tooltip saying why, when the set's slopes can't be used.
+        boolean slopesOn = (sel != null ? sel.slopes() : LineView.slopes) && mode == Plan.FOLLOW;
+        String slopesWhy = slopesOn ? PieceCatalog.slopesMissing(pk, fam) : null;
+        Component hTip = Component.translatable(slopesWhy != null ? slopesWhy : slopesOn ? "mccitybuilder.line.height.slopes.tip" : "mccitybuilder.line.height.tip");
+        String hText = (slopesWhy != null ? "§7" : "") + Component.translatable(slopesOn ? "mccitybuilder.line.height_s.slopes" : "mccitybuilder.line.height_s." + mode).getString()
                 + (flatY != Integer.MIN_VALUE ? "  " + Component.translatable("mccitybuilder.line.height.y", flatY, (hdy >= 0 ? "+" : "") + hdy).getString()
                 : hdy != 0 ? "  " + (hdy > 0 ? "+" : "") + hdy : "");
         java.util.function.IntConsumer stepH = d -> {
@@ -1003,12 +1007,12 @@ final class PlannerScreen extends Screen {
                 : LineView.jointDefault;
         String jText = Component.translatable("mccitybuilder.line.joint." + jt).getString();
         if (tier < 3) {
-            iy = labeledPicker(g, ix, iy, iw, Component.translatable("mccitybuilder.line.height_label").getString(), hText, mx, my, stepH, Component.translatable("mccitybuilder.line.height.tip"));
+            iy = labeledPicker(g, ix, iy, iw, Component.translatable("mccitybuilder.line.height_label").getString(), hText, mx, my, stepH, hTip);
             iy = labeledPicker(g, ix, iy, iw, Component.translatable(LineView.selectedJoint != null ? LineView.selectedIsEnd() ? "mccitybuilder.line.joint_label_end" : "mccitybuilder.line.joint_label_this"
                     : "mccitybuilder.line.joints_label").getString(), jText, mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         } else {
             int hh = iw * 3 / 5;
-            picker(g, ix, iy, hh, hText, mx, my, stepH, Component.translatable("mccitybuilder.line.height.tip"));
+            picker(g, ix, iy, hh, hText, mx, my, stepH, hTip);
             iy = picker(g, ix + hh + 2, iy, iw - hh - 2, Component.translatable(LineView.selectedJoint != null ? LineView.selectedIsEnd() ? "mccitybuilder.line.joint.this_end" : "mccitybuilder.line.joint.this"
                     : "mccitybuilder.line.joint.new", jText).getString(), mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         }

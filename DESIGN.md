@@ -512,9 +512,24 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   the best profile match at their start joint. Free ends get an end cap when the family has one; a gate (selected
   wall segment, G) goes in the middle. Straights fill the rest: lengths of the same width as the primary straight,
   least left over then fewest pieces (coin change); what can't be covered is reported as "short". Each piece sits on
-  the ground at its own centre (stepped; slope pieces are not used in v1), anchored like the hut ghost (top ground
-  block + the blueprint's ground anchor offset - 1). Planned pieces show as Structurize ghosts with footprint outlines
-  (red: outside the claims or into an existing building).
+  the ground at its own centre (stepped; Follow ground (slopes) swaps slope pieces in, below), anchored like the hut
+  ghost (top ground block + the blueprint's ground anchor offset - 1). Planned pieces show as Structurize ghosts with
+  footprint outlines (red: outside the claims or into an existing building).
+- Smart slopes (height option "Follow ground (slopes)", off by default; saved as `S lineKey` rows so older builds load
+  plain Follow; Flat / Flat chain / Smooth never use slopes). Measure, don't trust names: `PieceLayout.analyse` reads a
+  SLOPE piece's unturned blocks (its axis, else both) in half blocks (bottom slabs from the client's `halves`): per
+  slice the walkable deck (lamps, rails, stubs ignored), width, rise, the end surfaces and faces. `autoFit` keeps it
+  only when its deck only climbs by whole blocks, it is as wide as the straight, its low end's surface is the
+  straight's and its high end's the straight's + rise (no slab lip: half-inclines stay picker-only), and both faces
+  match (Jaccard 0.8) going up and going down: turned half round, else mirrored (asymmetric kerbs). `slopeOrient` gives
+  the exact transform the check used. In `PieceCatalog.layout`, after levels / shareSeams / the filler and before the
+  steps by hand, `slopeSwaps` (pure, never re-tiles) replaces 1-3 low-side tiles at each step whose rises sum to it:
+  a slope of the tile's length, or a shorter one plus a straight of the rest (the straight on the low side); gentlest
+  first, then fewest pieces, then path order. Steady grades climb continuously; opposite-way slopes keep a plain tile
+  between them (else neither); a one-tile bump keeps its steps. Never swapped: gates, caps and their seam tiles, Fill
+  gap crops, built, stepped by hand; end tiles at a joint are fixed by it (it re-levels them). The live preview lays out
+  the same way. Ctrl + wheel on a slope is refused ("step the straights beside it"). The height picker skips the option
+  with a flash (and greys it, with the reason as its tooltip) when the set has no slope piece that fits.
 - Joints, reserved before the runs (`PieceLayout.reach / square / owner / offset`, SelfCheck covers L both ways, T,
   cross and a straight chain): with a joint piece every run starts right past its face. Without one (e.g. spacewars
   roads have no corner) it is a butt joint: the square where the lines' bands cross is covered by one line (one with

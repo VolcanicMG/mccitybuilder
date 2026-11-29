@@ -508,6 +508,9 @@ public final class DevBridge {
             case "/removeline" -> client(() -> {
                 int[] v = {Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])};
                 var ls = new java.util.ArrayList<>(PlanView.lines);
+                // "take": a built one is taken down on the server too (its blocks and records go).
+                if (a.length > 4 && a[4].equals("take"))
+                    for (var l : ls) if (l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]) PlanView.sendRemoval(l);
                 ls.removeIf(l -> (a.length > 4 || !l.built()) && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]);
                 PlanView.setLines(ls);
                 PlanView.linesChanged();
@@ -870,6 +873,55 @@ public final class DevBridge {
             });
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on
                     + " singles=" + PlanView.entries.stream().filter(com.volcanicmg.mccitybuilder.planner.Plan.Entry::single).count());
+            // on|off: Follow ground (slopes) for the next segments (refused like the picker: "refused <why>");
+            // info: why the set can't use slopes (or ok), then per line its slopes flag and its pieces "role@x,y,z/turns" in order.
+            case "/slopes" -> client(() -> {
+                // family <key>: the line tool's set, as the Set picker cycles to it (up to 20 steps).
+                if (a[0].equals("family")) {
+                    for (int i = 0; i < 20 && !a[1].equals(LineView.family()); i++) LineView.cycleFamily(1);
+                    PlanView.linesChanged();
+                    return "family=" + LineView.family();
+                }
+                String why = PieceCatalog.slopesMissing(PlannerScreen.pack(), LineView.family());
+                if (a[0].equals("on") || a[0].equals("off")) {
+                    if (a[0].equals("on") && why != null) return "refused " + why;
+                    LineView.heightMode = com.volcanicmg.mccitybuilder.planner.Plan.FOLLOW;
+                    LineView.slopes = a[0].equals("on");
+                    return "slopes=" + LineView.slopes;
+                }
+                StringBuilder sb = new StringBuilder("usable=" + (why == null ? "ok" : why) + " family=" + LineView.family() + "\n");
+                var fam = LineView.family() == null ? null : PieceCatalog.familyOf(PlannerScreen.pack(), LineView.family());
+                var st = fam == null ? java.util.List.<com.volcanicmg.mccitybuilder.planner.PieceSets.Group>of()
+                        : PieceCatalog.groups(PlannerScreen.pack(), fam, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.STRAIGHT);
+                if (!st.isEmpty()) {
+                    var fits = PieceCatalog.slopeFits(PlannerScreen.pack(), fam, st.get(0).pick(st.get(0).levels() ? LineView.level : 0, 0));
+                    sb.append("fits=").append(fits == null ? "loading" : fits.stream().map(f -> f.piece().path() + ":" + f.shape().rise() + "/" + f.shape().length() + (f.fit() == 1 ? "m" : "")).toList()).append('\n');
+                    // Every slope's measurement against the straight (why one doesn't fit).
+                    var sg = PieceCatalog.gridFor(PlannerScreen.pack(), st.get(0).first().path(), 0);
+                    for (var gr : PieceCatalog.groups(PlannerScreen.pack(), fam, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.SLOPE))
+                        for (var p : gr.pieces()) {
+                            var g = PieceCatalog.gridFor(PlannerScreen.pack(), p.path(), 0);
+                            if (g == null || sg == null) continue;
+                            for (int ax = 0; ax < 2; ax++) {
+                            var s = com.volcanicmg.mccitybuilder.planner.PieceLayout.analyse(g, ax);
+                            var t = com.volcanicmg.mccitybuilder.planner.PieceLayout.analyse(sg, st.get(0).first().axis());
+                            sb.append("  ").append(p.path()).append(" axis=").append(ax).append(" len=").append(s.length()).append(" across=").append(s.across()).append('/').append(t.across())
+                                    .append(" w=").append(s.width()).append('/').append(t.width()).append(" rise=").append(s.rise()).append(" deck=").append(s.lowDeck()).append("..").append(s.highDeck())
+                                    .append(" straight=").append(t.lowDeck()).append(" mono=").append(s.monotonic()).append(" fit=").append(com.volcanicmg.mccitybuilder.planner.PieceLayout.autoFit(s, t)).append('\n');
+                            }
+                        }
+                }
+                for (int i = 0; i < PlanView.lines.size(); i++) {
+                    var l = PlanView.lines.get(i);
+                    sb.append(i).append(" slopes=").append(l.slopes()).append(" built=").append(l.built());
+                    if (i < PlanView.linePieces.size())
+                        for (var p : PlanView.linePieces.get(i))
+                            sb.append(' ').append(p.role()).append('@').append(p.anchor().getX()).append(',').append(p.anchor().getY()).append(',').append(p.anchor().getZ())
+                                    .append('/').append(p.turns()).append(" L").append(p.level()).append(' ').append(p.path().substring(p.path().lastIndexOf('/') + 1));
+                    sb.append('\n');
+                }
+                return sb.toString();
+            });
             // open|close: the Single piece picker; list: its pieces per group (straights|joints|slopes|more, paths);
             // pick <path>: that piece's ghost; off: put it away; info: the picked piece, the ghost's anchor, flush or free, and the planned singles.
             case "/single" -> client(() -> switch (a[0]) {

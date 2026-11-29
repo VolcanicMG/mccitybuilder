@@ -1576,18 +1576,34 @@ public final class PieceLayout {
      * @return true when the planner may swap the slope in by itself: its deck only climbs, by whole blocks (at least
      * 1); it is as wide as the straight; its low end's surface is the straight's and its high end's the straight's
      * raised by the rise (no slab lip); and both end faces continue the straight's (Jaccard at least 0.8, the high end
-     * against the straight raised by the rise, fill below the straight's face not counted), going up and, turned half
-     * round as {@link #slopeOrient} places it, going down
+     * against the straight raised by the rise, fill below the straight's face not counted), going up and going down
+     * ({@link #autoFit})
      */
     public static boolean autoEligible(SlopeShape s, SlopeShape straight) {
+        return autoFit(s, straight) != NO_FIT;
+    }
+
+    /** {@link #autoFit} results: not eligible; going down turned half round; going down mirrored. */
+    public static final int NO_FIT = -1, DOWN_TURNED = 0, DOWN_MIRRORED = 1;
+
+    /**
+     * {@link #autoEligible}'s checks, and how the slope goes down a run: turned half round (as Structurize turns it,
+     * asymmetric kerbs and rails swap sides) when its faces still match that way, else mirrored (they stay on their
+     * side) when that matches. Going up it is placed as measured.
+     *
+     * @return {@link #NO_FIT}, {@link #DOWN_TURNED} or {@link #DOWN_MIRRORED}; {@link #slopeOrient} places it that way
+     */
+    public static int autoFit(SlopeShape s, SlopeShape straight) {
         SlopeShape t = straight;
-        if (!s.monotonic() || s.rise() < 1 || s.width() != t.width() || t.lowDeck() != t.highDeck()) return false;
-        if (s.lowDeck() != t.lowDeck() || s.highDeck() != t.lowDeck() + 2 * s.rise()) return false;
+        if (!s.monotonic() || s.rise() < 1 || s.width() != t.width() || t.lowDeck() != t.highDeck()) return NO_FIT;
+        if (s.lowDeck() != t.lowDeck() || s.highDeck() != t.lowDeck() + 2 * s.rise()) return NO_FIT;
         int r = 2 * s.rise();
-        // Going down, the slope is turned half round: its faces swap sides across the run.
+        if (faceMatch(t.highFace(), s.lowFace(), 0) < 0.8 || faceMatch(t.lowFace(), s.highFace(), r) < 0.8) return NO_FIT;
+        // Turned half round its faces swap sides across the run; mirrored along the run they don't.
         Set<Long> lowT = flip(s.lowFace(), s.across()), highT = flip(s.highFace(), s.across());
-        return faceMatch(t.highFace(), s.lowFace(), 0) >= 0.8 && faceMatch(t.lowFace(), s.highFace(), r) >= 0.8
-                && faceMatch(t.lowFace(), lowT, 0) >= 0.8 && faceMatch(t.highFace(), highT, r) >= 0.8;
+        if (faceMatch(t.lowFace(), lowT, 0) >= 0.8 && faceMatch(t.highFace(), highT, r) >= 0.8) return DOWN_TURNED;
+        if (faceMatch(t.lowFace(), s.lowFace(), 0) >= 0.8 && faceMatch(t.highFace(), s.highFace(), r) >= 0.8) return DOWN_MIRRORED;
+        return NO_FIT;
     }
 
     // A face's cells with the lateral mirrored across a box this wide.
@@ -1623,19 +1639,44 @@ public final class PieceLayout {
     }
 
     /**
+     * @param straightDir the direction the run's straights point their own +x (the run's direction, or the opposite
+     *                    for a flipped run: {@link #straightTurns} turns them half round)
+     * @param lowFirst    the slope's low end faces the run's start; @param runDir the run's direction
+     * @param fit         {@link #autoFit}'s answer
+     * @return the orientation ({@link #ORIENTS}: turns, with {@link #MIRROR}) to place the slope with: as measured and
+     * turned when it climbs the way the straights point, else turned half round ({@link #DOWN_TURNED}) or mirrored
+     * along the run ({@link #DOWN_MIRRORED}), exactly the transforms {@link #autoFit} checked
+     */
+    public static int slopeOrient(SlopeShape s, int runDir, boolean lowFirst, int straightDir, int fit) {
+        // Where low-to-high points in the world.
+        int up = lowFirst ? runDir : (runDir + 2) & 3;
+        if (fit != DOWN_MIRRORED || up == (straightDir & 3)) return (s.turns() + up) & 3;
+        // Measured (low to high along +x), mirrored along x (now along -x), turned to point up:
+        // turn(up - 2) . mirror . turn(turns) = turn(up - 2 - turns) . mirror.
+        return MIRROR | ((up + 2 - s.turns()) & 3);
+    }
+
+    /**
      * Slopes swapped into a laid-out run.
      *
      * @param slope    per tile, the index into the eligible list, or -1: the tile stays as it was
      * @param lowFirst per slope tile, its low end faces the run's start (lower tile indices)
      * @param lv       the levels after the swap (a slope's level is its low end's; only stacks move)
      */
-    public record SlopeSwaps(int[] slope, boolean[] lowFirst, int[] lv) {
+    public record SlopeSwaps(int[] slope, boolean[] lowFirst, int[] lv, int[] filler) {
+    }
+
+    /** {@link #slopeSwaps(int[], int[], boolean[], boolean[], List, int[])} with slopes only as long as their tiles. */
+    public static SlopeSwaps slopeSwaps(int[] lv, int[] tileLens, boolean[] locked, boolean[] fixedByJoint, List<SlopeShape> eligible) {
+        return slopeSwaps(lv, tileLens, locked, fixedByJoint, eligible, new int[0]);
     }
 
     /**
      * Swaps slopes in for steps, never re-tiling: at each step between neighbouring tiles (Δ = hi - lo), 1 to 3
-     * tiles on the low side, all at lo, become slopes of their lengths whose rises sum to Δ. The gentlest (longest)
-     * group wins, then the fewest pieces, then the lowest indices into {@code eligible}. A steady grade (steps the same
+     * tiles on the low side, all at lo, become slopes whose rises sum to Δ: a slope of the tile's length, or a shorter
+     * one with a straight of the rest ({@code fillers}; the straight on the tile's low side, so the slope meets the high
+     * side). The gentlest (longest slopes) group wins, then the fewest pieces, then the lowest indices into
+     * {@code eligible}. A steady grade (steps the same
      * way, one after another) becomes one continuous climb, each slope starting where the last one ends. No zig-zag:
      * the tile past the high one is not lower than hi and the one past the low end not higher than lo (a one-tile
      * bump keeps its steps), and slopes going opposite ways keep a plain tile between them (else neither is swapped).
@@ -1646,9 +1687,10 @@ public final class PieceLayout {
      * @param fixedByJoint tiles a joint re-levels afterwards (next to a joint or its seam piece): never swapped, and
      *                     no slope may end against one
      * @param eligible     the set's slopes that pass {@link #autoEligible}, sorted by path (ties go to the lowest index)
+     * @param fillers      the straights' lengths that may share a tile with a shorter slope
+     * @return per tile the slope, its way round, the levels, and the filler straight's length (0: none)
      */
-    public static SlopeSwaps slopeSwaps(int[] lv, int[] tileLens, boolean[] locked, boolean[] fixedByJoint, List<SlopeShape> eligible) {
-        // ponytail: one slope per tile; a slope plus a shorter straight in one tile needs re-placing, add with the client.
+    public static SlopeSwaps slopeSwaps(int[] lv, int[] tileLens, boolean[] locked, boolean[] fixedByJoint, List<SlopeShape> eligible, int[] fillers) {
         int n = lv.length;
         // Candidates per step: {low-end tile, high-end tile of the group, +1 up / -1 down, slope indices from the low end...}.
         List<int[]> groups = new ArrayList<>();
@@ -1671,9 +1713,9 @@ public final class PieceLayout {
                 }
                 int nb = hiT + step * (k + 1);
                 if (!ok || nb >= 0 && nb < n && (lv[nb] > lo || fixedByJoint[nb])) continue;
-                int len = 0;
-                for (int l : lens) len += l;
-                int[] c = combo(eligible, lens, Math.abs(d), new int[k], 0);
+                int[] score = {0};
+                int[] c = combo(eligible, lens, fillers, Math.abs(d), new int[k], 0, 0, score);
+                int len = score[0];
                 if (c != null && len > bestLen) {
                     best = new int[k + 3];
                     best[0] = hiT + step * k;
@@ -1693,7 +1735,7 @@ public final class PieceLayout {
                 int gap = Math.max(Math.min(a[0], a[1]), Math.min(b[0], b[1])) - Math.min(Math.max(a[0], a[1]), Math.max(b[0], b[1]));
                 if (a[2] != b[2] && gap <= 1) drop[i] = drop[j] = true;
             }
-        int[] slope = new int[n], out = lv.clone();
+        int[] slope = new int[n], out = lv.clone(), filler = new int[n];
         java.util.Arrays.fill(slope, -1);
         boolean[] lowFirst = new boolean[n];
         for (int i = 0; i < groups.size(); i++) {
@@ -1706,23 +1748,34 @@ public final class PieceLayout {
                 slope[t] = g[q];
                 lowFirst[t] = g[2] > 0;
                 out[t] = level;
+                filler[t] = tileLens[t] - eligible.get(g[q]).length();
                 level += eligible.get(g[q]).rise();
             }
         }
-        return new SlopeSwaps(slope, lowFirst, out);
+        return new SlopeSwaps(slope, lowFirst, out, filler);
     }
 
-    // The lexicographically first slopes (from index i on) with the tiles' lengths whose rises sum to rise.
-    private static int[] combo(List<SlopeShape> eligible, int[] lens, int rise, int[] cur, int i) {
-        if (i == lens.length) return rise == 0 ? cur.clone() : null;
+    /**
+     * The slopes (from tile i on) whose rises sum to {@code rise}, each its tile's length or shorter with a filler of
+     * the rest: the longest in all (gentlest), the lexicographically first of those. @param score in: the sum so
+     * far's best; out: the best's sum. @return the best, or null
+     */
+    private static int[] combo(List<SlopeShape> eligible, int[] lens, int[] fillers, int rise, int[] cur, int i, int sum, int[] score) {
+        if (i == lens.length) {
+            if (rise != 0 || sum <= score[0]) return null;
+            score[0] = sum;
+            return cur.clone();
+        }
+        int[] best = null;
         for (int e = 0; e < eligible.size(); e++) {
             SlopeShape s = eligible.get(e);
-            if (s.length() != lens[i] || s.rise() > rise) continue;
+            int rest = lens[i] - s.length();
+            if (s.rise() > rise || rest < 0 || rest > 0 && java.util.Arrays.stream(fillers).noneMatch(f -> f == rest)) continue;
             cur[i] = e;
-            int[] r = combo(eligible, lens, rise - s.rise(), cur, i + 1);
-            if (r != null) return r;
+            int[] r = combo(eligible, lens, fillers, rise - s.rise(), cur, i + 1, sum + s.length(), score);
+            if (r != null) best = r;
         }
-        return null;
+        return best;
     }
 
     // ---- joint choice ----

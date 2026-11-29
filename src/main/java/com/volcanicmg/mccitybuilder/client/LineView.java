@@ -1664,7 +1664,7 @@ final class LineView {
 
     static Plan.Line next(int[] a, int[] b) {
         Plan.Line l = new Plan.Line(tool, a[0], a[1], b[0], b[1], PlannerScreen.pack(), family(), level, variant, towers, wall() && gate, flipFor(a, b), heightMode, dy,
-                heightMode == Plan.CHAIN ? chainBase : Plan.NO_BASE, false);
+                heightMode == Plan.CHAIN ? chainBase : Plan.NO_BASE, false).withSlopes(slopes && heightMode == Plan.FOLLOW);
         // The planner's side: a loop closed later may still turn it.
         return autoSide() ? l.faced(l.flip()) : l;
     }
@@ -1732,12 +1732,33 @@ final class LineView {
     }
 
     /** Height mode: follow the ground, flat per segment, flat per chain, smooth. */
+    // Follow ground with slopes for the next segments (the height picker's option after Follow ground).
+    static boolean slopes;
+
+    /**
+     * Steps the height picker: Follow ground, Follow ground (slopes), Flat, Flat chain, Smooth. The slopes option is
+     * refused with a flash (and skipped) when the set has no slope piece that fits its straights.
+     */
     static void cycleHeight(int d) {
         Plan.Line s = PlanView.selectedLine();
-        int m = Math.floorMod((s != null ? s.height() : heightMode) + d, 4);
-        if (s != null) setSelected(s.withHeight(m, s.dy(), m == Plan.CHAIN ? s.base() : Plan.NO_BASE));
+        int mode = s != null ? s.height() : heightMode;
+        boolean sl = (s != null ? s.slopes() : slopes) && mode == Plan.FOLLOW;
+        // Picker positions: 0 Follow, 1 Follow (slopes), 2 Flat, 3 Chain, 4 Smooth.
+        int pos = mode == Plan.FOLLOW ? sl ? 1 : 0 : mode == Plan.FLAT ? 2 : mode == Plan.CHAIN ? 3 : 4;
+        pos = Math.floorMod(pos + d, 5);
+        if (pos == 1) {
+            String why = PieceCatalog.slopesMissing(s != null ? s.pack() : PlannerScreen.pack(), s != null ? s.family() : family());
+            if (why != null) {
+                flash = why;
+                flashUntil = System.currentTimeMillis() + 2500;
+                pos = Math.floorMod(pos + d, 5);
+            }
+        }
+        int m = pos <= 1 ? Plan.FOLLOW : pos == 2 ? Plan.FLAT : pos == 3 ? Plan.CHAIN : Plan.SMOOTH;
+        if (s != null) setSelected(s.withHeight(m, s.dy(), m == Plan.CHAIN ? s.base() : Plan.NO_BASE).withSlopes(pos == 1));
         else {
             heightMode = m;
+            slopes = pos == 1;
             chainBase = Plan.NO_BASE;
         }
     }
@@ -1781,6 +1802,12 @@ final class LineView {
         if (d == 0) return true;
         if (!whole && p.joint()) {
             flash = "mccitybuilder.line.step_joint";
+            flashUntil = now + 2000;
+            return true;
+        }
+        // A slope bridges the straights' levels: stepping it would open a step at one end.
+        if (!whole && p.role() == com.volcanicmg.mccitybuilder.planner.PieceSets.Role.SLOPE) {
+            flash = "mccitybuilder.line.step_slope";
             flashUntil = now + 2000;
             return true;
         }

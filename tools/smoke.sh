@@ -529,6 +529,11 @@ recover "tools: start on the planner"
 . "$SELF/tools/smoke_tools.sh"
 recover "end join: start on the planner"
 . "$SELF/tools/smoke_endjoin.sh"
+# Smart slopes, then single pieces (both on a test hill / pad they fill inside the colony): their own files too.
+recover "slopes: start on the planner"
+. "$SELF/tools/smoke_slopes.sh"
+recover "single: start on the planner"
+. "$SELF/tools/smoke_single.sh"
 
 # The game log: failures the mod reports itself, exceptions out of the mod, and baked pieces with no blocks.
 echo "== log $LOG"

@@ -3538,6 +3538,12 @@ public final class SelfCheck {
         long old = java.util.Arrays.stream(text.split("\n")).skip(1).filter(r -> r.split("\t").length == 14).count();
         check(old == 1, "singles: older builds skip SP rows");
         check(Plan.readLines(text).isEmpty() && Plan.readBuilt(text).isEmpty(), "singles: SP rows are no lines or built pieces");
+        // Follow ground (slopes): an S row per line, kept by every copy; without the row (an older build) plain Follow.
+        Plan.Line sl = new Plan.Line("road", 0, 0, 20, 0, "p", "road:r", 1, -1, false, false).withSlopes(true);
+        String lt = Plan.write(List.of(), List.of(sl, new Plan.Line("road", 0, 5, 20, 5, "p", "road:r", 1, -1, false, false)));
+        check(lt.contains("S\t0,0,20,0\n") && Plan.readLines(lt).get(0).slopes() && !Plan.readLines(lt).get(1).slopes(), "slopes: S rows round trip");
+        check(!Plan.readLines(lt.replace("S\t0,0,20,0\n", "")).get(0).slopes() && sl.between(0, 0, 9, 0).slopes() && sl.faced(true).slopes() && sl.asBuilt().slopes()
+                && sl.followSlopes() && !sl.withHeight(Plan.FLAT, 0, Plan.NO_BASE).followSlopes(), "slopes: copies keep it; only Follow ground uses it");
         // Flush snap: a ghost 1 off a straight's east face moves onto it and lines up with its sides.
         List<int[]> boxes = List.of(new int[]{0, 0, 4, 2});
         int[] s = PieceLayout.snapFlush(new int[]{6, 1, 8, 3}, boxes, 2);
@@ -3592,7 +3598,19 @@ public final class SelfCheck {
         PieceLayout.SlopeShape a0 = PieceLayout.analyse(asym, 0), a2 = PieceLayout.analyse(asym.turned(2), 0), am = PieceLayout.analyse(asym.mirrored(), 0);
         check(a2.turns() == 2 && a2.lowFace().equals(a0.lowFace()) && a2.highFace().equals(a0.highFace()) && !am.lowFace().equals(a0.lowFace()), "slope: a reversed asymmetric slope is measured turned");
         PieceLayout.Grid asymStraight = blocks(4, 6, 3, new int[][]{{0, 0, 0, 3, 0, 2}, {0, 1, 0, 3, 1, 0}}, 0);
-        check(!PieceLayout.autoEligible(a0, asymStraight, 0), "slope: an asymmetric slope can't go down turned (its rail would cross over)");
+        // Going down turned half round its rail would cross over: it goes down mirrored instead.
+        PieceLayout.SlopeShape asymT = PieceLayout.analyse(asymStraight, 0);
+        check(PieceLayout.autoFit(a0, asymT) == PieceLayout.DOWN_MIRRORED && PieceLayout.autoEligible(a0, asymStraight, 0), "slope: an asymmetric slope goes down mirrored");
+        check(PieceLayout.autoFit(s, PieceLayout.analyse(straight, 0)) == PieceLayout.DOWN_TURNED, "slope: a symmetric one goes down turned");
+        int om = PieceLayout.slopeOrient(a0, 0, false, 0, PieceLayout.DOWN_MIRRORED);
+        PieceLayout.Grid down0 = asym.oriented(om);
+        check(om == PieceLayout.MIRROR && down0.id(3, 1, 0) > 0 && down0.id(3, 1, 2) <= 0 && !PieceLayout.analyse(down0, 0).lowAtStart(),
+                "slope: mirrored going down east, low end east, rail still on its side " + om);
+        // Going up it is placed as measured; a flipped run's straights point the other way: going down in their frame.
+        check(PieceLayout.slopeOrient(a0, 0, true, 0, PieceLayout.DOWN_MIRRORED) == 0 && PieceLayout.slopeOrient(a0, 0, true, 2, PieceLayout.DOWN_MIRRORED) == (PieceLayout.MIRROR | 2)
+                && PieceLayout.slopeOrient(s, 0, false, 0, PieceLayout.DOWN_TURNED) == 2, "slope: slopeOrient up / down / flipped run");
+        PieceLayout.Grid otherSide = blocks(4, 6, 3, new int[][]{{0, 0, 0, 3, 0, 2}, {0, 1, 2, 3, 1, 2}}, 0);
+        check(PieceLayout.autoFit(a0, PieceLayout.analyse(otherSide, 0)) == PieceLayout.NO_FIT, "slope: matching neither way stays rejected");
         // slopeOrient: the measured transform then the run's direction; placing with it climbs the right way.
         PieceLayout.Grid nativeZ = deck(3, 0, 0, 1, 1).turned(1);
         check(PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 0, true)), 0).lowAtStart()
@@ -3644,6 +3662,15 @@ public final class SelfCheck {
         var valley = PieceLayout.slopeSwaps(new int[]{1, 0, 0, 0, 1}, four, free5, free5, set);
         check(java.util.Arrays.equals(valley.slope(), new int[]{-1, 0, -1, 0, -1}) && !valley.lowFirst()[1] && valley.lowFirst()[3], "swaps: a three-tile valley takes a slope each side");
         check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, free4, List.of()).slope(), new int[]{-1, -1, -1, -1}), "swaps: a set without slopes is unchanged");
+        // Stage 2: a shorter slope plus a straight of the rest fills a longer tile (only with such a straight).
+        int[] eights = {8, 8, 8, 8};
+        var split = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1), new int[]{4, 8});
+        check(java.util.Arrays.equals(split.slope(), new int[]{-1, 0, -1, -1}) && split.filler()[1] == 4 && split.filler()[0] == 0, "swaps: a 4-long slope and a 4-long straight share an 8 tile");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1), new int[]{8}).slope(), new int[]{-1, -1, -1, -1}), "swaps: no straight of the rest, no split");
+        // The longer slope is gentler: a 6-long one (filler 2) beats a 4-long one (filler 4).
+        PieceLayout.SlopeShape r1long = PieceLayout.analyse(deck(3, 0, 0, 0, 1, 1, 1), 0);
+        var longer = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1, r1long), new int[]{2, 4});
+        check(longer.slope()[1] == 1 && longer.filler()[1] == 2, "swaps: the longest slope that fits wins " + java.util.Arrays.toString(longer.slope()));
         var again = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
         check(java.util.Arrays.equals(again.slope(), two.slope()) && java.util.Arrays.equals(again.lv(), two.lv()), "swaps: deterministic");
     }

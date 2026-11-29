@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New: smart slopes. Height "Follow ground (slopes)" (off by default) swaps the set's slope pieces in where a step is
+  as high as one: the slope replaces the straight on the step's low side (or shares its tile with a shorter straight),
+  up to 3 in a row for a bigger step, and a steady grade becomes one continuous climb. Joints, gates, caps, Fill-gap
+  crops, built pieces and pieces stepped by hand keep their steps, and so does a one-tile bump. Only slopes whose blocks
+  fit the set's straights are used (same width, matching ends, whole-block rise; half-block lips stay picker-only); a set
+  without such slopes greys the option and says why. The live preview shows the slopes while you drag. Ctrl + wheel on a
+  slope says to step the straights beside it. Saved as its own plan row: older builds load plain Follow ground. Names
+  with "cline" (quartercline, incline) now count as slopes.
+- Fixed: a road drawn before its set had loaded could disconnect the game when the plan was shared.
 - New: Single piece, beside Edit on the road / wall panel (Edit is now just "Edit"). A picker beside the panel shows the
   set's pieces as small 3D views in groups (Straights, Joints, Slopes, Ends & more; every slope piece, or a "No slopes in
   this set · Set up pieces" hint); pick one and its ghost follows the cursor, snapping flush against planned and built
