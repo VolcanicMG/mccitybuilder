@@ -868,7 +868,43 @@ public final class DevBridge {
                 }
                 return sb.toString();
             });
-            case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on);
+            case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on
+                    + " singles=" + PlanView.entries.stream().filter(com.volcanicmg.mccitybuilder.planner.Plan.Entry::single).count());
+            // open|close: the Single piece picker; list: its pieces per group (straights|joints|slopes|more, paths);
+            // pick <path>: that piece's ghost; off: put it away; info: the picked piece, the ghost's anchor, flush or free, and the planned singles.
+            case "/single" -> client(() -> switch (a[0]) {
+                case "open", "close" -> {
+                    PlannerScreen.singleOpen = a[0].equals("open");
+                    yield "single=" + PlannerScreen.singleOpen;
+                }
+                case "list" -> {
+                    var gs = PlannerScreen.singlePieces(PlannerScreen.pack(), LineView.family());
+                    StringBuilder sb = new StringBuilder();
+                    String[] names = {"straights", "joints", "slopes", "more"};
+                    for (int i = 0; i < gs.size(); i++) {
+                        sb.append(names[i]).append('=');
+                        for (var p : gs.get(i)) sb.append(p.path()).append(',');
+                        sb.append('\n');
+                    }
+                    yield sb.toString();
+                }
+                case "pick" -> {
+                    Planner.startPlacingSingle(PlannerScreen.pack(), a[1]);
+                    yield "picked " + a[1];
+                }
+                case "off" -> {
+                    Planner.stopPlacing();
+                    yield "off";
+                }
+                default -> {
+                    var at = Planner.anchor();
+                    StringBuilder sb = new StringBuilder("picked=" + (Planner.single == null ? "-" : Planner.single[1]) + " loaded=" + (Planner.placingHut != null)
+                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (Planner.singleFace != null) + "\n");
+                    for (var e : PlanView.entries)
+                        if (e.single()) sb.append(e.path()).append(' ').append(e.x()).append(',').append(e.y()).append(',').append(e.z()).append(" rot=").append(e.rot()).append('\n');
+                    yield sb.toString();
+                }
+            });
             // hutId x y z: a hut ghost dropped at that anchor (as if placed and clicked once), shared with mates.
             case "/ghost" -> client(() -> {
                 if (a[0].equals("off")) Planner.stopPlacing();

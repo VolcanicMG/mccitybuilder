@@ -812,20 +812,42 @@ public final class Planner {
         placingHut = d;
     }
 
+    // The Single piece tool: the picked piece {pack, path} (its ghost follows the cursor, each click plans one), and
+    // the face its ghost snapped flush to this frame {x0, y0, z0, x1, y1, z1}, or null (free: Alt, or nothing near).
+    static String[] single;
+    static double[] singleFace;
+
+    /** Starts the Single piece tool with a set's piece: decoration placement that plans one per click and stays picked. */
+    static void startPlacingSingle(String pack, String path) {
+        startPlacing(null);
+        single = new String[]{pack, path};
+    }
+
     /** @return true while a hut or a decoration ghost is out */
     static boolean isPlacing() {
-        return placing != null || deco != null;
+        return placing != null || deco != null || single != null;
     }
 
     /** @return the name of what is being placed (hut block name or decoration file name) */
     static String placingName() {
+        if (single != null) return single[1].substring(single[1].lastIndexOf('/') + 1).replace(".blueprint", "");
         return deco != null ? deco.blueprint().getFileName() : placing != null ? placing.getName().getString() : "";
+    }
+
+    /** Single piece tool: plans the ghost where it is (one undo step); the piece stays picked. @return false while it loads */
+    static boolean placeSingle() {
+        BlockPos at = anchor();
+        if (single == null || placingHut == null || at == null) return false;
+        PlanView.addSingle(placingHut, at, rotation);
+        return true;
     }
 
     static void stopPlacing() {
         moving = null;
         movingDeco = null;
         placing = null;
+        single = null;
+        singleFace = null;
         deco = null;
         placingHut = null;
         place = new PlacementState();
@@ -865,8 +887,34 @@ public final class Planner {
         }
         BlockPos ground = hit.getBlockPos();
         // The ray stops on grass and flowers: the ground is the first real block under the hit.
-        int gy = WORLD.settle(ground.getX(), ground.getY(), ground.getZ());
-        place.follow(ground.getX(), gy + (placingHut != null ? anchorRise(placingHut) : 0), ground.getZ());
+        int gy = WORLD.settle(ground.getX(), ground.getY(), ground.getZ()), rise = placingHut != null ? anchorRise(placingHut) : 0;
+        place.follow(ground.getX(), gy + rise, ground.getZ());
+        singleFace = null;
+        if (single == null || placingHut == null || net.minecraft.client.gui.screens.Screen.hasAltDown()) return;
+        // Flush against the nearest planned or built piece's face, at its ground level (Alt: free).
+        BlockPos[] f = footprint();
+        java.util.List<int[]> boxes = new java.util.ArrayList<>();
+        java.util.List<Integer> grounds = new java.util.ArrayList<>();
+        for (java.util.List<PieceCatalog.Placed> ps : PlanView.linePieces)
+            for (PieceCatalog.Placed p : ps) {
+                boxes.add(p.box());
+                grounds.add(p.level() - 1);
+            }
+        for (int[] s : PlanView.singleBoxes()) {
+            boxes.add(new int[]{s[0], s[1], s[2], s[3]});
+            grounds.add(s[4]);
+        }
+        int[] snap = f == null ? null : com.volcanicmg.mccitybuilder.planner.PieceLayout.snapFlush(new int[]{f[0].getX(), f[0].getZ(), f[1].getX(), f[1].getZ()}, boxes, 2);
+        if (snap == null) return;
+        int[] o = boxes.get(snap[2]);
+        int g = grounds.get(snap[2]);
+        place.follow(ground.getX() + snap[0], g + rise, ground.getZ() + snap[1]);
+        // The face met: the piece's side the ghost now touches, over the part they share.
+        int fx = snap[3] == 0 ? o[2] + 1 : snap[3] == 2 ? o[0] : 0, fz = snap[3] == 1 ? o[3] + 1 : snap[3] == 3 ? o[1] : 0;
+        f = footprint();
+        int y0 = g + 1, y1 = y0 + 2;
+        singleFace = snap[3] % 2 == 0 ? new double[]{fx, y0, Math.max(o[1], f[0].getZ()), fx, y1, Math.min(o[3], f[1].getZ()) + 1}
+                : new double[]{Math.max(o[0], f[0].getX()), y0, fz, Math.min(o[2], f[1].getX()) + 1, y1, fz};
     }
 
     /**
@@ -878,7 +926,8 @@ public final class Planner {
     static int anchorRise(Blueprints.Hut h) {
         int tag = BlueprintTagUtils.getGroundAnchorOffset(h.blueprint(), 1);
         // A decoration placed on its own keeps the 0.2 rule: only MineColonies' road / wall folders sit like pieces.
-        if (deco == null || com.volcanicmg.mccitybuilder.planner.PieceSets.mineColoniesTool(h.path()) == null) return tag;
+        // A single piece always sits like the line tools' pieces.
+        if (single == null && (deco == null || com.volcanicmg.mccitybuilder.planner.PieceSets.mineColoniesTool(h.path()) == null)) return tag;
         Integer o = PieceCatalog.groundOffset(h.pack(), h.path());
         return (o != null ? o : tag) - 1;
     }
@@ -933,7 +982,7 @@ public final class Planner {
      * includes the ground offset.
      */
     private static void updatePreview() {
-        if (placingHut == null) placingHut = deco != null ? deco : Blueprints.get(PlannerScreen.pack(), placing, placingAlt, placingLevel);
+        if (placingHut == null) placingHut = single != null ? Blueprints.deco(single[0], single[1]) : deco != null ? deco : Blueprints.get(PlannerScreen.pack(), placing, placingAlt, placingLevel);
         invalidReason = validate();
         BlockPos at = anchor();
         if (placingHut == null || at == null) {
@@ -1442,6 +1491,9 @@ public final class Planner {
             if (sd != null) LevelRenderer.renderLineBox(pose, lines, new AABB(sd[0], sd[1], sd[2], sd[3] + 1, sd[4] + 1, sd[5] + 1).inflate(0.02), 1, 1, 1, 1);
             OverlayView.renderWorld(pose, lines);
             PlanView.renderWorld(pose, lines);
+            // The face a single piece's ghost snapped flush to: cyan.
+            double[] sf = singleFace;
+            if (sf != null) LevelRenderer.renderLineBox(pose, lines, new AABB(sf[0], sf[1], sf[2], sf[3], sf[4], sf[5]).inflate(0.06), 0.3f, 0.95f, 1f, 1f);
             LineView.renderWorld(pose, lines);
             Others.renderWorld(pose, lines);
             FarBuildings.renderWorld(pose, lines);
@@ -1457,6 +1509,13 @@ public final class Planner {
                     LevelRenderer.addChainedFilledBoxVertices(pose, fill, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 1f, 0.1f, 0.1f, 0.25f);
                     buffers.endBatch(RenderType.debugFilledBox());
                 }
+            }
+            if (sf != null) {
+                buffers.endBatch(RenderType.lines());
+                VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+                AABB fb = new AABB(sf[0], sf[1], sf[2], sf[3], sf[4], sf[5]).inflate(0.05);
+                LevelRenderer.addChainedFilledBoxVertices(pose, fill, fb.minX, fb.minY, fb.minZ, fb.maxX, fb.maxY, fb.maxZ, 0.3f, 0.95f, 1f, 0.35f);
+                buffers.endBatch(RenderType.debugFilledBox());
             }
         } finally {
             pose.popPose();

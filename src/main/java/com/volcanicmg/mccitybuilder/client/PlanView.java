@@ -258,6 +258,30 @@ final class PlanView {
         save();
     }
 
+    // The road / wall tools were on at the last refresh (single pieces shown).
+    private static boolean singlesShown;
+
+    /** Adds a single piece (the Single piece tool) to the plan, one undo step; the tool stays picked. */
+    static void addSingle(Blueprints.Hut bp, BlockPos at, RotationMirror rot) {
+        LineView.checkpoint(true);
+        int[] r = boundsOf(bp.blueprint());
+        entries.add(new Plan.Entry(null, bp.pack(), bp.path(), 0, at.getX(), at.getY(), at.getZ(), rot.ordinal(),
+                at.getX() + r[0], at.getY() + r[1], at.getZ() + r[2], at.getX() + r[3], at.getY() + r[4], at.getZ() + r[5], true));
+        dirty = true;
+        save();
+    }
+
+    /** @return the single pieces' footprints {x0, z0, x1, z1, ground block y} (anchor minus its ground offset less one), for the ghost's snap */
+    static List<int[]> singleBoxes() {
+        List<int[]> out = new ArrayList<>();
+        for (Plan.Entry e : entries)
+            if (e.single()) {
+                Integer o = PieceCatalog.groundOffset(e.pack(), e.path());
+                out.add(new int[]{e.minX(), e.minZ(), e.maxX(), e.maxZ(), e.y() - ((o != null ? o : 1) - 1)});
+            }
+        return out;
+    }
+
     /** @return the blueprint's footprint offsets from its anchor, inclusive (the blueprint as currently rotated) */
     private static int[] boundsOf(Blueprint bp) {
         BlockPos o = bp.getPrimaryBlockOffset();
@@ -363,8 +387,12 @@ final class PlanView {
                 dirty = true;
             }
         }
+        // Single pieces show with the road / wall tools too: a tool turned on or off queues the previews again.
+        boolean singles = LineView.active();
+        if (singles != singlesShown) dirty = true;
+        singlesShown = singles;
         // Plan mode off with nothing shown: stay dirty, so turning it on queues the previews again.
-        if (!dirty || !on && previews == 0) return;
+        if (!dirty || !on && !singles && previews == 0) return;
         List<int[]> buildings = new ArrayList<>();
         for (IBuildingView b : colony.getClientBuildingManager().getBuildings().values()) buildings.add(Planner.box(b));
         conflicts = Plan.conflicts(entries, buildings, Planner.claimed());
@@ -372,9 +400,10 @@ final class PlanView {
         for (int i = 0; i < Math.max(previews, entries.size()); i++) RenderingCache.removeBlueprint(Planner.PREVIEW_KEY + "_plan_" + i);
         previews = 0;
         boolean allLoaded = true;
-        if (on)
+        if (on || singles)
             for (int i = 0; i < entries.size(); i++) {
                 Plan.Entry e = entries.get(i);
+                if (!on && !e.single()) continue;
                 Blueprint bp = blueprint(e);
                 if (bp == null) {
                     allLoaded = false;
@@ -422,9 +451,10 @@ final class PlanView {
             }
         // Other players' built pieces: faint grey like built records (select one to delete it).
         if (on || LineView.active()) drawOthers(pose);
-        if (!on) return;
+        if (!on && !LineView.active()) return;
         for (int i = 0; i < entries.size(); i++) {
             Plan.Entry e = entries.get(i);
+            if (!on && !e.single()) continue;
             boolean bad = i < conflicts.size() && conflicts.get(i) != Plan.Conflict.NONE;
             AABB box = new AABB(e.minX(), e.minY(), e.minZ(), e.maxX() + 1, e.maxY() + 1, e.maxZ() + 1).inflate(0.04);
             if (i == selected) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);

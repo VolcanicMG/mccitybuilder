@@ -1413,6 +1413,44 @@ public final class PieceLayout {
         return out;
     }
 
+    // ---- single pieces ----
+
+    /**
+     * Snaps a single piece's ghost flush against the nearest face of a planned or built piece: the face it is closest
+     * to (within {@code reach}, overlapping it sideways) is met with no gap and no overlap, and the ghost lines up with
+     * that piece's side edge when it is within {@code reach} of it.
+     *
+     * @param ghost  the ghost's footprint {x0, z0, x1, z1} (inclusive)
+     * @param others the pieces' footprints, same form
+     * @return {dx, dz, index of the piece met, its face (0 east, 1 south, 2 west, 3 north of that piece)}, or null
+     */
+    public static int[] snapFlush(int[] ghost, List<int[]> others, int reach) {
+        int[] best = null;
+        int bestCost = Integer.MAX_VALUE;
+        for (int i = 0; i < others.size(); i++) {
+            int[] o = others.get(i);
+            for (int f = 0; f < 4; f++) {
+                // a: the axis across the face (0 x, 1 z); the ghost's near side against the piece's face.
+                int a = f % 2, b = 1 - a, gap = switch (f) {
+                    case 0 -> ghost[0] - (o[2] + 1);
+                    case 1 -> ghost[1] - (o[3] + 1);
+                    case 2 -> o[0] - (ghost[2] + 1);
+                    default -> o[1] - (ghost[3] + 1);
+                };
+                if (Math.abs(gap) > reach || ghost[b + 2] < o[b] - reach || ghost[b] > o[b + 2] + reach) continue;
+                int along = f < 2 ? -gap : gap, side = o[b] - ghost[b];
+                // Line up with the piece's side when close (same width: a straight continued); else stay put sideways.
+                if (Math.abs(side) > reach) side = 0;
+                int cost = Math.abs(along) * 4 + Math.abs(side);
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = new int[]{a == 0 ? along : side, a == 0 ? side : along, i, f};
+                }
+            }
+        }
+        return best;
+    }
+
     // ---- slopes ----
 
     /**

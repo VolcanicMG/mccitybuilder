@@ -48,6 +48,7 @@ public final class SelfCheck {
         hintsAndLang();
         pieceSetDetection();
         slopes();
+        singles();
         builtInSettings();
         routes();
         System.out.println("CityBuilder self-check passed");
@@ -3524,6 +3525,29 @@ public final class SelfCheck {
         int[] many = new int[120];
         java.util.Arrays.fill(many, JointCount.BAD);
         check(JointCount.tally(java.util.Collections.nCopies(120, "x"), many).badge().equals("99+"), "joint count: badge caps at 99+");
+    }
+
+    /** Single pieces: their own plan rows (older builds skip them) and the ghost's flush snap. */
+    private static void singles() {
+        Plan.Entry deco = new Plan.Entry(null, "p", "decos/well.blueprint", 0, 1, 64, 1, 0, 0, 64, 0, 2, 66, 2);
+        Plan.Entry one = new Plan.Entry(null, "p", "infrastructure/roads/fancy/straight.blueprint", 0, 10, 65, 4, 1, 8, 64, 2, 12, 65, 6, true);
+        String text = Plan.write(List.of(deco, one));
+        check(Plan.read(text).equals(List.of(deco, one)) && text.contains("SP\t-\tp\tinfrastructure"), "singles: SP rows round trip " + Plan.read(text));
+        check(Plan.read(text).get(1).moved(1, 0, 0).single() && Plan.read(text).get(1).with("x", 0, 2, one.box()).single(), "singles: moving or turning keeps a single one");
+        // An older build reads a row of 14 fields only: the SP row (15) is skipped, the decoration kept.
+        long old = java.util.Arrays.stream(text.split("\n")).skip(1).filter(r -> r.split("\t").length == 14).count();
+        check(old == 1, "singles: older builds skip SP rows");
+        check(Plan.readLines(text).isEmpty() && Plan.readBuilt(text).isEmpty(), "singles: SP rows are no lines or built pieces");
+        // Flush snap: a ghost 1 off a straight's east face moves onto it and lines up with its sides.
+        List<int[]> boxes = List.of(new int[]{0, 0, 4, 2});
+        int[] s = PieceLayout.snapFlush(new int[]{6, 1, 8, 3}, boxes, 2);
+        check(s != null && s[0] == -1 && s[1] == -1 && s[2] == 0 && s[3] == 0, "singles: snaps flush to the east face, edges lined up " + java.util.Arrays.toString(s));
+        int[] n = PieceLayout.snapFlush(new int[]{1, -4, 3, -2}, boxes, 2);
+        check(n != null && n[0] == -1 && n[1] == 1 && n[3] == 3, "singles: snaps flush to the north face " + java.util.Arrays.toString(n));
+        check(PieceLayout.snapFlush(new int[]{12, 1, 14, 3}, boxes, 2) == null, "singles: nothing near, free");
+        check(PieceLayout.snapFlush(new int[]{1, 0, 3, 2}, boxes, 2) == null, "singles: deep inside a piece, no snap");
+        int[] two = PieceLayout.snapFlush(new int[]{6, 1, 8, 3}, List.of(new int[]{0, 0, 4, 2}, new int[]{9, 1, 12, 3}), 2);
+        check(two != null && two[2] == 1 && two[0] == 0, "singles: the nearer face wins (already touching)");
     }
 
     /** Smart slopes: a slope's shape from its blocks, which ones may be swapped in, and where the swaps go. */

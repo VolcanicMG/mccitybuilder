@@ -199,10 +199,12 @@ final class PlannerScreen extends Screen {
         // Aim the ghost and find the building under the cursor (every frame, so both follow smoothly).
         BlockHitResult hit = Planner.pick(mouseX / (double) width, mouseY / (double) height);
         Planner.aim(hit);
-        LineView.aim(hit);
+        // The Single piece tool's ghost has the cursor: no road / wall cursor or live segment under it.
+        if (Planner.single == null) LineView.aim(hit);
         banner(g, colony);
         overlayMarkers(g);
         citizenRangeHint(g);
+        singleHints(g, mouseX, mouseY);
         overlayPicker(g, mouseX, mouseY);
         palette(g, mouseX, mouseY);
         queue(g, colony, mouseX, mouseY);
@@ -283,7 +285,7 @@ final class PlannerScreen extends Screen {
         if (Planner.hovered != null)
             g.renderTooltip(font, Component.literal(name(Planner.hovered) + " " + levelText(Planner.hovered)), mouseX, mouseY);
         else if (Planner.hoveredDeco != null) g.renderTooltip(font, Component.literal(Planner.hoveredDeco.name()), mouseX, mouseY);
-        else if (Planner.isPlacing() && Planner.invalidReason != null && !Planner.invalidReason.equals("loading")) {
+        else if (Planner.isPlacing() && Planner.single == null && Planner.invalidReason != null && !Planner.invalidReason.equals("loading")) {
             // Why it cannot go here, right at the cursor.
             Component r = Component.translatable("mccitybuilder.invalid." + Planner.invalidReason);
             int w = font.width(r);
@@ -783,11 +785,14 @@ final class PlannerScreen extends Screen {
         tip3d = null;
         tip3dText = "";
         piecesBox = null;
+        singleBox = null;
         matListBox = null;
         matBlock = null;
         bigDrawnPrev = bigDrawn;
         bigDrawn = null;
         lineBlock = bigBlock = null;
+        // The Single piece tool lives with the road / wall tool (and not while a segment is selected or edited).
+        if (singleOpen && (!LineView.active() || LineView.edit || PlanView.selectedLine() != null)) closeSingle();
         if (!LineView.active() && PlanView.selectedLine() == null) {
             editorOpen = false;
             // Open from the plan panel's button: that panel shows it.
@@ -827,6 +832,10 @@ final class PlannerScreen extends Screen {
         int mh = matHeight();
         if (matOn) piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - mh, height - 4 - mh)), w, mh};
         else if (editorOpen && fam != null && status == null) piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - eh, height - 4 - eh)), w, eh};
+        else if (singleOpen && fam != null && status == null && sel == null) {
+            int sh = Math.min(height - 8, singleHeight(pk, fam, w));
+            piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - sh, height - 4 - sh)), w, sh};
+        }
         VanillaUi.panel(g, x, y, w, h);
         int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
         PanelIcons.draw(g, "tool_" + tool, ix, hy + 2, 1, false);
@@ -862,11 +871,29 @@ final class PlannerScreen extends Screen {
         hits.add(new Hit(px, hy, pw, 20, () -> {
             click();
             editorOpen = !editorOpen;
-            if (editorOpen) MaterialsView.open = false;
+            if (editorOpen) {
+                MaterialsView.open = false;
+                closeSingle();
+            }
         }, Component.translatable("mccitybuilder.line.pieces.tip")));
         // Edit mode: a full-width button, green while on.
         int iy = hy + 20 + gb;
-        int ew = picks && tier >= 4 ? iw - 48 : iw;
+        // Drawing (not editing): Edit shares its row with the Single piece tool, which opens its picker beside the panel.
+        int ew = picks && tier >= 4 ? iw - 48 : picks || sel != null ? iw : (iw - 2) / 2;
+        if (!picks && sel == null) {
+            int sx0 = ix + ew + 2, sw0 = iw - ew - 2;
+            iconButton(g, sx0, iy, sw0, 20, wall ? "w_straight" : "r_straight", Component.translatable("mccitybuilder.single.btn").getString(), singleOpen, false,
+                    mx >= sx0 && mx < sx0 + sw0 && my >= iy && my < iy + 20, 0);
+            anchor("single", sx0, iy, sw0, 20);
+            hits.add(new Hit(sx0, iy, sw0, 20, () -> {
+                click();
+                singleOpen = !singleOpen;
+                if (singleOpen) {
+                    editorOpen = false;
+                    MaterialsView.open = false;
+                } else Planner.stopPlacing();
+            }, Component.translatable("mccitybuilder.single.btn.tip")));
+        }
         iconButton(g, ix, iy, ew, 20, "pencil", Component.translatable((LineView.edit ? "mccitybuilder.line.editing_btn." : "mccitybuilder.line.edit_btn.") + tool).getString(),
                 LineView.edit, false, mx >= ix && mx < ix + ew && my >= iy && my < iy + 20, 0);
         anchor("edit", ix, iy, ew, 20);
@@ -1087,7 +1114,8 @@ final class PlannerScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0, 0, SIDE_LIFT);
         if (piecesBox != null && matOn) materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
-        else if (piecesBox != null) piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
+        else if (piecesBox != null && editorOpen) piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
+        else if (piecesBox != null) singlePanel(g, piecesBox[0], piecesBox[1], w, piecesBox[3], pk, fam, tool, mx, my);
         g.pose().popPose();
     }
 
@@ -1121,7 +1149,10 @@ final class PlannerScreen extends Screen {
         hits.add(new Hit(x, y, w, 14, () -> {
             click();
             MaterialsView.open = !MaterialsView.open;
-            if (MaterialsView.open) editorOpen = false;
+            if (MaterialsView.open) {
+                editorOpen = false;
+                closeSingle();
+            }
         }, Component.translatable("mccitybuilder.materials.row.tip")));
         return y + MAT_ROW;
     }
@@ -1540,6 +1571,162 @@ final class PlannerScreen extends Screen {
         hits.addAll(0, mine);
     }
 
+    // ---- the Single piece picker ----
+
+    // Open beside the line panel (where the Pieces panel opens); the first row shown; its box this frame (the wheel scrolls it).
+    static boolean singleOpen;
+    private static int singleScroll;
+    private int[] singleBox;
+    private static final int SINGLE_COLS = 4, SINGLE_GAP = 3;
+    private static final String[] SINGLE_GROUPS = {"straights", "joints", "slopes", "more"};
+
+    /** Closes the picker and puts the picked piece away. */
+    private static void closeSingle() {
+        singleOpen = false;
+        if (Planner.single != null) Planner.stopPlacing();
+    }
+
+    /**
+     * @return the family's pieces per picker group (straights, joints, slopes, ends and more): each group's piece at the
+     * line's level / variant, and every slope piece (fitting or not)
+     */
+    static List<List<PieceSets.Piece>> singlePieces(String pk, String fam) {
+        List<List<PieceSets.Piece>> out = new ArrayList<>();
+        for (int i = 0; i < SINGLE_GROUPS.length; i++) out.add(new ArrayList<>());
+        PieceSets.Family f = PieceCatalog.familyOf(pk, fam);
+        if (f == null) return out;
+        for (PieceSets.Group gr : PieceCatalog.allGroups(f)) {
+            int k = switch (gr.role()) {
+                case STRAIGHT -> 0;
+                case CORNER, INNER, TEE, CROSS, TOWER -> 1;
+                case SLOPE -> 2;
+                default -> 3;
+            };
+            if (k == 2) out.get(k).addAll(gr.pieces());
+            else out.get(k).add(gr.pick(gr.levels() ? LineView.level : Math.max(0, LineView.variant), 0));
+        }
+        return out;
+    }
+
+    private static int singleTile(int w) {
+        return (w - 2 * PAD - (SINGLE_COLS - 1) * SINGLE_GAP) / SINGLE_COLS;
+    }
+
+    /** @return the picker's full height: header, then per group with pieces its caption and rows, the no-slopes hint */
+    private int singleHeight(String pk, String fam, int w) {
+        int t = singleTile(w), h = PAD + 22 + 4 + PAD;
+        for (List<PieceSets.Piece> ps : singlePieces(pk, fam)) h += ps.isEmpty() ? 0 : 12 + (ps.size() + SINGLE_COLS - 1) / SINGLE_COLS * (t + SINGLE_GAP);
+        return h + 14;
+    }
+
+    /**
+     * The Single piece picker: the set's pieces as small 3D views in groups (Straights, Joints, Slopes, Ends & more), the
+     * picked one framed white; a click picks one (its ghost follows the cursor, each click in the world plans one) or
+     * puts it away. Long names end in "…", the hover shows the name, path, size and blocks. A set without slope pieces
+     * shows no Slopes group but a hint to set them up. Rows that don't fit scroll with the wheel.
+     */
+    private void singlePanel(GuiGraphics g, int x, int y, int w, int h, String pk, String fam, String tool, int mx, int my) {
+        PieceSets.Family f = PieceCatalog.familyOf(pk, fam);
+        if (f == null) return;
+        int before = hits.size();
+        panels.add(new int[]{x, y, w, h});
+        singleBox = new int[]{x, y, w, h};
+        VanillaUi.panel(g, x, y, w, h);
+        int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
+        PanelIcons.draw(g, "wall".equals(tool) ? "w_straight" : "r_straight", ix, hy + 2, 1, false);
+        String title = Component.translatable("mccitybuilder.single.title").getString();
+        g.drawString(font, title, ix + 20, hy + 6, VanillaUi.LABEL, false);
+        int cx = ix + iw - 20;
+        g.drawString(font, fit(f.key(), ix + 26 + font.width(title), hy + 5, cx - 4 - (ix + 26 + font.width(title))), ix + 26 + font.width(title), hy + 6, 0xFF707070, false);
+        VanillaUi.button(g, cx, hy, 20, 20, false, false, mx >= cx && mx < cx + 20 && my >= hy && my < hy + 20);
+        g.drawString(font, "x", cx + 7, hy + 6, 0xFFFFFFFF, true);
+        anchor("single_close", cx, hy, 20, 20);
+        hits.add(new Hit(cx, hy, 20, 20, () -> {
+            click();
+            closeSingle();
+        }, null));
+        // Rows: a caption or a row of tiles each; the wheel moves the first one shown.
+        List<List<PieceSets.Piece>> groups = singlePieces(pk, fam);
+        List<Object> rows = new ArrayList<>();
+        for (int k = 0; k < groups.size(); k++) {
+            List<PieceSets.Piece> ps = groups.get(k);
+            if (ps.isEmpty()) continue;
+            rows.add(SINGLE_GROUPS[k]);
+            for (int i = 0; i < ps.size(); i += SINGLE_COLS) rows.add(ps.subList(i, Math.min(ps.size(), i + SINGLE_COLS)));
+        }
+        int t = singleTile(w), top = hy + 24, bottom = y + h - PAD - 14;
+        // The most rows that can be scrolled past while the last one still shows.
+        int fit = 0, used = 0;
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            used += rows.get(i) instanceof String ? 12 : t + SINGLE_GAP;
+            if (used > bottom - top) break;
+            fit++;
+        }
+        singleScroll = Math.max(0, Math.min(singleScroll, rows.size() - fit));
+        int iy = top, last = singleScroll;
+        for (int r = singleScroll; r < rows.size(); r++, last = r) {
+            Object row = rows.get(r);
+            int rh = row instanceof String ? 12 : t + SINGLE_GAP;
+            if (iy + rh > bottom + SINGLE_GAP) break;
+            if (row instanceof String key) {
+                int savedTier = tier;
+                tier = 0;
+                caption(g, ix, iy, iw, Component.translatable("mccitybuilder.single.group." + key).getString());
+                tier = savedTier;
+            } else {
+                @SuppressWarnings("unchecked") List<PieceSets.Piece> ps = (List<PieceSets.Piece>) row;
+                for (int c = 0; c < ps.size(); c++) singleTileAt(g, ix + c * (t + SINGLE_GAP), iy, t, pk, ps.get(c), mx, my);
+            }
+            iy += rh;
+        }
+        // More rows above / below: arrows by the close button's column (the wheel scrolls).
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 600);
+        if (singleScroll > 0) g.drawString(font, "▲", ix + iw - 8, top - 2, 0xFFFFFFFF, true);
+        if (last < rows.size()) g.drawString(font, "▼", ix + iw - 8, bottom - 6, 0xFFFFFFFF, true);
+        g.pose().popPose();
+        // No slopes: no empty group, a hint (a click opens Set up pieces) instead.
+        if (groups.get(2).isEmpty()) {
+            String hint = Component.translatable("mccitybuilder.single.no_slopes").getString();
+            int fy = y + h - PAD - 10;
+            boolean over = mx >= ix && mx < ix + iw && my >= fy - 1 && my < fy + 10;
+            g.drawString(font, fit(hint, ix + 1, fy, iw - 2), ix + 1, fy, over ? 0xFF2050A0 : 0xFF555555, false);
+            anchor("single_no_slopes", ix, fy - 1, iw, 11);
+            String setFolder = PieceCatalog.allGroups(f).isEmpty() ? fam.substring(fam.indexOf(':') + 1) : PieceSets.folder(PieceCatalog.allGroups(f).get(0).first().path());
+            hits.add(new Hit(ix, fy - 1, iw, 11, () -> {
+                click();
+                minecraft.setScreen(new PieceSetScreen(pk, setFolder, f.tool() + ":" + f.key()));
+            }, Component.translatable("mccitybuilder.single.no_slopes.tip")));
+        }
+        raise(before, x, y, w, h);
+    }
+
+    /** One picker tile: the piece in 3D, its name under it (cut with "…"), white when picked; hover tells more, a click picks it. */
+    private void singleTileAt(GuiGraphics g, int x, int y, int t, String pk, PieceSets.Piece p, int mx, int my) {
+        boolean picked = Planner.single != null && Planner.single[1].equals(p.path()), over = mx >= x && mx < x + t && my >= y && my < y + t;
+        g.fill(x, y, x + t, y + t, picked ? 0xFFFFFFFF : over ? 0xFF6A6A6A : 0xFF373737);
+        g.fill(x + 1, y + 1, x + t - 1, y + t - 1, 0xFF1C2230);
+        com.ldtteam.structurize.blueprints.v1.Blueprint bp = PieceCatalog.rotated(pk, p.path(), 0);
+        if (bp != null) PieceView.render(g, "single|" + pk + "|" + p.path(), bp, x + 1, y + 1, t - 2, t - 11);
+        String name = p.path().substring(p.path().lastIndexOf('/') + 1).replace(".blueprint", "");
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 500);
+        g.fill(x + 1, y + t - 11, x + t - 1, y + t - 1, 0xC0101010);
+        String shown = font.width(name) <= t - 4 ? name : font.plainSubstrByWidth(name, t - 4 - font.width("…")) + "…";
+        g.drawString(font, shown, x + 2, y + t - 10, 0xFFE0E0E0, false);
+        g.pose().popPose();
+        anchor("single_" + name, x, y, t, t);
+        String size = bp == null ? "" : sizeText(bp) + " · " + Component.translatable("mccitybuilder.single.blocks", PieceCatalog.blocks(pk, p.path())).getString();
+        Component tip = Component.literal(name).append(Component.literal("\n" + p.path()).withStyle(net.minecraft.ChatFormatting.GRAY))
+                .append(Component.literal(size.isEmpty() ? "" : "\n" + size).withStyle(net.minecraft.ChatFormatting.GRAY))
+                .append(Component.literal("\n").append(Component.translatable(picked ? "mccitybuilder.single.tile.picked" : "mccitybuilder.single.tile.tip")));
+        hits.add(new Hit(x, y, t, t, () -> {
+            click();
+            if (picked) Planner.stopPlacing();
+            else Planner.startPlacingSingle(pk, p.path());
+        }, tip));
+    }
+
     /**
      * In the world while drawing: the live segment's length and piece count at its midpoint, and at the cursor the
      * short-gap hint, "too short", or a refused click's hint.
@@ -1913,6 +2100,44 @@ final class PlannerScreen extends Screen {
         g.drawString(font, t, x + 8, 6, VanillaUi.LABEL, false);
     }
 
+    /**
+     * Single piece tool: at the cursor the piece's name, "flush" or "free", its turn and Y (the height offset); along
+     * the bottom the keys. Both shrink to the screen: the key bar drops to its first parts, then ends in "…".
+     */
+    private void singleHints(GuiGraphics g, int mx, int my) {
+        if (Planner.single == null) return;
+        BlockPos at = Planner.anchor();
+        String name = Planner.placingName();
+        if (at != null) {
+            String why = Planner.invalidReason == null || Planner.invalidReason.equals("loading") ? "" : " · " + Component.translatable("mccitybuilder.invalid." + Planner.invalidReason).getString();
+            String l1 = name + " · " + Component.translatable(Planner.singleFace != null ? "mccitybuilder.single.flush" : "mccitybuilder.single.free").getString() + why;
+            String l2 = Component.translatable("mccitybuilder.single.where", Planner.rotation.ordinal() % 4 * 90, at.getY(), Planner.place.offsetLabel()).getString();
+            int room = Math.min(220, width - 8);
+            l1 = fit(l1, mx + 14, my + 10, room - 8);
+            l2 = fit(l2, mx + 14, my + 21, room - 8);
+            int w = Math.max(font.width(l1), font.width(l2)) + 8, x = Math.min(mx + 14, width - 4 - w), y = Math.min(my + 10, height - 40);
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 300);
+            g.fill(x, y, x + w, y + 24, 0xE0101020);
+            g.fill(x, y, x + w, y + 1, 0xFF4FD8F0);
+            g.drawString(font, l1, x + 4, y + 3, why.isEmpty() ? 0xFF4FD8F0 : 0xFFFF7070, false);
+            g.drawString(font, l2, x + 4, y + 13, 0xFFC0C0C0, false);
+            g.pose().popPose();
+        }
+        // The keys under the top toolbar, between the palette and the queue panel (cut with "…", whole on hover).
+        String keys = name + " · " + Component.translatable("mccitybuilder.single.keys").getString();
+        int left = 4 + PALETTE_W + 4, right = width - 4 - QUEUE_W - 4, room = Math.max(60, right - left);
+        String t = fit(keys, left + 4, 48, room - 8);
+        int w = font.width(t) + 8, cx = left + (room - w) / 2, y = 48;
+        g.fill(cx, y, cx + w, y + 12, 0xC0000000);
+        g.drawString(font, t, cx + 4, y + 2, 0xFFFFD040, false);
+    }
+
+    /** @return true when the palette shows what is being placed (a hut or decoration; the Single piece tool has its own picker) */
+    private static boolean placingInPalette() {
+        return Planner.isPlacing() && Planner.single == null;
+    }
+
     /** Where the view centre is beyond the player's entity tracking range: citizens there aren't sent, so say so (no stale dots). */
     private void citizenRangeHint(GuiGraphics g) {
         if (!com.volcanicmg.mccitybuilder.Config.SHOW_CITIZENS.get() || minecraft.player == null || Planner.drone == null) return;
@@ -2111,13 +2336,13 @@ final class PlannerScreen extends Screen {
         int gridH = decoMode ? Math.max(1, Math.min(drows.size(), DECO_ROWS)) * DECO_ROW_H : rows * SLOT;
         Map<String, Integer> need = Planner.placingHut != null ? Blueprints.cost(Planner.placingHut) : null;
         // The placing block; a hut adds a level picker row.
-        int placingH = !Planner.isPlacing() ? 12 : 62 + (levelPicker() ? 20 : 0) + (designPicker() ? 20 : 0) + (modePickerShown() ? 20 : 0) + (builderPickerShown() ? 20 : 0);
+        int placingH = !placingInPalette() ? 12 : 62 + (levelPicker() ? 20 : 0) + (designPicker() ? 20 : 0) + (modePickerShown() ? 20 : 0) + (builderPickerShown() ? 20 : 0);
         int fixedH = PAD + 20 + 16 + 4 + 20 + 20 + (recent.isEmpty() ? 0 : 10 + SLOT + 4) + gridH + 6 + placingH + 12 + 10 + PAD;
         // As many material rows as fit on screen (at least 3, at most 12).
         int costRows = Math.max(3, Math.min(COST_ROWS, (height - 8 - fixedH) / 10));
         com.volcanicmg.mccitybuilder.planner.Costs.Summary cost = need == null ? null
                 : com.volcanicmg.mccitybuilder.planner.Costs.summarize(need, inventory(), costRows);
-        int costH = !Planner.isPlacing() ? 0 : 12 + (cost == null ? 10 : cost.rows().size() * 10 + (cost.more() > 0 ? 10 : 0));
+        int costH = !placingInPalette() ? 0 : 12 + (cost == null ? 10 : cost.rows().size() * 10 + (cost.more() > 0 ? 10 : 0));
         int x = 4, y = 4, w = PALETTE_W;
         int h = PAD + 20 + 16 + 4 + 20 + 20 + (recent.isEmpty() ? 0 : 10 + SLOT + 4) + gridH + 6 + placingH + costH + PAD;
         panels.add(new int[]{x, y, w, h});
@@ -2227,7 +2452,7 @@ final class PlannerScreen extends Screen {
         String counter = decoMode && drows.size() > DECO_ROWS ? (decoScroll + 1) + "-" + Math.min(drows.size(), decoScroll + DECO_ROWS) + "/" + drows.size() : "";
         int cw = counter.isEmpty() ? 0 : font.width(counter) + 4;
         if (cw > 0) g.drawString(font, counter, ix + iw - cw + 4, yy, 0xFF606060, false);
-        if (!Planner.isPlacing()) {
+        if (!placingInPalette()) {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(decoMode ? otherTab ? "mccitybuilder.pick_other" : "mccitybuilder.pick_deco" : "mccitybuilder.pick_hut").getString(), iw - cw), ix + 1, yy, VanillaUi.LABEL, false);
             return;
         }
@@ -3140,6 +3365,11 @@ final class PlannerScreen extends Screen {
             return true;
         }
         if (button != 0) return false;
+        if (Planner.single != null) {
+            // Single piece: each click plans one where the ghost is; the piece stays picked.
+            if (Planner.placeSingle()) click();
+            return true;
+        }
         if (Planner.isPlacing()) {
             // Follow: the first click drops the ghost for fine adjustment. Adjust: a press starts dragging it.
             if (Planner.adjusting()) Planner.startGhostDrag(Planner.pick(mx / width, my / height));
@@ -3253,6 +3483,11 @@ final class PlannerScreen extends Screen {
     }
 
     private boolean scrolledImpl(double mx, double my, double sy) {
+        // The Single piece picker scrolls its rows.
+        if (singleBox != null && mx >= singleBox[0] && mx < singleBox[0] + singleBox[2] && my >= singleBox[1] && my < singleBox[1] + singleBox[3]) {
+            singleScroll = Math.max(0, singleScroll - (int) Math.signum(sy));
+            return true;
+        }
         // A panel over the preview (the Pieces panel, the joint menu, a tip) takes the wheel.
         Hit blocker = blockerAt(mx, my);
         if (blocker != null && blocker != lineBlock && blocker != bigBlock && blocker != matBlock) return true;

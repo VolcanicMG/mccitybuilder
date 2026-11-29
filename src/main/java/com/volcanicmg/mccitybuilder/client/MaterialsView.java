@@ -77,11 +77,13 @@ final class MaterialsView {
             if (l.built()) continue;
             for (PieceCatalog.Placed p : PlanView.linePieces.get(i)) counts.computeIfAbsent(l.pack() + "\n" + p.path(), x -> new int[1])[0]++;
         }
+        // Single pieces count with the roads and walls.
+        for (Plan.Entry e : PlanView.entries) if (e.single()) counts.computeIfAbsent(e.pack() + "\n" + e.path(), x -> new int[1])[0]++;
         pending |= merge(r, counts, budget);
         counts.clear();
         // A hut planned at level L is built through levels 1..L, each its own blueprint.
         for (Plan.Entry e : PlanView.entries)
-            if (!e.path().isEmpty())
+            if (!e.path().isEmpty() && !e.single())
                 for (String p : HutCatalog.levelPaths(e.path(), e.level(), e.isHut())) counts.computeIfAbsent(e.pack() + "\n" + p, x -> new int[1])[0]++;
         pending |= merge(h, counts, budget);
         roads = r;

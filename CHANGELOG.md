@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New: Single piece, beside Edit on the road / wall panel (Edit is now just "Edit"). A picker beside the panel shows the
+  set's pieces as small 3D views in groups (Straights, Joints, Slopes, Ends & more; every slope piece, or a "No slopes in
+  this set · Set up pieces" hint); pick one and its ghost follows the cursor, snapping flush against planned and built
+  pieces' faces (a cyan face; Alt = free). R turns, M mirrors, PgUp / PgDn or Shift + wheel set the height; each click plans
+  one and the piece stays picked; Esc is done. Singles never join anything, show in Materials (roads and walls), build
+  with Build, and Undo removes them one at a time. Saved as their own plan rows, which older builds skip.
 - Fixed: snapping a new road or wall onto the free end of a built one showed "Crosses a segment without a joint" and the dropped segment
   would not build (Build said outside). The new joint replaces the built segment's plain end piece by design, and that
   overlap was counted as destructive. It no longer is; a joint over a built joint piece, or a straight over built pieces,

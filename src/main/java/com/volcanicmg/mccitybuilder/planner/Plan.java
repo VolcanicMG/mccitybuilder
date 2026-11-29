@@ -13,22 +13,27 @@ public final class Plan {
     /**
      * One planned structure. {@code hut} = a hut block id (null for a decoration); {@code path} = the blueprint path at
      * {@code level}; {@code rot} = Structurize RotationMirror ordinal; the box is the footprint in world blocks,
-     * inclusive, for the current position and rotation.
+     * inclusive, for the current position and rotation. {@code single}: a road / wall set's piece placed on its own
+     * (the Single piece tool; rows {@code SP}, which older builds skip).
      */
     public record Entry(String hut, String pack, String path, int level, int x, int y, int z, int rot,
-                        int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+                        int minX, int minY, int minZ, int maxX, int maxY, int maxZ, boolean single) {
+        public Entry(String hut, String pack, String path, int level, int x, int y, int z, int rot, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+            this(hut, pack, path, level, x, y, z, rot, minX, minY, minZ, maxX, maxY, maxZ, false);
+        }
+
         public boolean isHut() {
             return hut != null && !hut.isEmpty();
         }
 
         /** @return the entry moved by (dx, dy, dz), box included */
         public Entry moved(int dx, int dy, int dz) {
-            return new Entry(hut, pack, path, level, x + dx, y + dy, z + dz, rot, minX + dx, minY + dy, minZ + dz, maxX + dx, maxY + dy, maxZ + dz);
+            return new Entry(hut, pack, path, level, x + dx, y + dy, z + dz, rot, minX + dx, minY + dy, minZ + dz, maxX + dx, maxY + dy, maxZ + dz, single);
         }
 
         /** @return the same entry with a new blueprint path / level / rotation and footprint box */
         public Entry with(String path, int level, int rot, int[] box) {
-            return new Entry(hut, pack, path, level, x, y, z, rot, box[0], box[1], box[2], box[3], box[4], box[5]);
+            return new Entry(hut, pack, path, level, x, y, z, rot, box[0], box[1], box[2], box[3], box[4], box[5], single);
         }
 
         public int[] box() {
@@ -407,7 +412,7 @@ public final class Plan {
         for (Line l : lines)
             if (l.faced()) sb.append(String.join("\t", "A", "" + l.x0(), "" + l.z0(), "" + l.x1(), "" + l.z1())).append('\n');
         for (Entry e : entries)
-            sb.append(String.join("\t", e.isHut() ? e.hut() : "-", e.pack(), e.path(), "" + e.level(), "" + e.x(), "" + e.y(), "" + e.z(), "" + e.rot(),
+            sb.append(e.single() ? "SP\t" : "").append(String.join("\t", e.isHut() ? e.hut() : "-", e.pack(), e.path(), "" + e.level(), "" + e.x(), "" + e.y(), "" + e.z(), "" + e.rot(),
                     "" + e.minX(), "" + e.minY(), "" + e.minZ(), "" + e.maxX(), "" + e.maxY(), "" + e.maxZ())).append('\n');
         return sb.toString();
     }
@@ -455,11 +460,14 @@ public final class Plan {
         if (lines.length == 0 || !lines[0].startsWith("mccitybuilder-plan\t") && !lines[0].startsWith("colonyplanner-plan\t")) return out;
         for (int i = 1; i < lines.length; i++) {
             String[] f = lines[i].split("\t");
-            if (f.length != 14) continue;
+            // Single pieces: "SP" then a decoration's fields (one field more: older builds skip the row).
+            boolean single = f.length == 15 && f[0].equals("SP") && f[1].equals("-");
+            if (single) f = java.util.Arrays.copyOfRange(f, 1, 15);
+            else if (f.length != 14) continue;
             try {
                 int[] n = new int[11];
                 for (int k = 0; k < 11; k++) n[k] = Integer.parseInt(f[3 + k].trim());
-                out.add(new Entry(f[0].equals("-") ? null : f[0], f[1], f[2], n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10]));
+                out.add(new Entry(f[0].equals("-") ? null : f[0], f[1], f[2], n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], single));
             } catch (NumberFormatException ignored) {
                 // A damaged line: skip it, keep the rest.
             }

@@ -948,6 +948,19 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   time-stamped, and a request releases only its own (a stuck piece finishing late can't clear a newer mark). Survival is checked when ordered: builders later replace what is there
   when they build.
 
+### Single pieces (`PlannerScreen.singlePanel`, `Planner.single`, `PieceLayout.snapFlush`)
+
+- The road / wall panel's Single piece button (beside Edit) opens a picker where the Pieces panel opens: the family's
+  groups at the line's level / variant, grouped Straights / Joints / Slopes / Ends & more (every SLOPE piece; a set
+  without one shows a "Set up pieces" hint instead of an empty group). Rows scroll with the wheel.
+- A picked piece is decoration placement with piece semantics: its anchor sits like the line tools' pieces (ground
+  offset minus one), its ghost snaps flush to the nearest face of a planned or built piece within 2 blocks (pure
+  `snapFlush`: no gap, no overlap, side edges lined up; that piece's ground level), Alt places freely. Each click plans
+  it as a `Plan.Entry` with `single = true` (one LineView undo step, entries included) and the piece stays picked.
+- Singles are entries, so Build sends them like decorations (server part DECO / DECO_ORDER), Materials counts them with
+  the roads and walls, and they render whenever plan mode or a line tool is on. Saved as `SP` + the entry's 14 fields
+  (older builds read only 14-field rows: they skip them). They never take part in joints or layouts.
+
 ### How-to guide (`client/PonderScreen`, `planner/Ponder`)
 
 - Scenes: each step is a small plan laid out by the planner itself on a plate (`PieceCatalog.groundOverride`: flat or a slope), the

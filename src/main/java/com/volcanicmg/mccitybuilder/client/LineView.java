@@ -1627,7 +1627,8 @@ final class LineView {
             if (s.entries() != null) {
                 es = new ArrayList<>(s.entries());
                 es.removeIf(e -> PlanView.builtSince(e, s.builtMark()));
-                for (Plan.Entry e : PlanView.entries) if (!es.contains(e)) es.add(e);
+                // Huts and decorations planned since stay (their edits aren't undone); a single piece placed since goes.
+                for (Plan.Entry e : PlanView.entries) if (!es.contains(e) && !e.single()) es.add(e);
             }
             Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip(), s.pieceDy());
             if (same(to, now)) continue;
