@@ -27,8 +27,9 @@ sl_hill() {
     for ((k=1; k<=n; k++)); do B cmd "fill $x $((base + 1)) $z $xe $((base + k * rise)) $((z + w - 1)) grass_block" >/dev/null; x=$((x + seg)); done
   done
 }
-sl_pieces() { B slopes info | grep "^0 "; }
-sl_built() { for _ in $(seq 60); do B lineinfo | grep -q "^0 .*built=true" && return 0; sleep 1; done; return 1; }
+# The newest planned segment (earlier steps may leave built ones before it).
+sl_pieces() { B slopes info | grep "^[0-9]* slopes=" | tail -1; }
+sl_built() { for _ in $(seq 60); do B lineinfo | grep -q " $xa,$z>$xb,$z built=true" && return 0; sleep 1; done; return 1; }
 sl_build() { local c; c=$(B anchor build); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }
 # sl_deck <x0> <x1> <z> <y0> <y1> <maxstep>: the built deck's top along the row never jumps more than maxstep between neighbours.
 sl_deck() {
@@ -68,7 +69,7 @@ for spec in "Fortress|road:infrastructure/roads|16|3|34|1|-4600|-3518|-3436|1" "
   [ "$(B badpieces "")" = none ] && step "slopes $pk: no red pieces" ok || step "slopes $pk: no red pieces" fail "$(B badpieces "")"
   # Saved as an S row: a reload keeps it.
   B planreload "" >/dev/null; sleep 4
-  [[ "$(sl_pieces)" == "0 slopes=true"*SLOPE@* ]] && step "slopes $pk: kept over a plan reload" ok || step "slopes $pk: kept over a plan reload" fail "$(sl_pieces)"
+  [[ "$(sl_pieces)" == *"slopes=true"*SLOPE@* ]] && step "slopes $pk: kept over a plan reload" ok || step "slopes $pk: kept over a plan reload" fail "$(sl_pieces)"
   # Built in Instant: the deck has no air gap or buried step between pieces.
   sl_build || { step "slopes $pk: Build button" fail "no build anchor"; continue; }
   if sl_built; then

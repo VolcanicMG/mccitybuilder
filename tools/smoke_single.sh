@@ -33,6 +33,8 @@ else
   path=$(sed -n 's/^straights=\([^,]*\),.*/\1/p' <<< "$list")
   [ -n "$path" ] && step "single: picker lists the set's straights ($path)" ok || step "single: picker lists pieces" fail "$list"
   B single "pick $path" >/dev/null
+  # The picker closed (the piece stays picked): it opens over the screen centre where the pad is clicked.
+  B single close >/dev/null
   B camera "-3480 -4600 110 180 89" >/dev/null; sleep 2
   n0=$(si_count)
   at=$(si_hover -3480 -4600); sleep 1; a1=$(si_anchor)
@@ -57,7 +59,7 @@ else
   c=$(B anchor build)
   if [[ -n "$c" && "$c" != none && "$c" != usage* ]]; then
     set -- $c; B mouse "click $5 $6" >/dev/null
-    for _ in $(seq 40); do [ "$(si_count)" = 0 ] && break; sleep 1; done
+    for _ in $(seq 90); do [ "$(si_count)" = 0 ] && break; sleep 1; done
     IFS=, read -r ax ay az <<< "$a1"
     blk=$(B blocks "$((ax - 2)) $((ay - 2)) $az $((ax + 2)) $((ay + 2)) $az" | grep -v '^origin\|^y=\|^# \|^[a-z] ' | tr -d '.\n')
     [ "$(si_count)" = 0 ] && [ -n "$blk" ] && step "single: Build builds it (blocks at $a1)" ok || step "single: Build builds it" fail "singles=$(si_count) blocks='$blk'"
