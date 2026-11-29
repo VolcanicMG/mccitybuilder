@@ -32,6 +32,12 @@ sl_hill() {
 sl_pieces() { B slopes info | grep "^[0-9]* slopes=" | tail -1; }
 sl_built() { for _ in $(seq 60); do B lineinfo | grep -q " $xa,$z>$xb,$z built=true" && return 0; sleep 1; done; return 1; }
 sl_build() { local c; c=$(B anchor build); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }
+# sl_tops <x0> <x1> <z> <y0> <y1>: the top solid block's y per column along the row (- for none).
+sl_tops() {
+  B blocks "$1 $4 $3 $2 $5 $3" | awk '/^y=/ { y = substr($0, 3) + 0; next }
+    /^[.#a-z]+$/ { for (i = 1; i <= length($0); i++) if (substr($0, i, 1) != "." && !(i in t)) t[i] = y; n = length($0) }
+    END { for (i = 1; i <= n; i++) printf "%s ", (i in t ? t[i] : "-") }'
+}
 # sl_deck <x0> <x1> <z> <y0> <y1> <maxstep>: the built deck's top along the row never jumps more than maxstep between neighbours.
 sl_deck() {
   local out; out=$(B blocks "$1 $4 $3 $2 $5 $3")
@@ -107,7 +113,7 @@ for spec in "Caledonia|road:infrastructure/roads|3|-3518|-3436|off" "Caledonia|r
   if sl_built; then
     sleep 3
     bad=$(sl_deck $((xa + 1)) $((xb - 1)) $z 60 80 1)
-    [ "$bad" = 0 ] && step "climb $pk slopes=$sl: no seam steps over 1 block" ok || step "climb $pk slopes=$sl: no seam steps over 1 block" fail "$bad bad columns; $ps"
+    [ "$bad" = 0 ] && step "climb $pk slopes=$sl: no seam steps over 1 block" ok || step "climb $pk slopes=$sl: no seam steps over 1 block" fail "$bad bad columns; deck $(sl_tops $((xa + 1)) $((xb - 1)) $z 60 80); $ps"
     # Each free end's deck within 1 of the ground just past it (no lip onto the road).
     lips=$(for e in "$((xa - 1)) $xa" "$((xb + 1)) $xb"; do set -- $e; sl_deck $(( $1 < $2 ? $1 : $2 )) $(( $1 < $2 ? $2 : $1 )) $z 60 80 1; done | paste -sd+ | bc)
     [ "$lips" = 0 ] && step "climb $pk slopes=$sl: free ends within 1 of the ground" ok || step "climb $pk slopes=$sl: free ends within 1 of the ground" fail "$(B blocks "$((xa - 1)) 60 $z $((xa + 1)) 80 $z" | tr '\n' '|' | cut -c1-200)"
