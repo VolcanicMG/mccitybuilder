@@ -11,6 +11,10 @@
   slope says to step the straights beside it. Saved as its own plan row: older builds load plain Follow ground. Names
   with "cline" (quartercline, incline) now count as slopes.
 - Fixed: a road drawn before its set had loaded could disconnect the game when the plan was shared.
+- Single pieces over a planned, built or another player's road / wall piece (or into a building) show red and stay in
+  the plan when you press Build. A single snapped against a slope's high end stands at that end's deck.
+- Known mixed-version quirk: teammates on an older build see a shared "Follow ground (slopes)" segment's ghost with
+  Fill gaps on (they read the new flag byte as their fill flag); same-version teammates see the slopes.
 - New: Single piece, beside Edit on the road / wall panel (Edit is now just "Edit"). A picker beside the panel shows the
   set's pieces as small 3D views in groups (Straights, Joints, Slopes, Ends & more; every slope piece, or a "No slopes in
   this set · Set up pieces" hint); pick one and its ghost follows the cursor, snapping flush against planned and built

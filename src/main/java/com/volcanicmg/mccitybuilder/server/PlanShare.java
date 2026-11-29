@@ -40,6 +40,8 @@ public final class PlanShare {
     /** Ghost kinds: none (cleared), a hut, a decoration, a building / decoration being moved, a segment being drawn. */
     public static final int NONE = 0, HUT = 1, DECO = 2, MOVE = 3, LINE = 4;
     public static final int MAX_ENTRIES = 256, MAX_LINES = 256;
+    // A shared line's flag byte: Follow ground (slopes) (bit 0 is Fill gaps, the boolean older builds read).
+    static final int SLOPES = 2;
     /** Per player: a ghost at most this often (the client sends 5 a second), a plan at most this often (1 a second). */
     static final long GHOST_MS = 150, PLAN_MS = 500, ALL_MS = 1000;
     private static final UUID NOBODY = new UUID(0, 0);
@@ -124,7 +126,8 @@ public final class PlanShare {
                 buf.writeBoolean(l.towers());
                 buf.writeBoolean(l.gate());
                 buf.writeBoolean(l.flip());
-                buf.writeBoolean(l.fill());
+                // Fill gaps in bit 0, Follow ground (slopes) in bit SLOPES: one byte, which an older decoder reads as fill (any bit).
+                buf.writeByte((l.fill() ? 1 : 0) | (l.slopes() ? SLOPES : 0));
             }
         }, buf -> {
             int colony = buf.readVarInt();
@@ -146,8 +149,10 @@ public final class PlanShare {
                 String tool = buf.readUtf(16), pack = buf.readUtf(Plan.MAX_NAME), family = buf.readUtf(Plan.MAX_NAME);
                 int[] v = new int[9];
                 for (int k = 0; k < v.length; k++) v[k] = buf.readVarInt();
-                boolean towers = buf.readBoolean(), gate = buf.readBoolean(), flip = buf.readBoolean(), fill = buf.readBoolean();
-                ls.add(new Plan.Line(tool, v[0], v[1], v[2], v[3], pack, family, v[4], v[5], towers, gate, flip, v[6], v[7], v[8], false, fill));
+                boolean towers = buf.readBoolean(), gate = buf.readBoolean(), flip = buf.readBoolean();
+                int flags = buf.readByte();
+                ls.add(new Plan.Line(tool, v[0], v[1], v[2], v[3], pack, family, v[4], v[5], towers, gate, flip, v[6], v[7], v[8], false, (flags & 1) != 0, false,
+                        (flags & SLOPES) != 0));
             }
             return new Shared(colony, owner, name, es, ls);
         });

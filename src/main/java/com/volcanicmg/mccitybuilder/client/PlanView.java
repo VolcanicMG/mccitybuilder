@@ -260,6 +260,14 @@ final class PlanView {
 
     // The road / wall tools were on at the last refresh (single pieces shown).
     private static boolean singlesShown;
+    // Single pieces that clash with a planned, built or other player's piece (worked out with the line pieces' clashes).
+    static java.util.Set<Plan.Entry> singleBad = java.util.Set.of();
+
+    /** @return true when a single piece mustn't be sent: it clashes with a piece, or overlaps an existing building */
+    static boolean singleBlocked(int i) {
+        Plan.Entry e = entries.get(i);
+        return e.single() && (singleBad.contains(e) || i < conflicts.size() && conflicts.get(i) == Plan.Conflict.OVERLAP_BUILDING);
+    }
 
     /** Adds a single piece (the Single piece tool) to the plan, one undo step; the tool stays picked. */
     static void addSingle(Blueprints.Hut bp, BlockPos at, RotationMirror rot) {
@@ -268,6 +276,8 @@ final class PlanView {
         entries.add(new Plan.Entry(null, bp.pack(), bp.path(), 0, at.getX(), at.getY(), at.getZ(), rot.ordinal(),
                 at.getX() + r[0], at.getY() + r[1], at.getZ() + r[2], at.getX() + r[3], at.getY() + r[4], at.getZ() + r[5], true));
         dirty = true;
+        // Its clash with the pieces is worked out with theirs.
+        linesDirty = true;
         save();
     }
 
@@ -455,7 +465,7 @@ final class PlanView {
         for (int i = 0; i < entries.size(); i++) {
             Plan.Entry e = entries.get(i);
             if (!on && !e.single()) continue;
-            boolean bad = i < conflicts.size() && conflicts.get(i) != Plan.Conflict.NONE;
+            boolean bad = i < conflicts.size() && conflicts.get(i) != Plan.Conflict.NONE || singleBad.contains(e);
             AABB box = new AABB(e.minX(), e.minY(), e.minZ(), e.maxX() + 1, e.maxY() + 1, e.maxZ() + 1).inflate(0.04);
             if (i == selected) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);
             else LevelRenderer.renderLineBox(pose, lines, box, bad ? 1f : 0.3f, bad ? 0.25f : 1f, bad ? 0.25f : 0.3f, 0.9f);
@@ -545,7 +555,8 @@ final class PlanView {
                 keep.add(e);
                 continue;
             }
-            boolean outside = i < conflicts.size() && conflicts.get(i) == Plan.Conflict.OUTSIDE;
+            // A single piece over another piece or into a building stays (like one outside: "outside or into a building").
+            boolean outside = i < conflicts.size() && conflicts.get(i) == Plan.Conflict.OUTSIDE || singleBlocked(i);
             Block hut = e.isHut() ? BuiltInRegistries.BLOCK.get(ResourceLocation.parse(e.hut())) : null;
             boolean have = noItems;
             if (hut != null && !noItems) {
@@ -818,6 +829,23 @@ final class PlanView {
                                 if (PieceCatalog.clash(lines.get(i).pack(), linePieces.get(i).get(k), otherPacks.get(o), otherPlaced.get(o))) pieceBad.get(i).set(k, true);
                 }
         for (List<Boolean> bs : pieceBad) lineBad.add(bs.contains(true));
+        // Single pieces over a planned, built or other player's piece (they'd clear or replace its blocks): red, not sent.
+        java.util.Set<Plan.Entry> sb = new java.util.HashSet<>();
+        for (Plan.Entry e : entries) {
+            if (!e.single()) continue;
+            PieceCatalog.Placed sp = Planner.placed(new Planner.Deco(e.pack(), e.path(), new BlockPos(e.x(), e.y(), e.z()), e.rot()));
+            if (sp == null) continue;
+            boolean bad = false;
+            for (int i = 0; i < linePieces.size() && i < lines.size() && !bad; i++)
+                for (PieceCatalog.Placed q : linePieces.get(i))
+                    if (PieceCatalog.clash(e.pack(), sp, lines.get(i).pack(), q)) {
+                        bad = true;
+                        break;
+                    }
+            for (int o = 0; o < otherPlaced.size() && !bad; o++) bad = PieceCatalog.clash(e.pack(), sp, otherPacks.get(o), otherPlaced.get(o));
+            if (bad) sb.add(e);
+        }
+        singleBad = sb;
         // Structurize ghosts of every planned piece.
         for (int i = 0; i < linePreviews; i++) RenderingCache.removeBlueprint(Planner.PREVIEW_KEY + "_piece_" + i);
         linePreviews = 0;
@@ -996,6 +1024,7 @@ final class PlanView {
         entries = new ArrayList<>(es);
         selected = -1;
         dirty = true;
+        linesDirty = true;
     }
 
     /** @return how many entries the server has built so far (a mark for {@link #builtSince}) */

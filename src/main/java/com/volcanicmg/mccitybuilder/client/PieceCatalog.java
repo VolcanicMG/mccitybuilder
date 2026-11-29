@@ -1328,12 +1328,14 @@ final class PieceCatalog {
         List<SlopeFit> done = slopeFits.get(key);
         if (done != null) return done;
         PieceLayout.Grid sg = grid(pack, straight.path(), 0);
-        if (sg == null) return null;
+        // A straight that failed to load for good: no slopes (never "still loading").
+        if (sg == null) return failed(pack, straight.path()) ? List.of() : null;
         PieceLayout.SlopeShape t = PieceLayout.analyse(sg, straight.axis());
         List<SlopeFit> out = new ArrayList<>();
         for (PieceSets.Group gr : groups(pack, f, PieceSets.Role.SLOPE))
             for (PieceSets.Piece p : gr.pieces()) {
                 PieceLayout.Grid g = grid(pack, p.path(), 0);
+                if (g == null && failed(pack, p.path())) continue;
                 if (g == null) return null;
                 // No axis set: the longer side first, then the other (a short, wide slope like Shogun's upone climbs across its longer side).
                 int along = g.sx() >= g.sz() ? 0 : 1;

@@ -2116,16 +2116,21 @@ final class PlannerScreen extends Screen {
             String why = Planner.invalidReason == null || Planner.invalidReason.equals("loading") ? "" : " · " + Component.translatable("mccitybuilder.invalid." + Planner.invalidReason).getString();
             String l1 = name + " · " + Component.translatable(Planner.singleFace != null ? "mccitybuilder.single.flush" : "mccitybuilder.single.free").getString() + why;
             String l2 = Component.translatable("mccitybuilder.single.where", Planner.rotation.ordinal() % 4 * 90, at.getY(), Planner.place.offsetLabel()).getString();
-            int room = Math.min(220, width - 8);
-            l1 = fit(l1, mx + 14, my + 10, room - 8);
-            l2 = fit(l2, mx + 14, my + 21, room - 8);
-            int w = Math.max(font.width(l1), font.width(l2)) + 8, x = Math.min(mx + 14, width - 4 - w), y = Math.min(my + 10, height - 40);
+            // Each line wraps to at most two rows (the last cut with an ellipsis), like the line tools' cursor warning: no hover needed.
+            int room = Math.min(220, width - 16);
+            List<String> rows = new ArrayList<>(), r1 = twoRows(l1, room), r2 = twoRows(l2, room);
+            rows.addAll(r1);
+            rows.addAll(r2);
+            int w = 0;
+            for (String r : rows) w = Math.max(w, font.width(r));
+            w += 8;
+            int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = my + 10 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 10;
             g.pose().pushPose();
             g.pose().translate(0, 0, 300);
-            g.fill(x, y, x + w, y + 24, 0xE0101020);
+            g.fill(x, y, x + w, y + bh, 0xE0101020);
             g.fill(x, y, x + w, y + 1, 0xFF4FD8F0);
-            g.drawString(font, l1, x + 4, y + 3, why.isEmpty() ? 0xFF4FD8F0 : 0xFFFF7070, false);
-            g.drawString(font, l2, x + 4, y + 13, 0xFFC0C0C0, false);
+            for (int k = 0; k < rows.size(); k++)
+                g.drawString(font, rows.get(k), x + 4, y + 3 + 10 * k, k < r1.size() ? why.isEmpty() ? 0xFF4FD8F0 : 0xFFFF7070 : 0xFFC0C0C0, false);
             g.pose().popPose();
         }
         // The keys under the top toolbar, between the palette and the queue panel (cut with "…", whole on hover).
@@ -2135,6 +2140,14 @@ final class PlannerScreen extends Screen {
         int w = font.width(t) + 8, cx = left + (room - w) / 2, y = 48;
         g.fill(cx, y, cx + w, y + 12, 0xC0000000);
         g.drawString(font, t, cx + 4, y + 2, 0xFFFFD040, false);
+    }
+
+    /** @return the text wrapped to {@code w}, at most two rows (the second cut with an ellipsis) */
+    private List<String> twoRows(String text, int w) {
+        List<String> rows = LineHelp.wrap(text, w, font::width);
+        if (rows.size() > 2) rows = List.of(rows.get(0), String.join(" ", rows.subList(1, rows.size())));
+        // A single word longer than a row is cut too.
+        return rows.stream().map(r -> com.volcanicmg.mccitybuilder.planner.EndMark.fit(r, w, font::width)).toList();
     }
 
     /** @return true when the palette shows what is being placed (a hut or decoration; the Single piece tool has its own picker) */

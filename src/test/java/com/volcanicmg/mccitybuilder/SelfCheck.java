@@ -3551,6 +3551,10 @@ public final class SelfCheck {
         int[] n = PieceLayout.snapFlush(new int[]{1, -4, 3, -2}, boxes, 2);
         check(n != null && n[0] == -1 && n[1] == 1 && n[3] == 3, "singles: snaps flush to the north face " + java.util.Arrays.toString(n));
         check(PieceLayout.snapFlush(new int[]{12, 1, 14, 3}, boxes, 2) == null, "singles: nothing near, free");
+        // A single met against a slope's high end stands at its deck there, not at the slope's (low) level.
+        PieceLayout.Grid up = deck(3, 0, 0, 1, 1);
+        check(PieceLayout.faceRise(up, 0) == 1 && PieceLayout.faceRise(up, 2) == 0 && PieceLayout.faceRise(up.turned(1), 1) == 1 && PieceLayout.faceRise(up.turned(1), 3) == 0
+                && PieceLayout.faceRise(deck(3, 0, 0, 0, 0), 0) == 0, "singles: a slope's high face is its rise above its level");
         check(PieceLayout.snapFlush(new int[]{1, 0, 3, 2}, boxes, 2) == null, "singles: deep inside a piece, no snap");
         int[] two = PieceLayout.snapFlush(new int[]{6, 1, 8, 3}, List.of(new int[]{0, 0, 4, 2}, new int[]{9, 1, 12, 3}), 2);
         check(two != null && two[2] == 1 && two[0] == 0, "singles: the nearer face wins (already touching)");

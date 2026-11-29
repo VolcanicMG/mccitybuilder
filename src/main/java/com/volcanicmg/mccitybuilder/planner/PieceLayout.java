@@ -1521,6 +1521,23 @@ public final class PieceLayout {
         return new SlopeShape(sx, sz, w, (hi - lo) / 2, lo, hi, turns, mono, face(g, 2), face(g, 0));
     }
 
+    /**
+     * @param face 0 east (+x end), 1 south (+z), 2 west, 3 north, as {@link #snapFlush} names a piece's faces
+     * @return how much higher (whole blocks, rounded down) the deck is at that face than at the opposite one, never
+     * below 0: a slope's high end gives its rise, its low end and a straight 0
+     */
+    public static int faceRise(Grid g, int face) {
+        // Faces 1 / 3 along x: turned so z becomes x (turned(3) keeps the start at 0).
+        if (face % 2 == 1) g = g.turned(3);
+        int[] deck = decks(g);
+        int first = 0, last = deck.length - 1;
+        while (first < deck.length && deck[first] == 0) first++;
+        while (last >= 0 && deck[last] == 0) last--;
+        if (first > last) return 0;
+        int at = face == 0 || face == 1 ? deck[last] : deck[first], other = face == 0 || face == 1 ? deck[first] : deck[last];
+        return Math.max(0, at - other) / 2;
+    }
+
     // Per slice along x, the deck's surface in half blocks from the grid's bottom (0: an empty slice).
     private static int[] decks(Grid g) {
         int[] deck = new int[g.sx()];

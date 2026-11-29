@@ -895,8 +895,15 @@ public final class Planner {
         BlockPos[] f = footprint();
         java.util.List<int[]> boxes = new java.util.ArrayList<>();
         java.util.List<Integer> grounds = new java.util.ArrayList<>();
-        for (java.util.List<PieceCatalog.Placed> ps : PlanView.linePieces)
-            for (PieceCatalog.Placed p : ps) {
+        // The slopes among them, by box index, with their pack (a slope's level is its low end's).
+        java.util.Map<Integer, PieceCatalog.Placed> slopes = new java.util.HashMap<>();
+        java.util.Map<Integer, String> slopePacks = new java.util.HashMap<>();
+        for (int li = 0; li < PlanView.linePieces.size(); li++)
+            for (PieceCatalog.Placed p : PlanView.linePieces.get(li)) {
+                if (p.role() == com.volcanicmg.mccitybuilder.planner.PieceSets.Role.SLOPE && li < PlanView.lines.size()) {
+                    slopes.put(boxes.size(), p);
+                    slopePacks.put(boxes.size(), PlanView.lines.get(li).pack());
+                }
                 boxes.add(p.box());
                 grounds.add(p.level() - 1);
             }
@@ -908,6 +915,10 @@ public final class Planner {
         if (snap == null) return;
         int[] o = boxes.get(snap[2]);
         int g = grounds.get(snap[2]);
+        // Against a slope's high end: its deck there (the rise above its level).
+        PieceCatalog.Placed sp = slopes.get(snap[2]);
+        com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid sg = sp == null ? null : PieceCatalog.gridFor(slopePacks.get(snap[2]), sp.path(), sp.turns());
+        if (sg != null) g += com.volcanicmg.mccitybuilder.planner.PieceLayout.faceRise(sg, snap[3]);
         place.follow(ground.getX() + snap[0], g + rise, ground.getZ() + snap[1]);
         // The face met: the piece's side the ghost now touches, over the part they share.
         int fx = snap[3] == 0 ? o[2] + 1 : snap[3] == 2 ? o[0] : 0, fz = snap[3] == 1 ? o[3] + 1 : snap[3] == 3 ? o[1] : 0;
