@@ -855,6 +855,19 @@ public final class DevBridge {
                     + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
                     + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
                     + " snap=" + LineView.snap + " grow=" + LineView.growNow());
+            // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
+            case "/lineinfo" -> client(() -> {
+                StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + "\n");
+                for (int i = 0; i < PlanView.lines.size(); i++) {
+                    var l = PlanView.lines.get(i);
+                    boolean bad = i < PlanView.lineBad.size() && PlanView.lineBad.get(i), done = i < PlanView.lineComplete.size() && PlanView.lineComplete.get(i);
+                    int n = i < PlanView.linePieces.size() ? PlanView.linePieces.get(i).size() : 0;
+                    sb.append(i).append(' ').append(l.tool()).append(' ').append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1())
+                            .append(" built=").append(l.built()).append(" bad=").append(bad).append(" complete=").append(done).append(" pieces=").append(n)
+                            .append(" decision=").append(com.volcanicmg.mccitybuilder.planner.Plan.decideLine(true, bad, n == 0, false, done)).append('\n');
+                }
+                return sb.toString();
+            });
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on);
             // hutId x y z: a hut ghost dropped at that anchor (as if placed and clicked once), shared with mates.
             case "/ghost" -> client(() -> {

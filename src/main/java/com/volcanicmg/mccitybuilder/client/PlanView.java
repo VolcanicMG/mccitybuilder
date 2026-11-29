@@ -742,12 +742,16 @@ final class PlanView {
         // ponytail: all pairs, O(pieces^2); a grid index when plans grow past a few hundred pieces.
         for (int i = 0; i < linePieces.size() && i < lines.size(); i++)
             for (int k = 0; k < linePieces.get(i).size(); k++)
-                for (int j = i; j < linePieces.size() && j < lines.size(); j++)
+                for (int j = i; j < linePieces.size() && j < lines.size(); j++) {
+                    // Built records never change: a pair of them isn't a problem to fix.
+                    if (lines.get(i).built() && lines.get(j).built()) continue;
                     for (int m = j == i ? k + 1 : 0; m < linePieces.get(j).size(); m++)
-                        if (PieceCatalog.clash(lines.get(i).pack(), linePieces.get(i).get(k), lines.get(j).pack(), linePieces.get(j).get(m))) {
+                        if (!PieceCatalog.endExempt(linePieces.get(i).get(k), lines.get(i), linePieces.get(j).get(m), lines.get(j))
+                                && PieceCatalog.clash(lines.get(i).pack(), linePieces.get(i).get(k), lines.get(j).pack(), linePieces.get(j).get(m))) {
                             pieceBad.get(i).set(k, true);
                             pieceBad.get(j).set(m, true);
                         }
+                }
         // Other players' built pieces: fixed like built records, so a planned piece (a Fill gaps crop too) breaking into one is red.
         // Made again only for a new list of them, or while some still load.
         List<Planner.Deco> os = Planner.otherPieces();
