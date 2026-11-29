@@ -3511,15 +3511,15 @@ public final class SelfCheck {
     private static void slopes() {
         PieceLayout.Grid straight = deck(3, 0, 0, 0, 0);
         PieceLayout.SlopeShape s = PieceLayout.analyse(deck(3, 0, 0, 1, 1), 0);
-        check(s.length() == 4 && s.width() == 3 && s.rise() == 1 && s.monotonic() && s.lowAtStart(), "slope: rise 1 over 4 " + s);
-        check(PieceLayout.autoEligible(s, straight, 0), "slope: rise 1 over 4 continues the straight at both ends");
+        check(s.length() == 4 && s.width() == 3 && s.rise() == 1 && s.monotonic() && s.lowAtStart() && s.lowDeck() == 2 && s.highDeck() == 4, "slope: rise 1 over 4 " + s);
+        check(PieceLayout.autoEligible(s, straight, 0) && PieceLayout.autoEligible(s, PieceLayout.analyse(straight, 0)), "slope: rise 1 over 4 continues the straight at both ends");
         PieceLayout.SlopeShape stairs = PieceLayout.analyse(deck(3, 0, 1, 2, 3), 0);
         check(stairs.rise() == 3 && stairs.monotonic() && PieceLayout.autoEligible(stairs, straight, 0), "slope: 1:1 stairs rise 3");
         PieceLayout.SlopeShape down = PieceLayout.analyse(deck(3, 1, 1, 0, 0), 0);
-        check(!down.lowAtStart() && down.rise() == 1 && down.lowFace().equals(s.lowFace()) && down.highFace().equals(s.highFace()), "slope: low end at the far side is mirrored to the same shape");
+        check(!down.lowAtStart() && down.turns() == 2 && down.rise() == 1 && down.lowFace().equals(s.lowFace()) && down.highFace().equals(s.highFace()), "slope: low end at the far side is turned to the same shape");
         // Along z (turned once: x becomes z, the low end still at local 0).
         PieceLayout.SlopeShape alongZ = PieceLayout.analyse(deck(3, 0, 0, 1, 1).turned(1), 1);
-        check(alongZ.lowAtStart() && alongZ.rise() == 1 && alongZ.width() == 3 && PieceLayout.autoEligible(alongZ, straight.turned(1), 1), "slope: a run along z measures the same");
+        check(alongZ.lowAtStart() && alongZ.turns() == 3 && alongZ.rise() == 1 && alongZ.width() == 3 && PieceLayout.autoEligible(alongZ, straight.turned(1), 1), "slope: a run along z measures the same");
         // A lamp on the deck's edge mid-run fools neither the deck nor the width.
         PieceLayout.Grid lamp = blocks(4, 8, 3, new int[][]{{0, 0, 0, 0, 0, 2}, {1, 0, 0, 1, 0, 2}, {2, 0, 0, 2, 1, 2}, {3, 0, 0, 3, 1, 2}, {1, 1, 0, 1, 5, 0}}, 0);
         PieceLayout.SlopeShape lit = PieceLayout.analyse(lamp, 0);
@@ -3534,38 +3534,82 @@ public final class SelfCheck {
         // A cliff spiral staircase (SLOPE by name) winds up and down across the run: picker only.
         check(PieceSets.role("Cliff spiral staircase【Bottom】") == PieceSets.Role.SLOPE
                 && !PieceLayout.autoEligible(PieceLayout.analyse(deck(5, 0, 3, 1, 4, 2), 0), deck(5, 0, 0, 0, 0, 0), 0), "slope: the cliff staircase fails the shape check");
+        // Slab lips (Shogun / Nile halfinclinetwo): slab, block, slab, block reads as rise 1 by blocks, but its low end is
+        // half a block below a full-block straight.
+        PieceLayout.Grid lip = slabs(deck(3, 0, 0, 1, 1), new int[][]{{0, 0}, {2, 1}});
+        PieceLayout.SlopeShape lipped = PieceLayout.analyse(lip, 0);
+        check(lipped.lowDeck() == 1 && lipped.highDeck() == 4 && !PieceLayout.autoEligible(lipped, straight, 0), "slope: a slab-ended slope is rejected " + lipped);
+        // A slab road's straight with a slope that starts and ends on slabs: the surfaces truly meet.
+        PieceLayout.Grid slabStraight = slabs(deck(3, 0, 0, 0, 0), new int[][]{{0, 0}, {1, 0}, {2, 0}, {3, 0}});
+        PieceLayout.Grid slabSlope = slabs(deck(3, 0, 0, 1, 1), new int[][]{{0, 0}, {1, 0}, {2, 1}, {3, 1}});
+        check(PieceLayout.autoEligible(PieceLayout.analyse(slabSlope, 0), slabStraight, 0), "slope: slab straight and slab slope meet");
+        check(!PieceLayout.autoEligible(PieceLayout.analyse(slabs(deck(3, 0, 0, 0, 1), new int[][]{{3, 1}}), 0), straight, 0), "slope: half a block of rise is no whole step");
+        // Asymmetric (a rail on one side only): the far-end-low copy is turned, not mirrored, so the rail stays on its side.
+        PieceLayout.Grid asym = blocks(4, 6, 3, new int[][]{{0, 0, 0, 1, 0, 2}, {2, 0, 0, 3, 1, 2}, {0, 1, 0, 1, 1, 0}, {2, 2, 0, 3, 2, 0}}, 0);
+        PieceLayout.SlopeShape a0 = PieceLayout.analyse(asym, 0), a2 = PieceLayout.analyse(asym.turned(2), 0), am = PieceLayout.analyse(asym.mirrored(), 0);
+        check(a2.turns() == 2 && a2.lowFace().equals(a0.lowFace()) && a2.highFace().equals(a0.highFace()) && !am.lowFace().equals(a0.lowFace()), "slope: a reversed asymmetric slope is measured turned");
+        PieceLayout.Grid asymStraight = blocks(4, 6, 3, new int[][]{{0, 0, 0, 3, 0, 2}, {0, 1, 0, 3, 1, 0}}, 0);
+        check(!PieceLayout.autoEligible(a0, asymStraight, 0), "slope: an asymmetric slope can't go down turned (its rail would cross over)");
+        // slopeOrient: the measured transform then the run's direction; placing with it climbs the right way.
+        PieceLayout.Grid nativeZ = deck(3, 0, 0, 1, 1).turned(1);
+        check(PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 0, true)), 0).lowAtStart()
+                && !PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 0, false)), 0).lowAtStart()
+                && PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 1, true)), 1).lowAtStart()
+                && !PieceLayout.analyse(deck(3, 1, 1, 0, 0).turned(PieceLayout.slopeOrient(down, 2, true)), 0).lowAtStart(), "slope: slopeOrient places the low end where asked");
 
         PieceLayout.SlopeShape r1 = s, r2 = PieceLayout.analyse(deck(3, 0, 1, 1, 2), 0);
         List<PieceLayout.SlopeShape> set = List.of(r1, r2);
         int[] lens = {4, 4, 4, 4, 4, 4};
         boolean[] free = new boolean[6];
         // Δ == R: the low-side tile is swapped, low end toward the low neighbour; levels unchanged.
-        var up = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, lens, free, set);
+        var up = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, lens, free, free, set);
         check(java.util.Arrays.equals(up.slope(), new int[]{-1, -1, 0, -1, -1, -1}) && up.lowFirst()[2] && java.util.Arrays.equals(up.lv(), new int[]{0, 0, 0, 1, 1, 1}), "swaps: a 1-step takes a rise-1 slope on its low side");
-        var dn = PieceLayout.slopeSwaps(new int[]{1, 1, 1, 0, 0, 0}, lens, free, set);
+        var dn = PieceLayout.slopeSwaps(new int[]{1, 1, 1, 0, 0, 0}, lens, free, free, set);
         check(java.util.Arrays.equals(dn.slope(), new int[]{-1, -1, -1, 0, -1, -1}) && !dn.lowFirst()[3], "swaps: going down, the slope's low end faces the far end");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, new int[]{4, 4, 5, 4, 4, 4}, free, set).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: a slope only replaces a tile of its length");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, new int[]{4, 4, 5, 4, 4, 4}, free, free, set).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: a slope only replaces a tile of its length");
         // Δ = 2: two rise-1 slopes (gentler) beat one rise-2 slope; the stack climbs.
-        var two = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, set);
+        var two = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
         check(java.util.Arrays.equals(two.slope(), new int[]{-1, 0, 0, -1, -1, -1}) && java.util.Arrays.equals(two.lv(), new int[]{0, 0, 1, 2, 2, 2}), "swaps: Δ 2 stacks two gentle slopes " + java.util.Arrays.toString(two.slope()));
-        // Gentlest preferred: with room for one tile only, the rise-2 slope.
-        var one = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, new boolean[]{false, true, false, false, false, false}, set);
+        // With room for one tile only, the single steeper slope.
+        var one = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, new boolean[]{false, true, false, false, false, false}, free, set);
         check(java.util.Arrays.equals(one.slope(), new int[]{-1, -1, 1, -1, -1, -1}), "swaps: a locked tile caps the stack; the single steeper slope fills in");
-        var three = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 0, 3, 3}, lens, free, List.of(r1));
+        var three = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 0, 3, 3}, lens, free, free, List.of(r1));
         check(java.util.Arrays.equals(three.slope(), new int[]{-1, 0, 0, 0, -1, -1}) && java.util.Arrays.equals(three.lv(), new int[]{0, 0, 1, 2, 3, 3}), "swaps: a stack of 3");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 0, 0, 4, 4}, new int[]{4, 4, 4, 4, 4, 4, 4}, new boolean[7], List.of(r1)).slope(), new int[]{-1, -1, -1, -1, -1, -1, -1}), "swaps: 4 slopes are never stacked");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 3, 3, 3}, lens, free, List.of(r2)).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: Δ ≠ any sum of rises keeps the step");
-        // Locked (by a joint, a hand step, built): the step stays.
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 1, 1}, new int[]{4, 4, 4}, new boolean[]{true, false, false}, set).slope(), new int[]{-1, -1, -1}), "swaps: a locked tile is never swapped");
+        boolean[] free7 = new boolean[7];
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 0, 0, 4, 4}, new int[]{4, 4, 4, 4, 4, 4, 4}, free7, free7, List.of(r1)).slope(), new int[]{-1, -1, -1, -1, -1, -1, -1}), "swaps: 4 slopes are never stacked");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 3, 3, 3}, lens, free, free, List.of(r2)).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: Δ ≠ any sum of rises keeps the step");
+        // Locked (a hand step, built, a cap): the step stays.
+        boolean[] free3 = new boolean[3];
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 1, 1}, new int[]{4, 4, 4}, new boolean[]{true, false, false}, free3, set).slope(), new int[]{-1, -1, -1}), "swaps: a locked tile is never swapped");
+        // A joint re-levels its neighbours afterwards: no slope may end against one (high tile or the tile past the low end).
+        boolean[] free4 = new boolean[4];
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1}, new int[]{4, 4, 4}, free3, new boolean[]{false, false, true}, set).slope(), new int[]{-1, -1, -1}), "swaps: no slope up to a joint's seam tile");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, new boolean[]{true, false, false, false}, set).slope(), new int[]{-1, -1, -1, -1}), "swaps: no slope down onto a joint's seam tile");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, new boolean[]{false, false, false, true}, set).slope(), new int[]{-1, 0, -1, -1}), "swaps: a joint further on doesn't matter");
         // A one-tile bump keeps both steps; a two-tile plateau takes a slope each side.
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 0, 0}, new int[]{4, 4, 4, 4, 4}, new boolean[5], set).slope(), new int[]{-1, -1, -1, -1, -1}), "swaps: an up-then-down bump keeps its steps");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1, 0, 0}, lens, free, set).slope(), new int[]{-1, 0, -1, -1, 0, -1}), "swaps: a plateau of two takes a slope each side");
-        // No zig-zag: a staircase of single tiles keeps a plain tile between slopes.
-        var stair = PieceLayout.slopeSwaps(new int[]{0, 1, 2, 3, 4}, new int[]{4, 4, 4, 4, 4}, new boolean[5], List.of(r1));
-        check(java.util.Arrays.equals(stair.slope(), new int[]{0, -1, 0, -1, -1}), "swaps: slope groups are kept apart by a plain tile " + java.util.Arrays.toString(stair.slope()));
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, new boolean[4], List.of()).slope(), new int[]{-1, -1, -1, -1}), "swaps: a set without slopes is unchanged");
-        var again = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, set);
+        boolean[] free5 = new boolean[5];
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 0, 0}, new int[]{4, 4, 4, 4, 4}, free5, free5, set).slope(), new int[]{-1, -1, -1, -1, -1}), "swaps: an up-then-down bump keeps its steps");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1, 0, 0}, lens, free, free, set).slope(), new int[]{-1, 0, -1, -1, 0, -1}), "swaps: a plateau of two takes a slope each side");
+        // A steady grade is one continuous climb, either way.
+        int[] four = {4, 4, 4, 4, 4};
+        var stair = PieceLayout.slopeSwaps(new int[]{0, 1, 2, 3, 4}, four, free5, free5, List.of(r1));
+        check(java.util.Arrays.equals(stair.slope(), new int[]{0, 0, 0, 0, -1}) && stair.lowFirst()[0] && stair.lowFirst()[3], "swaps: a steady grade climbs without a break " + java.util.Arrays.toString(stair.slope()));
+        var stairDown = PieceLayout.slopeSwaps(new int[]{4, 3, 2, 1, 0}, four, free5, free5, List.of(r1));
+        check(java.util.Arrays.equals(stairDown.slope(), new int[]{-1, 0, 0, 0, 0}) && !stairDown.lowFirst()[1] && !stairDown.lowFirst()[4], "swaps: and descends the same way");
+        // A valley: slopes going opposite ways need a plain tile between them, else neither (symmetric).
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{1, 0, 0, 1}, new int[]{4, 4, 4, 4}, free4, free4, set).slope(), new int[]{-1, -1, -1, -1}), "swaps: a two-tile valley keeps both steps");
+        var valley = PieceLayout.slopeSwaps(new int[]{1, 0, 0, 0, 1}, four, free5, free5, set);
+        check(java.util.Arrays.equals(valley.slope(), new int[]{-1, 0, -1, 0, -1}) && !valley.lowFirst()[1] && valley.lowFirst()[3], "swaps: a three-tile valley takes a slope each side");
+        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, free4, List.of()).slope(), new int[]{-1, -1, -1, -1}), "swaps: a set without slopes is unchanged");
+        var again = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
         check(java.util.Arrays.equals(again.slope(), two.slope()) && java.util.Arrays.equals(again.lv(), two.lv()), "swaps: deterministic");
+    }
+
+    /** {@code g} with the given cells' tops half a block down (bottom slabs): {x, y} pairs, across the whole width. */
+    private static PieceLayout.Grid slabs(PieceLayout.Grid g, int[][] cells) {
+        boolean[] half = new boolean[g.ids().length];
+        for (int[] c : cells) for (int z = 0; z < g.sz(); z++) half[(c[1] * g.sz() + z) * g.sx() + c[0]] = true;
+        return new PieceLayout.Grid(g.sx(), g.sy(), g.sz(), g.ids(), g.ground(), g.hidden(), half);
     }
 
     /** A road piece {@code deck.length} long and {@code width} wide along x: each slice solid from y 0 to its deck. */

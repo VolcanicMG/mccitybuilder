@@ -467,7 +467,7 @@ final class PieceCatalog {
         Blueprint tagged = PieceLayout.cropOf(path) == null ? bp : rotated(pack, PieceLayout.cropBase(path), turns);
         if (tagged == null) return null;
         PieceLayout.Grid g = new PieceLayout.Grid(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids, bp.getPrimaryBlockOffset().getY() - gao,
-                gao - BlueprintTagUtils.getGroundAnchorOffset(tagged, 1));
+                gao - BlueprintTagUtils.getGroundAnchorOffset(tagged, 1), halves(bp));
         grids.put(key, g);
         gridOf.put(g, new Object[]{pack, path, turns});
         return g;
@@ -484,6 +484,20 @@ final class PieceCatalog {
                     ids[(y * sz + z) * sx + x] = st.isAir() ? PieceLayout.Grid.AIR : solid(st) ? 1 + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(st.getBlock()) : 0;
                 }
         return ids;
+    }
+
+    /** @return per cell like {@link #ids}, its top is half a block down: a bottom slab (slope decks measure in half blocks) */
+    private static boolean[] halves(Blueprint bp) {
+        int sx = bp.getSizeX(), sy = bp.getSizeY(), sz = bp.getSizeZ();
+        boolean[] half = new boolean[sx * sy * sz];
+        for (int y = 0; y < sy; y++)
+            for (int z = 0; z < sz; z++)
+                for (int x = 0; x < sx; x++) {
+                    BlockState st = bp.getBlockState(new BlockPos(x, y, z));
+                    half[(y * sz + z) * sx + x] = st.hasProperty(net.minecraft.world.level.block.SlabBlock.TYPE)
+                            && st.getValue(net.minecraft.world.level.block.SlabBlock.TYPE) == net.minecraft.world.level.block.state.properties.SlabType.BOTTOM;
+                }
+        return half;
     }
 
     // Per pack: each piece's ground anchor offset (PieceLayout.groundOffsets), once all its pieces have loaded.
