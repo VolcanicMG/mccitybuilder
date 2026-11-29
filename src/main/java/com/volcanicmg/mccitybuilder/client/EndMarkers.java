@@ -139,14 +139,16 @@ final class EndMarkers {
         int li = -1;
         for (int i = 0; i < PlanView.lines.size(); i++) if (PlanView.lines.get(i) == l) li = i;
         int[] bx = null;
-        int y0 = LineView.groundY(mx, mz), h = 3;
+        // A road is flat: its face is the surface edge (the blueprint box above it is air), a wall's is its real height.
+        boolean road = l.tool().equals("road");
+        int y0 = LineView.groundY(mx, mz), h = road ? 1 : 3;
         if (li >= 0 && li < PlanView.linePieces.size())
             for (PieceCatalog.Placed p : PlanView.linePieces.get(li)) {
                 int[] b = p.box();
                 if (mx >= b[0] && mx <= b[2] && mz >= b[1] && mz <= b[3] && (bx == null || !p.joint())) {
                     bx = b;
                     y0 = Math.max(p.y0(), p.level() - 1);
-                    h = Math.max(2, Math.min(7, p.y0() + p.h() - y0));
+                    h = road ? 1 : Math.max(2, Math.min(7, p.y0() + p.h() - y0));
                 }
             }
         if (bx == null) bx = mdx != 0 ? new int[]{mx, mz - 1, mx, mz + 1} : new int[]{mx - 1, mz, mx + 1, mz};
