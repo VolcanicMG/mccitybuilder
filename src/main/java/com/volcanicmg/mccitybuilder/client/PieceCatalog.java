@@ -1555,6 +1555,15 @@ final class PieceCatalog {
         return ga != null && gb != null && PieceLayout.destructive(ga, x[0], a.y0(), x[1], gb, y[0], b.y0(), y[1]);
     }
 
+    /**
+     * @return true for the designed overlap of a new joint with a built segment's plain end piece (see
+     * {@link Plan#builtEndExempt}); {@code la} / {@code lb} are the segments the pieces belong to (null: unknown, never exempt)
+     */
+    static boolean endExempt(Placed a, Plan.Line la, Placed b, Plan.Line lb) {
+        return Plan.builtEndExempt(la, a.joint(), a.box(), a.level(), lb, !b.joint(), b.level(), builtPieces.values())
+                || Plan.builtEndExempt(lb, b.joint(), b.box(), b.level(), la, !a.joint(), a.level(), builtPieces.values());
+    }
+
     /** @return {@link #clash}, but true while either piece's blocks are unknown (a run never reaches into what it can't check) */
     private static boolean clashOrUnknown(String packA, Placed a, String packB, Placed b) {
         int[] x = a.box(), y = b.box();

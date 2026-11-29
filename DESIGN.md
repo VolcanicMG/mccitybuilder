@@ -553,6 +553,14 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   Profiles compare height above the ground anchor, so pieces with different foundations line up. SelfCheck reads
   medievaloak's segment5 / tower5 from the MineColonies jar and checks every face and turn: the run never overlaps
   destructively, starts on the body face where that is safe, and its centreline is within 0.75 of the face centre.
+- Built plain ends (`Plan.builtEndOverlap`, `PieceCatalog.endExempt`): a built segment is laid out from its frozen pieces, its last
+  straight / cap on the free end cell included, and a new segment's joint is placed at that cell, so the joint's box overlaps
+  the frozen end piece (the frozen run can't move back as an unbuilt one would). That designed overlap is exempt in both clash
+  loops (`LineView.aim`'s live preview and `PlanView.refreshLines`' all-pairs check, so `Plan.decideLine` isn't OUTSIDE): a
+  frozen piece of a built segment against a joint piece of an unbuilt one whose box covers one of the built segment's end
+  cells that has no built joint piece. Everything else still clashes (a joint over a built joint, a straight over built pieces,
+  mid-segment overlaps). The live hint then reads `mccitybuilder.line.overlaps_built` ("Overlaps a built piece") for a clash
+  with a built segment's piece, and keeps `mccitybuilder.line.crossing` for a real crossing.
 - Overlap rule (`PieceLayout.destructive`, grids keep air apart from substitution): a run reaches into the joint's
   trim only as far as no cell would clear or replace a block of the other piece in EITHER build order (air pasted
   clears the world; substitution leaves it; survival builders work in any order); otherwise it stops at the joint's

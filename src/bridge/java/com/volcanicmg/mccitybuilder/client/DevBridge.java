@@ -35,10 +35,16 @@ public final class DevBridge {
     private DevBridge() {
     }
 
+    // on|off (/clean): skips drawing the open screen (palette, panels, labels) so a screenshot shows only the world.
+    private static volatile boolean clean;
+
     @SubscribeEvent
     static void setup(FMLClientSetupEvent e) throws IOException {
         String port = System.getProperty("mccitybuilder.bridge");
         if (port == null) return;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ScreenEvent.Render.Pre.class, ev -> {
+            if (clean) ev.setCanceled(true);
+        });
         HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), Integer.parseInt(port)), 0);
         http.createContext("/", DevBridge::handle);
         http.start();
@@ -76,6 +82,15 @@ public final class DevBridge {
                 if (a[0].equals("on") != Planner.active()) Planner.toggle();
                 return Planner.active() ? "on" : "off (" + actionBar() + ")";
             });
+            case "/clean" -> {
+                clean = a.length > 0 && a[0].equals("on");
+                // Also the in-game HUD (F1) and, with a second arg, the field of view.
+                Minecraft.getInstance().execute(() -> {
+                    Minecraft.getInstance().options.hideGui = clean;
+                    if (a.length > 1) Minecraft.getInstance().options.fov().set(Integer.parseInt(a[1]));
+                });
+                yield "clean=" + clean;
+            }
             case "/camera" -> client(() -> camera(a));
             case "/mouse" -> client(() -> mouse(a));
             case "/key" -> client(() -> key(a));
@@ -135,6 +150,17 @@ public final class DevBridge {
             case "/search" -> client(() -> {
                 setPlanner("search", body);
                 return palette();
+            });
+            // The Decor tab's decorations (after "tab deco", optional "search <text>"): "path WxHxD" per line, for /deco.
+            case "/decolist" -> client(() -> {
+                var m = PlannerScreen.class.getDeclaredMethod("decos");
+                m.setAccessible(true);
+                StringBuilder sb = new StringBuilder();
+                for (Object o : (java.util.List<?>) m.invoke(null)) {
+                    var h = (Blueprints.Hut) o;
+                    sb.append(h.path()).append(' ').append(h.blueprint().getSizeX()).append('x').append(h.blueprint().getSizeY()).append('x').append(h.blueprint().getSizeZ()).append('\n');
+                }
+                return sb.toString();
             });
             // The palette: tab, search, item count and the first names.
             case "/palette" -> client(DevBridge::palette);
@@ -437,6 +463,70 @@ public final class DevBridge {
                 }
                 return RouteView.describe();
             });
+            // road|wall [gate] x,z x,z ...: a chain dropped through those cells by LineView.dropRoute (the same code as Accept of a route / a drop); "gate" makes the first segment a gate.
+            case "/drawline" -> client(() -> {
+                if (!Planner.active()) return "planner is off";
+                if (!a[0].equals(LineView.tool) || !LineView.active()) LineView.use(a[0]);
+                boolean g = a.length > 1 && a[1].equals("gate");
+                java.util.List<int[]> pts = new java.util.ArrayList<>();
+                for (int i = g ? 2 : 1; i < a.length; i++) {
+                    String[] c = a[i].split(",");
+                    pts.add(new int[]{Integer.parseInt(c[0]), Integer.parseInt(c[1])});
+                }
+                LineView.gate = g;
+                boolean ok = LineView.dropRoute(pts, com.volcanicmg.mccitybuilder.planner.Plan.NO_BASE);
+                LineView.gate = false;
+                return (ok ? "ok" : "refused flash=" + LineView.flash) + " lines=" + PlanView.lines.size();
+            });
+            // Per planned segment: its pieces and the red ones (box x0,z0..x1,z1); "none" = no red outline anywhere.
+            case "/badpieces" -> client(() -> {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size() && i < PlanView.pieceBad.size(); i++) {
+                    var l = PlanView.lines.get(i);
+                    int bad = 0;
+                    StringBuilder bs = new StringBuilder();
+                    for (int k = 0; k < PlanView.linePieces.get(i).size() && k < PlanView.pieceBad.get(i).size(); k++)
+                        if (PlanView.pieceBad.get(i).get(k)) {
+                            bad++;
+                            int[] bx = PlanView.linePieces.get(i).get(k).box();
+                            bs.append(" [").append(bx[0]).append(',').append(bx[1]).append("..").append(bx[2]).append(',').append(bx[3]).append(']');
+                        }
+                    if (bad > 0) sb.append(l.tool()).append(' ').append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1())
+                            .append(" bad=").append(bad).append('/').append(PlanView.linePieces.get(i).size()).append(bs).append('\n');
+                }
+                return sb.length() == 0 ? "none" : sb.toString();
+            });
+            // i: the planned segment i's pieces as "path x y z rot" (rot = the /deco rotation index), to place a missed one again with /deco.
+            case "/pieces" -> client(() -> {
+                StringBuilder sb = new StringBuilder();
+                for (var p : PlanView.linePieces.get(Integer.parseInt(a[0])))
+                    sb.append(p.path().replace(' ', '_')).append(' ').append(p.anchor().getX()).append(' ').append(p.anchor().getY()).append(' ').append(p.anchor().getZ())
+                            .append(' ').append(PieceCatalog.rotation(p.turns()).ordinal()).append('\n');
+                return sb.toString();
+            });
+            // x0 z0 x1 z1: removes that planned (unbuilt) segment from the plan; answers the segment count.
+            case "/removeline" -> client(() -> {
+                int[] v = {Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])};
+                var ls = new java.util.ArrayList<>(PlanView.lines);
+                ls.removeIf(l -> (a.length > 4 || !l.built()) && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]);
+                PlanView.setLines(ls);
+                PlanView.linesChanged();
+                return "lines=" + PlanView.lines.size();
+            });
+            // R: grades the land outside the flat pad (x/z -90..59, surface 69) into the natural terrain over R blocks (smoothstep), so the pad's border has no step.
+            case "/blend" -> server(() -> Showcase.blend(Integer.parseInt(a[0])));
+            // R seed: second, noisy grading pass over the same border (run after blend).
+            case "/smooth" -> server(() -> Showcase.smooth(Integer.parseInt(a[0]), Long.parseLong(a[1])));
+            // x0 z0 x1 z1: clears flowers / grass / ferns at walking level (y 70) in that box.
+            case "/clearplants" -> server(() -> Showcase.clearPlants(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])));
+            // seed: low random mounds (+1) in open grass, then random clustered flowers, short / tall grass and ferns on the pad.
+            case "/scatter" -> server(() -> Showcase.scatter(Long.parseLong(a[0])));
+            // x y z level: the planner's Upgrade request for the building at x y z (creative Instant).
+            case "/upgrade" -> client(() -> {
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.volcanicmg.mccitybuilder.server.InstantBuild.Request(com.volcanicmg.mccitybuilder.server.InstantBuild.UPGRADE,
+                        new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])), Integer.parseInt(a[3]), "", "", com.ldtteam.structurize.api.RotationMirror.NONE));
+                return "ok";
+            });
             // The tool's Clear (armed, then confirmed); answers the planned segment count.
             case "/clearlines" -> client(() -> {
                 LineView.clearTool();
@@ -669,6 +759,35 @@ public final class DevBridge {
                 mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen());
                 return "ok";
             });
+            // x y z name: founds a colony at that block through MineColonies' own API (the town hall itself is then placed with the planner).
+            case "/foundcolony" -> server(() -> {
+                var server = Minecraft.getInstance().getSingleplayerServer();
+                var sp = server.getPlayerList().getPlayers().get(0);
+                var level = sp.serverLevel();
+                var pos = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                var c = com.minecolonies.api.colony.IColonyManager.getInstance().createColony(level, pos, sp, a.length > 3 ? a[3] : "Showcase", "Colonial");
+                return "colony=" + (c == null ? "none" : c.getID() + " " + c.getName());
+            });
+            // name seed: leaves the world and creates a fresh creative one (normal terrain, cheats on) in this game dir's saves, then opens it.
+            case "/createworld" -> client(() -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level != null) mc.level.disconnect();
+                mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen());
+                var settings = new net.minecraft.world.level.LevelSettings(a[0], net.minecraft.world.level.GameType.CREATIVE, false, net.minecraft.world.Difficulty.NORMAL, true,
+                        new net.minecraft.world.level.GameRules(), net.minecraft.world.level.WorldDataConfiguration.DEFAULT);
+                mc.createWorldOpenFlows().createFreshLevel(a[0], settings, new net.minecraft.world.level.levelgen.WorldOptions(Long.parseLong(a[1]), true, false),
+                        net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions, new net.minecraft.client.gui.screens.TitleScreen());
+                return "creating " + a[0];
+            });
+            // name: opens an existing world of this game dir's saves.
+            case "/openworld" -> client(() -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level != null) mc.level.disconnect();
+                mc.disconnect(new net.minecraft.client.gui.screens.TitleScreen());
+                mc.createWorldOpenFlows().openWorld(a[0], () -> {
+                });
+                return "opening " + a[0];
+            });
             // host:port: join a server as the multiplayer screen does.
             case "/connect" -> client(() -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -705,6 +824,11 @@ public final class DevBridge {
                 return "used=" + used + " " + stepState();
             });
             case "/stepstate" -> client(DevBridge::stepState);
+            // x z: the first free y above the ground at a column (where a hut's block would sit), "none" when not loaded.
+            case "/ground" -> client(() -> {
+                Integer g = Planner.groundAt(Integer.parseInt(a[0]), Integer.parseInt(a[1]));
+                return g == null ? "none" : String.valueOf(g);
+            });
             // type: a joint type at the first cell two planned segments share, as the joint menu sets it (an Undo step of its own); the answer is the state after.
             case "/setjoint" -> client(() -> {
                 for (var l1 : PlanView.lines)
@@ -731,6 +855,19 @@ public final class DevBridge {
                     + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
                     + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
                     + " snap=" + LineView.snap + " grow=" + LineView.growNow());
+            // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
+            case "/lineinfo" -> client(() -> {
+                StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + "\n");
+                for (int i = 0; i < PlanView.lines.size(); i++) {
+                    var l = PlanView.lines.get(i);
+                    boolean bad = i < PlanView.lineBad.size() && PlanView.lineBad.get(i), done = i < PlanView.lineComplete.size() && PlanView.lineComplete.get(i);
+                    int n = i < PlanView.linePieces.size() ? PlanView.linePieces.get(i).size() : 0;
+                    sb.append(i).append(' ').append(l.tool()).append(' ').append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1())
+                            .append(" built=").append(l.built()).append(" bad=").append(bad).append(" complete=").append(done).append(" pieces=").append(n)
+                            .append(" decision=").append(com.volcanicmg.mccitybuilder.planner.Plan.decideLine(true, bad, n == 0, false, done)).append('\n');
+                }
+                return sb.toString();
+            });
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on);
             // hutId x y z: a hut ghost dropped at that anchor (as if placed and clicked once), shared with mates.
             case "/ghost" -> client(() -> {
