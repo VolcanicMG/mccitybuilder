@@ -3677,6 +3677,47 @@ public final class SelfCheck {
         check(longer.slope()[1] == 1 && longer.filler()[1] == 2, "swaps: the longest slope that fits wins " + java.util.Arrays.toString(longer.slope()));
         var again = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
         check(java.util.Arrays.equals(again.slope(), two.slope()) && java.util.Arrays.equals(again.lv(), two.lv()), "swaps: deterministic");
+        // A cap's seam tile (cap locked, its neighbour free) takes a slope whose low end meets the cap's deck.
+        var capped = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{3, 4, 4, 4}, new boolean[]{true, false, false, false}, free4, set);
+        check(java.util.Arrays.equals(capped.slope(), new int[]{-1, 0, -1, -1}) && capped.lowFirst()[1] && capped.lv()[1] == capped.lv()[0],
+                "swaps: the tile next to a cap slopes from the cap's level " + java.util.Arrays.toString(capped.slope()));
+        check(clampOk(PieceLayout.clampClimb(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}), new int[]{0, 1, 0})
+                && java.util.Arrays.equals(PieceLayout.clampClimb(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}), capped.lv()),
+                "climb: a cap and its slope stay as they are");
+        climbChecks();
+    }
+
+    /** @return no seam of {@code lv} steps more than 1 past what its slope covers */
+    private static boolean clampOk(int[] lv, int[] seam) {
+        for (int i = 0; i + 1 < lv.length; i++) if (Math.abs(lv[i + 1] - lv[i] - seam[i]) > 1) return false;
+        return true;
+    }
+
+    /** {@link PieceLayout#clampClimb}: no road seam steps over one block. */
+    private static void climbChecks() {
+        int[] two = PieceLayout.clampClimb(new int[]{0, 2}, new int[1], new boolean[2]);
+        check(clampOk(two, new int[1]) && java.util.Arrays.equals(two, new int[]{1, 2}), "climb: 0,2 leaves no 2-block step (tie raised) " + java.util.Arrays.toString(two));
+        int[] wall = PieceLayout.clampClimb(new int[]{0, 3, 3, 3}, new int[3], new boolean[4]);
+        check(java.util.Arrays.equals(wall, new int[]{1, 2, 3, 3}), "climb: 0,3,3,3 spreads, half raised, half cut " + java.util.Arrays.toString(wall));
+        int[] flat = {4, 5, 5, 4, 3, 3};
+        check(java.util.Arrays.equals(PieceLayout.clampClimb(flat, new int[5], new boolean[6]), flat), "climb: steps of 1 are left as they are");
+        // A joint pins its end tile: the climb spreads away from it (raising toward a high joint, cutting from a low one).
+        int[] hiJoint = PieceLayout.clampClimb(new int[]{5, 2, 2, 2}, new int[3], new boolean[]{true, false, false, false});
+        check(java.util.Arrays.equals(hiJoint, new int[]{5, 4, 3, 2}), "climb: a joint raised above the run spreads down from it " + java.util.Arrays.toString(hiJoint));
+        int[] loJoint = PieceLayout.clampClimb(new int[]{0, 3, 3, 3}, new int[3], new boolean[]{true, false, false, false});
+        check(java.util.Arrays.equals(loJoint, new int[]{0, 1, 2, 3}), "climb: a low joint keeps its level, the run cuts down to it " + java.util.Arrays.toString(loJoint));
+        // Too short to spread between two pins: still no step over 1 in the run, the lower pin raised.
+        int[] tight = PieceLayout.clampClimb(new int[]{0, 0, 4}, new int[2], new boolean[]{true, false, true});
+        check(clampOk(tight, new int[2]) && tight[2] == 4, "climb: two pins too close keep no step over 1 " + java.util.Arrays.toString(tight));
+        // A slope already covers its seam: its rise isn't a step; the plain seam past it is.
+        int[] covered = PieceLayout.clampClimb(new int[]{0, 0, 2, 2}, new int[]{0, 2, 0}, new boolean[4]);
+        check(java.util.Arrays.equals(covered, new int[]{0, 0, 2, 2}), "climb: a slope-covered seam is allowed " + java.util.Arrays.toString(covered));
+        int[] past = PieceLayout.clampClimb(new int[]{0, 0, 2, 4}, new int[]{0, 2, 0}, new boolean[4]);
+        check(clampOk(past, new int[]{0, 2, 0}) && past[3] - past[2] <= 1, "climb: the plain step past a slope is clamped " + java.util.Arrays.toString(past));
+        int[] rough = {3, 0, 4, 1, 1, 6, 2, 2, 0};
+        boolean[] pins = {false, false, false, true, false, false, false, false, true};
+        int[] r1 = PieceLayout.clampClimb(rough, new int[8], pins), r2 = PieceLayout.clampClimb(rough.clone(), new int[8], pins.clone());
+        check(clampOk(r1, new int[8]) && java.util.Arrays.equals(r1, r2) && r1[3] == 1 && r1[8] == 0, "climb: rough ground, deterministic, pins kept " + java.util.Arrays.toString(r1));
     }
 
     /** {@code g} with the given cells' tops half a block down (bottom slabs): {x, y} pairs, across the whole width. */

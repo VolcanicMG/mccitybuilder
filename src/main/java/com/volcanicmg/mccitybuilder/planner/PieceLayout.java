@@ -1413,6 +1413,43 @@ public final class PieceLayout {
         return out;
     }
 
+    /**
+     * Road levels with no hard step over one block at any seam (a player jumps one; two is a wall). A climb too steep
+     * is spread half by raising the low side (an embankment: blueprints carry their own foundation) and half by cutting
+     * into the high side (their air clears the hill), ties raised; tiles already within reach are left as they are.
+     * Pinned tiles keep their level and the climb spreads away from them. When two pins are too close for their
+     * difference, the lower one is raised (its seam then steps at the joint, never between these tiles).
+     *
+     * @param lv    the run's levels (without the player's hand steps)
+     * @param seam  per seam (tile i to i + 1) the rise a slope there covers, signed as {@code lv[i + 1] - lv[i]}; 0 plain
+     * @param fixed tiles that keep their level: a joint's end tiles, caps
+     * @return the levels; every seam's step {@code lv[i + 1] - lv[i] - seam[i]} within 1
+     */
+    public static int[] clampClimb(int[] lv, int[] seam, boolean[] fixed) {
+        int n = lv.length;
+        // Each seam's covered rise taken out: every seam then wants its two sides level.
+        int[] off = new int[n], g = new int[n], lo = new int[n], hi = new int[n];
+        for (int i = 1; i < n; i++) off[i] = off[i - 1] + seam[i - 1];
+        for (int i = 0; i < n; i++) {
+            g[i] = lv[i] - off[i];
+            lo[i] = fixed[i] ? g[i] : Integer.MIN_VALUE / 2;
+            hi[i] = fixed[i] ? -g[i] : Integer.MIN_VALUE / 2;
+        }
+        // Raised envelope, cut envelope (raising the negated levels), and the pins' bounds the same way.
+        int[] up = Roads.smooth(g, 1), down = Roads.smooth(negate(g), 1);
+        lo = Roads.smooth(lo, 1);
+        hi = Roads.smooth(hi, 1);
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) out[i] = Math.max(lo[i], Math.min(-hi[i], Math.floorDiv(up[i] - down[i] + 1, 2))) + off[i];
+        return out;
+    }
+
+    private static int[] negate(int[] a) {
+        int[] out = new int[a.length];
+        for (int i = 0; i < a.length; i++) out[i] = -a[i];
+        return out;
+    }
+
     // ---- single pieces ----
 
     /**
