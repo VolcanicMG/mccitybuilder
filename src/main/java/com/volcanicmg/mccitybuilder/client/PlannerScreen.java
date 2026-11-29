@@ -1049,6 +1049,9 @@ final class PlannerScreen extends Screen {
                 int sh = idx < PlanView.lineShort.size() ? PlanView.lineShort.get(idx) : 0;
                 info = Component.translatable("mccitybuilder.line.cost_selected", com.volcanicmg.mccitybuilder.planner.LineSnap.length(new int[]{sel.x0(), sel.z0()},
                         new int[]{sel.x1(), sel.z1()}) + 1, ps.size(), LineView.cost(ps), sh).getString();
+                // Too steep to walk: why and how to fix it, over the numbers.
+                if (idx < PlanView.lineSteep.size() && PlanView.lineSteep.get(idx) != null)
+                    info = Component.translatable(sel.followSlopes() ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
             } else if (LineView.edit) info = Component.translatable(LineView.selectedJoint != null ? "mccitybuilder.line.edit_joint" : "mccitybuilder.line.edit_picks_hint." + tool).getString();
             else if (LineView.hoverLine >= 0) info = Component.translatable(LineView.hoverBuilt() ? "mccitybuilder.line.hover_built" : "mccitybuilder.line.hover_remove").getString();
             else if (LineView.start == null) info = Component.translatable("mccitybuilder.line.click_start").getString();
@@ -1061,6 +1064,8 @@ final class PlannerScreen extends Screen {
                 info = Component.translatable("mccitybuilder.line.chain", LineView.chain.size(), chainPieces).getString();
                 // The live segment's gap: why and how to fix it (the cursor label stays short).
                 if (LineView.liveShort > 0) info = Component.translatable("mccitybuilder.line.short_fix", LineView.liveShort).getString();
+                if (LineView.liveSteep != null)
+                    info = Component.translatable(LineView.slopes ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
             }
             if (RouteView.on) info = RouteView.status().getString();
             Component prog = PlanView.progress();

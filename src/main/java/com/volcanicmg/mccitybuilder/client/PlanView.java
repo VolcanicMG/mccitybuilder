@@ -74,6 +74,8 @@ final class PlanView {
     static List<Boolean> lineBad = new ArrayList<>();
     static List<Integer> lineShort = new ArrayList<>();
     static List<int[]> lineGaps = new ArrayList<>();
+    // Per segment, the piece too steep to walk to ({@link PieceCatalog.Layout#steep}) or null.
+    static List<int[]> lineSteep = new ArrayList<>();
     static List<Boolean> lineComplete = new ArrayList<>();
     static List<int[]> lineHeights = new ArrayList<>();
     static List<List<Boolean>> pieceBad = new ArrayList<>();
@@ -463,6 +465,7 @@ final class PlanView {
                 if (hover) outline(pose, lines, linePieces.get(i), List.of(), false, 1f, 0.9f, 0.5f, 0.8f);
                 else outline(pose, lines, linePieces.get(i), bs, i == selectedLine);
                 if (i < lineGaps.size() && lineGaps.get(i) != null && !linePieces.get(i).isEmpty()) gap(pose, lines, lineGaps.get(i), gapY(linePieces.get(i), lineGaps.get(i)));
+                if (i < lineSteep.size() && lineSteep.get(i) != null) gap(pose, lines, lineSteep.get(i), lineSteep.get(i)[4]);
                 floating(pose, lines, linePieces.get(i));
             }
         // Other players' built pieces: faint grey like built records (select one to delete it).
@@ -770,6 +773,7 @@ final class PlanView {
         if (froze) save();
         lineShort = lay.shortened();
         lineGaps = lay.gaps();
+        lineSteep = lay.steep();
         lineComplete = lay.lineComplete();
         lineHeights = lay.heights();
         lineOffs = lay.offs();

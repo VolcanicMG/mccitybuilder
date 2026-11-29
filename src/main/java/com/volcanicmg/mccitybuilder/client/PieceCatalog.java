@@ -535,8 +535,9 @@ final class PieceCatalog {
      * and overall): an incomplete line may miss pieces or have a butt joint where a joint piece belongs, so it must
      * not be built yet. Offs per line: cells the joints / caps take at {start, end}. Heights per line: {flat level or MIN_VALUE when not flat, highest ground under its pieces}.
      */
+    /** @param steep per line, the piece too steep to walk to (a lip or a step over 1 block), {x0, z0, x1, z1, level}, or null */
     record Layout(List<List<Placed>> lines, List<Integer> shortened, List<int[]> gaps, List<Integer> need, List<Boolean> lineComplete,
-                  List<int[]> heights, List<int[]> offs, boolean complete) {
+                  List<int[]> heights, List<int[]> offs, List<int[]> steep, boolean complete) {
     }
 
     /**
@@ -1031,9 +1032,23 @@ final class PieceCatalog {
             }
             int[] seam = new int[Math.max(0, run.size() - 1)], fill = new int[run.size()];
             java.util.Arrays.fill(fill, -1);
+            // Roads following the ground: no seam steps over 1 block and free ends meet their ground (after the joints, below).
+            boolean walk = "road".equals(l.tool()) && l.height() == Plan.FOLLOW && !l.built() && run.size() > 1;
+            boolean[] pin = new boolean[run.size()], cap = new boolean[run.size()], freeEnd = new boolean[run.size()];
+            int[] ground = new int[run.size()];
+            for (int q = 0; q < run.size(); q++) {
+                cap[q] = placed.get(run.get(q)).role() == PieceSets.Role.END;
+                ground[q] = own[q] + l.dy();
+            }
+            for (int end = 0; end < 2 && run.size() > 0; end++) {
+                long k = end == 0 ? key(a[0], a[1]) : key(b[0], b[1]);
+                // The end tiles a joint or another segment levels are pinned; the others meet the land.
+                if (joints.containsKey(k) || at.getOrDefault(k, List.of()).size() > 1) pin[end == 0 ? 0 : run.size() - 1] = true;
+                else freeEnd[end == 0 ? 0 : run.size() - 1] = true;
+            }
             // Follow ground (slopes): slope pieces swapped in for steps, never re-tiled (before the steps by hand).
             if (l.followSlopes() && !l.built() && run.size() > 1) {
-                int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, seam, fill);
+                int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, walk ? ground : null, freeEnd, seam, fill);
                 // A slope still loading: laid out again once it has (the steps show until then).
                 if (sw == null) ok = false;
                 else lv = sw;
@@ -1050,17 +1065,10 @@ final class PieceCatalog {
             for (int q = 0; q < run.size(); q++) placed.set(run.get(q), relevel(l.pack(), placed.get(run.get(q)), lv[q]));
             lineRun.put(i, run);
             lineLv.put(i, lv);
-            if ("road".equals(l.tool()) && l.height() == Plan.FOLLOW && !l.built() && run.size() > 1) {
-                // Pinned: caps (their level stays), and the end tiles a joint or another segment levels.
-                boolean[] pin = new boolean[run.size()];
-                for (int q = 0; q < run.size(); q++) pin[q] = placed.get(run.get(q)).role() == PieceSets.Role.END;
-                for (int end = 0; end < 2; end++) {
-                    long k = end == 0 ? key(a[0], a[1]) : key(b[0], b[1]);
-                    if (joints.containsKey(k) || at.getOrDefault(k, List.of()).size() > 1) pin[end == 0 ? 0 : run.size() - 1] = true;
-                }
+            if (walk) {
                 int[] hand = new int[run.size()];
                 for (int q = 0; q < run.size(); q++) hand[q] = lv[q] - lvOwn[q];
-                climbs.put(i, new Climb(seam, fill, pin, hand));
+                climbs.put(i, new Climb(seam, fill, pin, cap, freeEnd, ground, hand));
             }
             int segMax = Integer.MIN_VALUE;
             for (int h : hi) segMax = Math.max(segMax, h);
@@ -1102,7 +1110,14 @@ final class PieceCatalog {
                 if (n[2] == 1 && anyBuilt) setTo(out, lines, lineRun, lineLv, n, level);
                 else if (n[2] == 1) raiseTo(out, lines, lineRun, lineLv, n, level);
         }
-        climb(out, lines, lineRun, climbs, at, joints);
+        Map<Integer, Integer> steepAt = climb(out, lines, lineRun, climbs, at, joints);
+        // Too steep to walk: the piece where the step stays, {x0, z0, x1, z1, level} (an amber box and the hint there).
+        List<int[]> steep = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            Integer q = steepAt.get(i);
+            Placed p = q == null ? null : out.get(i).get(q);
+            steep.add(p == null ? null : new int[]{p.box()[0], p.box()[1], p.box()[2], p.box()[3], p.level()});
+        }
         // A run end reaching into a joint is checked again at the final levels, against the joint and every piece in
         // its box: any clash lays the plan out again with that end keeping its gap.
         for (int[] r : reaches) {
@@ -1120,11 +1135,14 @@ final class PieceCatalog {
                     }
             if (bad && noReach.add(r[0] * 2 + r[1])) return layout(lines, jointTypes, noReach);
         }
-        return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, complete);
+        return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete);
     }
 
-    /** A road run's climb inputs: slope seams and filler indices ({@link #swapSlopes}), pinned tiles, the hand steps per tile. */
-    private record Climb(int[] seam, int[] fill, boolean[] pin, int[] hand) {
+    /**
+     * A road run's climb inputs: slope seams and filler indices ({@link #swapSlopes}), end tiles pinned by a joint or
+     * another segment, caps, free ends and every tile's own ground, the hand steps per tile.
+     */
+    private record Climb(int[] seam, int[] fill, boolean[] pin, boolean[] cap, boolean[] free, int[] ground, int[] hand) {
     }
 
     /**
@@ -1132,9 +1150,12 @@ final class PieceCatalog {
      * runs' ends: two segments meeting with no joint piece first have the lower end raised to within one of the other
      * (else the higher lowered, when only it may move); each run then spreads its climbs away from its pinned tiles.
      * Hand steps ride on top (the player's own); a slope's filler straight moves with it.
+     *
+     * @return per line too steep to walk ({@link PieceLayout.Clamp#steep}), the index in its pieces where the step stays
      */
-    private static void climb(List<List<Placed>> out, List<Plan.Line> lines, Map<Integer, List<Integer>> lineRun, Map<Integer, Climb> climbs,
-                              Map<Long, List<int[]>> at, Map<Long, Placed> joints) {
+    private static Map<Integer, Integer> climb(List<List<Placed>> out, List<Plan.Line> lines, Map<Integer, List<Integer>> lineRun, Map<Integer, Climb> climbs,
+                                               Map<Long, List<int[]>> at, Map<Long, Placed> joints) {
+        Map<Integer, Integer> steep = new HashMap<>();
         for (var en : at.entrySet()) {
             List<int[]> m = en.getValue();
             if (joints.containsKey(en.getKey()) || m.size() != 2 || lineRun.getOrDefault(m.get(0)[0], List.of()).isEmpty()
@@ -1163,7 +1184,13 @@ final class PieceCatalog {
             String pack = lines.get(li).pack();
             int[] base = new int[run.size()];
             for (int q = 0; q < base.length; q++) base[q] = ps.get(run.get(q)).level() - c.hand()[q];
-            int[] lv = PieceLayout.clampClimb(base, c.seam(), c.pin());
+            // A cap against a slope keeps its level (the slope's end meets its deck).
+            boolean[] fixed = c.pin().clone();
+            for (int q = 0; q < base.length; q++)
+                fixed[q] |= c.cap()[q] && (q > 0 && c.seam()[q - 1] != 0 || q + 1 < base.length && c.seam()[q] != 0);
+            PieceLayout.Clamp cl = PieceLayout.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), 1);
+            int[] lv = cl.lv();
+            if (cl.steep() >= 0) steep.put(li, run.get(cl.steep()));
             for (int q = 0; q < base.length; q++) {
                 if (lv[q] == base[q]) continue;
                 ps.set(run.get(q), relevel(pack, ps.get(run.get(q)), lv[q] + c.hand()[q]));
@@ -1171,6 +1198,7 @@ final class PieceCatalog {
                 if (fq >= 0) ps.set(fq, relevel(pack, ps.get(fq), ps.get(fq).level() + lv[q] - base[q]));
             }
         }
+        return steep;
     }
 
     /**
@@ -1297,12 +1325,15 @@ final class PieceCatalog {
      * other segment's end) are fixed by it (a joint re-levels them afterwards).
      *
      * @param run the run pieces' indices in {@code placed}, in order; @param lv their levels
+     * @param ground per tile its own ground level, or null: else the levels are first shaped so no seam steps more
+     *               than the tallest slope and the free ends ({@code free}) meet their ground, so the swap can cover
+     *               what a walkable climb needs ({@link PieceLayout#clampClimb}; the final clamp to 1 comes after)
      * @param seam out: per seam a placed slope covers, its rise ({@link PieceLayout#clampClimb}); @param fill out: per
      *             tile, the index in {@code placed} of the straight sharing it with a shorter slope (-1: none)
      * @return the levels after the swap (stacks climb tile by tile)
      */
     private static int[] swapSlopes(Plan.Line l, PieceSets.Family f, PieceSets.Piece primary, List<Placed> placed, List<Integer> run, int[] lv, int dir,
-                                    int[] a, int[] b, Map<Long, List<int[]>> at, Map<Long, Placed> joints, int[] seam, int[] fill) {
+                                    int[] a, int[] b, Map<Long, List<int[]>> at, Map<Long, Placed> joints, int[] ground, boolean[] free, int[] seam, int[] fill) {
         if (f == null || primary == null) return lv;
         List<SlopeFit> fits = slopeFits(l.pack(), f, primary);
         if (fits == null) return null;
@@ -1331,6 +1362,11 @@ final class PieceCatalog {
         // Straights that may share a tile with a shorter slope: the run's own (its number, its width).
         List<PieceSets.Piece> straights = PieceSets.runPieces(groups(l.pack(), f, PieceSets.Role.STRAIGHT), primary.number(), primary.across());
         int[] fillers = straights.stream().mapToInt(PieceSets.Piece::run).distinct().toArray();
+        if (ground != null) {
+            int tallest = 1;
+            for (PieceLayout.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
+            lv = PieceLayout.clampClimb(lv, new int[n - 1], fixed, ground, free, tallest).lv();
+        }
         PieceLayout.SlopeSwaps sw = PieceLayout.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);
         int straightDir = (dir + (l.flip() ? 2 : 0)) & 3;
         int[] out = lv.clone();

@@ -3681,8 +3681,8 @@ public final class SelfCheck {
         var capped = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{3, 4, 4, 4}, new boolean[]{true, false, false, false}, free4, set);
         check(java.util.Arrays.equals(capped.slope(), new int[]{-1, 0, -1, -1}) && capped.lowFirst()[1] && capped.lv()[1] == capped.lv()[0],
                 "swaps: the tile next to a cap slopes from the cap's level " + java.util.Arrays.toString(capped.slope()));
-        check(clampOk(PieceLayout.clampClimb(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}), new int[]{0, 1, 0})
-                && java.util.Arrays.equals(PieceLayout.clampClimb(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}), capped.lv()),
+        check(clampOk(clamp(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}).lv(), new int[]{0, 1, 0})
+                && java.util.Arrays.equals(clamp(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}).lv(), capped.lv()),
                 "climb: a cap and its slope stay as they are");
         climbChecks();
     }
@@ -3695,33 +3695,67 @@ public final class SelfCheck {
 
     /** {@link PieceLayout#clampClimb}: no road seam steps over one block. */
     private static void climbChecks() {
-        int[] two = PieceLayout.clampClimb(new int[]{0, 2}, new int[1], new boolean[2]);
+        int[] two = clamp(new int[]{0, 2}, new int[1], new boolean[2]).lv();
         check(clampOk(two, new int[1]) && java.util.Arrays.equals(two, new int[]{1, 2}), "climb: 0,2 leaves no 2-block step (tie raised) " + java.util.Arrays.toString(two));
-        int[] wall = PieceLayout.clampClimb(new int[]{0, 3, 3, 3}, new int[3], new boolean[4]);
+        int[] wall = clamp(new int[]{0, 3, 3, 3}, new int[3], new boolean[4]).lv();
         check(java.util.Arrays.equals(wall, new int[]{0, 1, 2, 3}), "climb: 0,3,3,3 spreads, its ends on their ground " + java.util.Arrays.toString(wall));
-        int[] mid = PieceLayout.clampClimb(new int[]{0, 0, 0, 3, 3, 3}, new int[5], new boolean[6]);
+        int[] mid = clamp(new int[]{0, 0, 0, 3, 3, 3}, new int[5], new boolean[6]).lv();
         check(java.util.Arrays.equals(mid, new int[]{0, 1, 1, 2, 3, 3}), "climb: a terrace mid-run is half raised, half cut " + java.util.Arrays.toString(mid));
-        int[] steep = PieceLayout.clampClimb(new int[]{0, 3, 6}, new int[2], new boolean[3]);
-        check(clampOk(steep, new int[2]) && java.util.Arrays.equals(steep, new int[]{2, 3, 4}), "climb: too steep for its ends: they leave the ground " + java.util.Arrays.toString(steep));
+        var steep = clamp(new int[]{0, 3, 6}, new int[2], new boolean[3]);
+        check(clampOk(steep.lv(), new int[2]) && steep.steep() == 0, "climb: too steep for its ends: seams still walkable, the lip flagged " + java.util.Arrays.toString(steep.lv()) + " at " + steep.steep());
         int[] flat = {4, 5, 5, 4, 3, 3};
-        check(java.util.Arrays.equals(PieceLayout.clampClimb(flat, new int[5], new boolean[6]), flat), "climb: steps of 1 are left as they are");
+        check(java.util.Arrays.equals(clamp(flat, new int[5], new boolean[6]).lv(), flat), "climb: steps of 1 are left as they are");
         // A joint pins its end tile: the climb spreads away from it (raising toward a high joint, cutting from a low one).
-        int[] hiJoint = PieceLayout.clampClimb(new int[]{5, 2, 2, 2}, new int[3], new boolean[]{true, false, false, false});
+        int[] hiJoint = clamp(new int[]{5, 2, 2, 2}, new int[3], new boolean[]{true, false, false, false}).lv();
         check(java.util.Arrays.equals(hiJoint, new int[]{5, 4, 3, 2}), "climb: a joint raised above the run spreads down from it " + java.util.Arrays.toString(hiJoint));
-        int[] loJoint = PieceLayout.clampClimb(new int[]{0, 3, 3, 3}, new int[3], new boolean[]{true, false, false, false});
+        int[] loJoint = clamp(new int[]{0, 3, 3, 3}, new int[3], new boolean[]{true, false, false, false}).lv();
         check(java.util.Arrays.equals(loJoint, new int[]{0, 1, 2, 3}), "climb: a low joint keeps its level, the run cuts down to it " + java.util.Arrays.toString(loJoint));
         // Too short to spread between two pins: still no step over 1 in the run, the lower pin raised.
-        int[] tight = PieceLayout.clampClimb(new int[]{0, 0, 4}, new int[2], new boolean[]{true, false, true});
+        int[] tight = clamp(new int[]{0, 0, 4}, new int[2], new boolean[]{true, false, true}).lv();
         check(clampOk(tight, new int[2]) && tight[2] == 4, "climb: two pins too close keep no step over 1 " + java.util.Arrays.toString(tight));
         // A slope already covers its seam: its rise isn't a step; the plain seam past it is.
-        int[] covered = PieceLayout.clampClimb(new int[]{0, 0, 2, 2}, new int[]{0, 2, 0}, new boolean[4]);
+        int[] covered = clamp(new int[]{0, 0, 2, 2}, new int[]{0, 2, 0}, new boolean[4]).lv();
         check(java.util.Arrays.equals(covered, new int[]{0, 0, 2, 2}), "climb: a slope-covered seam is allowed " + java.util.Arrays.toString(covered));
-        int[] past = PieceLayout.clampClimb(new int[]{0, 0, 2, 4}, new int[]{0, 2, 0}, new boolean[4]);
+        int[] past = clamp(new int[]{0, 0, 2, 4}, new int[]{0, 2, 0}, new boolean[4]).lv();
         check(clampOk(past, new int[]{0, 2, 0}) && past[3] - past[2] <= 1, "climb: the plain step past a slope is clamped " + java.util.Arrays.toString(past));
         int[] rough = {3, 0, 4, 1, 1, 6, 2, 2, 0};
         boolean[] pins = {false, false, false, true, false, false, false, false, true};
-        int[] r1 = PieceLayout.clampClimb(rough, new int[8], pins), r2 = PieceLayout.clampClimb(rough.clone(), new int[8], pins.clone());
+        int[] r1 = clamp(rough, new int[8], pins).lv(), r2 = clamp(rough.clone(), new int[8], pins.clone()).lv();
         check(clampOk(r1, new int[8]) && java.util.Arrays.equals(r1, r2) && r1[3] == 1 && r1[8] == 0, "climb: rough ground, deterministic, pins kept " + java.util.Arrays.toString(r1));
+        check(clamp(new int[]{0, 0, 4}, new int[2], new boolean[]{true, false, true}).steep() == 0, "climb: pins too close are flagged");
+        // Free ends: within one block of their ground (no lip onto the road), shifted only as far as the climb needs.
+        var lip = clamp(new int[]{4, 0, 0, 0}, new int[3], new boolean[4]);
+        check(lip.steep() < 0 && Math.abs(lip.lv()[0] - 4) <= 1 && Math.abs(lip.lv()[3]) <= 1 && clampOk(lip.lv(), new int[3]), "climb: free ends stay within 1 of their ground " + java.util.Arrays.toString(lip.lv()));
+        // Caledonia's terraces (6 up over 5 tiles): plain, walkable with its ends 1 off; with rise-2 slopes, shaped to 2-steps
+        // first, swapped, then clamped: every seam a slope, both ends on their ground.
+        int[] hill = {65, 68, 71, 71, 71};
+        var plain = clamp(hill, new int[4], new boolean[5]);
+        check(plain.steep() < 0 && java.util.Arrays.equals(plain.lv(), new int[]{66, 67, 68, 69, 70}), "climb: 6 over 5 walks plain, each end 1 off its ground " + java.util.Arrays.toString(plain.lv()));
+        var over = clamp(new int[]{65, 68, 72, 72, 72}, new int[4], new boolean[5]);
+        check(over.steep() == 0 && clampOk(over.lv(), new int[4]), "climb: 7 over 5 with no slopes is flagged at a free end, its seams still walkable " + java.util.Arrays.toString(over.lv()));
+        boolean[] none = new boolean[5], ends = {true, false, false, false, true};
+        PieceLayout.SlopeShape rise2 = PieceLayout.analyse(deck(3, 0, 1, 1, 2), 0);
+        int[] shaped = PieceLayout.clampClimb(hill, new int[4], none, hill, ends, rise2.rise()).lv();
+        var sw = PieceLayout.slopeSwaps(shaped, new int[]{4, 4, 4, 4, 4}, none, none, List.of(rise2));
+        int[] seam = new int[4];
+        for (int q = 0; q < 5; q++)
+            if (sw.slope()[q] >= 0 && sw.lowFirst()[q] && q < 4) seam[q] = rise2.rise();
+            else if (sw.slope()[q] >= 0 && q > 0) seam[q - 1] = -rise2.rise();
+        var fitted = PieceLayout.clampClimb(sw.lv(), seam, none, hill, ends, 1);
+        check(fitted.steep() < 0 && fitted.lv()[0] == 65 && fitted.lv()[4] == 71 && clampOk(fitted.lv(), seam)
+                        && java.util.Arrays.equals(sw.slope(), new int[]{0, 0, 0, -1, -1}),
+                "climb: swap, clamp, swap fits 6 over 5 with rise-2 slopes " + java.util.Arrays.toString(shaped) + " " + java.util.Arrays.toString(sw.slope()) + " " + java.util.Arrays.toString(fitted.lv()));
+        int[] cliff = {0, 9};
+        int[] cliffShaped = PieceLayout.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, rise2.rise()).lv();
+        check(PieceLayout.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, 1).steep() >= 0, "climb: too steep even with slopes is flagged");
+    }
+
+    /** {@link PieceLayout#clampClimb} at a walking step, each end not pinned free on its own level as ground. */
+    private static PieceLayout.Clamp clamp(int[] lv, int[] seam, boolean[] fixed) {
+        boolean[] free = new boolean[lv.length];
+        free[0] = !fixed[0];
+        free[lv.length - 1] = !fixed[lv.length - 1];
+        return PieceLayout.clampClimb(lv, seam, fixed, lv, free, 1);
     }
 
     /** {@code g} with the given cells' tops half a block down (bottom slabs): {x, y} pairs, across the whole width. */

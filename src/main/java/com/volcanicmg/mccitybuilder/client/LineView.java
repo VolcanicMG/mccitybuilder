@@ -102,6 +102,8 @@ final class LineView {
     static List<PieceCatalog.Placed> live = List.of();
     static List<Boolean> liveBad = List.of();
     static int[] liveGap;
+    // The live segment's piece too steep to walk to ({@link PieceCatalog.Layout#steep}), or null.
+    static int[] liveSteep;
     static int liveShort, liveLen, liveNeed = Integer.MAX_VALUE;
     // A live piece would clear or replace a planned one (crossing without a joint).
     static boolean liveClash;
@@ -210,6 +212,7 @@ final class LineView {
         cursor = null;
         liveBad = List.of();
         liveGap = null;
+        liveSteep = null;
         liveShort = liveLen = 0;
         liveNeed = Integer.MAX_VALUE;
         liveKey = null;
@@ -317,6 +320,7 @@ final class LineView {
             PieceCatalog.Placed p = PieceCatalog.preview(nl);
             live = p == null ? List.of() : List.of(p);
             liveGap = null;
+            liveSteep = null;
             liveShort = 0;
             liveLen = 0;
             liveNeed = Integer.MAX_VALUE;
@@ -324,6 +328,7 @@ final class LineView {
         } else if (a[0] == b[0] && a[1] == b[1]) {
             live = List.of();
             liveGap = null;
+            liveSteep = null;
             liveShort = 0;
             liveLen = 1;
             complete = true;
@@ -334,6 +339,7 @@ final class LineView {
             liveCross = List.of();
             liveOffs = null;
             liveGap = null;
+            liveSteep = null;
             liveShort = 0;
             liveLen = 1;
             connectFits = false;
@@ -404,6 +410,7 @@ final class LineView {
             relayoutIfTouchedChanged();
             liveShort = lay.shortened().get(last);
             liveGap = lay.gaps().get(last);
+            liveSteep = lay.steep().get(last);
             liveNeed = lay.need().get(last);
             liveOffs = lay.offs().get(last);
             liveY = lay.heights().get(last)[0];
@@ -468,6 +475,7 @@ final class LineView {
         live = ps;
         liveBad = bad;
         liveGap = null;
+        liveSteep = null;
         liveCross = List.of();
         liveA = a.clone();
         liveB = b.clone();
@@ -2005,6 +2013,7 @@ final class LineView {
             return;
         }
         if (liveGap != null) PlanView.gap(pose, lines, liveGap, live.isEmpty() ? groundY(liveGap[0], liveGap[1]) : PlanView.gapY(live, liveGap));
+        if (liveSteep != null) PlanView.gap(pose, lines, liveSteep, liveSteep[4]);
         int[] c = start != null ? start : hover;
         drawnBox = c == null ? null : c.clone();
         if (c != null) {

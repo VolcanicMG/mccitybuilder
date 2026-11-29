@@ -4,8 +4,8 @@
 # Builds a test hill inside the colony (fill commands, a fresh world copy each launch), then per pack (Fortress,
 # Caledonia's roads): Follow ground draws plain steps, Follow ground (slopes) swaps slope pieces in, Materials change,
 # the S row survives a reload, it builds in Instant mode with a deck that never jumps more than one hill step; Medieval
-# Birch's walls refuse the mode. Also: no built road seam steps over 1 block on 3-block terraces (Caledonia, both modes)
-# and Shogun's end cap at a terrace's foot gets a slope beside it. Leaves the hill (tools/smoke_single.sh places its pieces on it).
+# Birch's walls refuse the mode. Also: no built road seam steps over 1 block on 3-block terraces (Caledonia, both modes),
+# free ends within 1 of the ground past them, and Shogun's end cap at a terrace's foot gets a slope beside it. Leaves the hill (tools/smoke_single.sh places its pieces on it).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
   fails=0; passes=0; failed=()
@@ -108,6 +108,9 @@ for spec in "Caledonia|road:infrastructure/roads|3|-3518|-3436|off" "Caledonia|r
     sleep 3
     bad=$(sl_deck $((xa + 1)) $((xb - 1)) $z 60 80 1)
     [ "$bad" = 0 ] && step "climb $pk slopes=$sl: no seam steps over 1 block" ok || step "climb $pk slopes=$sl: no seam steps over 1 block" fail "$bad bad columns; $ps"
+    # Each free end's deck within 1 of the ground just past it (no lip onto the road).
+    lips=$(for e in "$((xa - 1)) $xa" "$((xb + 1)) $xb"; do set -- $e; sl_deck $(( $1 < $2 ? $1 : $2 )) $(( $1 < $2 ? $2 : $1 )) $z 60 80 1; done | paste -sd+ | bc)
+    [ "$lips" = 0 ] && step "climb $pk slopes=$sl: free ends within 1 of the ground" ok || step "climb $pk slopes=$sl: free ends within 1 of the ground" fail "$(B blocks "$((xa - 1)) 60 $z $((xa + 1)) 80 $z" | tr '\n' '|' | cut -c1-200)"
   else step "climb $pk slopes=$sl: builds" fail "$(B lineinfo)"; fi
   B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B clearlines "" >/dev/null
 done
