@@ -176,7 +176,9 @@ public final class PieceSets {
         if (has(n, "corner", "curve", "turn", "outer", "bend", "弯")) return Role.CORNER;
         if (has(n, "tower", "pillar", "watch")) return Role.TOWER;
         if (has(n, "stair", "climb", "step", "incline", "slope", "hill", "sloped", "↑", "楼梯") || tokens(n).anyMatch(t -> t.equals("up") || UP_N.matcher(t).lookingAt()) || UP.matcher(n).find()
-                || n.contains("ramp") && !n.contains("rampart")) return Role.SLOPE;
+                || n.contains("ramp") && !n.contains("rampart")
+                // quartercline, incline, decline; not recline / clinic.
+                || n.contains("cline") && !has(n, "recline", "clinic")) return Role.SLOPE;
         if (n.startsWith("end") || n.contains("_end") || n.contains("endroad")) return Role.END;
         if (has(n, "straight", "segment", "wall", "long", "oong", "short", "path", "walk", "section", "medium", "road", "palisade", "长", "短",
                 "道路")) return Role.STRAIGHT;

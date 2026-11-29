@@ -222,8 +222,8 @@ C	-	road:infrastructure/avenue	OTHER	bend	false	infrastructure/avenue/bend.bluep
 C	-	road:infrastructure/avenue	OTHER	bend_short	false	infrastructure/avenue/bend_short.blueprint	-1
 C	-	road:infrastructure/avenue	OTHER	diag	false	infrastructure/avenue/diag.blueprint	-1
 C	-	road:infrastructure/avenue	OTHER	offset	false	infrastructure/avenue/offset.blueprint	-1
-C	-	road:infrastructure/avenue	OTHER	quartercline	false	infrastructure/avenue/quartercline.blueprint	-1
-C	-	road:infrastructure/avenue	OTHER	quarterclinetwo	false	infrastructure/avenue/quarterclinetwo.blueprint	-1
+C	-	road:infrastructure/avenue	SLOPE	quartercline	false	infrastructure/avenue/quartercline.blueprint	-1
+C	-	road:infrastructure/avenue	SLOPE	quarterclinetwo	false	infrastructure/avenue/quarterclinetwo.blueprint	-1
 C	-	road:infrastructure/avenue	SLOPE	halfincline	false	infrastructure/avenue/halfincline.blueprint	-1
 C	-	road:infrastructure/avenue	SLOPE	halfinclineramp	false	infrastructure/avenue/halfinclineramp.blueprint	-1
 C	-	road:infrastructure/avenue	SLOPE	halfinclinerampthree	false	infrastructure/avenue/halfinclinerampthree.blueprint	-1
@@ -249,8 +249,8 @@ C	-	road:infrastructure/avenue_odd	OTHER	bend_short	false	infrastructure/avenue_
 C	-	road:infrastructure/avenue_odd	OTHER	diag	false	infrastructure/avenue_odd/diag.blueprint	-1
 C	-	road:infrastructure/avenue_odd	OTHER	offset	false	infrastructure/avenue_odd/offset.blueprint	-1
 C	-	road:infrastructure/avenue_odd	OTHER	offsetshort	false	infrastructure/avenue_odd/offsetshort.blueprint	-1
-C	-	road:infrastructure/avenue_odd	OTHER	quartercline	false	infrastructure/avenue_odd/quartercline.blueprint	-1
-C	-	road:infrastructure/avenue_odd	OTHER	quarterclinetwo	false	infrastructure/avenue_odd/quarterclinetwo.blueprint	-1
+C	-	road:infrastructure/avenue_odd	SLOPE	quartercline	false	infrastructure/avenue_odd/quartercline.blueprint	-1
+C	-	road:infrastructure/avenue_odd	SLOPE	quarterclinetwo	false	infrastructure/avenue_odd/quarterclinetwo.blueprint	-1
 C	-	road:infrastructure/avenue_odd	SLOPE	halfincline	false	infrastructure/avenue_odd/halfincline.blueprint	-1
 C	-	road:infrastructure/avenue_odd	SLOPE	halfinclineramp	false	infrastructure/avenue_odd/halfinclineramp.blueprint	-1
 C	-	road:infrastructure/avenue_odd	SLOPE	halfinclinerampone	false	infrastructure/avenue_odd/halfinclinerampone.blueprint	-1

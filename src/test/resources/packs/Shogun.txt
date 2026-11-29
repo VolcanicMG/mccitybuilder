@@ -324,8 +324,8 @@ C	-	road:infrastructure/road/dark	OTHER	curve	false	infrastructure/road/dark/cur
 C	-	road:infrastructure/road/dark	OTHER	diag	false	infrastructure/road/dark/diag.blueprint	-1
 C	-	road:infrastructure/road/dark	OTHER	diagshort	false	infrastructure/road/dark/diagshort.blueprint	-1
 C	-	road:infrastructure/road/dark	OTHER	offset	false	infrastructure/road/dark/offset.blueprint	-1
-C	-	road:infrastructure/road/dark	OTHER	quartercline	false	infrastructure/road/dark/quartercline.blueprint	-1
-C	-	road:infrastructure/road/dark	OTHER	quarterclinetwo	false	infrastructure/road/dark/quarterclinetwo.blueprint	-1
+C	-	road:infrastructure/road/dark	SLOPE	quartercline	false	infrastructure/road/dark/quartercline.blueprint	-1
+C	-	road:infrastructure/road/dark	SLOPE	quarterclinetwo	false	infrastructure/road/dark/quarterclinetwo.blueprint	-1
 C	-	road:infrastructure/road/dark	SLOPE	halfincline	false	infrastructure/road/dark/halfincline.blueprint	-1
 C	-	road:infrastructure/road/dark	SLOPE	halfinclinethree	false	infrastructure/road/dark/halfinclinethree.blueprint	-1
 C	-	road:infrastructure/road/dark	SLOPE	halfinclinetwo	false	infrastructure/road/dark/halfinclinetwo.blueprint	-1
@@ -347,8 +347,8 @@ C	-	road:infrastructure/road/light	OTHER	bend_short	false	infrastructure/road/li
 C	-	road:infrastructure/road/light	OTHER	diag	false	infrastructure/road/light/diag.blueprint	-1
 C	-	road:infrastructure/road/light	OTHER	diagshort	false	infrastructure/road/light/diagshort.blueprint	-1
 C	-	road:infrastructure/road/light	OTHER	offset	false	infrastructure/road/light/offset.blueprint	-1
-C	-	road:infrastructure/road/light	OTHER	quartercline	false	infrastructure/road/light/quartercline.blueprint	-1
-C	-	road:infrastructure/road/light	OTHER	quarterclinetwo	false	infrastructure/road/light/quarterclinetwo.blueprint	-1
+C	-	road:infrastructure/road/light	SLOPE	quartercline	false	infrastructure/road/light/quartercline.blueprint	-1
+C	-	road:infrastructure/road/light	SLOPE	quarterclinetwo	false	infrastructure/road/light/quarterclinetwo.blueprint	-1
 C	-	road:infrastructure/road/light	SLOPE	halfincline	false	infrastructure/road/light/halfincline.blueprint	-1
 C	-	road:infrastructure/road/light	SLOPE	halfinclinethree	false	infrastructure/road/light/halfinclinethree.blueprint	-1
 C	-	road:infrastructure/road/light	SLOPE	halfinclinetwo	false	infrastructure/road/light/halfinclinetwo.blueprint	-1

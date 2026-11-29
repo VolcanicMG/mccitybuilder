@@ -1395,6 +1395,198 @@ public final class PieceLayout {
         return out;
     }
 
+    // ---- slopes ----
+
+    /**
+     * A piece measured from its blocks in a normalised frame: the run along x, the low end at x = 0 (the blueprint
+     * turned so it runs along x, then mirrored when its far end was the low one).
+     *
+     * @param length     the run length
+     * @param width      the deck's width across the run (the most common per-slice width)
+     * @param rise       the deck's height difference end to end
+     * @param lowAtStart the low end is at the blueprint's local 0 along its run (false: it is mirrored to be)
+     * @param monotonic  the deck never drops from the low end to the high end
+     * @param lowFace    the face at the low end, {@code highFace} at the high one ({@link Grid#profile} cells, no ids;
+     *                   a straight's start and end faces)
+     */
+    public record SlopeShape(int length, int width, int rise, boolean lowAtStart, boolean monotonic, Set<Long> lowFace, Set<Long> highFace) {
+    }
+
+    /**
+     * Measures a piece's deck: per slice across the run, the walkable top surface is the lowest top height that the
+     * most columns sit at or one above (kerbs and rails count, a lamp or a foundation stub doesn't).
+     *
+     * @param axis the run's axis in the blueprint (0 along x, 1 along z, -1 the longer side), as {@link PieceSets.Piece#axis}
+     */
+    public static SlopeShape analyse(Grid g, int axis) {
+        if (axis == 1 || axis < 0 && g.sz() > g.sx()) g = g.turned(3);
+        int sx = g.sx(), sz = g.sz();
+        int[] deck = new int[sx], width = new int[sx];
+        for (int x = 0; x < sx; x++) {
+            int[] tops = new int[sz];
+            for (int z = 0; z < sz; z++) {
+                tops[z] = -1;
+                for (int y = 0; y < g.sy(); y++) if (g.id(x, y, z) > 0) tops[z] = y;
+            }
+            int best = -1, bestN = 0;
+            for (int t : tops) {
+                if (t < 0) continue;
+                int c = 0;
+                for (int u : tops) if (u == t || u == t + 1) c++;
+                if (c > bestN || c == bestN && t < best) {
+                    best = t;
+                    bestN = c;
+                }
+            }
+            deck[x] = best;
+            for (int u : tops) if (best >= 0 && u >= 0 && Math.abs(u - best) <= 1) width[x]++;
+        }
+        int first = 0, last = sx - 1;
+        while (first < sx && deck[first] < 0) first++;
+        while (last >= 0 && deck[last] < 0) last--;
+        if (first > last) return new SlopeShape(sx, 0, 0, true, false, Set.of(), Set.of());
+        boolean lowAtStart = deck[first] <= deck[last];
+        if (!lowAtStart) {
+            g = g.mirrored();
+            for (int i = 0; i < sx / 2; i++) {
+                int t = deck[i];
+                deck[i] = deck[sx - 1 - i];
+                deck[sx - 1 - i] = t;
+            }
+            int t = first;
+            first = sx - 1 - last;
+            last = sx - 1 - t;
+        }
+        boolean mono = true;
+        for (int x = first + 1, prev = deck[first]; x <= last; x++)
+            if (deck[x] >= 0) {
+                mono &= deck[x] >= prev;
+                prev = deck[x];
+            }
+        int[] counts = new int[sz + 1];
+        for (int w : width) counts[w]++;
+        int w = sz;
+        for (int k = sz; k > 0; k--) if (counts[k] > counts[w]) w = k;
+        return new SlopeShape(sx, w, deck[last] - deck[first], lowAtStart, mono, g.profile(2, solidLayer(g, 2), 0, false), g.profile(0, solidLayer(g, 0), 0, false));
+    }
+
+    // The first layer from the face inward holding any block.
+    private static int solidLayer(Grid g, int face) {
+        for (int i = 0; i < g.sx(); i++) if (g.slice(face, i) > 0) return i;
+        return 0;
+    }
+
+    /**
+     * @param s        a SLOPE piece's shape ({@link #analyse})
+     * @param straight the line's primary straight; @param axis its run axis
+     * @return true when the planner may swap the slope in by itself: its deck only climbs, by at least 1, it is as
+     * wide as the straight, and both end faces continue the straight's (Jaccard at least 0.8 either way round, the
+     * high end against the straight raised by the rise; fill below the straight's face doesn't count)
+     */
+    public static boolean autoEligible(SlopeShape s, Grid straight, int axis) {
+        SlopeShape t = analyse(straight, axis);
+        if (!s.monotonic() || s.rise() < 1 || s.width() != t.width()) return false;
+        // Either way round: a descending run mirrors the slope, so its low face meets the straight's start face.
+        return faceMatch(t.highFace(), s.lowFace(), 0) >= 0.8 && faceMatch(t.lowFace(), s.lowFace(), 0) >= 0.8
+                && faceMatch(t.lowFace(), s.highFace(), s.rise()) >= 0.8 && faceMatch(t.highFace(), s.highFace(), s.rise()) >= 0.8;
+    }
+
+    // Jaccard of the straight's face raised by r against the slope's, the slope's cells below the raised face dropped.
+    private static double faceMatch(Set<Long> straight, Set<Long> slope, int r) {
+        Set<Long> a = new java.util.HashSet<>(), b = new java.util.HashSet<>();
+        long min = Long.MAX_VALUE;
+        for (long v : straight) {
+            a.add(v + (long) r * 65536);
+            min = Math.min(min, (v >> 16) + r);
+        }
+        for (long v : slope) if ((v >> 16) >= min) b.add(v);
+        return jaccard(a, b, 0);
+    }
+
+    /**
+     * Slopes swapped into a laid-out run.
+     *
+     * @param slope    per tile, the index into the eligible list, or -1: the tile stays as it was
+     * @param lowFirst per slope tile, its low end faces the run's start (lower tile indices)
+     * @param lv       the levels after the swap (a slope's level is its low end's; only stacks move)
+     */
+    public record SlopeSwaps(int[] slope, boolean[] lowFirst, int[] lv) {
+    }
+
+    /**
+     * Swaps slopes in for steps, never re-tiling: at each step between neighbouring tiles (Δ = hi - lo), 1 to 3
+     * tiles on the low side, all at lo, become slopes of their lengths whose rises sum to Δ. The gentlest (longest)
+     * group wins, then the fewest pieces, then the lowest indices. No zig-zag: the high tile and the tile at the
+     * group's low end stay plain (one constant-level piece between slope groups), the tile past the high one is not
+     * lower than hi and the one past the low end not higher than lo (a one-tile bump keeps its steps).
+     *
+     * @param lv       the run's levels (after levels, shareSeams and the filler; before pieces stepped by hand)
+     * @param tileLens each tile's length along the run
+     * @param locked   tiles never swapped: by a joint or its seam piece, gates, caps, crops, built, stepped by hand
+     * @param eligible the set's slopes that pass {@link #autoEligible}
+     */
+    public static SlopeSwaps slopeSwaps(int[] lv, int[] tileLens, boolean[] locked, List<SlopeShape> eligible) {
+        // ponytail: one slope per tile; a slope plus a shorter straight in one tile needs re-placing, add with the client.
+        int n = lv.length;
+        int[] slope = new int[n], out = lv.clone();
+        java.util.Arrays.fill(slope, -1);
+        boolean[] lowFirst = new boolean[n], keep = new boolean[n];
+        for (int p = 0; p + 1 < n; p++) {
+            int d = lv[p + 1] - lv[p];
+            if (d == 0) continue;
+            // step: from the high tile toward the low side.
+            int hiT = d > 0 ? p + 1 : p, step = d > 0 ? -1 : 1, past = hiT - step, lo = lv[hiT] - Math.abs(d);
+            if (slope[hiT] >= 0 || past >= 0 && past < n && lv[past] < lv[hiT]) continue;
+            int[] best = null;
+            int bestLen = 0;
+            for (int k = 1; k <= 3; k++) {
+                int[] lens = new int[k];
+                boolean ok = true;
+                for (int i = 0; i < k && ok; i++) {
+                    // lens[0] is the tile at the group's low end.
+                    int t = hiT + step * (k - i);
+                    ok = t >= 0 && t < n && !locked[t] && !keep[t] && slope[t] < 0 && lv[t] == lo;
+                    if (ok) lens[i] = tileLens[t];
+                }
+                int nb = hiT + step * (k + 1);
+                if (!ok || nb >= 0 && nb < n && (lv[nb] > lo || slope[nb] >= 0)) continue;
+                int len = 0;
+                for (int l : lens) len += l;
+                int[] c = combo(eligible, lens, Math.abs(d), new int[k], 0);
+                if (c != null && len > bestLen) {
+                    best = c;
+                    bestLen = len;
+                }
+            }
+            if (best == null) continue;
+            int k = best.length, level = lo;
+            for (int i = 0; i < k; i++) {
+                int t = hiT + step * (k - i);
+                slope[t] = best[i];
+                lowFirst[t] = d > 0;
+                out[t] = level;
+                level += eligible.get(best[i]).rise();
+            }
+            keep[hiT] = true;
+            int nb = hiT + step * (k + 1);
+            if (nb >= 0 && nb < n) keep[nb] = true;
+        }
+        return new SlopeSwaps(slope, lowFirst, out);
+    }
+
+    // The lexicographically first slopes (from index i on) with the tiles' lengths whose rises sum to rise.
+    private static int[] combo(List<SlopeShape> eligible, int[] lens, int rise, int[] cur, int i) {
+        if (i == lens.length) return rise == 0 ? cur.clone() : null;
+        for (int e = 0; e < eligible.size(); e++) {
+            SlopeShape s = eligible.get(e);
+            if (s.length() != lens[i] || s.rise() > rise) continue;
+            cur[i] = e;
+            int[] r = combo(eligible, lens, rise - s.rise(), cur, i + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
     // ---- joint choice ----
 
     /** @return {whole straights, uncovered cells} for a run of {@code cells} tiled with {@code lens} */
