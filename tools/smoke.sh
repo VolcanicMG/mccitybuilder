@@ -527,6 +527,8 @@ recover "route: start on the planner"
 # Step / builders' stock / end markers / guide: its own file, also runnable alone.
 recover "tools: start on the planner"
 . "$SELF/tools/smoke_tools.sh"
+recover "end join: start on the planner"
+. "$SELF/tools/smoke_endjoin.sh"
 
 # The game log: failures the mod reports itself, exceptions out of the mod, and baked pieces with no blocks.
 echo "== log $LOG"

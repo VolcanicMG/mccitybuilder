@@ -105,6 +105,10 @@ final class LineView {
     static int liveShort, liveLen, liveNeed = Integer.MAX_VALUE;
     // A live piece would clear or replace a planned one (crossing without a joint).
     static boolean liveClash;
+    /** The live preview clashes with a piece of a built segment (a joint on its end is exempt, see {@link PieceCatalog#endExempt}). */
+    static boolean liveEndHit;
+    // The segment each live piece belongs to (in the layout of the plan with the live segment).
+    private static java.util.IdentityHashMap<PieceCatalog.Placed, Plan.Line> liveOwner = new java.util.IdentityHashMap<>();
     private static int[] liveKey;
     private static boolean liveIncomplete;
     private static int ghosts;
@@ -305,6 +309,7 @@ final class LineView {
                 liveIncomplete ? PieceCatalog.loadVersion * 31 + (int) (System.currentTimeMillis() / 500) : 0};
         if (!LineSnap.relayout(liveKey, key)) return;
         liveKey = key;
+        liveOwner = new java.util.IdentityHashMap<>();
         Plan.Line nl = next(a, b);
         boolean complete;
         liveY = Integer.MIN_VALUE;
@@ -393,6 +398,7 @@ final class LineView {
                 if (onLine(all.get(k), a) || onLine(all.get(k), b) || crossed(all.get(k)) || connect != null && onLine(all.get(k), elbowNow()))
                     for (PieceCatalog.Placed p : lay.lines().get(k)) if (!ps.contains(p)) ps.add(p);
             live = ps;
+            for (int k = 0; k < all.size(); k++) for (PieceCatalog.Placed p : lay.lines().get(k)) liveOwner.put(p, all.get(k));
             liveA = a.clone();
             liveB = b.clone();
             relayoutIfTouchedChanged();
@@ -410,18 +416,29 @@ final class LineView {
         List<Boolean> bad = new ArrayList<>();
         String pk = PlannerScreen.pack();
         liveClash = false;
+        liveEndHit = false;
         for (PieceCatalog.Placed p : live) {
-            boolean red = PlanView.bad(p, buildings), out = red;
+            boolean red = PlanView.bad(p, buildings), out = red, hitBuilt = false;
             // Clearing or replacing blocks of another planned or live piece.
             for (int k = 0; !red && k < PlanView.linePieces.size() && k < PlanView.lines.size(); k++) {
                 // Segments the live one attaches to are laid out again once it is dropped (their caps, joints and end
                 // pieces move): their current pieces don't count.
                 if (start != null && (onLine(PlanView.lines.get(k), a) || onLine(PlanView.lines.get(k), b) || crossed(PlanView.lines.get(k)))) continue;
-                for (PieceCatalog.Placed q : PlanView.linePieces.get(k)) red |= PieceCatalog.clash(pk, p, PlanView.lines.get(k).pack(), q);
+                for (PieceCatalog.Placed q : PlanView.linePieces.get(k))
+                    if (PieceCatalog.clash(pk, p, PlanView.lines.get(k).pack(), q)) {
+                        red = true;
+                        hitBuilt |= PlanView.lines.get(k).built();
+                    }
             }
-            for (PieceCatalog.Placed q : live) red |= q != p && PieceCatalog.clash(pk, p, pk, q);
+            for (PieceCatalog.Placed q : live) {
+                // A joint on a built segment's plain end replaces that end by design: not a clash.
+                if (q == p || PieceCatalog.endExempt(p, liveOwner.get(p), q, liveOwner.get(q)) || !PieceCatalog.clash(pk, p, pk, q)) continue;
+                red = true;
+                hitBuilt |= built(liveOwner.get(p)) || built(liveOwner.get(q));
+            }
             bad.add(red);
             liveClash |= red && !out;
+            liveEndHit |= red && !out && hitBuilt;
         }
         liveBad = bad;
         showGhosts();
@@ -500,6 +517,10 @@ final class LineView {
     private static boolean crossed(Plan.Line l) {
         for (int[] c : liveCross) if (onLine(l, c)) return true;
         return false;
+    }
+
+    private static boolean built(Plan.Line l) {
+        return l != null && l.built();
     }
 
     /** @return true when cell c is on the segment (ends included) */

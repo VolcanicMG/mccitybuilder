@@ -667,6 +667,7 @@
   "mccitybuilder.line.cross_built.road": "Can't cross a built road: end before it, or on it (a T)",
   "mccitybuilder.line.joint_built": "A built joint stands there: another arm would need a new joint piece",
   "mccitybuilder.line.on_arm": "A segment is already there: leave the joint on an open side",
+  "mccitybuilder.line.overlaps_built": "Overlaps a built piece: end on its free end or move away",
   "mccitybuilder.line.crossing": "Crosses a segment without a joint: end on it (a T) or on its end",
   "mccitybuilder.line.extended": "Wall extended by %s so its pieces fit the new joint",
   "mccitybuilder.line.snap.join_moved": "snap: joint (end moves)",

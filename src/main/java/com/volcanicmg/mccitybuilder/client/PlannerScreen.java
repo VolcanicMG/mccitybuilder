@@ -1568,7 +1568,7 @@ final class PlannerScreen extends Screen {
                 warn = t.getString();
                 warnColour = 0xFFFF8080;
             } else if (LineView.liveClash) {
-                warn = Component.translatable("mccitybuilder.line.crossing").getString();
+                warn = Component.translatable(LineView.liveEndHit ? "mccitybuilder.line.overlaps_built" : "mccitybuilder.line.crossing").getString();
                 warnColour = 0xFFFF8080;
             } else if (LineView.liveShort > 0) warn = Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.short_one" : "mccitybuilder.line.short", LineView.liveShort).getString();
         }

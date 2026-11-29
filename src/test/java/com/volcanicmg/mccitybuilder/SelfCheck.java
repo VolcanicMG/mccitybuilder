@@ -2489,6 +2489,19 @@ public final class SelfCheck {
         // A built joint piece there: the drop refuses it (the crossing cell is under a built T piece).
         var builtTee = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-3510, -4583, -3502, -4583, "roads/t.blueprint", 0, -3502, 64, -4583, -3506, -4587, -3498, -4579, "TEE")));
         check(Plan.builtJointAt(builtTee.values(), c2.get(0)), "through a built joint: refused");
+        // A new joint on a built segment's plain end overlaps its frozen end piece by design (exempt); anything else clashes.
+        Plan.Line bl = new Plan.Line("road", -20, 0, 0, 0, "p", "f", 1, -1, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, true);
+        Plan.Line nl = new Plan.Line("road", 0, 0, 0, 12, "p", "f", 1, -1, false, false);
+        int[] jbox = {-2, -2, 2, 2}, farBox = {-12, -2, -8, 2};
+        var noBuilt = java.util.Map.<String, List<Plan.BuiltPiece>>of();
+        var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 64, 0, -2, -2, 2, 2, "CORNER")));
+        check(Plan.builtEndExempt(nl, true, jbox, bl, true, noBuilt.values()), "joint over a built plain end: exempt");
+        check(!Plan.builtEndExempt(nl, true, jbox, bl, true, jointAtEnd.values()), "joint over a built joint piece: clash");
+        check(!Plan.builtEndExempt(nl, true, jbox, bl, false, noBuilt.values()), "joint over a built joint piece (frozen piece is one): clash");
+        check(!Plan.builtEndExempt(nl, false, jbox, bl, true, noBuilt.values()), "straight over a built piece: clash");
+        check(!Plan.builtEndExempt(nl, true, farBox, bl, true, noBuilt.values()), "joint mid-segment, off the end cells: clash");
+        check(!Plan.builtEndExempt(nl, true, jbox, nl, true, noBuilt.values()) && !Plan.builtEndExempt(bl, true, jbox, bl, true, noBuilt.values()),
+                "an unbuilt partner is unaffected (no built segment, or the joint's own segment is built)");
         // A diagonal run crosses nothing (no shared cell on both axes); a road through the cell isn't split by a wall.
         Plan.Line diag = new Plan.Line("wall", -5, -5, 5, 5, "p", "f", 1, -1, false, false);
         check(Plan.crossings(List.of(h, diag), diag, l -> false).isEmpty(), "a diagonal run makes no intersection");

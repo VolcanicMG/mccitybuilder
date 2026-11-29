@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed: snapping a new road or wall onto the free end of a built one showed "Crosses a segment without a joint" and the dropped segment
+  would not build (Build said outside). The new joint replaces the built segment's plain end piece by design, and that
+  overlap was counted as destructive. It no longer is; a joint over a built joint piece, or a straight over built pieces,
+  still is, and says "Overlaps a built piece" (a real crossing keeps the old hint).
 - How-to guide fixes. Drawing page: the pieces of the step before no longer sit buried in the new step's grass (they showed
   as dashes poking through until they sank): they stand in holes of the plate until they have sunk. Closing a loop (and
   every page): the cursor is one continuous motion, a pure function of the step and its time, so a step starts exactly
