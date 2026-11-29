@@ -595,13 +595,20 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   vertical one at the corner). Roads in Follow ground (either kind; walls and the other modes unchanged) never step
   more than 1 block at a seam a slope doesn't cover (a player jumps one): after the joints have levelled the runs' ends
   (`PieceCatalog.climb`), two segments meeting with no joint piece get the lower end raised to within one of the other,
-  then each run goes through `PieceLayout.clampClimb` (pure): seams a slope covers count their rise as flat, caps and
-  the end tiles at a joint / another segment are pinned, and the rest take the midpoint of the raised envelope (an
+  then each run goes through `PieceLayout.clampClimb` (pure): seams a slope covers count their rise as flat, the end
+  tiles at a joint / another segment (and a cap against a slope) are pinned, and the rest take the midpoint of the raised envelope (an
   embankment) and the cut one (into the hill), ties raised: road blueprints carry their own foundation below the deck
   (Caledonia: 8 layers of dirt) and air above it, so a raised tile stands on a filled bank and a cut one leaves a clean
   trench; splitting the two halves either on long tiles (a 3-block terrace under 19-long tiles is 2 up / 2 down, not 4
-  either way). The run's two end tiles are pinned too when the climb fits between them (a road end meets the land,
-  not a bank), else only the real pins hold. Pins too close for their difference: the lower is raised (the step lands at its joint seam, least bad).
+  either way). Free ends (no joint or segment there, a cap included) stay on their own ground (+ the segment's dy), else
+  within 1 of it (no lip onto the road). Too steep for that (the run too short for its climb): the pins alone hold,
+  every seam stays within 1, and the free end left furthest off its ground is reported (`Clamp.steep`); pins too close
+  for their difference raise the lower one and report it. A reported piece gets an amber box (planned and live,
+  `Layout.steep`) and the panel's segment line says "Too steep for a walkable road here: lengthen it, add a turn, or
+  use Follow ground (slopes)" (ellipsis + hover like the other info lines). In Follow ground (slopes) the run is first
+  shaped with the same clamp at the set's tallest slope as the step (`swapSlopes`, before `slopeSwaps`): a climb too
+  steep for 1-block steps becomes slope-sized steps the swap can cover (Caledonia's 6 over 5 tiles: 2, 2, 2, 0, three
+  rise-2 slopes); then the final clamp to 1 (bounded: shape, swap, clamp, once each).
   Hand steps (pieceDy) ride on top untouched; a slope's filler straight moves with it. Not covered: a flat / chain run
   meeting a follow run at a joint (the flat run doesn't move), T / cross butt joints. The panel reads "Y 72 (+3)" for flat modes. Air under a
   raised piece (2+ blocks over the lowest ground under it) is drawn as an amber box: builders and pastes don't fill

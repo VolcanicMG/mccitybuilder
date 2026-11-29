@@ -914,6 +914,8 @@ public final class DevBridge {
                 for (int i = 0; i < PlanView.lines.size(); i++) {
                     var l = PlanView.lines.get(i);
                     sb.append(i).append(" slopes=").append(l.slopes()).append(" built=").append(l.built());
+                    // Too steep to walk: the flagged piece's x (the amber box and the panel hint).
+                    if (i < PlanView.lineSteep.size() && PlanView.lineSteep.get(i) != null) sb.append(" steep=").append(PlanView.lineSteep.get(i)[0]);
                     if (i < PlanView.linePieces.size())
                         for (var p : PlanView.linePieces.get(i))
                             sb.append(' ').append(p.role()).append('@').append(p.anchor().getX()).append(',').append(p.anchor().getY()).append(',').append(p.anchor().getZ())

@@ -5,8 +5,11 @@
 - Roads never leave a step a player can't climb: in Follow ground (with or without slopes) no two neighbouring road
   pieces differ by more than 1 block where no slope covers it. A taller climb is spread over the pieces before it, half
   raised as an embankment and half cut into the hill (ties raised); joints, caps and pieces next to another segment keep
-  their level and the climb spreads away from them; a road's ends stay on the ground when the climb fits between them. Pieces you stepped by hand keep your step. The tile next to an end
-  cap can now take a slope (its end meets the cap's deck); gates still keep theirs. Walls are unchanged.
+  their level and the climb spreads away from them; a road's free ends stay within 1 block of the ground (no lip onto
+  the road). With slopes, the climb is first shaped into steps the set's slopes can cover. A road too steep for its
+  length even so gets an amber box where the step stays and the panel says "Too steep for a walkable road here:
+  lengthen it, add a turn, or use Follow ground (slopes)". Pieces you stepped by hand keep your step. The tile next to
+  an end cap can now take a slope (its end meets the cap's deck); gates still keep theirs. Walls are unchanged.
 - New: smart slopes. Height "Follow ground (slopes)" (off by default) swaps the set's slope pieces in where a step is
   as high as one: the slope replaces the straight on the step's low side (or shares its tile with a shorter straight),
   up to 3 in a row for a bigger step, and a steady grade becomes one continuous climb. Joints, gates, caps, Fill-gap

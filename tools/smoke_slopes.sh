@@ -114,6 +114,18 @@ for spec in "Caledonia|road:infrastructure/roads|3|-3518|-3436|off" "Caledonia|r
   else step "climb $pk slopes=$sl: builds" fail "$(B lineinfo)"; fi
   B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B clearlines "" >/dev/null
 done
+# Too steep for its length (Caledonia, plain Follow, 6 up over three pieces): flagged, the panel says why.
+ans=$(B pack Caledonia)
+if [[ "$ans" == "Caledonia of "* ]]; then
+  sleep 4; B tool off >/dev/null; B tool road >/dev/null; sleep 6
+  B slopes "family road:infrastructure/roads" >/dev/null; sleep 2
+  sl_hill -3530 -4616 -4586 64 19 2 30 3
+  B clearlines "" >/dev/null; B slopes off >/dev/null
+  B drawline "road -3518,$z -3462,$z" >/dev/null; sleep 5
+  [[ "$(sl_pieces)" == *steep=* ]] && step "climb Caledonia: a road too steep for its length is flagged" ok || step "climb Caledonia: too steep flagged" fail "$(sl_pieces)"
+  B clearlines "" >/dev/null
+  sl_hill -3530 -4616 -4586 64 19 2 30 2
+else step "climb steep: Caledonia not in this instance (skipped)" ok; fi
 B slopes off >/dev/null
 # A set without usable slopes: the mode is refused, the picker has no Slopes group.
 ans=$(B pack "Medieval Birch")
