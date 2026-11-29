@@ -64,6 +64,7 @@ final class PieceCatalog {
         rotated.clear();
         blockCounts.clear();
         grids.clear();
+        covers.clear();
         gridOf.clear();
         groundOffsets.clear();
         PieceLayout.clearCache();
@@ -1138,6 +1139,32 @@ final class PieceCatalog {
         return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete);
     }
 
+    // Per pack | path | turns: how far the piece may be cut / raised and stay whole (PieceLayout.cover).
+    private static final Map<String, int[]> covers = new HashMap<>();
+
+    /**
+     * @return per run tile {lowest, highest} level its piece may stand at and stay whole ({@link PieceLayout#cover}): cut
+     * no deeper than its air below the highest ground under it, raised no higher than its foundation over the lowest
+     * (plus the segment's {@code dy}, the player's own); slopes and pieces still loading have no limit
+     */
+    private static int[][] covers(String pack, List<Placed> placed, List<Integer> run, int dy) {
+        int[][] out = new int[2][run.size()];
+        for (int q = 0; q < run.size(); q++) {
+            Placed p = placed.get(run.get(q));
+            int[] c = null;
+            if (p.role() != PieceSets.Role.SLOPE) {
+                String k = pack + "|" + p.path() + "|" + PieceLayout.normOrient(p.turns());
+                c = covers.get(k);
+                PieceLayout.Grid g = c == null ? grid(pack, p.path(), p.turns()) : null;
+                if (g != null) covers.put(k, c = PieceLayout.cover(g));
+            }
+            int[] u = c == null ? null : under(p.box());
+            out[0][q] = c == null ? -PieceLayout.ANY : u[1] + dy - c[0];
+            out[1][q] = c == null ? PieceLayout.ANY : u[0] + dy + c[1];
+        }
+        return out;
+    }
+
     /**
      * A road run's climb inputs: slope seams and filler indices ({@link #swapSlopes}), end tiles pinned by a joint or
      * another segment, caps, free ends and every tile's own ground, the hand steps per tile.
@@ -1188,9 +1215,13 @@ final class PieceCatalog {
             boolean[] fixed = c.pin().clone();
             for (int q = 0; q < base.length; q++)
                 fixed[q] |= c.cap()[q] && (q > 0 && c.seam()[q - 1] != 0 || q + 1 < base.length && c.seam()[q] != 0);
-            PieceLayout.Clamp cl = PieceLayout.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), 1);
+            int[][] cv = covers(pack, ps, run, lines.get(li).dy());
+            PieceLayout.Clamp cl = PieceLayout.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), cv[0], cv[1], 1);
             int[] lv = cl.lv();
             if (cl.steep() >= 0) steep.put(li, run.get(cl.steep()));
+            // A hand step stays as the player set it; one that leaves a seam over 1 block is still pointed out.
+            for (int q = 0; q + 1 < base.length && !steep.containsKey(li); q++)
+                if (Math.abs(lv[q + 1] + c.hand()[q + 1] - lv[q] - c.hand()[q] - c.seam()[q]) > 1) steep.put(li, run.get(c.hand()[q + 1] != 0 ? q + 1 : q));
             for (int q = 0; q < base.length; q++) {
                 if (lv[q] == base[q]) continue;
                 ps.set(run.get(q), relevel(pack, ps.get(run.get(q)), lv[q] + c.hand()[q]));
@@ -1365,7 +1396,8 @@ final class PieceCatalog {
         if (ground != null) {
             int tallest = 1;
             for (PieceLayout.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
-            lv = PieceLayout.clampClimb(lv, new int[n - 1], fixed, ground, free, tallest).lv();
+            int[][] cv = covers(l.pack(), placed, run, l.dy());
+            lv = PieceLayout.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
         }
         PieceLayout.SlopeSwaps sw = PieceLayout.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);
         int straightDir = (dir + (l.flip() ? 2 : 0)) & 3;

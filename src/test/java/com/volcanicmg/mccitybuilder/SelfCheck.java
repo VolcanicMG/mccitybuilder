@@ -3685,6 +3685,7 @@ public final class SelfCheck {
                 && java.util.Arrays.equals(clamp(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}).lv(), capped.lv()),
                 "climb: a cap and its slope stay as they are");
         climbChecks();
+        coverChecks();
     }
 
     /** @return no seam of {@code lv} steps more than 1 past what its slope covers */
@@ -3735,19 +3736,19 @@ public final class SelfCheck {
         check(over.steep() == 0 && clampOk(over.lv(), new int[4]), "climb: 7 over 5 with no slopes is flagged at a free end, its seams still walkable " + java.util.Arrays.toString(over.lv()));
         boolean[] none = new boolean[5], ends = {true, false, false, false, true};
         PieceLayout.SlopeShape rise2 = PieceLayout.analyse(deck(3, 0, 1, 1, 2), 0);
-        int[] shaped = PieceLayout.clampClimb(hill, new int[4], none, hill, ends, rise2.rise()).lv();
+        int[] shaped = PieceLayout.clampClimb(hill, new int[4], none, hill, ends, neg(any(5)), any(5), rise2.rise()).lv();
         var sw = PieceLayout.slopeSwaps(shaped, new int[]{4, 4, 4, 4, 4}, none, none, List.of(rise2));
         int[] seam = new int[4];
         for (int q = 0; q < 5; q++)
             if (sw.slope()[q] >= 0 && sw.lowFirst()[q] && q < 4) seam[q] = rise2.rise();
             else if (sw.slope()[q] >= 0 && q > 0) seam[q - 1] = -rise2.rise();
-        var fitted = PieceLayout.clampClimb(sw.lv(), seam, none, hill, ends, 1);
+        var fitted = PieceLayout.clampClimb(sw.lv(), seam, none, hill, ends, neg(any(5)), any(5), 1);
         check(fitted.steep() < 0 && fitted.lv()[0] == 65 && fitted.lv()[4] == 71 && clampOk(fitted.lv(), seam)
                         && java.util.Arrays.equals(sw.slope(), new int[]{0, 0, 0, -1, -1}),
                 "climb: swap, clamp, swap fits 6 over 5 with rise-2 slopes " + java.util.Arrays.toString(shaped) + " " + java.util.Arrays.toString(sw.slope()) + " " + java.util.Arrays.toString(fitted.lv()));
         int[] cliff = {0, 9};
-        int[] cliffShaped = PieceLayout.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, rise2.rise()).lv();
-        check(PieceLayout.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, 1).steep() >= 0, "climb: too steep even with slopes is flagged");
+        int[] cliffShaped = PieceLayout.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), rise2.rise()).lv();
+        check(PieceLayout.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), 1).steep() >= 0, "climb: too steep even with slopes is flagged");
     }
 
     /** {@link PieceLayout#clampClimb} at a walking step, each end not pinned free on its own level as ground. */
@@ -3755,7 +3756,56 @@ public final class SelfCheck {
         boolean[] free = new boolean[lv.length];
         free[0] = !fixed[0];
         free[lv.length - 1] = !fixed[lv.length - 1];
-        return PieceLayout.clampClimb(lv, seam, fixed, lv, free, 1);
+        return PieceLayout.clampClimb(lv, seam, fixed, lv, free, neg(any(lv.length)), any(lv.length), 1);
+    }
+
+    /** @return n tiles with no cut / raise limit */
+    private static int[] any(int n) {
+        int[] a = new int[n];
+        java.util.Arrays.fill(a, PieceLayout.ANY);
+        return a;
+    }
+
+    private static int[] neg(int[] a) {
+        int[] out = a.clone();
+        for (int i = 0; i < a.length; i++) out[i] = -a[i];
+        return out;
+    }
+
+    /** @return per tile {@code base[i] + d} */
+    private static int[] plus(int[] base, int d) {
+        int[] out = base.clone();
+        for (int i = 0; i < base.length; i++) out[i] += d;
+        return out;
+    }
+
+    /** {@link PieceLayout#cover}: a piece is never raised past its foundation nor cut past its air. */
+    private static void coverChecks() {
+        // One layer (a deck at the ground layer): rests on the land raised 1, can't cut (no air above it).
+        int[] one = new int[4 * 3];
+        java.util.Arrays.fill(one, 1);
+        check(java.util.Arrays.equals(PieceLayout.cover(new PieceLayout.Grid(4, 1, 3, one, 0)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
+        // Solid layers 0-2, the deck at the ground layer 2, two layers of pasted air above: raise 3, cut 2.
+        int[] deep = new int[4 * 5 * 3];
+        for (int i = 0; i < deep.length; i++) deep[i] = i < 4 * 3 * 3 ? 1 : PieceLayout.Grid.AIR;
+        check(java.util.Arrays.equals(PieceLayout.cover(new PieceLayout.Grid(4, 5, 3, deep, 2)), new int[]{2, 3}), "cover: a foundation and air above");
+        // Air substituted (0) above: nothing clears the hill.
+        int[] sub = deep.clone();
+        for (int i = 4 * 3 * 3; i < sub.length; i++) sub[i] = 0;
+        check(PieceLayout.cover(new PieceLayout.Grid(4, 5, 3, sub, 2))[0] == 0, "cover: substitution above never cuts");
+        // A terrace of 3 under one-layer pieces: never beyond their cover; with no way within it, flagged.
+        int[] hill = {0, 0, 0, 0, 3, 3, 3, 3};
+        boolean[] none = new boolean[8], ends = {true, false, false, false, false, false, false, true};
+        var thin = PieceLayout.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 1), 1);
+        check(thin.steep() >= 0, "cover: one-layer pieces can't climb 3 walkably: flagged " + java.util.Arrays.toString(thin.lv()));
+        var footed = PieceLayout.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 2), 1);
+        boolean inside = footed.steep() < 0;
+        for (int i = 0; i < 8; i++) inside &= footed.lv()[i] >= hill[i] && footed.lv()[i] <= hill[i] + 2;
+        check(inside && clampOk(footed.lv(), new int[7]), "cover: a 1-layer foundation is raised at most 2, never cut " + java.util.Arrays.toString(footed.lv()));
+        // A one-layer piece across a terrace edge (ground 0 under one end, 2 under the other): no level keeps it whole.
+        var straddle = PieceLayout.clampClimb(new int[]{0, 1, 2}, new int[2], new boolean[3], new int[]{0, 1, 2}, new boolean[]{true, false, true},
+                new int[]{0, 2, 2}, new int[]{1, 1, 3}, 1);
+        check(straddle.steep() == 1, "cover: a thin piece across a 2-block edge is flagged " + java.util.Arrays.toString(straddle.lv()));
     }
 
     /** {@code g} with the given cells' tops half a block down (bottom slabs): {x, y} pairs, across the whole width. */

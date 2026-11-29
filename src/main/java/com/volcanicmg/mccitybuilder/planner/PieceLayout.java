@@ -1417,69 +1417,104 @@ public final class PieceLayout {
      * Clamped road levels and where the climb couldn't be made walkable.
      *
      * @param lv    the levels
-     * @param steep the tile whose edge keeps a step over the limit (a free end's lip onto its ground, or a pinned tile
-     *              two pins pull apart), or -1: every seam and free end is within reach
+     * @param steep the tile left out of reach (a free end's lip onto its ground, a piece raised past its foundation
+     *              or cut past its air, or a pinned tile two pins pull apart), or -1: all within reach
      */
     public record Clamp(int[] lv, int steep) {
     }
 
+    /** No limit for {@link #clampClimb}'s cut / raise (a slope's own shape decides). */
+    public static final int ANY = Integer.MAX_VALUE / 8;
+
+    /**
+     * How far a road piece may stand off its ground and stay whole: {max cut, max raise} in blocks. Raised, the lowest
+     * block of every deck column (one with a block at or below the ground layer) must still rest on the land; cut, the
+     * layers above the ground layer must paste in every deck column (air or blocks replace the hill; substitution
+     * leaves it on top of the deck). A one-layer piece: cut 0, raise 1 (it rests on the top ground block).
+     */
+    public static int[] cover(Grid g) {
+        int cut = ANY, raise = ANY;
+        for (int z = 0; z < g.sz(); z++)
+            for (int x = 0; x < g.sx(); x++) {
+                int b = -1;
+                for (int y = 0; y < g.sy() && b < 0; y++) if (g.id(x, y, z) > 0) b = y;
+                if (b < 0 || b > g.ground()) continue;
+                raise = Math.min(raise, g.ground() + 1 - b);
+                int c = 0;
+                for (int y = g.ground() + 1; y < g.sy() && g.id(x, y, z) != 0; y++) c++;
+                cut = Math.min(cut, c);
+            }
+        return new int[]{cut == ANY ? 0 : cut, raise == ANY ? 1 : raise};
+    }
+
     /**
      * Road levels with no hard step over {@code step} blocks at any seam (1 for walking: a player jumps one, two is a
-     * wall), and the run's free ends within one block of their ground (no lip onto the road). A climb too steep is
-     * spread half by raising the low side (an embankment: blueprints carry their own foundation) and half by cutting
-     * into the high side (their air clears the hill), ties raised; tiles already within reach are left as they are.
-     * Pinned tiles keep their level and the climb spreads away from them. Tried in order: free ends exactly on their
-     * ground, then within one, then (too steep for the run) the pins alone: every seam still within reach, and the
-     * free end left furthest off its ground is reported as {@link Clamp#steep}. Two pins too close for their
+     * wall), the run's free ends within one block of their ground (no lip onto the road), and each piece within its
+     * {@link #cover} (never floating over air or buried under the hill). A climb too steep is spread half by raising
+     * the low side and half by cutting into the high side, ties raised, each only as far as the piece allows (the
+     * rest goes the other way); tiles already within reach are left as they are. Pinned tiles keep their level and the
+     * climb spreads away from them. Tried in order: free ends exactly on their ground, then within one; then (too steep
+     * for the run or its pieces) without the cover, then without the free ends, then the pins alone: every seam stays
+     * within reach and the tile furthest out of reach is reported as {@link Clamp#steep}. Two pins too close for their
      * difference: the lower one is raised and reported.
      *
      * @param lv     the run's levels (without the player's hand steps)
      * @param seam   per seam (tile i to i + 1) the rise a slope there covers, signed as {@code lv[i + 1] - lv[i]}; 0 plain
      * @param fixed  tiles that keep their level: a joint's end tiles, a cap against a slope
-     * @param ground per tile the level it would stand at on its own ground; read at free ends only
+     * @param ground per tile the level it would stand at on its own ground
      * @param free   the run's free ends (no joint or other segment there): kept within one of their ground
+     * @param min    per tile the lowest level its piece stays whole at (its {@link #cover} cut below the highest ground
+     *               under it; -{@link #ANY}: no limit)
+     * @param max    per tile the highest, likewise (its raise over the lowest ground under it; {@link #ANY}: no limit)
      * @param step   the most a plain seam may step: 1, or a set's tallest slope when steps are shaped for slopes to cover
      */
-    public static Clamp clampClimb(int[] lv, int[] seam, boolean[] fixed, int[] ground, boolean[] free, int step) {
+    public static Clamp clampClimb(int[] lv, int[] seam, boolean[] fixed, int[] ground, boolean[] free, int[] min, int[] max, int step) {
         int n = lv.length;
         if (n == 0) return new Clamp(lv.clone(), -1);
         // Each seam's covered rise taken out: every seam then wants its two sides level.
         int[] off = new int[n], g = new int[n];
         for (int i = 1; i < n; i++) off[i] = off[i - 1] + seam[i - 1];
         for (int i = 0; i < n; i++) g[i] = lv[i] - off[i];
-        for (int slack = 0; slack <= 1; slack++) {
+        // {free-end slack (-1: not held), cover held}
+        int[][] tries = {{0, 1}, {1, 1}, {1, 0}, {-1, 1}, {-1, 0}};
+        int[] out = null;
+        boolean relaxed = false;
+        for (int t = 0; t < tries.length && out == null; t++) {
             int[] lo = new int[n], hi = new int[n];
             for (int i = 0; i < n; i++) {
                 lo[i] = fixed[i] ? g[i] : Integer.MIN_VALUE / 2;
                 hi[i] = fixed[i] ? g[i] : Integer.MAX_VALUE / 2;
-                if (free[i]) {
-                    lo[i] = Math.max(lo[i], ground[i] - off[i] - slack);
-                    hi[i] = Math.min(hi[i], ground[i] - off[i] + slack);
+                if (free[i] && tries[t][0] >= 0) {
+                    lo[i] = Math.max(lo[i], ground[i] - off[i] - tries[t][0]);
+                    hi[i] = Math.min(hi[i], ground[i] - off[i] + tries[t][0]);
+                }
+                if (tries[t][1] == 1 && !fixed[i]) {
+                    lo[i] = Math.max(lo[i], min[i] - off[i]);
+                    hi[i] = Math.min(hi[i], max[i] - off[i]);
                 }
             }
-            int[] out = within(g, lo, hi, step);
-            if (out != null) return new Clamp(shift(out, off), -1);
+            out = within(g, lo, hi, step);
+            relaxed = t >= 2;
         }
-        int[] lo = new int[n], hi = new int[n];
-        for (int i = 0; i < n; i++) {
-            lo[i] = fixed[i] ? g[i] : Integer.MIN_VALUE / 2;
-            hi[i] = fixed[i] ? g[i] : Integer.MAX_VALUE / 2;
-        }
-        int[] out = within(g, lo, hi, step);
-        boolean pinsHold = out != null;
         // Pins too close for their difference: each tile at least every pin's level less the distance (lower pins raised).
+        boolean pinsHold = out != null;
         if (!pinsHold) {
+            int[] lo = new int[n];
+            for (int i = 0; i < n; i++) lo[i] = fixed[i] ? g[i] : Integer.MIN_VALUE / 2;
             int[] low = Roads.smooth(lo, step), mid = mid(g, step);
             out = new int[n];
             for (int i = 0; i < n; i++) out[i] = Math.max(low[i], mid[i]);
         }
         out = shift(out, off);
-        int steep = -1, worst = 1;
-        for (int i = 0; i < n; i++)
-            if (free[i] && Math.abs(out[i] - ground[i]) > worst) {
-                worst = Math.abs(out[i] - ground[i]);
+        int steep = -1, worst = 0;
+        for (int i = 0; i < n && (relaxed || !pinsHold); i++) {
+            int d = out[i] - ground[i];
+            int over = Math.max(free[i] ? Math.abs(d) - 1 : 0, Math.max(out[i] - max[i], min[i] - out[i]));
+            if (over > worst) {
+                worst = over;
                 steep = i;
             }
+        }
         for (int i = 0; i < n && steep < 0 && !pinsHold; i++) if (fixed[i] && out[i] != lv[i]) steep = i;
         return new Clamp(out, steep);
     }

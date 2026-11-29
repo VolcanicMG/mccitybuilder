@@ -703,6 +703,22 @@ final class PlannerScreen extends Screen {
     /** The last line panel layout {x, y, w, h, queue bottom, preview height, tier} (the dev bridge reads it). */
     static int[] layoutDbg = new int[7];
 
+    // Extra height of the info line this frame: a second line when it carries a hint (steepHint).
+    private static int infoExtra;
+
+    /**
+     * @return the too-steep hint the info line shows (the selected segment's, else the live one's while drawing), or
+     * null; route status and build progress take the line over
+     */
+    private static String steepHint(Plan.Line sel) {
+        if (RouteView.on || PlanView.progress() != null) return null;
+        boolean steep;
+        if (sel != null) steep = PlanView.selectedLine < PlanView.lineSteep.size() && PlanView.lineSteep.get(PlanView.selectedLine) != null;
+        else steep = !LineView.edit && LineView.hoverLine < 0 && LineView.start != null && LineView.liveSteep != null;
+        if (!steep) return null;
+        return Component.translatable((sel != null ? sel.followSlopes() : LineView.slopes) ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
+    }
+
     /** The line panel's layout, decided once per frame: its tier of chrome, preview height (0 = none) and panel height. */
     private record Lay(int tier, int ph, int h) {
     }
@@ -713,7 +729,7 @@ final class PlannerScreen extends Screen {
      * is a toggle at the end of the tiles and the level picker shares the set's row
      */
     private static int baseH(int t, boolean picks, boolean lvl, boolean wall, boolean pickMode, boolean pickBuilder) {
-        int gb = t < 2 ? 4 : 2, row = 16 + gb, bt = 20 + gb, cap = t == 0 ? 12 : 4, info = t == 0 ? 16 : t < 3 ? 12 : 0;
+        int gb = t < 2 ? 4 : 2, row = 16 + gb, bt = 20 + gb, cap = t == 0 ? 12 : 4, info = t == 0 ? 16 + infoExtra : t < 3 ? 12 + infoExtra : 0;
         return 2 * PAD + 2 * bt + (picks && t < 4 ? bt : 0) + cap + row + (lvl && t < 4 ? row : 0) + 22 + gb + (wall && t < 4 ? bt : 0) + cap + (t < 3 ? 2 * row : row) + bt + info + cap
                 + (t >= 3 && pickMode && pickBuilder ? row : (pickMode ? row : 0) + (pickBuilder ? row : 0)) + (MaterialsView.shown() ? MAT_ROW : 0) + 20;
     }
@@ -813,6 +829,8 @@ final class PlannerScreen extends Screen {
         JointCount.Result jc = jf == null ? null : JointCheck.of(pk, jf.tool() + ":" + jf.key(), sel != null ? sel.level() : LineView.level);
         // Layout, once: the room under the queue panel (and above the plan panel when it shows).
         int reserve = PlanView.on ? planPanelH() + 4 : 0;
+        String hint = steepHint(sel);
+        infoExtra = hint != null ? 10 : 0;
         Lay lay = layout(height - 4 - (queueBottom + 4) - reserve, picks, lvl, wall, pickMode, pickBuilder);
         tier = lay.tier();
         int gb = tier < 2 ? 4 : 2, ph = lay.ph();
@@ -1049,9 +1067,6 @@ final class PlannerScreen extends Screen {
                 int sh = idx < PlanView.lineShort.size() ? PlanView.lineShort.get(idx) : 0;
                 info = Component.translatable("mccitybuilder.line.cost_selected", com.volcanicmg.mccitybuilder.planner.LineSnap.length(new int[]{sel.x0(), sel.z0()},
                         new int[]{sel.x1(), sel.z1()}) + 1, ps.size(), LineView.cost(ps), sh).getString();
-                // Too steep to walk: why and how to fix it, over the numbers.
-                if (idx < PlanView.lineSteep.size() && PlanView.lineSteep.get(idx) != null)
-                    info = Component.translatable(sel.followSlopes() ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
             } else if (LineView.edit) info = Component.translatable(LineView.selectedJoint != null ? "mccitybuilder.line.edit_joint" : "mccitybuilder.line.edit_picks_hint." + tool).getString();
             else if (LineView.hoverLine >= 0) info = Component.translatable(LineView.hoverBuilt() ? "mccitybuilder.line.hover_built" : "mccitybuilder.line.hover_remove").getString();
             else if (LineView.start == null) info = Component.translatable("mccitybuilder.line.click_start").getString();
@@ -1064,12 +1079,23 @@ final class PlannerScreen extends Screen {
                 info = Component.translatable("mccitybuilder.line.chain", LineView.chain.size(), chainPieces).getString();
                 // The live segment's gap: why and how to fix it (the cursor label stays short).
                 if (LineView.liveShort > 0) info = Component.translatable("mccitybuilder.line.short_fix", LineView.liveShort).getString();
-                if (LineView.liveSteep != null)
-                    info = Component.translatable(LineView.slopes ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
             }
             if (RouteView.on) info = RouteView.status().getString();
             Component prog = PlanView.progress();
             if (prog != null) info = prog.getString();
+            // Too steep to walk: why and how to fix it, over the numbers, on two lines (the panel made room).
+            if (hint != null) {
+                List<String> rows = LineHelp.wrap(hint, iw - 2, font::width);
+                if (rows.size() > 2) {
+                    hits.add(new Hit(ix, iy - 2, iw, 22, () -> {
+                    }, Component.literal(hint)));
+                    rows = List.of(rows.get(0), font.plainSubstrByWidth(rows.get(1), iw - 2 - font.width("…")) + "…");
+                }
+                g.drawString(font, rows.get(0), ix + 1, iy, 0xFFB06000, false);
+                if (rows.size() > 1) g.drawString(font, rows.get(1), ix + 1, iy + 10, 0xFFB06000, false);
+                info = "";
+                iy += infoExtra;
+            }
             // Too long for one line: cut with an ellipsis, the whole text on hover.
             if (font.width(info) > iw - 2) {
                 Component full = Component.literal(info);
