@@ -1593,18 +1593,22 @@ final class PlannerScreen extends Screen {
             warnColour = 0xFFFF8080;
         }
         if (warn == null || overPanel(mx, my)) return;
-        String fullWarn = warn;
-        warn = com.volcanicmg.mccitybuilder.planner.EndMark.fit(fullWarn, width - 14, font::width);
-        int w = font.width(warn);
+        // At most two lines (the last cut with an ellipsis), the box grows with them and stays on screen.
+        int room = Math.min(240, width - 14);
+        List<String> rows = LineHelp.wrap(warn, room, font::width);
+        if (rows.size() > 2) rows = List.of(rows.get(0), com.volcanicmg.mccitybuilder.planner.EndMark.fit(String.join(" ", rows.subList(1, rows.size())), room, font::width));
+        int w = 0;
+        for (String r : rows) w = Math.max(w, font.width(r));
+        int bh = 3 + 10 * rows.size();
         // Left of the cursor when it would run into the line panel or off the screen.
-        int lx = mx + 10, limit = linePanelBox != null && my + 23 > linePanelBox[1] ? linePanelBox[0] : width - 4;
+        int lx = mx + 10, limit = linePanelBox != null && my + 10 + bh > linePanelBox[1] ? linePanelBox[0] : width - 4;
         if (lx + w + 6 > limit) lx = mx - 16 - w;
         // Always fully on screen.
         lx = Math.max(4, Math.min(lx, width - 4 - w - 6));
-        int ly = my + 10 + 13 > height - 4 ? my - 23 : my + 10;
-        if (!warn.equals(fullWarn)) fitTips.add(new Hit(lx, ly, w + 6, 13, null, Component.literal(fullWarn)));
-        g.fill(lx, ly, lx + w + 6, ly + 13, 0xC0202020);
-        g.drawString(font, warn, lx + 3, ly + 3, LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour, false);
+        int ly = my + 10 + bh > height - 4 ? my - 10 - bh : my + 10;
+        g.fill(lx, ly, lx + w + 6, ly + bh, 0xC0202020);
+        int ink = LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour;
+        for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), lx + 3, ly + 3 + 10 * k, ink, false);
     }
 
     /**
