@@ -2935,6 +2935,135 @@ public final class SelfCheck {
     }
 
     /**
+     * The snap-endpoint markers' pure parts: the joint a new segment makes at an open end, the verdict colours, the
+     * "near" test, the scale with camera height and the badge text cut to its box.
+     */
+    private static void endMarks() {
+        check(com.volcanicmg.mccitybuilder.planner.EndMark.joint(java.util.Set.of(0), 1, false).equals("corner") && com.volcanicmg.mccitybuilder.planner.EndMark.joint(java.util.Set.of(0), 2, false).equals("straight"), "end marker: an L and a straight continuation");
+        check(com.volcanicmg.mccitybuilder.planner.EndMark.joint(java.util.Set.of(0, 2), 1, false).equals("tee") && com.volcanicmg.mccitybuilder.planner.EndMark.joint(java.util.Set.of(0, 1, 2), 3, false).equals("cross")
+                && com.volcanicmg.mccitybuilder.planner.EndMark.joint(java.util.Set.of(0), 1, true).equals("tower"), "end marker: T, cross and tower");
+        check(com.volcanicmg.mccitybuilder.planner.EndMark.verdict(1.0, false) == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.FITS
+                && com.volcanicmg.mccitybuilder.planner.EndMark.verdict(0.75, false) == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.MINOR
+                && com.volcanicmg.mccitybuilder.planner.EndMark.verdict(1.0, true) == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.PROBLEM
+                && com.volcanicmg.mccitybuilder.planner.EndMark.verdict(0.3, false) == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.PROBLEM, "end marker: verdict colours");
+        check(com.volcanicmg.mccitybuilder.planner.EndMark.near(10.5, 4.5, 10, 4, 2, 3) && com.volcanicmg.mccitybuilder.planner.EndMark.near(15.5, 4.5, 10, 4, 2, 3) && !com.volcanicmg.mccitybuilder.planner.EndMark.near(17, 4.5, 10, 4, 2, 3), "end marker: near within 3 capture radii");
+        check(com.volcanicmg.mccitybuilder.planner.EndMark.scale(5) == 1 && com.volcanicmg.mccitybuilder.planner.EndMark.scale(100) > 2.5 && com.volcanicmg.mccitybuilder.planner.EndMark.scale(100) <= 3 + 1e-9
+                && com.volcanicmg.mccitybuilder.planner.EndMark.scale(40) > com.volcanicmg.mccitybuilder.planner.EndMark.scale(20), "end marker: bigger from higher up, bounded");
+        java.util.function.ToIntFunction<String> w6 = t -> t.length() * 6;
+        String cut = com.volcanicmg.mccitybuilder.planner.EndMark.fit("No cross piece in this set, a very long reason indeed", 120, w6);
+        check(w6.applyAsInt(cut) <= 120 && cut.endsWith("\u2026") && com.volcanicmg.mccitybuilder.planner.EndMark.fit("L \u00b7 fits", 120, w6).equals("L \u00b7 fits"), "end marker: badge text never past its box");
+    }
+
+    /**
+     * The Materials panel's Have counts three sources, each once (your inventory, the warehouses, the builders), keeps
+     * them apart for the hover breakdown, and shortens numbers that don't fit a column.
+     */
+    private static void materialsSources() {
+        Map<String, Integer> you = Map.of("minecraft:oak_planks", 120, "minecraft:stick", 4), wh = Map.of("minecraft:oak_planks", 900, "minecraft:cobblestone", 50),
+                bu = Map.of("minecraft:oak_planks", 340, "minecraft:stick", 6);
+        var total = com.volcanicmg.mccitybuilder.planner.Materials.total(you, wh, bu);
+        check(total.get("minecraft:oak_planks") == 1360 && total.get("minecraft:stick") == 10 && total.get("minecraft:cobblestone") == 50 && total.size() == 3, "materials: Have = inventory + warehouse + builders, each once");
+        var h = com.volcanicmg.mccitybuilder.planner.Materials.have("minecraft:oak_planks", you, wh, bu);
+        check(h.you() == 120 && h.warehouse() == 900 && h.builders() == 340 && h.total() == 1360, "materials: the three sources stay apart");
+        check(com.volcanicmg.mccitybuilder.planner.Materials.breakdown("you %s \u00b7 warehouse %s \u00b7 builders %s", h).equals("you 120 \u00b7 warehouse 900 \u00b7 builders 340"), "materials: breakdown text");
+        check(com.volcanicmg.mccitybuilder.planner.Materials.breakdown("you %s \u00b7 warehouse %s", new com.volcanicmg.mccitybuilder.planner.Materials.Have(1200, 3, 0)).equals("you 1,200 \u00b7 warehouse 3"), "materials: breakdown groups digits and takes a two-source format (older server)");
+        var pair = com.volcanicmg.mccitybuilder.planner.Materials.pair(wh, bu);
+        check(pair.get("minecraft:oak_planks")[0] == 900 && pair.get("minecraft:oak_planks")[1] == 340 && pair.get("minecraft:cobblestone")[1] == 0 && pair.get("minecraft:stick")[0] == 0, "materials: the reply keeps warehouse and builders separate per item");
+        check(com.volcanicmg.mccitybuilder.planner.Materials.compact(12345, 0).equals("12k") && com.volcanicmg.mccitybuilder.planner.Materials.compact(1234567, 0).equals("1.2M")
+                && com.volcanicmg.mccitybuilder.planner.Materials.compact(1234567, 20).equals("1,234,567") && com.volcanicmg.mccitybuilder.planner.Materials.compact(4321, 0).equals("4.3k"), "materials: long numbers shorten");
+    }
+
+    /**
+     * Stepping planned segments / pieces with the wheel: a notch has to gather (trackpad fractions add up), one step per
+     * 120 ms, a pause or a turn forgets what gathered, steps clamp to 16 blocks, steps within half a second are one undo
+     * step; the by-hand piece steps save and load (old plans load unchanged, new rows don't disturb the old reader).
+     */
+    private static void scrollStep() {
+        var w = new com.volcanicmg.mccitybuilder.planner.ScrollStep();
+        check(w.feed(0.4, 1000) == 0 && w.feed(0.4, 1010) == 0, "scroll: fractions below a notch don't step");
+        check(w.feed(0.4, 1020) == 1, "scroll: fractions add up to a notch (1.2 -> one step)");
+        check(w.feed(1, 1050) == 0, "scroll: at most one step per 120 ms");
+        check(w.feed(0, 1100) == 0 && w.feed(0, 1150) == 1, "scroll: the rate-limited notch is kept, not lost");
+        check(w.feed(-0.6, 1300) == 0 && w.feed(-0.6, 1310) == -1, "scroll: down steps down");
+        check(w.feed(0.9, 1500) == 0 && w.feed(0.9, 2500) == 0, "scroll: a pause forgets what gathered");
+        check(w.feed(0.8, 3100) == 0 && w.feed(-0.8, 3110) == 0 && w.feed(-0.4, 3120) == -1, "scroll: a turn starts over");
+        var g = new com.volcanicmg.mccitybuilder.planner.ScrollStep();
+        check(g.newGesture(0), "scroll: the first step is a new gesture");
+        g.feed(1, 1000);
+        check(!g.newGesture(1300) && g.newGesture(1600), "scroll: steps within half a second are one undo step");
+        check(com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(15, 1, 0) == 16 && com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(16, 1, 0) == 16
+                && com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(-16, -1, 0) == -16, "scroll: clamped to 16 blocks");
+        check(com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(40, 1, 0) == 40 && com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(40, -1, 0) == 39, "scroll: one already outside may only move back");
+        // The plan keeps them.
+        var l = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 5, -1, false, false);
+        java.util.Map<String, Integer> dy = new java.util.HashMap<>(java.util.Map.of(Plan.pieceKey(l, 3, 4), 2, "wall@-30,0", -5, "road@3,4", 1));
+        String text = Plan.write(List.of(), List.of(l), java.util.Map.of(), java.util.Map.of(), List.of(), dy);
+        check(Plan.readPieceDy(text).equals(dy), "piece steps round-trip through the plan text");
+        check(Plan.readLines(text).equals(List.of(l)) && Plan.readPieceDy(Plan.write(List.of(), List.of(l))).isEmpty(), "old plans load with no piece steps, lines unchanged");
+        check(Plan.readPieceDy("mccitybuilder-plan\t1\nO\tk\tx\t1\t2\nO\tk\t1\t2\t0\nO\tk\t1\t2\t99\nO\tk\t1\t2\t-2147483648\nO\t1\t2\t3\nO\tk\t5\t6\t3\n").equals(java.util.Map.of("k@5,6", 3)),
+                "damaged, zero, out-of-range (MIN_VALUE too) and old line-less piece steps are skipped");
+        Plan.prunePieceDy(dy, List.of(l));
+        check(dy.size() == 1 && dy.containsKey(Plan.pieceKey(l, 3, 4)), "piece steps whose corner lies in no segment of their tool are dropped (an end dragged away, a removed segment, another tool)");
+        // After a complete layout, steps that match no unbuilt piece are stale (a deleted stepped wall's steps must not appear on a new wall there).
+        java.util.Map<String, Integer> dy3 = new java.util.HashMap<>(java.util.Map.of("wall@3,4", 2, "wall@9,9", 1));
+        check(Plan.retainPieceDy(dy3, java.util.Set.of("wall@3,4")) && dy3.equals(java.util.Map.of("wall@3,4", 2)) && !Plan.retainPieceDy(dy3, java.util.Set.of("wall@3,4")), "stale piece steps are dropped after a complete layout, live ones stay");
+        // A split, a join again and a pass across keep them: the key is the tool and the corner, not the segment's own key.
+        var left = l.between(0, 0, 10, 0);
+        check(Plan.pieceKey(left, 3, 4).equals(Plan.pieceKey(l, 3, 4)), "a piece step survives its segment being split (branch start, T, drawing across it) and joined again");
+        java.util.Map<String, Integer> dy2 = new java.util.HashMap<>(java.util.Map.of(Plan.pieceKey(l, 3, 4), 2));
+        Plan.prunePieceDy(dy2, List.of(left, l.between(10, 0, 20, 0)));
+        check(dy2.size() == 1, "...and the pruning that follows a split keeps it");
+        Plan.prunePieceDy(dy2, List.of(l.between(40, 0, 60, 0)));
+        check(dy2.isEmpty(), "...but dragging the segment away drops it");
+    }
+
+    /**
+     * The guide's cursor is one continuous motion: at the start of a step it is where the last step with a cursor left it
+     * (no jump between steps), it never moves faster than a few cells per sample, it clicks only where told, and the loop
+     * page ends with its click on the open end.
+     */
+    private static void ponderCursor() {
+        for (var t : com.volcanicmg.mccitybuilder.planner.Ponder.TOPICS) {
+            int longest = 9, w = 18, h = 11;
+            double[] prev = null;
+            for (int k = 0; k < t.steps().size(); k++) {
+                var st = t.steps().get(k);
+                if (st.path.isEmpty()) continue;
+                var p0 = com.volcanicmg.mccitybuilder.planner.Ponder.cursorAt(t, k, 0f, longest, w, h);
+                var p1 = com.volcanicmg.mccitybuilder.planner.Ponder.cursorAt(t, k, 1f, longest, w, h);
+                var last = st.path.get(st.path.size() - 1);
+                check(Math.abs(p1.x() - com.volcanicmg.mccitybuilder.planner.Ponder.coord(last.x(), longest, w, h)) < 1e-6
+                        && Math.abs(p1.z() - com.volcanicmg.mccitybuilder.planner.Ponder.coord(last.z(), longest, w, h)) < 1e-6, "ponder cursor ends on its last waypoint: " + t.id() + " " + (k + 1));
+                if (prev != null) check(Math.hypot(p0.x() - prev[0], p0.z() - prev[1]) < 1e-6, "ponder cursor starts where the last step left it: " + t.id() + " " + (k + 1));
+                double lx = p0.x(), lz = p0.z();
+                for (int i = 1; i <= 200; i++) {
+                    var q = com.volcanicmg.mccitybuilder.planner.Ponder.cursorAt(t, k, i / 200f, longest, w, h);
+                    check(Math.hypot(q.x() - lx, q.z() - lz) < 3, "ponder cursor moves smoothly: " + t.id() + " " + (k + 1) + " at " + i);
+                    boolean moving = Math.hypot(q.x() - lx, q.z() - lz) > 1e-4, drags = st.path.stream().anyMatch(wp0 -> wp0.kind() == 'p' || wp0.kind() == 'd');
+                    check(!moving || drags || !q.down() && q.ripple() < 0, "ponder cursor glides with the button up and no ripple (not a drag): " + t.id() + " " + (k + 1) + " at " + i);
+                    lx = q.x();
+                    lz = q.z();
+                }
+                prev = new double[]{p1.x(), p1.z()};
+                check(com.volcanicmg.mccitybuilder.planner.Ponder.cursorAt(t, k, 0.97f, longest, w, h).ripple() < 0 || st.path.stream().anyMatch(q -> q.kind() == 'c'), "ponder ripples only on a click: " + t.id() + " " + (k + 1));
+            }
+        }
+        // The loop page: the last step clicks on the open end (W, 0), the one before shows the snap with its label.
+        // The Height page's wheel step: the segment steps up by its notches, then one piece by one (they really change height during the step).
+        var ht = com.volcanicmg.mccitybuilder.planner.Ponder.TOPICS.stream().filter(q -> q.id().equals("height")).findFirst().orElseThrow();
+        var st6 = ht.steps().get(5);
+        check(!st6.ticks.isEmpty() && com.volcanicmg.mccitybuilder.planner.Ponder.lift(st6, true, 0f) == 0 && com.volcanicmg.mccitybuilder.planner.Ponder.lift(st6, true, 1f) == 2
+                && com.volcanicmg.mccitybuilder.planner.Ponder.lift(st6, false, 0.5f) == 0 && com.volcanicmg.mccitybuilder.planner.Ponder.lift(st6, false, 1f) == 1
+                && com.volcanicmg.mccitybuilder.planner.Ponder.lift(st6, true, 0.49f) > 1 && com.volcanicmg.mccitybuilder.planner.Ponder.lift(st6, true, 0.49f) < 2, "height page step 6: the segment steps up 2 notches, then one piece 1");
+        check(com.volcanicmg.mccitybuilder.planner.Ponder.ticksDone(st6, true, 1f) == 2 && com.volcanicmg.mccitybuilder.planner.Ponder.ticksDone(st6, false, 0.5f) == 0, "height page step 6: tick counts for the label");
+        var c = com.volcanicmg.mccitybuilder.planner.Ponder.TOPICS.stream().filter(q -> q.id().equals("connect")).findFirst().orElseThrow();
+        var lastStep = c.steps().get(c.steps().size() - 1);
+        check(lastStep.path.size() == 1 && lastStep.path.get(0).kind() == 'c' && lastStep.path.get(0).x().equals("W") && lastStep.path.get(0).z().equals("0"), "loop page ends with the click on the open end");
+        check(c.steps().get(2).label != null && com.volcanicmg.mccitybuilder.planner.Ponder.clickAt(c.steps().get(2)) < 0, "loop page shows the snap label before the click");
+        check(com.volcanicmg.mccitybuilder.planner.Ponder.clickAt(lastStep) == 0.5f, "a one-click step clicks at half its time");
+    }
+
+    /**
      * The road / wall help (Ponder scenes) and coach tips: every string exists; every scene step parses, references
      * real segments (colours, joints), keeps its callouts and cursor on cells, and its caption fits the caption area
      * (3 lines of the viewport, 6 px a character); every tip fits its box.
@@ -2964,7 +3093,11 @@ public final class SelfCheck {
                     com.volcanicmg.mccitybuilder.planner.Ponder.coord(c.z(), 9);
                     check(c.y() > 0 && tr.apply(c.text()).length() <= 40, "ponder callout anchored above the ground, short: " + c.text());
                 }
-                if (st.cursor != null) com.volcanicmg.mccitybuilder.planner.Ponder.coord(st.cursor[0], 9);
+                for (var wp : st.path) {
+                    com.volcanicmg.mccitybuilder.planner.Ponder.coord(wp.x(), 9, 18, 11);
+                    com.volcanicmg.mccitybuilder.planner.Ponder.coord(wp.z(), 9, 18, 11);
+                }
+                if (st.label != null) check(lang.contains("\"" + st.label + "\":"), "ponder cursor label key: " + st.label);
                 // Walls face one way along a chain: at a cell two arms meet (or the two arms of a T / cross in line),
                 // one arrives and one leaves with the same flip, or both arrive / leave with opposite flips.
                 for (var x : segs)
@@ -2981,6 +3114,10 @@ public final class SelfCheck {
                     }
             }
         }
+        ponderCursor();
+        scrollStep();
+        materialsSources();
+        endMarks();
         check(com.volcanicmg.mccitybuilder.planner.Ponder.coord("2L-1", 9) == 17 && com.volcanicmg.mccitybuilder.planner.Ponder.coord("-L", 9) == -9, "ponder L coordinates");
         for (String[] t : com.volcanicmg.mccitybuilder.planner.LineHelp.TIPS) {
             List<String> ls = com.volcanicmg.mccitybuilder.planner.LineHelp.wrap(tr.apply("mccitybuilder.tip." + t[0]), com.volcanicmg.mccitybuilder.planner.LineHelp.TIP_W - 2 * com.volcanicmg.mccitybuilder.planner.LineHelp.TIP_PAD, w6);

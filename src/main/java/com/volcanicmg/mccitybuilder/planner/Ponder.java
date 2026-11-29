@@ -22,6 +22,13 @@ public final class Ponder {
     public record Callout(String x, String z, int y, String text) {
     }
 
+    /**
+     * A cursor waypoint: a cell (terms of L / W / H) and what the player does there: {@code m} nothing, {@code c} a click,
+     * {@code p} presses and holds the button down to the end of the step, {@code d} a point the held cursor is dragged to.
+     */
+    public record Wp(String x, String z, char kind) {
+    }
+
     /** One step: what the scene holds and shows while its caption is read. */
     public static final class Step {
         public final String caption;
@@ -32,9 +39,11 @@ public final class Ponder {
         public final java.util.Map<String, Integer> joints = new java.util.LinkedHashMap<>();
         public final List<Callout> callouts = new ArrayList<>();
         public final List<String> keys = new ArrayList<>();
-        /** The cursor's cell (null: none) and whether it clicks there. */
-        public String[] cursor;
-        public boolean click, nodes;
+        /** The cursor's waypoints in order (empty: none): it glides from where the last step left it, clicking where told ({@link #cursorAt}). */
+        public final List<Wp> path = new ArrayList<>();
+        /** The label at the cursor once it has arrived (lang key, as the planner's cursor label), or null. */
+        public String label;
+        public boolean nodes;
         /** The plate: "flat" or "slope" (rising one block every three cells east). */
         public String ground = "flat";
         /** End markers, LineView's looks: {x, z, kind}, kind {@code end} (the live end), {@code open} (an open end), {@code target} (the connect target). */
@@ -69,14 +78,34 @@ public final class Ponder {
             return this;
         }
 
+        /** The cursor goes to a cell (and clicks there); several calls make a path. */
         Step cursor(String x, String z, boolean click) {
-            cursor = new String[]{x, z};
-            this.click = click;
+            path.add(new Wp(x, z, click ? 'c' : 'm'));
+            return this;
+        }
+
+        /** The cursor presses on (x0, z0) and drags to (x1, z1), holding. */
+        Step drag(String x0, String z0, String x1, String z1) {
+            path.add(new Wp(x0, z0, 'p'));
+            path.add(new Wp(x1, z1, 'd'));
+            return this;
+        }
+
+        Step label(String key) {
+            label = key;
             return this;
         }
 
         Step mark(String x, String z, String kind) {
             marks.add(new String[]{x, z, kind});
+            return this;
+        }
+
+        /** Wheel ticks: at fraction {@code t} of the step the whole segment (or just the piece under the cursor) steps up a block. */
+        public final List<float[]> ticks = new ArrayList<>();
+
+        Step tick(float t, boolean whole) {
+            ticks.add(new float[]{t, whole ? 1 : 0});
             return this;
         }
 
@@ -102,8 +131,8 @@ public final class Ponder {
         topic("draw", null,
                 s("draw", 1).cursor("0", "0", true),
                 s("draw", 2).line("0 0 2L-1 0").cursor("2L-1", "0", true).call("2L-1", "0", 5, "mccitybuilder.ponder.call.snap"),
-                s("draw", 3).line("0 0 2L-1 0", "0 " + d + " 2L+2 " + d).keys("#shift").cursor("2L+2", d, true),
-                s("draw", 4).line("0 0 2L 0 ~", "2L 0 2L L ~").cursor("2L", "L", true).call("2L", "0", 6, "mccitybuilder.ponder.call.corner"));
+                s("draw", 3).line("0 0 2L-1 0", "0 " + d + " 2L+2 " + d).keys("#shift").cursor("0", d, true).cursor("2L+2", d, true),
+                s("draw", 4).line("0 0 2L 0 ~", "2L 0 2L L ~").cursor("0", "0", true).cursor("2L", "0", true).cursor("2L", "L", true).call("2L", "0", 6, "mccitybuilder.ponder.call.corner"));
         topic("joints", null,
                 s("joints", 1).line("0 0 2L 0", "2L 0 2L L ~").call(c, "0", 6, "mccitybuilder.ponder.call.corner"),
                 s("joints", 2).line("0 0 2L 0", "2L 0 2L L ~", "2L 0 3L 0 ~").call(c, "0", 6, "mccitybuilder.ponder.call.tee"),
@@ -113,18 +142,21 @@ public final class Ponder {
         // end caps leave). Once the connect snaps, the planner lays the chain out closed (corners for end caps), as here.
         String c1 = "W 0 0 0 fill", c2 = "0 0 0 H fill";
         topic("connect", null,
-                s("connect", 1).line(c1, c2).mark("0", "H", "end").mark("W", "0", "open").cursor("0", "H", false)
+                s("connect", 1).line(c1, c2).mark("0", "H", "end").mark("W", "0", "open").cursor("0", "H", true)
                         .call("0", "H", 4, "mccitybuilder.ponder.call.live_end").call("W", "0", 4, "mccitybuilder.ponder.call.open_end"),
-                s("connect", 2).line(c1, c2, "0 H W H ghost").mark("0", "H", "end").mark("W", "0", "open").cursor("W", "2", false),
+                s("connect", 2).line(c1, c2, "0 H W H ghost").mark("0", "H", "end").mark("W", "0", "open").cursor("W", "H", false),
                 s("connect", 3).line(c1, c2, "0 H W H ghost", "W H W 0 ghost").colour(2, "cyan").colour(3, "cyan").mark("W", "0", "target")
-                        .cursor("W", "0", false).call("W", "H", 5, "mccitybuilder.ponder.call.connect"),
+                        .cursor("W", "0", false).label("mccitybuilder.line.snap.connect").call("W", "H", 5, "mccitybuilder.ponder.call.connect"),
                 s("connect", 4).line(c1, c2, "0 H W H", "W H W 0").cursor("W", "0", true));
         topic("height", null,
                 s("height", 1).slope().line("0 0 3L 0 follow").keys("H"),
                 s("height", 2).slope().line("0 0 3L 0 flat").keys("H").call("0", "0", 3, "mccitybuilder.ponder.call.air"),
                 s("height", 3).slope().line("0 0 3L 0 smooth").keys("H"),
                 s("height", 4).slope().line("0 0 3L 0 chain", "3L 0 3L L chain ~").keys("H"),
-                s("height", 5).slope().line("0 0 3L 0 flat dy=2").keys("#pgup", "/", "#pgdn"));
+                s("height", 5).slope().line("0 0 3L 0 flat dy=2").keys("#pgup", "/", "#pgdn"),
+                // The cursor hovers the segment (two notches step all of it up), then one piece (Ctrl: just that piece steps).
+                s("height", 6).slope().line("0 0 3L 0 flat dy=2").keys("#shift", "/", "Ctrl", "+", "#wheel").cursor("L", "0", false).cursor("2L-3", "0", false)
+                        .tick(0.34f, true).tick(0.46f, true).tick(0.66f, false));
         topic("gaps", null,
                 s("gaps", 1).line("0 0 2L+4 0 gap", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").call("L", "0", 6, "mccitybuilder.ponder.call.gap"),
                 s("gaps", 2).line("0 0 2L+4 0 gap fill", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").keys("F").call("L", "0", 6, "mccitybuilder.ponder.call.filled"),
@@ -132,7 +164,7 @@ public final class Ponder {
                 s("gaps", 4).line("0 0 2L+4 0 gap fill", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").nodes().keys("X"));
         topic("edit", null,
                 s("edit", 1).line("0 0 2L 0", "2L 0 2L L ~").nodes().keys("X"),
-                s("edit", 2).line("0 0 2L 0", "2L 0 2L 2L ~").nodes().cursor("2L", "2L", true),
+                s("edit", 2).line("0 0 2L 0", "2L 0 2L 2L ~").nodes().drag("2L", "L", "2L", "2L"),
                 s("edit", 3).line("0 0 2L 0", "2L 0 2L 2L ~").colour(0, "cyan").colour(1, "cyan").keys("#tab"));
         topic("building", null,
                 s("building", 1).line("0 0 2L 0", "2L 0 2L L ~"),
@@ -237,6 +269,96 @@ public final class Ponder {
 
     private static void topic(String id, String tool, Step... steps) {
         TOPICS.add(new Topic(id, tool, List.of(steps)));
+    }
+
+
+    /** How long a wheel tick's step takes to show (fraction of the step). */
+    private static final float TICK_EASE = 0.06f;
+
+    /** @return how far the segment ({@code whole}) or the hovered piece has stepped up by fraction {@code t} of the step, in blocks (eased) */
+    public static float lift(Step st, boolean whole, float t) {
+        float sum = 0;
+        for (float[] k : st.ticks) if ((k[1] == 1) == whole) sum += ease((t - k[0]) / TICK_EASE);
+        return sum;
+    }
+
+    /** @return how many ticks of that kind have happened by fraction {@code t} */
+    public static int ticksDone(Step st, boolean whole, float t) {
+        int n = 0;
+        for (float[] k : st.ticks) if ((k[1] == 1) == whole && t >= k[0]) n++;
+        return n;
+    }
+
+    /** Where the cursor is, in cells: {@code down} the button is held, {@code ripple} a click's progress (0..1, -1 none), {@code glide} how far the last leg of its path is done (0..1). */
+    public record Pos(double x, double z, boolean down, float ripple, float glide) {
+    }
+
+    private static double[] cell(Wp w, int longest, int cw, int ch) {
+        return new double[]{coord(w.x(), longest, cw, ch), coord(w.z(), longest, cw, ch)};
+    }
+
+    private static float ease(float t) {
+        t = Math.max(0, Math.min(1, t));
+        return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    /** @return the click time of waypoint {@code i} of {@code n} in a step (fraction of it): the last at 0.5 for one, a little later for each more */
+    private static float clickTime(int i, int n) {
+        return (0.5f + 0.1f * (n - 1)) * (i + 1) / n;
+    }
+
+    /** @return when the step's last click lands, as a fraction of the step; -1 when its cursor clicks nowhere */
+    public static float clickAt(Step st) {
+        for (int i = st.path.size() - 1; i >= 0; i--) if (st.path.get(i).kind() == 'c') return clickTime(i, st.path.size());
+        return -1;
+    }
+
+    /**
+     * The cursor's whole motion as a pure function of the step and time, so one step hands over to the next with no jump:
+     * it starts from where the nearest earlier step with a cursor left it (the first one: a few cells off its first
+     * waypoint), glides (eased) to each waypoint in turn, clicks where told (a ripple, the button down a moment) and
+     * stays there. A drag ({@code p} then {@code d}) holds the button down to the end of the step.
+     *
+     * @param t the fraction of the step played (0..1)
+     * @return null when this step has no cursor
+     */
+    public static Pos cursorAt(Topic tp, int step, float t, int longest, int cw, int ch) {
+        List<Wp> path = tp.steps().get(step).path;
+        if (path.isEmpty()) return null;
+        double[] from = null;
+        for (int k = step - 1; k >= 0 && from == null; k--) {
+            List<Wp> pp = tp.steps().get(k).path;
+            if (!pp.isEmpty()) from = cell(pp.get(pp.size() - 1), longest, cw, ch);
+        }
+        double[] first = cell(path.get(0), longest, cw, ch);
+        if (from == null) from = new double[]{first[0] + 5, first[1] + 5};
+        int n = path.size();
+        double[] at = from;
+        boolean down = false;
+        float ripple = -1;
+        boolean holding = false;
+        for (int i = 0; i < n; i++) {
+            Wp w = path.get(i);
+            double[] to = cell(w, longest, cw, ch);
+            float c = clickTime(i, n), arrive = c - 0.05f, begin = i == 0 ? 0 : clickTime(i - 1, n) + 0.06f;
+            boolean last = i == n - 1;
+            if (t < arrive) {
+                float u = t < begin ? 0 : ease((t - begin) / (arrive - begin));
+                // Gliding: the button is down only while a press holds it (a drag), never left over from a click; no ripple once the leg began.
+                boolean gliding = t >= begin;
+                return new Pos(at[0] + (to[0] - at[0]) * u, at[1] + (to[1] - at[1]) * u, holding, gliding ? -1 : ripple, last ? u : 0);
+            }
+            at = to;
+            ripple = -1;
+            holding = w.kind() == 'p' || w.kind() == 'd';
+            if (w.kind() == 'c') {
+                down = t >= c && t < c + 0.2f;
+                if (t >= c && t < c + 0.4f) ripple = (t - c) / 0.4f;
+            } else if (w.kind() == 'p' || w.kind() == 'd') down = t >= c;
+            // Waiting at this waypoint for its click (or the next leg): stay.
+            if (t < (last ? 2 : clickTime(i, n) + 0.06f)) break;
+        }
+        return new Pos(at[0], at[1], down, ripple, 1);
     }
 
     /** @return a coordinate's cells: a number, or terms of {@code L} (the longest straight) and numbers ({@code 2L-1}) */

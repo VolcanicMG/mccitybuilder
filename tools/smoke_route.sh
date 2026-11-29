@@ -27,6 +27,22 @@ if [ -z "$pos" ] || [ "$(B rolepanel off)" = "rolepanel=off family=null" ]; then
 else
   set -- $pos; px=$1; py=$2; pz=$3
   B camera "$px $pz $((py + 60)) 0 80" >/dev/null; sleep 1
+  # Open ground: the first spot around the player where a trial route across the test box is found (the colony's own plan, buildings and
+  # claims block routes in places), then every step below runs there.
+  p0x=$px; p0z=$pz; tries=0; spot=none
+  for off in "0 0" "30 20" "-30 20" "30 -30" "-40 -10" "50 40" "-50 -40"; do
+    set -- $off; cx=$((p0x + $1)); cz=$((p0z + $2))
+    B camera "$cx $cz $((py + 60)) 0 80" >/dev/null; sleep 1
+    B route on >/dev/null; B route "at $((cx - 18)) $((cz - 14))" >/dev/null; B route "at $((cx + 18)) $((cz + 14))" >/dev/null; route_wait
+    ok_spot=0; [[ "$rs" == preview*gaps=0* ]] && ok_spot=1
+    B route cancel >/dev/null; B route off >/dev/null; sleep 0.5
+    tries=$((tries + 1))
+    if [ $ok_spot = 1 ]; then px=$cx; pz=$cz; spot="$off"; break; fi
+  done
+  # Visible, so a router that fails in most places doesn't hide behind the search.
+  echo "NOTE  route: test spot offset ($spot) after $tries tries"
+  B tool off >/dev/null; B tool road >/dev/null; sleep 1
+  B camera "$px $pz $((py + 60)) 0 80" >/dev/null; sleep 1
   before=$(route_count)
   ans=$(B route on)
   [ "$ans" = start ] && step "route: Route on waits for a start ($ans)" ok || step "route: Route on" fail "$ans"
@@ -72,7 +88,7 @@ else
     B camera "$px $pz $((py + 60)) 0 80" >/dev/null; sleep 1
     # A wall north-south, 20 long, in open ground south-east of the player (clear of the colony's buildings there).
     wx=$((px + 2))
-    for pt in "$wx $((pz - 22))" "$wx $((pz - 2))"; do
+    for pt in "$wx $((pz - 9))" "$wx $((pz + 9))"; do
       set -- $pt; s=$(B project "$1.5 $py $2.5"); g=$(B pick "$s" | awk -F', ' '{print $2}')
       s=$(B project "$1.5 $((g + 1)) $2.5"); B mouse "move $s" >/dev/null; sleep 0.4; B mouse "click $s" >/dev/null; sleep 0.6
     done

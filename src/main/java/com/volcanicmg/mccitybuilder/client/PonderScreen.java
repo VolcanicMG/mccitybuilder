@@ -31,7 +31,10 @@ import org.lwjgl.glfw.GLFW;
  * Esc / Close goes back to the planner.
  */
 final class PonderScreen extends Screen {
-    private record Hit(int x, int y, int w, int h, Runnable run) {
+    private record Hit(int x, int y, int w, int h, Runnable run, Component tip) {
+        Hit(int x, int y, int w, int h, Runnable run) {
+            this(x, y, w, h, run, null);
+        }
     }
 
     /**
@@ -45,22 +48,22 @@ final class PonderScreen extends Screen {
     private static int lastTopic;
     private static final float ZOOM = 1.0f;
     private static final int DROP_MS = 450, STAGGER_MS = 70;
-    /** Where in a step the cursor clicks, and how fast it glides there (it arrives at 1 / GLIDE). */
-    private static final float CLICK_T = 0.5f, GLIDE = 2.2f;
 
     private final List<Hit> hits = new ArrayList<>();
+    // Cut-off texts' boxes this frame: hovering one shows the whole text (they never take a click).
+    private final List<Hit> tips = new ArrayList<>();
     private final String pack;
     private int topic, step;
     private long stepStart = System.currentTimeMillis(), lastFrame;
     private boolean paused, sounded;
+    /** Dev bridge: a step's time fraction to hold (-1: play). */
+    private float freeze = -1;
     private List<Scene> scenes;
     private float[] bounds, cam;
     private int[] view;
     private double dragX, dragY;
     private boolean viewDrag, userView;
     private long lastClick;
-    // Where the cursor was last drawn (it glides from there to the next step's point).
-    private float[] cursorFrom, cursorAt;
     private final float[] cardView = {PieceView.yaw, PieceView.pitch, PieceView.zoom};
 
     PonderScreen() {
@@ -105,6 +108,45 @@ final class PonderScreen extends Screen {
         Planner.guard(() -> draw(g, mx, my));
     }
 
+    /** Dev bridge: shows a topic / step, held at fraction {@code t} of the step (negative: playing). */
+    void show(int t, int s, float at) {
+        go(Math.max(0, Math.min(Ponder.TOPICS.size() - 1, t)), s);
+        freeze = at;
+    }
+
+    /** Dev bridge: the current step's layout, one piece per line ("path @ x,y,z level low") and its outline boxes. */
+    String dump() {
+        List<Scene> sc = scenes();
+        if (sc == null) return "loading";
+        Scene s = sc.get(step);
+        StringBuilder b = new StringBuilder("topic=" + topic().id() + " step=" + (step + 1) + " ground=" + s.ground() + "\n");
+        for (PieceView.Part q : s.parts()) b.append("part ").append(q.key().split("\\|")[2]).append(" @ ").append(q.x()).append(',').append(q.y()).append(',').append(q.z()).append('\n');
+        if (!s.parts().isEmpty()) {
+            PieceView.Part q = s.parts().get(0);
+            for (int y = 0; y < q.bp().getSizeY(); y++) {
+                int n = 0;
+                String sample = "";
+                for (int z = 0; z < q.bp().getSizeZ(); z++)
+                    for (int x = 0; x < q.bp().getSizeX(); x++) {
+                        BlockState st = q.bp().getBlockState(new net.minecraft.core.BlockPos(x, y, z));
+                        if (st.isAir() || st.getBlock() == com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get()) continue;
+                        n++;
+                        sample = st.getBlock().getDescriptionId();
+                    }
+                b.append("row world y=").append(q.y() + y).append(" blocks=").append(n).append(' ').append(sample).append('\n');
+            }
+        }
+        for (float[] bx : s.boxes()) b.append("box ").append(java.util.Arrays.toString(bx)).append('\n');
+        return b.toString();
+    }
+
+    /** Text that must fit a width: cut with an ellipsis, the whole text as the tooltip over its box (which is {@code h} high at (x, y)). */
+    private String fit(String text, int x, int y, int w, int h) {
+        if (font.width(text) <= w) return text;
+        tips.add(new Hit(x, y, w, h, null, Component.literal(text)));
+        return font.plainSubstrByWidth(text, Math.max(0, w - font.width("…"))) + "…";
+    }
+
     private Ponder.Topic topic() {
         return Ponder.TOPICS.get(topic);
     }
@@ -113,10 +155,8 @@ final class PonderScreen extends Screen {
         if (t != topic) {
             scenes = null;
             cam = null;
-            cursorFrom = null;
             topic = lastTopic = t;
         }
-        cursorFrom = cursorAt;
         step = Math.max(0, Math.min(topic().steps().size() - 1, s));
         stepStart = System.currentTimeMillis();
         sounded = false;
@@ -383,6 +423,7 @@ final class PonderScreen extends Screen {
 
     private void draw(GuiGraphics g, int mx, int my) {
         hits.clear();
+        tips.clear();
         renderBackground(g, mx, my, 0);
         long now = System.currentTimeMillis();
         float dt = lastFrame == 0 ? 0 : Math.min(100, now - lastFrame);
@@ -398,7 +439,7 @@ final class PonderScreen extends Screen {
         icon(g, tp.id(), x + p + 1, y + p - 2, 1);
         String head = title.getString() + "  ·  " + Component.translatable("mccitybuilder.ponder." + tp.id() + ".title").getString() + "  ·  "
                 + Component.translatable("mccitybuilder.ponder.step", step + 1, n).getString();
-        g.drawString(font, head, x + p + 23, y + p + 2, VanillaUi.LABEL, false);
+        g.drawString(font, fit(head, x + p + 23, y + p, w - 2 * p - 23 - 4, 12), x + p + 23, y + p + 2, VanillaUi.LABEL, false);
         // Topic cards, left: the topic's item in a slot, its title and a one-line summary, never cut.
         int need = 0;
         for (Ponder.Topic tt : Ponder.TOPICS)
@@ -423,8 +464,9 @@ final class PonderScreen extends Screen {
             String sm = Component.translatable("mccitybuilder.ponder." + Ponder.TOPICS.get(i).id() + ".summary").getString();
             int tx = x + p + 29;
             boolean two = ch > 26;
-            g.drawString(font, t, tx, two ? by + ch / 2 - 10 : by + (ch - 8) / 2, on ? 0xFFFFFFA0 : VanillaUi.INK, on);
-            if (two) g.drawString(font, sm, tx, by + ch / 2 + 1, on ? 0xFFE0E0E0 : 0xFF505050, false);
+            int room = x + p + cw - tx - 4;
+            g.drawString(font, fit(t, tx, two ? by + ch / 2 - 11 : by + (ch - 10) / 2, room, 10), tx, two ? by + ch / 2 - 10 : by + (ch - 8) / 2, on ? 0xFFFFFFA0 : VanillaUi.INK, on);
+            if (two) g.drawString(font, fit(sm, tx, by + ch / 2, room, 10), tx, by + ch / 2 + 1, on ? 0xFFE0E0E0 : 0xFF505050, false);
             hits.add(new Hit(x + p, by, cw, ch, () -> go(fi, 0)));
         }
         // The stage, caption, timeline and controls, right.
@@ -434,15 +476,23 @@ final class PonderScreen extends Screen {
         stage(g, sx, sy, sw, sh);
         List<Scene> sc = scenes();
         Ponder.Step st = tp.steps().get(step);
-        long el = paused ? Long.MAX_VALUE / 4 : now - stepStart;
+        long el = freeze >= 0 ? (long) (freeze * Ponder.STEP_MS) : paused ? Long.MAX_VALUE / 4 : now - stepStart;
         float t = clamp01(el / (float) Ponder.STEP_MS);
         if (sc == null) g.drawString(font, Component.translatable("mccitybuilder.ponder.loading"), sx + 8, sy + 8, 0xFFE0E0E0, false);
         else scene(g, mx, my, sc, st, el, t, dt, sx, sy, sw, sh);
         caption(g, st, el, sx, capY, sw, capH);
         timeline(g, mx, my, t, sx, tlY, sw, n);
         controls(g, mx, my, sx, ctrlY, sw);
+        for (Hit th : tips)
+            if (mx >= th.x() && mx < th.x() + th.w() && my >= th.y() && my < th.y() + th.h()) {
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 1000);
+                g.renderTooltip(font, font.split(th.tip(), 220), mx, my);
+                g.pose().popPose();
+                break;
+            }
         // Auto-play: the next step when this one is done; the last one stays.
-        if (!paused && el > Ponder.STEP_MS + 700 && step < n - 1) go(topic, step + 1);
+        if (!paused && freeze < 0 && el > Ponder.STEP_MS + 700 && step < n - 1) go(topic, step + 1);
     }
 
     /** A dark stage: a vertical gradient and a soft vignette. */
@@ -466,10 +516,23 @@ final class PonderScreen extends Screen {
         for (PieceView.Part q : s.parts()) now.add(id(q));
         // The plate under this step (holes where its pieces stand), baked once; before a click step's click, only
         // under the pieces already standing (no trench where the new ones will drop).
-        boolean held = st.click && !st.nodes && el < (long) (CLICK_T * Ponder.STEP_MS);
+        float clickAt = st.nodes ? -1 : Ponder.clickAt(st);
+        long wait = clickAt >= 0 ? (long) (clickAt * Ponder.STEP_MS) : 0;
+        boolean held = clickAt >= 0 && el < wait;
+        // The pieces going: sunk at the click when some of the step's pieces stay (an end cap stays until its corner drops), at once when the whole scene is replaced.
+        List<PieceView.Part> leaving = new ArrayList<>();
+        boolean survives = false;
+        if (prev != null) {
+            for (PieceView.Part q : prev.parts()) if (!now.contains(id(q))) leaving.add(q);
+            survives = leaving.size() < prev.parts().size();
+        }
+        long gone = survives ? el - wait : el;
+        // They stand in holes of the plate until they have sunk (else they would be buried in grass, showing as dashes).
+        boolean sinking = !leaving.isEmpty() && gone < 450;
         List<PieceView.Part> standing = new ArrayList<>();
         for (PieceView.Part q : s.parts()) if (!held || before.contains(id(q))) standing.add(q);
-        String plateKey = "ponderplate|" + pack + "|" + topic + "|" + step + (held ? "|held" : "");
+        if (sinking) standing.addAll(leaving);
+        String plateKey = "ponderplate|" + pack + "|" + topic + "|" + step + (held ? "|held" : "") + (sinking ? "|sink" : "");
         int[] pb = plate(s, standing, plateKey);
         List<PieceView.Part> parts = new ArrayList<>();
         List<Float> lifts = new ArrayList<>(), grows = new ArrayList<>();
@@ -479,10 +542,20 @@ final class PonderScreen extends Screen {
         // New pieces drop in one after another with a little overshoot; the ones going sink out.
         float[] land = new float[s.parts().size()], ghost = new float[s.parts().size()];
         // A click step: until the click its new pieces are the planner's outline, growing behind the cursor; then they drop.
-        long wait = st.click && !st.nodes ? (long) (CLICK_T * Ponder.STEP_MS) : 0;
         int fresh0 = 0;
         for (PieceView.Part q : s.parts()) if (!before.contains(id(q))) fresh0++;
-        float glide = easeInOut(t * GLIDE);
+        Ponder.Pos cur = Ponder.cursorAt(topic(), step, t, longest(), loopW, loopH);
+        float glide = cur == null ? easeInOut(t * 2.2f) : cur.glide();
+        // The piece a Ctrl tick steps: the one under the cursor's last waypoint.
+        int pieceIdx = -1;
+        if (!st.ticks.isEmpty() && !st.path.isEmpty()) {
+            var lw = st.path.get(st.path.size() - 1);
+            int pcx = Ponder.coord(lw.x(), longest(), loopW, loopH), pcz = Ponder.coord(lw.z(), longest(), loopW, loopH);
+            for (int i = 0; i < s.parts().size(); i++) {
+                var q = s.parts().get(i);
+                if (pcx >= q.x() && pcx < q.x() + q.bp().getSizeX() && pcz >= q.z() && pcz < q.z() + q.bp().getSizeZ()) pieceIdx = i;
+            }
+        }
         int k = 0;
         List<float[]> landed = new ArrayList<>();
         for (int i = 0; i < s.parts().size(); i++) {
@@ -495,19 +568,18 @@ final class PonderScreen extends Screen {
             land[i] = u;
             if (fresh && at <= 0) continue;
             parts.add(q);
-            lifts.add(fresh ? 5 * (1 - easeOutBack(u)) : 0f);
+            float stepUp = st.ticks.isEmpty() ? 0 : Ponder.lift(st, true, t) + (i == pieceIdx ? Ponder.lift(st, false, t) : 0);
+            lifts.add((fresh ? 5 * (1 - easeOutBack(u)) : 0f) + stepUp);
             grows.add(fresh ? 0.85f + 0.15f * easeOut(u) : 1f);
             if (fresh && u >= 1 && at - DROP_MS < 350) landed.add(new float[]{i, (at - DROP_MS) / 350f});
         }
         // The pieces going sink out (in a click step at the click: an end cap stays until its corner drops).
-        long gone = el - wait;
         if (prev != null && gone < 450)
-            for (PieceView.Part q : prev.parts())
-                if (!now.contains(id(q))) {
-                    parts.add(q);
-                    lifts.add(gone <= 0 ? 0f : -6 * easeOut(gone / 450f));
-                    grows.add(1f);
-                }
+            for (PieceView.Part q : leaving) {
+                parts.add(q);
+                lifts.add(gone <= 0 ? 0f : -6 * easeOut(gone / 450f));
+                grows.add(1f);
+            }
         if (k > 0 && !sounded && el > wait + DROP_MS * 0.8f) {
             sounded = true;
             minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.STONE_PLACE, 1.0f, 0.25f));
@@ -722,22 +794,37 @@ final class PonderScreen extends Screen {
                 ly += 10;
             }
         }
-        if (st.cursor != null) {
-            int cx = Ponder.coord(st.cursor[0], longest, loopW, loopH), cz = Ponder.coord(st.cursor[1], longest, loopW, loopH);
-            float[] to = project(m, cx + 0.5f, Ponder.ground(s.ground(), cx, cz) + 1, cz + 0.5f);
-            float[] from = cursorFrom != null ? cursorFrom : new float[]{vx + vw * 0.75f, vy + vh * 0.8f};
-            float k = easeInOut(t * GLIDE);
-            float px = from[0] + (to[0] - from[0]) * k, py = from[1] + (to[1] - from[1]) * k;
-            cursorAt = new float[]{px, py};
-            if (st.click && t > CLICK_T && t < 0.9f) {
-                float u = (t - CLICK_T) / 0.4f;
-                ring(g, (int) px, (int) py, (int) (3 + 12 * easeOut(u)), alpha(0xFFFFFFFF, 1 - u));
-                ring(g, (int) px, (int) py, (int) (2 + 6 * easeOut(u)), alpha(0xFF40E6FF, 1 - u));
+        Ponder.Pos cur = Ponder.cursorAt(topic(), step, t, longest, loopW, loopH);
+        if (cur != null) {
+            int cx = (int) Math.floor(cur.x()), cz = (int) Math.floor(cur.z());
+            // The pointer's tip on the cell's ground, in the world (so a moving camera carries it, never a jump).
+            float[] to = project(m, (float) cur.x() + 0.5f, Ponder.ground(s.ground(), cx, cz) + 1, (float) cur.z() + 0.5f);
+            int px = Math.round(to[0]), py = Math.round(to[1]);
+            // The wheel's "Y nn (+n)" label, as the planner shows it under the cursor: the segment's steps, then the piece's.
+            if (!st.ticks.isEmpty()) {
+                int wn = Ponder.ticksDone(st, true, t), pn = Ponder.ticksDone(st, false, t);
+                if (wn + pn > 0) {
+                    String lb = Component.translatable("mccitybuilder.line.height.y", 70 + 2 + wn + pn, "+" + (pn > 0 ? pn : wn + 2)).getString();
+                    int lw = font.width(lb), lx = Math.min(px + 10, vx + vw - lw - 10), ly = Math.min(py + 12, vy + vh - 16);
+                    g.fill(lx, ly, lx + lw + 6, ly + 13, 0xC0202020);
+                    g.drawString(font, lb, lx + 3, ly + 3, 0xFFFFC040, false);
+                }
+            }
+            if (cur.ripple() >= 0 && cur.ripple() < 1) {
+                float u = cur.ripple();
+                ring(g, px, py, (int) (3 + 12 * easeOut(u)), alpha(0xFFFFFFFF, 1 - u));
+                ring(g, px, py, (int) (2 + 6 * easeOut(u)), alpha(0xFF40E6FF, 1 - u));
             }
             // The pointer's tip pixel sits on the target; pressed while it clicks or drags; a drag has the move badge.
-            boolean down = st.click && t > CLICK_T && (st.nodes || t < 0.7f);
-            pointer(g, down ? "pressed" : "arrow", Math.round(px), Math.round(py));
-            if (st.nodes) icon(g, Ponder.BADGES.get("move"), Math.round(px) + 8, Math.round(py) + 9);
+            pointer(g, cur.down() ? "pressed" : "arrow", px, py);
+            if (st.nodes && cur.down()) icon(g, Ponder.BADGES.get("move"), px + 8, py + 9);
+            // The planner's cursor label (what the cursor snaps to), where the real one is drawn: below right of the pointer.
+            if (st.label != null && cur.glide() >= 1) {
+                String lb = Component.translatable(st.label).getString();
+                int lw = font.width(lb), lx = Math.min(px + 10, vx + vw - lw - 10), ly = Math.min(py + 12, vy + vh - 16);
+                g.fill(lx, ly, lx + lw + 6, ly + 13, 0xC0202020);
+                g.drawString(font, lb, lx + 3, ly + 3, 0xFF80E0FF, false);
+            }
         }
     }
 
@@ -804,7 +891,9 @@ final class PonderScreen extends Screen {
         g.fill(x, y, x + 2, y + h, 0xFF40A0E0);
         float a = clamp01(el / 250f);
         int tx = x + 8, ty = y + 5, lineH = 12;
-        for (String word : Component.translatable(st.caption).getString().split(" ")) {
+        String full = Component.translatable(st.caption).getString();
+        if (LineHelp.wrap(full, w - 14, font::width).size() * lineH + 5 > h) tips.add(new Hit(x, y, w, h, null, Component.literal(full)));
+        for (String word : full.split(" ")) {
             String bare = word.replaceAll("^[(]|[).,:;]+$", "");
             boolean key = CAPTION_KEYS.contains(bare);
             int ww = key ? font.width(bare) + 6 + font.width(word.substring(word.indexOf(bare) + bare.length())) : font.width(word);

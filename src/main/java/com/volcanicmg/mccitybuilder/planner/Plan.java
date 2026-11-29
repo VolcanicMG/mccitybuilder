@@ -98,6 +98,54 @@ public final class Plan {
         return out;
     }
 
+    /** Largest step a piece may be moved by hand (blocks, either way): rows beyond it are damaged. */
+    public static final int MAX_PIECE_DY = 64;
+
+    /** @return the by-hand piece steps in {@code text} (rows {@code O tool x z dy}); damaged rows, zero and out-of-range steps are skipped */
+    public static java.util.Map<String, Integer> readPieceDy(String text) {
+        java.util.Map<String, Integer> out = new java.util.HashMap<>();
+        if (text == null) return out;
+        for (String row : text.split("\n")) {
+            String[] f = row.split("\t");
+            if (f.length != 5 || !f[0].equals("O")) continue;
+            try {
+                int d = Integer.parseInt(f[4].trim());
+                if (d != 0 && d >= -MAX_PIECE_DY && d <= MAX_PIECE_DY) out.put(f[1] + "@" + Integer.parseInt(f[2]) + "," + Integer.parseInt(f[3]), d);
+            } catch (NumberFormatException ignored) {
+                // A damaged row: skip it.
+            }
+        }
+        return out;
+    }
+
+    /** Drops the by-hand piece steps whose key is not in {@code live} (the unbuilt pieces of a complete layout). @return whether any went */
+    public static boolean retainPieceDy(java.util.Map<String, Integer> pieceDy, java.util.Set<String> live) {
+        return pieceDy.keySet().removeIf(k -> !live.contains(k));
+    }
+
+    /** How far outside a segment's cells a piece's box corner may lie and still be that segment's piece (a piece is at most this wide). */
+    private static final int PIECE_REACH = 6;
+
+    /** Drops the by-hand piece steps whose corner lies inside no segment of their tool any more (removed, or an end dragged away). */
+    public static void prunePieceDy(java.util.Map<String, Integer> pieceDy, List<Line> lines) {
+        pieceDy.keySet().removeIf(k -> {
+            int at = k.lastIndexOf('@'), comma = k.lastIndexOf(',');
+            if (at <= 0 || comma < at) return true;
+            String tool = k.substring(0, at);
+            int x, z;
+            try {
+                x = Integer.parseInt(k.substring(at + 1, comma));
+                z = Integer.parseInt(k.substring(comma + 1));
+            } catch (NumberFormatException e) {
+                return true;
+            }
+            for (Line l : lines)
+                if (l.tool().equals(tool) && x >= Math.min(l.x0(), l.x1()) - PIECE_REACH && x <= Math.max(l.x0(), l.x1()) + PIECE_REACH
+                        && z >= Math.min(l.z0(), l.z1()) - PIECE_REACH && z <= Math.max(l.z0(), l.z1()) + PIECE_REACH) return false;
+            return true;
+        });
+    }
+
     /** @return the joint types in {@code text} (rows {@code J x z type}); damaged rows and unknown types are skipped */
     public static java.util.Map<Long, Integer> readJoints(String text) {
         java.util.Map<Long, Integer> out = new java.util.HashMap<>();
@@ -292,6 +340,23 @@ public final class Plan {
      */
     public static String write(List<Entry> entries, List<Line> lines, java.util.Map<Long, Integer> joints, java.util.Map<String, List<BuiltPiece>> built,
                                List<int[]> targets) {
+        return write(entries, lines, joints, built, targets, java.util.Map.of());
+    }
+
+    /**
+     * @return the key of the piece of {@code l}'s tool whose box corner is (x, z): the tool and the corner (not the segment's own
+     * key, which changes when a segment is split or joined again, so a step survives a branch start, a T and an Undo of either)
+     */
+    public static String pieceKey(Line l, int x, int z) {
+        return l.tool() + "@" + x + "," + z;
+    }
+
+    /**
+     * @param pieceDy single pieces stepped up or down by hand ({@link #pieceKey} to blocks; rows {@code O lineKey x z dy},
+     *                a row type older builds skip, so they load such a plan with every piece at its layout height)
+     */
+    public static String write(List<Entry> entries, List<Line> lines, java.util.Map<Long, Integer> joints, java.util.Map<String, List<BuiltPiece>> built,
+                               List<int[]> targets, java.util.Map<String, Integer> pieceDy) {
         StringBuilder sb = new StringBuilder("mccitybuilder-plan\t" + VERSION + "\n");
         for (int[] t : targets) {
             sb.append("T\t").append(t[0]).append('\t').append(t[1]).append('\t').append(t[2]).append('\t').append(t[3]).append('\n');
@@ -304,6 +369,10 @@ public final class Plan {
                         "" + b.bx0(), "" + b.bz0(), "" + b.bx1(), "" + b.bz1(), b.role())).append('\n');
         for (var en : new java.util.TreeMap<>(joints).entrySet())
             if (en.getValue() != J_AUTO) sb.append("J\t").append(cellX(en.getKey())).append('\t').append(cellZ(en.getKey())).append('\t').append(en.getValue()).append('\n');
+        for (var en : new java.util.TreeMap<>(pieceDy).entrySet()) {
+            int at = en.getKey().lastIndexOf('@');
+            if (en.getValue() != 0 && at > 0) sb.append("O\t").append(en.getKey().substring(0, at)).append('\t').append(en.getKey().substring(at + 1).replace(',', '\t')).append('\t').append(en.getValue()).append('\n');
+        }
         for (Line l : lines)
             sb.append(String.join("\t", "L3", l.tool(), "" + l.x0(), "" + l.z0(), "" + l.x1(), "" + l.z1(), l.pack(), l.family(), "" + l.level(),
                     "" + l.variant(), "" + l.towers(), "" + l.gate(), "" + l.flip(), "" + l.height(), "" + l.dy(), "" + l.base(), "" + l.built())).append('\n');

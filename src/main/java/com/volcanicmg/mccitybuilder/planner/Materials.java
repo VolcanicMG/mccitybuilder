@@ -31,6 +31,53 @@ public final class Materials {
         return out;
     }
 
+    /** One item's stock by source: the player's inventory, the colony's warehouses, the builders' own huts and citizens. */
+    public record Have(int you, int warehouse, int builders) {
+        public int total() {
+            return you + warehouse + builders;
+        }
+    }
+
+    /** @return the three sources of one item (each map counted once, a missing item is 0) */
+    public static Have have(String item, Map<String, Integer> you, Map<String, Integer> warehouse, Map<String, Integer> builders) {
+        return new Have(you.getOrDefault(item, 0), warehouse.getOrDefault(item, 0), builders.getOrDefault(item, 0));
+    }
+
+    /** @return every item's total over the three sources, each source counted once (the Have column) */
+    public static Map<String, Integer> total(Map<String, Integer> you, Map<String, Integer> warehouse, Map<String, Integer> builders) {
+        return merge(merge(you, warehouse), builders);
+    }
+
+    /** @return the per-item {warehouse, builders} counts (the server's reply) from the two source maps */
+    public static Map<String, int[]> pair(Map<String, Integer> warehouse, Map<String, Integer> builders) {
+        Map<String, int[]> out = new java.util.LinkedHashMap<>();
+        warehouse.forEach((k, v) -> out.computeIfAbsent(k, x -> new int[2])[0] += v);
+        builders.forEach((k, v) -> out.computeIfAbsent(k, x -> new int[2])[1] += v);
+        return out;
+    }
+
+    /**
+     * @param format the lang string with three %s: "you %s · warehouse %s · builders %s"
+     * @return the breakdown shown when hovering a row's Have, numbers grouped ("1,200")
+     */
+    public static String breakdown(String format, Have h) {
+        return String.format(java.util.Locale.ROOT, format, String.format(java.util.Locale.ROOT, "%,d", h.you()), String.format(java.util.Locale.ROOT, "%,d", h.warehouse()),
+                String.format(java.util.Locale.ROOT, "%,d", h.builders()));
+    }
+
+    /**
+     * @param maxChars the room (characters of the column) for the number
+     * @return {@code n} grouped ("1,234,567"), or shortened ("1.2M", "12k") when that doesn't fit
+     */
+    public static String compact(int n, int maxChars) {
+        String full = String.format(java.util.Locale.ROOT, "%,d", n);
+        if (full.length() <= maxChars) return full;
+        int a = Math.abs(n);
+        String s = a >= 1_000_000 ? (a >= 10_000_000 ? (a / 1_000_000) + "M" : String.format(java.util.Locale.ROOT, "%.1fM", a / 1_000_000.0))
+                : a >= 10_000 ? (a / 1000) + "k" : String.format(java.util.Locale.ROOT, "%.1fk", a / 1000.0);
+        return (n < 0 ? "-" : "") + s;
+    }
+
     /** @return the tab's rows against {@code have}: missing first, then the larger need, then by name */
     public static View view(Map<String, Integer> roads, Map<String, Integer> huts, Tab tab, Map<String, Integer> have) {
         Map<String, Integer> need = tab == Tab.ROADS ? roads : tab == Tab.HUTS ? huts : merge(roads, huts);

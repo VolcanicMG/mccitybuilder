@@ -876,7 +876,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   "Needs 2,140 items · short 340" row above the footer (amber short, green covered) opens the Materials panel in the Pieces
   panel's place (`piecesBox` is whichever side panel is open; one at a time; same BLOCK hit priority, fit and tooltip rules;
   the wheel scrolls its list). Tabs All / Roads and walls / Huts (huts include decorations); rows: item icon, name, need, have,
-  short (red); refresh button; hint "Have = your inventory + warehouse racks. Builders' own stock isn't counted." Needs =
+  short (red); refresh button; hint "Have = your inventory + warehouse + builders" (an older server: "...warehouse racks."). Needs =
   `Blueprints.cost` (the palette's own GET_RES_REQUIREMENTS walk, any pack / path; a cropped straight is cropped first) of
   every plan entry (a hut at level L counts levels 1..L, each its own blueprint, as survival builds it; decorations once) plus every piece of every planned, unbuilt line (`PlanView.linePieces`, built lines
   skipped; entries leave the plan once built), merged per distinct blueprint. Totals are cached on
@@ -885,7 +885,16 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   `WarehouseStock`: client `Query(colony)` (on first show, every 10 s while shown, and the refresh button, at most one per 2.2 s)
   to the server, which checks `ACCESS_HUTS` in that colony, rate limits one per player per 2 s (`Materials.allowed`; a too-soon request gets the last answer again), sums every
   `IWareHouse`'s `getContainers()` racks (`AbstractTileEntityRack.getInventory()`, loaded racks only) and replies
-  `Stock(colony, dimension, item -> count)` (the client matches both). Hidden when nothing is consumed: `Planner.instant()` (creative + Instant) or `Planner.funded()`
+  `Stock(colony, dimension, item -> count)` (the client matches both). Builders' stock (`Query2` / `Stock2`, `stock_query_b_11` /
+  `stock_b_11`, a second payload pair beside the first so protocol 11 keeps its meaning: an older server lacks the channel and the
+  client asks with `Query` instead, an older client only ever sends `Query` and gets the warehouse counts): `Stock2` carries item ->
+  {warehouse, builders}; the builders' count is every `ModBuildings.builder` hut's `getContainers()` (each read once through `WarehouseStock.inventoryAt`: a rack's own
+  `getInventory()`, the hut block included (it is a rack too; its capability is every rack of the building combined, which counted each item
+  three times in the first version), a plain container through its `Container`, else the capability; loaded positions only, a position already counted for a warehouse or another hut skipped) plus each assigned
+  citizen's inventory once (`ICitizenData.getInventory()`); only inventories are read, so what a builder placed is never stock.
+  The same permission check, rate limit and last-answer replay serve both. Have = `Materials.total(you, warehouse, builders)`; the
+  hover over a row's Have lists the sources (`Materials.breakdown`); wide numbers shorten (`Materials.compact`) with the whole number
+  on hover. Dev bridge: `citizenstock x y z item n`, `hire x y z`, `materials` rows end in `you= wh= bu=`. Hidden when nothing is consumed: `Planner.instant()` (creative + Instant) or `Planner.funded()`
   (creative + Builders (free) on a City Builder server). Not reachable from the plan panel (its row would need its own
   placement rule); huts show in the line panel's All and Huts tabs. Dev bridge: `materials [open|close|all|roads|huts|refresh|mode X]`.
 - Joint count (`client/JointCheck`, `JointEditorScreen.Probe`, pure tally in `planner/JointCount`): the Pieces button's amber badge and
@@ -930,6 +939,57 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   channel instead of mis-decoding; answers go only to clients that have the `batch_result` channel. Busy marks are
   time-stamped, and a request releases only its own (a stuck piece finishing late can't clear a newer mark). Survival is checked when ordered: builders later replace what is there
   when they build.
+
+### How-to guide (`client/PonderScreen`, `planner/Ponder`)
+
+- Scenes: each step is a small plan laid out by the planner itself on a plate (`PieceCatalog.groundOverride`: flat or a slope), the
+  player's own pieces. `Ponder` holds the scripts as pure data; `PieceCatalog.pieceDy` (hand steps) is ignored while a scene lays out.
+- The plate is baked per step and per phase (`held` before a click, `sink` while the previous step's pieces go): a piece stands in a hole
+  of the plate from its lowest block up, so the pieces of the step before keep their holes until they have sunk (without them they sat
+  buried in grass and showed as dashes). They sink at the click when some of the step's pieces stay, at once when the scene is replaced.
+- The cursor is `Ponder.cursorAt(topic, step, t, ...)`, a pure function: waypoints (`m` move, `c` click, `p` press and hold, `d` drag
+  to) glide eased in turn, starting from the last waypoint of the nearest earlier step with a cursor (so no step starts with a jump: it is
+  kept in cells and projected every frame, so a moving camera carries it), with a ripple and the pointer's pressed look at a click. The
+  click time of a step (`Ponder.clickAt`) gates when its new pieces drop. `Step.label` is the planner's cursor label shown once the cursor
+  has arrived (the loop page's "connect: L"). SelfCheck checks continuity, smoothness and the loop page's final click.
+- Text that does not fit ends in "..." with the whole text as a tooltip (`fit` in `PonderScreen`, `PlannerScreen`): the planner's panels use
+  `PlannerScreen.fit(text, x, y, w)`, which adds the hover box.
+- Dev bridge: `ponder <topic> <step> [t]` opens the guide at a topic index and step (1-based), held at fraction t of the step (omitted: playing);
+  `ponder dump` prints the step's layout.
+
+### Stepping planned segments and pieces by hand (`planner/ScrollStep`, `client/LineView.scrollStep`)
+
+- Shift + wheel on a hovered planned segment (road / wall tool on, not drawing, not editing) changes its `dy` (the PgUp / PgDn offset);
+  Ctrl + wheel changes `PlanView.pieceDy` for the hovered piece (key: `Plan.pieceKey` = tool + the piece's box corner, not the segment's own key, which changes on a split / join, so steps survive a branch start, a T, drawing across and their Undo; `prunePieceDy` drops keys whose corner lies inside no same-tool segment any more). A hut ghost keeps Shift + wheel,
+  the camera zoom keeps the plain wheel.
+- `ScrollStep` accumulates deltas (a trackpad's fractions), steps when a whole notch gathered, at most every 120 ms, forgets after a pause
+  or a turn; steps clamp to +-16 (`clamp`); steps within 0.5 s share one undo checkpoint.
+- Layout: `PieceCatalog.layout` adds `pieceDy` to a run piece's level after the mode's heights, seam sharing and fills; built lines never
+  take it. Joints are not stepped: a joint stands as high as its own ground or the first piece of any run meeting it, and those pieces rise
+  to it (the existing rule), so raising a segment raises its joint with it and lowering stops at the joint (the end piece stays flush).
+  Ctrl on a joint says so.
+- Saved as `O tool x z dy` rows (`Plan.write` / `readPieceDy` / `prunePieceDy`; older builds skip the row type, old plans load unchanged; rows
+  without a line from the first draft are dropped); the undo snapshot carries them and an undo assigns them without saving (its `setLines` saves
+  once, against the restored lines). The file write is held while a gesture runs (`PlanView.holdSave`) and written when it pauses, or at once when the planner closes or another plan loads (`flushSave`); the flat Y /
+  "Y nn" label is the segment's own level, not a stepped first piece's. The wheel accumulator resets when the hovered segment or piece changes. "Y 72 (+3)" is `LineView.stepText()` at the cursor; the amber air under raised pieces is the existing
+  `PlanView.floating`. Dev bridge: `step whole|piece delta`, `stepstate`.
+
+### Snap-endpoint markers (`client/EndMarkers`, `planner/EndMark`)
+
+- Drawing only; the snapping is `LineView`'s and unchanged. Every open end of the tool's own kind (`endCount == 1`; built ends too) is a
+  marker, cached per `layoutVersion` / lines / tool. No circles: at each end the END FACE of the segment's last piece (its real width x
+  height on the open side, from `PlanView.linePieces`) glows (a translucent quad in `EndMarkers.QUADS`, drawn in its own pass after the lines
+  batch from `Planner.renderWorld`), crisp corner brackets (short L-shaped line pairs, ~0.45 block per leg) frame its four corners, and
+  two small solid chevrons (filled arrowheads) lie flat just past the end pointing the way a new segment continues. Brackets and chevrons
+  grow with the camera height (`EndMark.scale`).
+- State per frame: faint (idle, or not near: faint cyan face, brackets, chevrons), near (drawing, cursor within 3 capture radii, not under
+  Shift: the face pulses, brackets opaque, chevrons march outward one after the other, a thin dashed pull line from the cursor to the face),
+  snapped (`LineView.snappedTo`, which also covers a free end that moves, `join_moved`: solid green face and brackets, chevrons hidden, the
+  badge) or blocked (an arm already runs that way, or the set has no piece for the joint: amber face and brackets, an X on the face and the
+  reason in the badge).
+- Badge (`PlannerScreen.endBadges`, billboarded, sized to its text, ellipsis past 150 px, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
+  `EndMark.joint`) and the verdict from the live layout's `jointMatch` / `jointGapAir` (`EndMark.verdict`: gap -> problem, amber; below
+  90% -> minor, grey; else fits, green). Dev bridge: `endmarks`.
 
 ### Auto-route (`planner/Route`, `client/RouteView`)
 

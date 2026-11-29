@@ -110,6 +110,7 @@ public final class Hints {
                 row("R"),
                 row("w", "G"),
                 row("*", "f", "F"),
+                row("#shift", "/", "Ctrl", "+", "#wheel"),
                 row("*", "#rmb", "/", "#esc"));
         section("line_draw",
                 row("*", "#click"),

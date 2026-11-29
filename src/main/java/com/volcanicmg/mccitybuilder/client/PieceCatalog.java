@@ -290,6 +290,14 @@ final class PieceCatalog {
         PlanView.linesChanged();
     }
 
+    /** @return whether the line's family has a piece for any of the roles (true while the family loads: nothing is known to be missing) */
+    static boolean hasPiece(Plan.Line l, List<PieceSets.Role> roles) {
+        PieceSets.Family f = familyOf(l.pack(), l.family());
+        if (f == null) return true;
+        for (PieceSets.Role r : roles) if (!groups(l.pack(), f, r).isEmpty()) return true;
+        return false;
+    }
+
     /** @return the groups used for a role: the user's override if any (else the built-in one), else every group the classifier found */
     static List<PieceSets.Group> groups(String pack, PieceSets.Family f, PieceSets.Role r) {
         return groups(pack, f, r, setup(pack).get(f.tool() + ":" + f.key() + "|" + r.name()));
@@ -526,6 +534,9 @@ final class PieceCatalog {
      */
     /** The built segments' pieces as built (keyed by {@link Plan#lineKey}): fixed inputs, never laid out again. Set by PlanView. */
     static Map<String, List<Plan.BuiltPiece>> builtPieces = Map.of();
+
+    /** Single planned pieces stepped up or down by hand (cell of the piece's box corner to blocks), added after the line's own heights. Set by PlanView. */
+    static Map<String, Integer> pieceDy = Map.of();
 
     /** @return a built piece as placed when it was built, or null while its blueprint loads */
     static Placed frozen(String pack, Plan.BuiltPiece b) {
@@ -1002,13 +1013,22 @@ final class PieceCatalog {
                     if (PieceLayout.cropOf(placed.get(run.get(q)).path()) != null && run.size() > 1)
                         lv[q] = Math.max(q > 0 ? lv[q - 1] : Integer.MIN_VALUE, q + 1 < run.size() ? lv[q + 1] : Integer.MIN_VALUE);
             }
+            // Pieces stepped by hand (a built segment's pieces never move).
+            // (The help scenes lay out on their own plate: the player's steps are not theirs.)
+            // The flat level and the Y label are the segment's own, before them.
+            int[] lvOwn = lv.clone();
+            if (!pieceDy.isEmpty() && !l.built() && groundOverride == null)
+                for (int q = 0; q < run.size(); q++) {
+                    int[] bx = placed.get(run.get(q)).box();
+                    lv[q] += pieceDy.getOrDefault(Plan.pieceKey(l, bx[0], bx[1]), 0);
+                }
             for (int q = 0; q < run.size(); q++) placed.set(run.get(q), relevel(l.pack(), placed.get(run.get(q)), lv[q]));
             lineRun.put(i, run);
             lineLv.put(i, lv);
             int segMax = Integer.MIN_VALUE;
             for (int h : hi) segMax = Math.max(segMax, h);
             boolean flat = l.height() == Plan.FLAT || l.height() == Plan.CHAIN;
-            heights.add(new int[]{flat && lv.length > 0 ? lv[0] : Integer.MIN_VALUE, segMax});
+            heights.add(new int[]{flat && lvOwn.length > 0 ? lvOwn[0] : Integer.MIN_VALUE, segMax});
             // The run's first piece at each joint: {line, index in placed, follows the joint's level}.
             if (lv.length > 0)
                 for (int end = 0; end < 2; end++) {

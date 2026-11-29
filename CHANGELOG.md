@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- How-to guide fixes. Drawing page: the pieces of the step before no longer sit buried in the new step's grass (they showed
+  as dashes poking through until they sank): they stand in holes of the plate until they have sunk. Closing a loop (and
+  every page): the cursor is one continuous motion, a pure function of the step and its time, so a step starts exactly
+  where the last left off (no jumps when the camera moves), it clicks where a player would (the last corner, along the
+  straight preview, onto the open end with the "connect: L" cursor label, one click), with a visible press and ripple.
+  Drawing a second segment now shows its start click first. Text that doesn't fit (the topic list's "Auto-route a road"
+  summary, the title bar, a long caption) ends in "..." with the whole text on hover; the same for the planner's panels
+  (joint menu, line / Pieces / Materials / hut panels, queue, banners, tips) and for long numbers in the Materials table.
+- Step roads and walls by hand: hover a planned segment and Shift + wheel raises or lowers it, Ctrl + wheel just the piece
+  under the cursor, one block per notch (a notch has to gather, so a trackpad doesn't skip; at most one step per 120 ms;
+  at most 16 blocks). "Y 72 (+3)" shows at the cursor, amber air under raised pieces as before, one Undo per scroll
+  gesture. Joints stand level with the pieces next to them (raise those); built pieces never move. Saved with the plan
+  (older plans load unchanged). On the Height guide page and in the controls list. A piece's own step stays through edits,
+  branches and set-up changes, but is dropped when its segment is split by a new branch (its pieces are laid out again).
+- Materials: Have now also counts the builders' stock (every builder hut's own racks and chests and each builder's
+  inventory), kept apart from the warehouse and your inventory: hover a row's Have for "you 120 · warehouse 900 · builders
+  340". An older server (or client) just lacks the new channel: the numbers fall back to inventory + warehouse.
+- The Materials panel's refresh button has a clean circular arrow with a solid head.
+- Narrow windows (GUI scale 3-4): the road / wall and plan panels stay wholly on screen, and the side panels (Pieces, Materials)
+  draw over the palette instead of letting its icons and text show through; cut-off picker texts end in "..." with the whole text on hover.
+- Open ends the road / wall tool can join are marked: the end face of the segment's last piece glows faint cyan, corner brackets
+  frame it and two solid chevrons point the way a new segment continues. While drawing, the face near the cursor pulses, the
+  chevrons march and a dashed line pulls to it; snapped, the face goes green and a badge names the joint with the joint check's
+  verdict ("L · fits", "T · gap"); an end that can't take the segment turns amber with an X and says why. Shift (any length) keeps
+  the markers without the pull. Only what is drawn changed, not the snapping.
+
 - Tested joint settings now ship with the mod, so you don't redo what we already did. Sword and Kingdom (English and
   Chinese), Shogun and Minecolonies Original have their fixed corners built in (their road corners / basic wall corners
   and inner corners now fit, where "Fix joints" listed 2 each), and Incan's fancy road gets its T piece set. Your own
@@ -13,8 +39,8 @@
   when covered). Click it for the Materials panel beside the panel: tabs All / Roads & walls / Huts, a row per item with
   icon, need, have and short (red), scrolling, and a refresh button. Needs cover everything planned and not built yet (huts,
   decorations, road / wall pieces), worked out like the palette's material list; have is your inventory plus the colony's
-  warehouse racks (the server checks you may see the colony and answers at most once per 2 s; builders' own stock isn't
-  counted). Hidden where nothing is consumed (creative Instant, Builders (free)). A new client and an
+  warehouse racks and the builders' stock (the server checks you may see the colony and answers at most once per 2 s).
+  Hidden where nothing is consumed (creative Instant, Builders (free)). A new client and an
   old server (or the other way round) just don't share the stock request, so the numbers use the inventory only.
 - Route (road panel, beside Flip and Fill gaps): click a start (a road's end or side, a hut, or any point), then an end,
   and the planner lays a road between them over the land: straight runs with L turns of the current set, lengths the

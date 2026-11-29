@@ -367,6 +367,7 @@ public final class Planner {
         plannerState(0);
         stopPlacing();
         PlannerScreen.tipStep = -1;
+        PlanView.flushSave();
         PlanView.hide();
         selected = null;
         selectedDeco = hoveredDeco = null;
@@ -1461,5 +1462,13 @@ public final class Planner {
             pose.popPose();
         }
         buffers.endBatch(RenderType.lines());
+        // The end markers' translucent faces and chevrons: their own pass, after the lines.
+        pose.pushPose();
+        try {
+            pose.translate(-c.x, -c.y, -c.z);
+            EndMarkers.renderQuads(pose, buffers);
+        } finally {
+            pose.popPose();
+        }
     }
 }

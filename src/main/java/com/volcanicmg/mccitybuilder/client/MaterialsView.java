@@ -34,7 +34,9 @@ final class MaterialsView {
     private static List<Object> key = List.of();
     private static long computedAt;
     // The last answer: the colony it is for, when it came, and whether any came (a server without the part never answers).
-    private static Map<String, Integer> stock = Map.of();
+    private static Map<String, Integer> stock = Map.of(), builderStock = Map.of();
+    // The last answer counted the builders too (a server of this build); an older server's answer is the warehouses alone.
+    private static boolean buildersCounted;
     private static int stockColony = -1;
     private static long askedAt, stockAt;
 
@@ -46,10 +48,16 @@ final class MaterialsView {
         return !Planner.instant() && !Planner.funded();
     }
 
-    /** @return whether the server answers warehouse stock requests */
+    /** @return whether the server answers stock requests (an older one only with the warehouses) */
     static boolean serverKnows() {
         var c = Minecraft.getInstance().getConnection();
-        return c != null && c.hasChannel(WarehouseStock.Query.TYPE);
+        return c != null && (c.hasChannel(WarehouseStock.Query2.TYPE) || c.hasChannel(WarehouseStock.Query.TYPE));
+    }
+
+    /** @return whether this server also counts the builders' stock */
+    static boolean serverCountsBuilders() {
+        var c = Minecraft.getInstance().getConnection();
+        return c != null && c.hasChannel(WarehouseStock.Query2.TYPE);
     }
 
     /** Worked out again when the plan, the layout or the loaded blueprints changed (or a list was still loading half a second ago). */
@@ -99,12 +107,15 @@ final class MaterialsView {
         return waiting;
     }
 
-    /** @return the tab's rows against the player's inventory plus the warehouse stock */
+    /** @return the tab's rows against the player's inventory plus the warehouse stock plus the builders' */
     static Materials.View view(Materials.Tab t) {
         refresh();
-        Map<String, Integer> have = new HashMap<>(PlannerScreen.inventory());
-        stock.forEach((k, v) -> have.merge(k, v, Integer::sum));
-        return Materials.view(roads, huts, t, have);
+        return Materials.view(roads, huts, t, Materials.total(PlannerScreen.inventory(), stock, builderStock));
+    }
+
+    /** @return one item's stock by source (inventory, warehouse, builders) */
+    static Materials.Have have(String item) {
+        return Materials.have(item, PlannerScreen.inventory(), stock, builderStock);
     }
 
     /** @return true while some blueprint's list isn't counted yet (the totals may grow) */
@@ -126,6 +137,8 @@ final class MaterialsView {
         if (stockColony != c.getID()) {
             // Another colony: its stock is not this one's.
             stock = Map.of();
+            builderStock = Map.of();
+            buildersCounted = false;
             stockColony = c.getID();
             stockAt = 0;
             askedAt = 0;
@@ -142,23 +155,52 @@ final class MaterialsView {
 
     private static void ask(long now) {
         askedAt = now;
-        PacketDistributor.sendToServer(new WarehouseStock.Query(Planner.colony().getID()));
+        int id = Planner.colony().getID();
+        if (serverCountsBuilders()) PacketDistributor.sendToServer(new WarehouseStock.Query2(id));
+        else PacketDistributor.sendToServer(new WarehouseStock.Query(id));
     }
 
-    /** The server's answer. */
+    /** An older server's answer: the warehouses alone. */
     static void onStock(WarehouseStock.Stock s) {
-        var c = Planner.colony();
-        var lv = Minecraft.getInstance().level;
-        if (c == null || c.getID() != s.colony() || lv == null || !lv.dimension().location().toString().equals(s.dim())) return;
+        if (!mine(s.colony(), s.dim())) return;
         stock = new HashMap<>(s.items());
+        builderStock = Map.of();
+        buildersCounted = false;
         stockColony = s.colony();
         stockAt = System.currentTimeMillis();
+    }
+
+    /** The server's answer: the warehouses and the builders, each counted once. */
+    static void onStock2(WarehouseStock.Stock2 s) {
+        if (!mine(s.colony(), s.dim())) return;
+        Map<String, Integer> wh = new HashMap<>(), bu = new HashMap<>();
+        s.items().forEach((k, v) -> {
+            if (v[0] > 0) wh.put(k, v[0]);
+            if (v[1] > 0) bu.put(k, v[1]);
+        });
+        stock = wh;
+        builderStock = bu;
+        buildersCounted = true;
+        stockColony = s.colony();
+        stockAt = System.currentTimeMillis();
+    }
+
+    /** @return whether an answer is for the colony open here, in this dimension */
+    private static boolean mine(int colony, String dim) {
+        var c = Planner.colony();
+        var lv = Minecraft.getInstance().level;
+        return c != null && c.getID() == colony && lv != null && lv.dimension().location().toString().equals(dim);
+    }
+
+    /** @return whether the numbers shown include the builders' stock (the last answer was from a server that counts it) */
+    static boolean buildersCounted() {
+        return buildersCounted;
     }
 
     /** @return a one-line dump of the state (the dev bridge reads it) */
     static String dump() {
         Materials.View all = view(Materials.Tab.ALL), r = view(Materials.Tab.ROADS), h = view(Materials.Tab.HUTS);
         return "shown=" + shown() + " open=" + open + " tab=" + tab + " need=" + all.need() + " missing=" + all.missing() + " roads=" + r.need() + " huts=" + h.need()
-                + " items=" + all.rows().size() + " stock=" + stock.size() + " stockKnown=" + stockKnown() + " loading=" + pending;
+                + " items=" + all.rows().size() + " stock=" + stock.size() + " builderStock=" + builderStock.size() + " buildersCounted=" + buildersCounted + " stockKnown=" + stockKnown() + " loading=" + pending;
     }
 }

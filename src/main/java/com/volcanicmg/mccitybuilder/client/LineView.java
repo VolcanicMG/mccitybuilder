@@ -43,7 +43,7 @@ final class LineView {
     // entries only from a plan clear (null otherwise: hut / decoration edits aren't undone).
     private record Snap(List<Plan.Line> lines, java.util.Map<Long, Integer> joints, java.util.Map<String, List<Plan.BuiltPiece>> built, List<Plan.Line> chain,
                         int[] start, int[] prevDir, int chainBase, Plan.Line selected, int[] selectedJoint, List<Plan.Entry> entries, int builtMark,
-                        Boolean chainFlip) {
+                        Boolean chainFlip, java.util.Map<String, Integer> pieceDy) {
     }
 
     private static final java.util.ArrayDeque<Snap> undos = new java.util.ArrayDeque<>();
@@ -90,6 +90,13 @@ final class LineView {
     static int liveY = Integer.MIN_VALUE, liveSegMax = Integer.MIN_VALUE;
     // The chain being drawn: its current start, the previous segment's direction, the live end, the cell under the cursor.
     static int[] start, prevDir, end, hover;
+    // The cells the white cursor boxes were drawn on last frame (the start / hover one, and the snapped end's): the dev bridge reads them.
+    static int[] drawnBox, drawnEndBox;
+    // The live layout's per-joint match / gap-air as laid out for the drop (the end markers' verdict).
+    static java.util.Map<Long, Double> liveMatch = java.util.Map.of();
+    static java.util.Set<Long> liveGapAir = java.util.Set.of();
+    // The snap capture radius (cells) of the last aim: the end markers draw it.
+    static double captureR = 2;
     static final List<Plan.Line> chain = new ArrayList<>();
     // The live segment (or the piece under the cursor before a chain starts): pieces, conflicts, gap, length and need.
     static List<PieceCatalog.Placed> live = List.of();
@@ -262,6 +269,7 @@ final class LineView {
         }
         double cx = hit.getLocation().x, cz = hit.getLocation().z, r = radius(hit);
         cursor = new double[]{cx, cz};
+        captureR = r;
         List<int[][]> segs = segments();
         int[] a, b;
         boolean tee = false;
@@ -368,6 +376,9 @@ final class LineView {
             all.remove(parts.get(parts.size() - 1));
             all.add(parts.get(parts.size() - 1));
             PieceCatalog.Layout lay = PieceCatalog.layout(all, previewTypes());
+            // The joint check's numbers of this very layout (every later layout, trials included, clears them).
+            liveMatch = new java.util.HashMap<>(PieceCatalog.jointMatch);
+            liveGapAir = new java.util.HashSet<>(PieceCatalog.jointGapAir);
             int last = all.size() - 1;
             List<PieceCatalog.Placed> ps = new ArrayList<>(lay.lines().get(last));
             for (Plan.Line part : parts) if (part != parts.get(parts.size() - 1)) ps.addAll(lay.lines().get(all.indexOf(part)));
@@ -1241,6 +1252,25 @@ final class LineView {
         PlanView.setLines(ls);
     }
 
+    /** @return the chain growth the live corner applies ("dx,dz"), or "-" (the dev bridge) */
+    static String growNow() {
+        return grow == null || connect != null ? "-" : grow[0] + "," + grow[1];
+    }
+
+    /** @return whether the live segment snapped onto the end at (x, z): exactly there, or onto the cell it moves that free end to ("join_moved") */
+    static boolean snappedTo(int x, int z) {
+        if (end == null) return false;
+        if (end[0] == x && end[1] == z) return true;
+        if (adjust == null || adjust[0] >= PlanView.lines.size()) return false;
+        int[] e = PlanView.lines.get(adjust[0]).ends()[adjust[1]];
+        return e[0] == x && e[1] == z;
+    }
+
+    /** @return whether the live connect (an L through an elbow) is aimed at the end at (x, z) */
+    static boolean connectingTo(int x, int z) {
+        return connectTo != null && connectTo[0] == x && connectTo[1] == z;
+    }
+
     /** @return how many planned segments end at cell c */
     private static int endCount(int[] c) {
         int n = 0;
@@ -1516,13 +1546,14 @@ final class LineView {
     private static Snap snap(boolean entries) {
         return new Snap(new ArrayList<>(PlanView.lines), new java.util.HashMap<>(PlanView.jointTypes), new java.util.HashMap<>(PlanView.builtPieces), new ArrayList<>(chain),
                 start == null ? null : start.clone(), prevDir == null ? null : prevDir.clone(), chainBase, PlanView.selectedLine(),
-                selectedJoint == null ? null : selectedJoint.clone(), entries ? new ArrayList<>(PlanView.entries) : null, PlanView.builtMark(), chainFlip);
+                selectedJoint == null ? null : selectedJoint.clone(), entries ? new ArrayList<>(PlanView.entries) : null, PlanView.builtMark(), chainFlip,
+                new java.util.HashMap<>(PlanView.pieceDy));
     }
 
     private static boolean same(Snap a, Snap b) {
         return a.lines().equals(b.lines()) && a.joints().equals(b.joints()) && a.chain().equals(b.chain()) && java.util.Arrays.equals(a.start(), b.start())
                 && java.util.Arrays.equals(a.prevDir(), b.prevDir()) && a.chainBase() == b.chainBase() && java.util.Objects.equals(a.entries(), b.entries())
-                && java.util.Objects.equals(a.chainFlip(), b.chainFlip());
+                && java.util.Objects.equals(a.chainFlip(), b.chainFlip()) && a.pieceDy().equals(b.pieceDy());
     }
 
     /** Remembers the plan's lines before a user change, for Undo (a state equal to the last one isn't kept twice). */
@@ -1577,11 +1608,13 @@ final class LineView {
                 es.removeIf(e -> PlanView.builtSince(e, s.builtMark()));
                 for (Plan.Entry e : PlanView.entries) if (!es.contains(e)) es.add(e);
             }
-            Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip());
+            Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip(), s.pieceDy());
             if (same(to, now)) continue;
             closeJointMenu(false);
             PlanView.jointTypes.clear();
             PlanView.jointTypes.putAll(s.joints());
+            // Assigned without a save: setLines below saves once, against the restored lines (a save here would prune the restored joints and steps).
+            PlanView.assignPieceDy(s.pieceDy());
             // Restored built records keep the pieces they were frozen with (save prunes the rest).
             for (Plan.Line l : ls) {
                 String k = Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
@@ -1685,6 +1718,81 @@ final class LineView {
             heightMode = m;
             chainBase = Plan.NO_BASE;
         }
+    }
+
+    // Shift / Ctrl + wheel on a hovered planned segment: the pure accumulator, and what the "Y 72 (+3)" label under the cursor reads.
+    private static final com.volcanicmg.mccitybuilder.planner.ScrollStep wheel = new com.volcanicmg.mccitybuilder.planner.ScrollStep();
+    private static long stepUntil;
+    private static String stepKey = "", stepTarget = "";
+    private static boolean stepWhole;
+    private static int stepLine = -1;
+
+    /**
+     * Shift + wheel raises / lowers the hovered planned segment (its height offset, like PgUp / PgDn); Ctrl + wheel just
+     * the hovered piece, one block per step (a notch has to gather, at most one step per 120 ms; at most 16 blocks from
+     * its layout height). Steps within half a second are one undo step. Joints are not stepped: they stand level with
+     * the pieces next to them (and rise to the highest), so raise those. Built segments never move.
+     *
+     * @param whole true for the whole segment (Shift), false for the hovered piece (Ctrl)
+     * @return true when the wheel was used here (a segment is hovered, even if nothing moved yet), false to leave it to the camera
+     */
+    static boolean scrollStep(double delta, boolean whole) {
+        if (!active() || start != null || edit || RouteView.on || hoverLine < 0 || hoverLine >= PlanView.lines.size()) return false;
+        Plan.Line l = PlanView.lines.get(hoverLine);
+        long now = System.currentTimeMillis();
+        if (PlanView.locked(l)) {
+            flash = "mccitybuilder.line.step_built";
+            flashUntil = now + 1500;
+            return true;
+        }
+        PieceCatalog.Placed p = hoverPiece;
+        // Another segment or piece under the cursor: nothing gathered or merged carries over.
+        String target = hoverLine + (whole ? "|whole" : "|" + (p == null ? "-" : Plan.pieceKey(l, p.box()[0], p.box()[1])));
+        if (!target.equals(stepTarget)) {
+            wheel.reset();
+            stepTarget = target;
+        }
+        // A piece still loading: nothing to step yet, nothing to say.
+        if (!whole && p == null) return true;
+        boolean fresh = wheel.newGesture(now);
+        int d = wheel.feed(delta, now);
+        if (d == 0) return true;
+        if (!whole && p.joint()) {
+            flash = "mccitybuilder.line.step_joint";
+            flashUntil = now + 2000;
+            return true;
+        }
+        if (fresh) checkpoint();
+        PlanView.holdSave(600);
+        stepLine = hoverLine;
+        stepWhole = whole;
+        stepUntil = now + 1800;
+        if (p != null) stepKey = Plan.pieceKey(l, p.box()[0], p.box()[1]);
+        if (whole) PlanView.replaceLine(l, l.withHeight(l.height(), com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(l.dy(), d, 0), l.base()));
+        else {
+            java.util.Map<String, Integer> m = new java.util.HashMap<>(PlanView.pieceDy);
+            int next = com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(m.getOrDefault(stepKey, 0), d, 0);
+            if (next == 0) m.remove(stepKey);
+            else m.put(stepKey, next);
+            PlanView.setPieceDy(m);
+        }
+        return true;
+    }
+
+    /** @return "Y 72 (+3)" for the segment or piece just stepped (its level now, the step), or null once it fades */
+    static String stepText() {
+        if (System.currentTimeMillis() > stepUntil || stepLine < 0 || stepLine >= PlanView.lines.size() || stepLine >= PlanView.linePieces.size()) return null;
+        int level = Integer.MIN_VALUE;
+        // The piece stepped (Ctrl), else the segment's flat level or its first straight.
+        for (PieceCatalog.Placed q : PlanView.linePieces.get(stepLine)) {
+            if (q.joint()) continue;
+            if (!stepWhole && Plan.pieceKey(PlanView.lines.get(stepLine), q.box()[0], q.box()[1]).equals(stepKey)) level = q.level();
+            else if (stepWhole && level == Integer.MIN_VALUE) level = q.level();
+        }
+        if (stepWhole && stepLine < PlanView.lineHeights.size() && PlanView.lineHeights.get(stepLine)[0] != Integer.MIN_VALUE) level = PlanView.lineHeights.get(stepLine)[0];
+        int by = stepWhole ? PlanView.lines.get(stepLine).dy() : PlanView.pieceDy.getOrDefault(stepKey, 0);
+        if (level == Integer.MIN_VALUE) return null;
+        return net.minecraft.network.chat.Component.translatable("mccitybuilder.line.height.y", level, (by >= 0 ? "+" : "") + by).getString();
     }
 
     /** PgUp / PgDn: raise or lower (blocks added to the mode's height). */
@@ -1849,9 +1957,18 @@ final class LineView {
         }
         if (liveGap != null) PlanView.gap(pose, lines, liveGap, live.isEmpty() ? groundY(liveGap[0], liveGap[1]) : PlanView.gapY(live, liveGap));
         int[] c = start != null ? start : hover;
+        drawnBox = c == null ? null : c.clone();
         if (c != null) {
             int y = groundY(c[0], c[1]);
             LevelRenderer.renderLineBox(pose, lines, c[0], y, c[1], c[0] + 1, y + 0.4, c[1] + 1, 1f, 1f, 1f, 1f);
+        }
+        // Drawing with a snap on: the same white box sits on the snapped cell (where the click will end the segment), not left to the live outline alone.
+        // (A chain corner whose last segment grows: the click lands one growth further, as aim() and drop() move it.)
+        drawnEndBox = start != null && end != null && snap != null && !(end[0] == start[0] && end[1] == start[1])
+                ? grow != null && connect == null ? new int[]{end[0] + grow[0], end[1] + grow[1]} : end.clone() : null;
+        if (drawnEndBox != null) {
+            int y = groundY(drawnEndBox[0], drawnEndBox[1]);
+            LevelRenderer.renderLineBox(pose, lines, drawnEndBox[0], y, drawnEndBox[1], drawnEndBox[0] + 1, y + 0.4, drawnEndBox[1] + 1, 1f, 1f, 1f, 1f);
         }
         // Snapping: the joint's snap points (cyan) and a guide along the snapped axis.
         for (int[] p : snapPoints) {
@@ -1865,6 +1982,7 @@ final class LineView {
         }
         if (guide != null) segment(pose, lines, guide[0] + 0.5f, guide[1] + 0.5f, guide[2] + 0.5f, guide[3] + 0.5f, groundY(guide[0], guide[1]) + 1, 0.6f);
         renderSnap(pose, lines);
+        EndMarkers.render(pose, lines);
         PlanView.floating(pose, lines, live);
     }
 

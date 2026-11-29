@@ -58,6 +58,8 @@ final class PlanView {
     static List<Plan.Line> lines = new ArrayList<>();
     /** Joint type per joint cell ({@link Plan#cell}); missing = auto. */
     static Map<Long, Integer> jointTypes = new HashMap<>();
+    /** Single planned pieces stepped by hand (cell of the piece's box corner to blocks); saved with the plan, never moves a built piece. */
+    static Map<String, Integer> pieceDy = new HashMap<>();
     /** Built segments' pieces as built ({@link Plan#lineKey}); built segments without them (older plans) are laid out once and frozen. */
     static Map<String, List<Plan.BuiltPiece>> builtPieces = new HashMap<>();
     /** Bumped whenever {@link #builtPieces} changes (what is derived from it is worked out again only then). */
@@ -97,6 +99,8 @@ final class PlanView {
 
     /** Loads the plan for this world and colony (on planner entry). */
     static void load(IColonyView colony) {
+        // What a held write still owes goes to the file of the plan being left, before `file` changes (never the stale file over memory).
+        flushSave();
         Others.flushFor(colony.getID());
         Minecraft mc = Minecraft.getInstance();
         // Older builds keyed a server's plans by its address as typed, then by its seed alone.
@@ -117,6 +121,7 @@ final class PlanView {
             entries = new ArrayList<>(Plan.read(text));
             lines = new ArrayList<>(Plan.readLines(text));
             jointTypes = new java.util.HashMap<>(Plan.readJoints(text));
+            pieceDy = new java.util.HashMap<>(Plan.readPieceDy(text));
             builtPieces = new HashMap<>(Plan.readBuilt(text));
             targets = new HashMap<>();
             targetBuilders = new HashMap<>();
@@ -130,6 +135,7 @@ final class PlanView {
             entries = new ArrayList<>();
             lines = new ArrayList<>();
             jointTypes = new HashMap<>();
+            pieceDy = new HashMap<>();
             builtPieces = new HashMap<>();
             targets = new HashMap<>();
             targetBuilders = new HashMap<>();
@@ -138,6 +144,7 @@ final class PlanView {
         colonyDim = colony.getDimension();
         BuildUp.loaded();
         PieceCatalog.builtPieces = builtPieces;
+        PieceCatalog.pieceDy = pieceDy;
         builtVersion++;
         LineView.resetUndo();
         builtEntries.clear();
@@ -203,6 +210,7 @@ final class PlanView {
 
     /** Logout: nothing of this server's plan stays loaded. */
     static void unload() {
+        flushSave();
         file = null;
         colonyId = -1;
         targets = new HashMap<>();
@@ -216,10 +224,16 @@ final class PlanView {
         dirty = true;
         Others.planChanged();
         if (file == null) return;
+        if (System.currentTimeMillis() < holdSaveUntil) {
+            savePending = true;
+            return;
+        }
+        savePending = false;
         try {
             Files.createDirectories(file.getParent());
             // Joint types of joints that no longer exist (removed, moved, replaced segments) go.
             Plan.pruneJoints(jointTypes, lines);
+            Plan.prunePieceDy(pieceDy, lines);
             int had = builtPieces.size();
             Plan.pruneBuilt(builtPieces, lines);
             if (builtPieces.size() != had) builtVersion++;
@@ -228,7 +242,7 @@ final class PlanView {
                 BlockPos b = targetBuilders.getOrDefault(p, BlockPos.ZERO);
                 ts.add(new int[]{p.getX(), p.getY(), p.getZ(), lv, b.getX(), b.getY(), b.getZ()});
             });
-            Files.writeString(file, Plan.write(entries, lines, jointTypes, builtPieces, ts));
+            Files.writeString(file, Plan.write(entries, lines, jointTypes, builtPieces, ts, pieceDy));
         } catch (Exception e) {
             CityBuilder.LOGGER.warn("CityBuilder: can't save plan {}", file, e);
         }
@@ -640,6 +654,7 @@ final class PlanView {
     static void tick() {
         IColonyView colony = Planner.colony();
         long now = System.currentTimeMillis();
+        if (savePending && now >= holdSaveUntil) save();
         tickEntries(now);
         if (waitingFor != null) {
             boolean there = waitingFor instanceof Plan.Entry w && w.isHut() && colony != null
@@ -687,6 +702,7 @@ final class PlanView {
         seenLoads = PieceCatalog.loadVersion;
         lastTry = now;
         PieceCatalog.builtPieces = builtPieces;
+        PieceCatalog.pieceDy = pieceDy;
         // Off: the paste order can't be guaranteed end to end (a dropped batch, Build selected, a joint next to a
         // built run), and a joint pasted after a run would clear the run's blocks where its ring is air. See DESIGN.
         com.volcanicmg.mccitybuilder.planner.PieceLayout.jointFirst = false;
@@ -786,6 +802,22 @@ final class PlanView {
                 }
         linesDirty = false;
         waitingForPieces = !lay.complete() || othersLoading;
+        // A complete layout: steps that match no unbuilt piece of their tool are stale (a deleted stepped wall's must not reappear on a new wall there).
+        // (Not while a chain is drawn or a branch start has split a segment: the pieces re-tile and come back when it ends.)
+        if (!waitingForPieces && !pieceDy.isEmpty() && LineView.start == null) {
+            java.util.Set<String> live = new java.util.HashSet<>();
+            boolean every = true;
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i).built()) continue;
+                boolean any = false;
+                if (i < linePieces.size())
+                    for (PieceCatalog.Placed p : linePieces.get(i))
+                        if (!p.joint()) { live.add(Plan.pieceKey(lines.get(i), p.box()[0], p.box()[1])); any = true; }
+                // A segment that laid no pieces (its set lost its straight, a blueprint failed): keep every step, its pieces may come back.
+                if (!any || i >= lineComplete.size() || !lineComplete.get(i)) every = false;
+            }
+            if (every && Plan.retainPieceDy(pieceDy, live)) save();
+        }
     }
 
     /** @return the colony's building boxes {x0, y0, z0, x1, y1, z1} */
@@ -879,6 +911,34 @@ final class PlanView {
     /** Lays the lines out again next frame (a joint type previewed, nothing saved). */
     static void relayout() {
         linesDirty = true;
+    }
+
+    /** Replaces the by-hand piece steps (a scroll step) and lays the plan out again. */
+    static void setPieceDy(Map<String, Integer> m) {
+        assignPieceDy(m);
+        save();
+    }
+
+    /** Replaces them without saving (an undo: its setLines saves once, against the restored lines). */
+    static void assignPieceDy(Map<String, Integer> m) {
+        pieceDy = new HashMap<>(m);
+        PieceCatalog.pieceDy = pieceDy;
+        linesDirty = true;
+    }
+
+    // A scroll gesture steps ~8 times a second: the plan file is written once it pauses.
+    private static long holdSaveUntil;
+    private static boolean savePending;
+
+    /** Writes a held plan now (the planner closes, another colony loads). */
+    static void flushSave() {
+        holdSaveUntil = 0;
+        if (savePending) save();
+    }
+
+    /** Holds the file write for {@code ms} (the in-memory plan is current at once); {@link #tick} writes it afterwards. */
+    static void holdSave(long ms) {
+        holdSaveUntil = System.currentTimeMillis() + ms;
     }
 
     /** Sets (AUTO clears) the joint type at a cell and saves. */

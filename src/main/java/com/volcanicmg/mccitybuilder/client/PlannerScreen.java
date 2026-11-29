@@ -62,6 +62,22 @@ final class PlannerScreen extends Screen {
     }
 
     private final List<Hit> hits = new ArrayList<>();
+    // The side panels' extra z over the (already lifted) line / plan panel: 200 + 40 + icons' 150 stays under the tooltips' 400.
+    private static final int SIDE_LIFT = 40;
+    // Cut-off texts' boxes this frame: tooltip only, never a click (a Hit here would swallow clicks meant for what is under it).
+    private final List<Hit> fitTips = new ArrayList<>();
+
+    /**
+     * Text that must fit a width: cut with an ellipsis when it doesn't, the whole text as the tooltip over its box.
+     *
+     * @param x the box's left, y its top (the text line is 10 high), w the room
+     * @return the text to draw
+     */
+    private String fit(String text, int x, int y, int w) {
+        if (font.width(text) <= w) return text;
+        fitTips.add(new Hit(x, y, w, 11, null, Component.literal(text)));
+        return font.plainSubstrByWidth(text, Math.max(0, w - font.width("…"))) + "…";
+    }
     private final List<int[]> panels = new ArrayList<>();
     // Queue drag: the row index pressed and the row it is over now.
     private int dragFrom = -1, dragOver = -1;
@@ -174,6 +190,7 @@ final class PlannerScreen extends Screen {
 
     private void renderImpl(GuiGraphics g, int mouseX, int mouseY) {
         hits.clear();
+        fitTips.clear();
         setupHits.clear();
         panels.clear();
         anchors.clear();
@@ -193,14 +210,30 @@ final class PlannerScreen extends Screen {
         // The line panel first: it sits lowest and the plan panel stacks above it (never under it, where its
         // hit boxes would take the line panel's clicks).
         linePanel(g, mouseX, mouseY);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200);
         planPanel(g, mouseX, mouseY);
+        g.pose().popPose();
         lineLabels(g, mouseX, mouseY);
         Others.labels(g, font, width, height);
         editOverlay(g, mouseX, mouseY);
         actionBar(g, mouseX, mouseY);
         routeBar(g, mouseX, mouseY);
+        // Over the lifted panels (z 200): a tip or the controls guide clamped onto a narrow screen is never behind one.
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        // The guide draws over the line panel: its hits (and a blocker over it) go before the panel's.
+        int gh = hits.size(), gp = panels.size();
         guide(g, mouseX, mouseY);
+        List<Hit> gmine = new ArrayList<>(hits.subList(gh, hits.size()));
+        hits.subList(gh, hits.size()).clear();
+        if (panels.size() > gp) {
+            int[] r = panels.get(panels.size() - 1);
+            hits.add(0, new Hit(r[0], r[1], r[2], r[3], BLOCK, null));
+        }
+        hits.addAll(0, gmine);
         coachTip(g, mouseX, mouseY);
+        g.pose().popPose();
         status(g);
         boolean overUi = overPanel(mouseX, mouseY);
         // The planned segment under the cursor (not while drawing): highlighted, Del / right-click remove it.
@@ -220,6 +253,11 @@ final class PlannerScreen extends Screen {
             drawTip3d(g, mouseY);
             return;
         }
+        for (Hit h : fitTips)
+            if (h.in(mouseX, mouseY)) {
+                g.renderTooltip(font, font.split(h.tip(), 220), mouseX, mouseY);
+                return;
+            }
         for (Hit h : hits) {
             if (!h.in(mouseX, mouseY)) continue;
             if (h.tip() != null) {
@@ -456,7 +494,7 @@ final class PlannerScreen extends Screen {
             int ink = VanillaUi.ink(o.type() == current, o.lacks() > 0);
             g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.line.joint." + o.type()).getString(), rw - 32), rx + 30, ry + 4, ink, false);
             // "fits · 92%" green from 90% match, amber below; "flips 1 wall" when the walls turn to meet the piece.
-            g.drawString(font, jointHint(o), rx + 30, ry + 15, o.lacks() > 0 ? 0xFFA02020 : o.match() >= 0.9 ? 0xFF206020 : 0xFFA06010, false);
+            g.drawString(font, fit(jointHint(o), rx + 30, ry + 14, rw - 32), rx + 30, ry + 15, o.lacks() > 0 ? 0xFFA02020 : o.match() >= 0.9 ? 0xFF206020 : 0xFFA06010, false);
             int t = o.type();
             anchor("menu_row_" + t, rx, ry, rw, rowH - 2);
             hits.add(new Hit(rx, ry, rw, rowH - 2, () -> {
@@ -473,7 +511,7 @@ final class PlannerScreen extends Screen {
             int bx = x + b * (ow + 2);
             boolean mirror = b == 1;
             VanillaUi.button(g, bx, oy, ow, 18, false, false, mx >= bx && mx < bx + ow && my >= oy && my < oy + 18);
-            g.drawString(font, ol[b], bx + (ow - font.width(ol[b])) / 2, oy + 5, VanillaUi.INK, false);
+            VanillaUi.buttonLabel(g, font, ol[b], bx, oy, ow, 18, VanillaUi.INK);
             hits.add(new Hit(bx, oy, ow, 18, () -> {
                 click();
                 String why = LineView.orientSelectedJoint(mirror);
@@ -486,7 +524,7 @@ final class PlannerScreen extends Screen {
         panels.add(new int[]{x, ay, w, 18});
         VanillaUi.button(g, x, ay, w, 18, false, false, overA);
         String al = Component.translatable("mccitybuilder.align.adjust").getString();
-        g.drawString(font, al, x + (w - font.width(al)) / 2, ay + 5, VanillaUi.INK, false);
+        VanillaUi.buttonLabel(g, font, al, x, ay, w, 18, VanillaUi.INK);
         hits.add(new Hit(x, ay, w, 18, () -> {
             click();
             openAlignmentFor(LineView.selectedJoint);
@@ -580,7 +618,7 @@ final class PlannerScreen extends Screen {
             g.fill(x, y + 1, x + w, y + 2, 0xFF8B8B8B);
             return y + 4;
         }
-        String t = text.toUpperCase(java.util.Locale.ROOT);
+        String t = fit(text.toUpperCase(java.util.Locale.ROOT), x + 1, y - 1, w - 8);
         g.drawString(font, t, x + 1, y, 0xFF6A6A6A, false);
         g.fill(x + font.width(t) + 5, y + 4, x + w, y + 5, 0xFF8B8B8B);
         return y + 12;
@@ -614,7 +652,7 @@ final class PlannerScreen extends Screen {
 
     /** A picker with its label to the left. @return the y below it */
     private int labeledPicker(GuiGraphics g, int x, int y, int w, String lead, String value, int mx, int my, java.util.function.IntConsumer step, Component tip) {
-        g.drawString(font, lead, x + 1, y + 4, 0xFF555555, false);
+        g.drawString(font, fit(lead, x + 1, y + 3, 40), x + 1, y + 4, 0xFF555555, false);
         return picker(g, x + 42, y, w - 42, value, mx, my, step, tip);
     }
 
@@ -641,9 +679,13 @@ final class PlannerScreen extends Screen {
         // This panel is drawn over the queue panel when they overlap: its hits (and a blocker over it) go first.
         List<Hit> earlier = new ArrayList<>(hits);
         hits.clear();
+        // Over the palette on a narrow screen (its item icons draw at z 150); the panel stays wholly on screen.
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 200);
         try {
             linePanelBody(g, mx, my);
         } finally {
+            g.pose().popPose();
             lit = false;
             pickGap = 4;
             if (lineBlock != null) hits.add(lineBlock);
@@ -770,7 +812,7 @@ final class PlannerScreen extends Screen {
         tier = lay.tier();
         int gb = tier < 2 ? 4 : 2, ph = lay.ph();
         pickGap = gb;
-        int w = 230, h = status != null ? 40 : lay.h(), x = Math.max(4 + PALETTE_W + 4, width - 4 - guideRoom() - 4 - w);
+        int w = 230, h = status != null ? 40 : lay.h(), x = Math.max(4, Math.min(Math.max(4 + PALETTE_W + 4, width - 4 - guideRoom() - 4 - w), width - 4 - w));
         // Under the queue panel when it fits; else bottom-anchored over it (its hits come first below), never off the screen.
         int y = height - h - 4 >= queueBottom + 4 ? height - h - 4 : Math.max(4, height - h - 4);
         if (ph == 0) bigPreview = false;
@@ -790,8 +832,8 @@ final class PlannerScreen extends Screen {
         PanelIcons.draw(g, "tool_" + tool, ix, hy + 2, 1, false);
         String title = Component.translatable(sel != null ? "mccitybuilder.line.selected." + tool : LineView.edit ? "mccitybuilder.line.edit_title." + tool : "mccitybuilder.line.hdr." + tool).getString();
         if (status != null) {
-            g.drawString(font, title, ix + 20, hy + 6, VanillaUi.LABEL, false);
-            g.drawString(font, Component.translatable("mccitybuilder.line.status." + status + "." + tool, pk), ix + 1, hy + 22, 0xFFA02020, false);
+            g.drawString(font, fit(title, ix + 20, hy + 5, iw - 22), ix + 20, hy + 6, VanillaUi.LABEL, false);
+            g.drawString(font, fit(Component.translatable("mccitybuilder.line.status." + status + "." + tool, pk).getString(), ix + 1, hy + 21, iw - 2), ix + 1, hy + 22, 0xFFA02020, false);
             return;
         }
         // Header: [?] the help screen, [Pieces] the pieces panel (right to left).
@@ -847,7 +889,7 @@ final class PlannerScreen extends Screen {
         iy += 20 + gb;
         // Picks (edit mode only): what a click selects.
         if (picks && tier < 4) {
-            g.drawString(font, Component.translatable("mccitybuilder.line.picks"), ix + 1, iy + 6, 0xFF555555, false);
+            g.drawString(font, fit(Component.translatable("mccitybuilder.line.picks").getString(), ix + 1, iy + 5, 40), ix + 1, iy + 6, 0xFF555555, false);
             int bx = ix + 42, bw = (ix + iw - bx - 2) / 2;
             for (int i = 0; i < 2; i++) {
                 int px2 = bx + i * (bw + 2);
@@ -1041,8 +1083,12 @@ final class PlannerScreen extends Screen {
             }, Component.translatable(i == 4 && !server ? "mccitybuilder.line.needs_server" : i == 2 ? "mccitybuilder.line.clear.tip." + tool : "mccitybuilder.line." + bkeys[i] + ".tip")));
             bx += bw + 2;
         }
+        // A little over the line panel (it draws after this and would show through), but under the tooltips (z 400): the panel's item icons (+150) stay below them.
+        g.pose().pushPose();
+        g.pose().translate(0, 0, SIDE_LIFT);
         if (piecesBox != null && matOn) materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
         else if (piecesBox != null) piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
+        g.pose().popPose();
     }
 
     /** @return the Materials panel's height: its rows (3 to 9) as the screen allows */
@@ -1091,7 +1137,7 @@ final class PlannerScreen extends Screen {
         VanillaUi.panel(g, x, y, w, h);
         int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
         PanelIcons.draw(g, "hammer", ix, hy + 2, 1, false);
-        g.drawString(font, Component.translatable("mccitybuilder.materials.title"), ix + 20, hy + 6, VanillaUi.LABEL, false);
+        g.drawString(font, fit(Component.translatable("mccitybuilder.materials.title").getString(), ix + 20, hy + 5, iw - 20 - 44 - 2), ix + 20, hy + 6, VanillaUi.LABEL, false);
         int cx = ix + iw - 20, rx = cx - 22;
         VanillaUi.button(g, cx, hy, 20, 20, false, false, mx >= cx && mx < cx + 20 && my >= hy && my < hy + 20);
         g.drawString(font, "x", cx + 7, hy + 6, 0xFFFFFFFF, true);
@@ -1157,8 +1203,15 @@ final class PlannerScreen extends Screen {
             if (my >= ry && my < ry + MAT_RH && mx >= ix && mx < ix + iw) g.fill(ix, ry, ix + iw - 7, ry + MAT_RH, 0x30FFFFFF);
             g.drawString(font, font.plainSubstrByWidth(st.getHoverName().getString(), needR - font.width(num(r.need())) - nameX - 4), nameX, ry + 5, VanillaUi.LABEL, false);
             int[] vals = {r.need(), r.have(), r.missing()}, rights = {needR, haveR, shortR};
+            // Hovering Have: where it comes from (you · warehouse · builders), each source once.
+            String breakdown = com.volcanicmg.mccitybuilder.planner.Materials.breakdown(Component.translatable("mccitybuilder.materials.breakdown").getString(), MaterialsView.have(r.item()));
+            if (i == 0) anchor("materials_have_0", haveR - colW + 2, ry, colW - 2, MAT_RH);
+            hits.add(new Hit(haveR - colW + 2, ry, colW - 2, MAT_RH, () -> {
+            }, Component.literal(breakdown + (MaterialsView.buildersCounted() || !MaterialsView.serverKnows() ? "" : "  (" + Component.translatable("mccitybuilder.materials.no_builders").getString() + ")"))));
             for (int k = 0; k < 3; k++) {
                 String t = k == 2 && vals[k] == 0 ? "-" : num(vals[k]);
+                // Too wide for the column: "1.2M", the whole number on hover (the Have cell's tooltip also lists the sources).
+                if (font.width(t) > colW - 4) t = com.volcanicmg.mccitybuilder.planner.Materials.compact(vals[k], 0);
                 g.drawString(font, t, rights[k] - font.width(t), ry + 5, k == 2 ? vals[k] > 0 ? 0xFFB02020 : 0xFF6A6A6A : k == 1 && vals[k] < r.need() ? 0xFF555555 : 0xFF404040, false);
             }
         }
@@ -1168,8 +1221,8 @@ final class PlannerScreen extends Screen {
         }
         // Hint: what "have" counts (and what it doesn't).
         int hint = y + h - PAD - 20;
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable(MaterialsView.serverKnows() ? "mccitybuilder.materials.hint" : "mccitybuilder.materials.hint_nostock").getString(), iw), ix + 1, hint, 0xFF555555, false);
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.materials.hint2").getString(), iw), ix + 1, hint + 10, 0xFF555555, false);
+        String hintKey = !MaterialsView.serverKnows() ? "hint_nostock" : MaterialsView.serverCountsBuilders() ? "hint" : "hint_wh";
+        g.drawString(font, fit(Component.translatable("mccitybuilder.materials." + hintKey).getString(), ix + 1, hint + 4, iw), ix + 1, hint + 5, 0xFF555555, false);
         List<Hit> mine = new ArrayList<>(hits.subList(before, hits.size()));
         hits.subList(before, hits.size()).clear();
         matBlock = new Hit(x, y, w, h, BLOCK, null);
@@ -1407,7 +1460,7 @@ final class PlannerScreen extends Screen {
             PanelIcons.draw(g, PanelIcons.forRole(tool, role), ix + (sq - 16) / 2, iy + (sq - 16) / 2, 1, !has);
             if (has) PanelIcons.draw(g, "okb", ix + 13, iy - 2, 1, false);
             int ink = has ? VanillaUi.LABEL : 0xFF8A8A8A;
-            g.drawString(font, roleName(role), ix + 26, iy + 6, ink, false);
+            g.drawString(font, fit(roleName(role), ix + 26, iy + 5, 48), ix + 26, iy + 6, ink, false);
             int ax = ix + iw - 34;
             g.drawString(font, font.plainSubstrByWidth(piece, ax - (ix + 26 + 50) - 2), ix + 26 + 50, iy + 6, has ? 0xFF555555 : 0xFF8A8A8A, false);
             // Choices: auto, none, then every piece group of the family.
@@ -1493,6 +1546,7 @@ final class PlannerScreen extends Screen {
      */
     private void lineLabels(GuiGraphics g, int mx, int my) {
         if (!LineView.active()) return;
+        endBadges(g);
         String warn = null;
         int warnColour = 0xFFFFC040;
         if (LineView.start != null && LineView.end != null && LineView.liveLen > 1) {
@@ -1526,6 +1580,10 @@ final class PlannerScreen extends Screen {
         else if ("connect".equals(LineView.snap))
             warn = LineView.liveShort > 0 ? Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.connect_gap_one" : "mccitybuilder.line.connect_gap", LineView.liveShort).getString()
                     : Component.translatable("mccitybuilder.line.snap.connect").getString() + " · " + warn;
+        if (LineView.stepText() != null && LineView.start == null) {
+            warn = LineView.stepText();
+            warnColour = 0xFFFFC040;
+        }
         if (RouteView.on) {
             warn = RouteView.status().getString();
             warnColour = RouteView.phase == RouteView.Phase.FAILED ? 0xFFFF8080 : 0xFF80E0FF;
@@ -1544,6 +1602,46 @@ final class PlannerScreen extends Screen {
         int ly = my + 10 + 13 > height - 4 ? my - 23 : my + 10;
         g.fill(lx, ly, lx + w + 6, ly + 13, 0xC0202020);
         g.drawString(font, warn, lx + 3, ly + 3, LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour, false);
+    }
+
+    /**
+     * Over a snapped end (and an end that can't take the segment): a small badge above it, billboarded, naming the joint
+     * the new segment makes and the joint check's verdict ("L \u00b7 fits": green fits, grey minor, amber a real problem), or
+     * why it can't join. The box is sized to its text, which is cut with an ellipsis past a maximum width.
+     */
+    private void endBadges(GuiGraphics g) {
+        if (LineView.edit || RouteView.on || LineView.start == null) return;
+        for (EndMarkers.Marker m : EndMarkers.all()) {
+            var st = EndMarkers.state(m);
+            if (st != com.volcanicmg.mccitybuilder.planner.EndMark.State.SNAPPED && st != com.volcanicmg.mccitybuilder.planner.EndMark.State.BLOCKED) continue;
+            String text;
+            int ink;
+            boolean ok = st == com.volcanicmg.mccitybuilder.planner.EndMark.State.SNAPPED;
+            if (!ok) {
+                text = EndMarkers.blocked(m);
+                ink = 0xFFFFB347;
+            } else {
+                String joint = EndMarkers.joint(m);
+                if (joint == null || joint.equals("straight") || joint.equals("end")) continue;
+                var v = EndMarkers.verdict(m);
+                String word = "connect".equals(LineView.snap) ? Component.translatable("mccitybuilder.line.snap.connect").getString() : Component.translatable("mccitybuilder.endpoint.word." + joint).getString();
+                text = v == null ? word : Component.translatable("mccitybuilder.endpoint.badge", word, Component.translatable("mccitybuilder.endpoint.verdict." + v.name().toLowerCase(java.util.Locale.ROOT)).getString()).getString();
+                ink = v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.PROBLEM ? 0xFFFFB347 : v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.MINOR ? 0xFF9AA3AD : 0xFF5FE36A;
+            }
+            if (text == null) continue;
+            double[] p = Planner.project(m.x() + 0.5, LineView.groundY(m.x(), m.z()) + 3, m.z() + 0.5);
+            if (p == null || Math.abs(p[0]) > 1 || Math.abs(p[1]) > 1) continue;
+            int sx = (int) Math.round((p[0] + 1) / 2 * width), sy = (int) Math.round((1 - p[1]) / 2 * height);
+            String shown = com.volcanicmg.mccitybuilder.planner.EndMark.fit(text, 150, font::width);
+            int bw = font.width(shown) + 22, bx = sx - 9, by = Math.max(2, sy - 16);
+            // Would run off the right edge: it flips to the other side of the end.
+            if (bx + bw > width - 2) bx = sx + 9 - bw;
+            bx = Math.max(2, Math.min(bx, width - 2 - bw));
+            g.fill(bx - 1, by - 1, bx + bw + 1, by + 15, ink);
+            g.fill(bx, by, bx + bw, by + 14, 0xFF100010);
+            PanelIcons.draw(g, ok ? "okb" : "warnb", bx + 3, by + 3, 1, false);
+            g.drawString(font, shown, bx + 16, by + 3, ink, false);
+        }
     }
 
     /**
@@ -1641,6 +1739,7 @@ final class PlannerScreen extends Screen {
         // Banner and drag status, top centre.
         String top = LineView.dragStatus != null ? LineView.dragStatus
                 : Component.translatable("mccitybuilder.edit.banner", Component.translatable(LineView.wholeMode ? "mccitybuilder.line.select_wall" : "mccitybuilder.line.select_segment")).getString();
+        top = fit(top, width / 2 - (width - 40) / 2, 48, width - 40);
         int tw = font.width(top);
         g.fill(width / 2 - tw / 2 - 4, 46, width / 2 + tw / 2 + 4, 60, LineView.dragStatus != null && !LineView.dragFits ? 0xE0503010 : 0xE0103040);
         g.drawString(font, top, width / 2 - tw / 2, 49, 0xFFFFFFFF, false);
@@ -1702,7 +1801,7 @@ final class PlannerScreen extends Screen {
         if (!PlanView.on) return;
         boolean pickBuilder = !Planner.instant(), pickMode = Planner.creative();
         boolean mats = planMaterials();
-        int w = 200, h = planPanelH(), x = Math.max(4 + PALETTE_W + 4, width - 4 - guideRoom() - 4 - w), y = stackTop - h;
+        int w = 200, h = planPanelH(), x = Math.max(4, Math.min(Math.max(4 + PALETTE_W + 4, width - 4 - guideRoom() - 4 - w), width - 4 - w)), y = stackTop - h;
         if (Planner.selected != null || Planner.selectedDeco != null) y -= selectionH() + 4;
         panels.add(new int[]{x, y, w, h});
         anchor("plan_panel", x, y, w, h);
@@ -1753,7 +1852,10 @@ final class PlannerScreen extends Screen {
             if (MaterialsView.open && piecesBox == null) {
                 int mh = matHeight();
                 piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - mh, height - 4 - mh)), w, mh};
+                g.pose().pushPose();
+                g.pose().translate(0, 0, SIDE_LIFT);
                 materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
+                g.pose().popPose();
             }
         }
     }
@@ -1797,6 +1899,7 @@ final class PlannerScreen extends Screen {
     /** "Planner · colony name" at the top, so planner mode is obvious. */
     private void banner(GuiGraphics g, IColonyView colony) {
         String t = Component.translatable("mccitybuilder.banner", colony.getName()).getString();
+        t = fit(t, (width - (width - 160)) / 2, 5, Math.max(40, width - 160));
         int w = font.width(t) + 16, x = (width - w) / 2;
         panels.add(new int[]{x, 2, w, 16});
         VanillaUi.panel(g, x, 2, w, 16);
@@ -1811,6 +1914,7 @@ final class PlannerScreen extends Screen {
         int range = OverlayView.citizenRange();
         if (Math.hypot(x - minecraft.player.getX(), z - minecraft.player.getZ()) <= range) return;
         String t = Component.translatable("mccitybuilder.citizens.out_of_range", range).getString();
+        t = fit(t, 8, height - 16, width - 16);
         int w = font.width(t) + 8, cx = (width - w) / 2, y = height - 16;
         g.fill(cx, y, cx + w, y + 12, 0x90000000);
         g.drawString(font, t, cx + 4, y + 2, 0xFFE0E0E0, false);
@@ -2128,16 +2232,16 @@ final class PlannerScreen extends Screen {
         if (Planner.placing != null && Blueprints.loading(pack(), Planner.placing)) line = Component.translatable("mccitybuilder.invalid.loading");
         else if (Planner.placing != null && Blueprints.missing(pack(), Planner.placing)) line = Component.translatable("mccitybuilder.no_blueprint");
         g.drawString(font, font.plainSubstrByWidth(line.getString(), iw), ix + 1, yy + 11, reason == null ? 0xFF206020 : 0xFFA02020, false);
-        g.drawString(font, Component.translatable(Planner.rotation.isMirrored() ? "mccitybuilder.rotation_mirrored" : "mccitybuilder.rotation",
-                degrees(Planner.rotation.rotation())), ix + 1, yy + 22, VanillaUi.LABEL, false);
+        g.drawString(font, fit(Component.translatable(Planner.rotation.isMirrored() ? "mccitybuilder.rotation_mirrored" : "mccitybuilder.rotation",
+                degrees(Planner.rotation.rotation())).getString(), ix + 1, yy + 21, iw - 2), ix + 1, yy + 22, VanillaUi.LABEL, false);
         // Height relative to the ground, with ▲ ▼ buttons.
         String off = Planner.place.offset == 0 ? Component.translatable("mccitybuilder.height_ground").getString() : Planner.place.offsetLabel();
-        g.drawString(font, Component.translatable("mccitybuilder.height", off), ix + 1, yy + 37, VanillaUi.LABEL, false);
+        g.drawString(font, fit(Component.translatable("mccitybuilder.height", off).getString(), ix + 1, yy + 36, iw - 46), ix + 1, yy + 37, VanillaUi.LABEL, false);
         iconButton(g, "up", ix + iw - 40, yy + 32, mx, my, () -> Planner.raise(1), Component.translatable("mccitybuilder.raise"));
         iconButton(g, "down", ix + iw - 20, yy + 32, mx, my, () -> Planner.raise(-1), Component.translatable("mccitybuilder.lower"));
         if (Planner.instant() || Planner.moving != null || Planner.movingDeco != null)
-            g.drawString(font, Component.translatable("mccitybuilder.creative_instant"), ix + 1, yy + 50, 0xFF2050A0, false);
-        else if (Planner.deco != null) g.drawString(font, Component.translatable("mccitybuilder.deco_survival"), ix + 1, yy + 50, 0xFF2050A0, false);
+            g.drawString(font, fit(Component.translatable("mccitybuilder.creative_instant").getString(), ix + 1, yy + 49, iw - 2), ix + 1, yy + 50, 0xFF2050A0, false);
+        else if (Planner.deco != null) g.drawString(font, fit(Component.translatable("mccitybuilder.deco_survival").getString(), ix + 1, yy + 49, iw - 2), ix + 1, yy + 50, 0xFF2050A0, false);
         if (levelPicker()) {
             // Level picker: 1 .. the highest level the style pack has a blueprint for (survival: placed at 1, then built up to it).
             Blueprints.Hut one = Blueprints.alt(pack(), Planner.placing, Planner.placingAlt);
@@ -2162,8 +2266,8 @@ final class PlannerScreen extends Screen {
         // Survival huts: which builder takes the build order (decorations go through MineColonies' own window, which asks).
         if (builderPickerShown()) yy = builderPicker(g, ix, yy - 2, iw, mx, my, false);
         // The list is the shown blueprint's: the picked level's for a hut (that level alone, not the levels below).
-        g.drawString(font, Planner.placing != null ? Component.translatable("mccitybuilder.materials", Planner.placingLevel)
-                : Component.translatable("mccitybuilder.materials_deco"), ix + 1, yy, VanillaUi.LABEL, false);
+        g.drawString(font, fit((Planner.placing != null ? Component.translatable("mccitybuilder.materials", Planner.placingLevel)
+                : Component.translatable("mccitybuilder.materials_deco")).getString(), ix + 1, yy - 1, iw - 2), ix + 1, yy, VanillaUi.LABEL, false);
         yy += 12;
         if (cost == null) {
             g.drawString(font, Component.translatable("mccitybuilder.invalid.loading"), ix + 1, yy, 0xFF606060, false);
@@ -2181,7 +2285,7 @@ final class PlannerScreen extends Screen {
             g.drawString(font, font.plainSubstrByWidth(new ItemStack(item).getHoverName().getString(), iw - 46), ix + 46, yy, VanillaUi.LABEL, false);
             yy += 10;
         }
-        if (cost.more() > 0) g.drawString(font, Component.translatable("mccitybuilder.more_items", cost.more()), ix + 1, yy, 0xFF606060, false);
+        if (cost.more() > 0) g.drawString(font, fit(Component.translatable("mccitybuilder.more_items", cost.more()).getString(), ix + 1, yy - 1, iw - 2), ix + 1, yy, 0xFF606060, false);
     }
 
     // The decoration name under the cursor in the palette this frame, and its row.
@@ -2356,7 +2460,7 @@ final class PlannerScreen extends Screen {
         VanillaUi.slot(g, x + bw + 2, y, w - 2 * bw - 4, 16);
         g.drawString(font, "<", x + 5, y + 4, lit ? 0xFFFFFFFF : VanillaUi.INK, lit);
         g.drawString(font, ">", x + w - bw + 6, y + 4, lit ? 0xFFFFFFFF : VanillaUi.INK, lit);
-        String l = font.plainSubstrByWidth(label, w - 2 * bw - 10);
+        String l = fit(label, x + bw + 2, y + 3, w - 2 * bw - 10);
         g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
         hits.add(new Hit(x, y, bw, 16, () -> step.accept(-1), tip));
         hits.add(new Hit(x + w - bw, y, bw, 16, () -> step.accept(1), tip));
@@ -2434,10 +2538,10 @@ final class PlannerScreen extends Screen {
         queueBottom = y + h;
         panels.add(new int[]{x, y, QUEUE_W, h});
         VanillaUi.panel(g, x, y, QUEUE_W, h);
-        g.drawString(font, Component.translatable("mccitybuilder.queue", sorted.size()), x + PAD + 1, y + PAD, VanillaUi.LABEL, false);
+        g.drawString(font, fit(Component.translatable("mccitybuilder.queue", sorted.size()).getString(), x + PAD + 1, y + PAD - 1, QUEUE_W - 2 * PAD - 2), x + PAD + 1, y + PAD, VanillaUi.LABEL, false);
         queueTop = y + PAD + 12;
         if (sorted.isEmpty()) {
-            g.drawString(font, Component.translatable("mccitybuilder.queue_empty"), x + PAD + 1, queueTop + 6, 0xFF606060, false);
+            g.drawString(font, fit(Component.translatable("mccitybuilder.queue_empty").getString(), x + PAD + 1, queueTop + 5, QUEUE_W - 2 * PAD - 2), x + PAD + 1, queueTop + 6, 0xFF606060, false);
             return;
         }
         List<IBuildingView> builders = builders(colony);
@@ -2820,8 +2924,8 @@ final class PlannerScreen extends Screen {
         y = Math.max(4, Math.min(y, height - 4 - h));
         panels.add(new int[]{x, y, w, h});
         VanillaUi.panel(g, x, y, w, h);
-        g.drawString(font, route ? Component.translatable("mccitybuilder.tip.route_title") : Component.translatable("mccitybuilder.tip.step", tipStep + 1, LineHelp.TIPS.size()),
-                x + tp, y + tp, 0xFF206080, false);
+        g.drawString(font, fit((route ? Component.translatable("mccitybuilder.tip.route_title") : Component.translatable("mccitybuilder.tip.step", tipStep + 1, LineHelp.TIPS.size())).getString(),
+                x + tp, y + tp - 1, w - 2 * tp), x + tp, y + tp, 0xFF206080, false);
         for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), x + tp, y + tp + 11 + i * 10, VanillaUi.LABEL, false);
         boolean last = route || tipStep == LineHelp.TIPS.size() - 1;
         String[] keys = last ? new String[]{"done"} : new String[]{"skip", "next"};
@@ -3162,6 +3266,8 @@ final class PlannerScreen extends Screen {
             return true;
         }
         if (overPanel(mx, my)) return true;
+        // Shift+wheel on a hovered planned segment raises / lowers it, Ctrl+wheel just the hovered piece (a hut ghost keeps Shift).
+        if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineView.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
         if (Planner.isPlacing() && hasShiftDown()) Planner.raise((int) Math.signum(sy));
         else Planner.zoom(sy, mx / width, my / height);

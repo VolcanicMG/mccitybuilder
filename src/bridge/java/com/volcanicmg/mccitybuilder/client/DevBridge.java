@@ -276,6 +276,14 @@ public final class DevBridge {
                 }
                 return "ok " + fam;
             });
+            // [topic step [t]] | dump: the road / wall guide (PonderScreen) at a topic (index) and step (1-based), held at fraction t of the step (omitted: playing); dump: its layout.
+            case "/ponder" -> client(() -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (a.length > 0 && a[0].equals("dump")) return mc.screen instanceof PonderScreen ps ? ps.dump() : "not the guide";
+                if (!(mc.screen instanceof PonderScreen)) mc.setScreen(new PonderScreen());
+                if (a.length >= 2) ((PonderScreen) mc.screen).show(Integer.parseInt(a[0]), Integer.parseInt(a[1]) - 1, a.length > 2 ? Float.parseFloat(a[2]) : -1);
+                return "ok";
+            });
             // The open screen's Cancel / Close (its onClose: back to the planner).
             case "/close" -> client(() -> {
                 var s = Minecraft.getInstance().screen;
@@ -455,6 +463,57 @@ public final class DevBridge {
                 }
                 return sb.toString();
             });
+            // x y z: hires the first unemployed citizen of the colony into the building at x y z (test colonies have idle citizens that never took a job).
+            case "/hire" -> server(() -> {
+                BlockPos at = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                var level = Minecraft.getInstance().getSingleplayerServer().overworld();
+                var c = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByPosFromWorld(level, at);
+                var b = c == null ? null : c.getServerBuildingManager().getBuilding(at);
+                if (b == null) return "no building";
+                for (var cd : c.getCitizenManager().getCitizens())
+                    if (cd.getWorkBuilding() == null) {
+                        var m = b.getFirstModuleOccurance(com.minecolonies.api.colony.buildings.modules.IAssignsCitizen.class);
+                        return m != null && m.assignCitizen(cd) ? "hired " + cd.getName() : "could not assign";
+                    }
+                return "no idle citizen";
+            });
+            // x y z item: each builder container (position, block entity, count of the item) and each builder's inventory, as WarehouseStock counts them.
+            case "/buildercount" -> server(() -> {
+                var level = Minecraft.getInstance().getSingleplayerServer().overworld();
+                var c = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByPosFromWorld(level, new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])));
+                if (c == null) return "no colony";
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(a[3]));
+                StringBuilder sb = new StringBuilder();
+                java.util.function.ToIntFunction<net.neoforged.neoforge.items.IItemHandler> n = h -> {
+                    int t = 0;
+                    for (int i = 0; i < h.getSlots(); i++) if (h.getStackInSlot(i).is(item)) t += h.getStackInSlot(i).getCount();
+                    return t;
+                };
+                for (var b : c.getServerBuildingManager().getBuildings().values()) {
+                    if (b.getBuildingType() != com.minecolonies.api.colony.buildings.ModBuildings.builder.get()) continue;
+                    sb.append("hut ").append(b.getID().toShortString()).append(" containers=").append(b.getContainers().size()).append('\n');
+                    for (var pos : b.getContainers()) {
+                        var h = com.volcanicmg.mccitybuilder.server.WarehouseStock.inventoryAt(level, pos);
+                        sb.append("  ").append(pos.toShortString()).append(' ').append(level.getBlockState(pos).getBlock().getDescriptionId()).append(" slots=").append(h == null ? "-" : h.getSlots())
+                                .append(" count=").append(h == null ? 0 : n.applyAsInt(h)).append('\n');
+                    }
+                    for (var cd : b.getAllAssignedCitizen()) sb.append("  citizen ").append(cd.getId()).append(" count=").append(n.applyAsInt(cd.getInventory())).append('\n');
+                }
+                return sb.toString() + "counted=" + com.volcanicmg.mccitybuilder.server.WarehouseStock.countBuildersFor(c, level).getOrDefault(a[3], 0);
+            });
+            // x y z item count: items into the inventory of the first citizen assigned to the colony building at x y z (a builder's own stock).
+            case "/citizenstock" -> server(() -> {
+                BlockPos at = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                var level = Minecraft.getInstance().getSingleplayerServer().overworld();
+                var c = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByPosFromWorld(level, at);
+                var b = c == null ? null : c.getServerBuildingManager().getBuilding(at);
+                if (b == null) return "no building";
+                var it = b.getAllAssignedCitizen().iterator();
+                if (!it.hasNext()) return "no citizen";
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(a[3]));
+                var left = net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(it.next().getInventory(), new net.minecraft.world.item.ItemStack(item, Integer.parseInt(a[4])), false);
+                return "left " + left.getCount();
+            });
             // x y z item count: items into the block's own item handler (a rack, a chest); "count" reads it instead.
             case "/put" -> server(() -> {
                 BlockPos at = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
@@ -632,9 +691,46 @@ public final class DevBridge {
                     }
                 }
                 StringBuilder sb = new StringBuilder(MaterialsView.dump());
-                for (var r : MaterialsView.view(MaterialsView.tab).rows()) sb.append('\n').append(r.item()).append(" need=").append(r.need()).append(" have=").append(r.have()).append(" missing=").append(r.missing());
+                for (var r : MaterialsView.view(MaterialsView.tab).rows()) {
+                    var h = MaterialsView.have(r.item());
+                    sb.append('\n').append(r.item()).append(" need=").append(r.need()).append(" have=").append(r.have()).append(" missing=").append(r.missing())
+                            .append(" you=").append(h.you()).append(" wh=").append(h.warehouse()).append(" bu=").append(h.builders())
+                            .append(" bd=[").append(com.volcanicmg.mccitybuilder.planner.Materials.breakdown(net.minecraft.network.chat.Component.translatable("mccitybuilder.materials.breakdown").getString(), h)).append(']');
+                }
                 return sb.toString();
             });
+            // whole|piece delta: Shift / Ctrl + wheel on the hovered planned segment (move the mouse over it first), as the wheel does; the answer is the state after.
+            case "/step" -> client(() -> {
+                boolean used = LineView.scrollStep(Double.parseDouble(a[1]), a[0].equals("whole"));
+                return "used=" + used + " " + stepState();
+            });
+            case "/stepstate" -> client(DevBridge::stepState);
+            // type: a joint type at the first cell two planned segments share, as the joint menu sets it (an Undo step of its own); the answer is the state after.
+            case "/setjoint" -> client(() -> {
+                for (var l1 : PlanView.lines)
+                    for (var l2 : PlanView.lines)
+                        if (l1 != l2)
+                            for (int[] e : l1.ends())
+                                for (int[] f : l2.ends())
+                                    if (e[0] == f[0] && e[1] == f[1]) {
+                                        LineView.checkpoint();
+                                        PlanView.setJointType(e[0], e[1], Integer.parseInt(a[0]));
+                                        return stepState();
+                                    }
+                return "no joint";
+            });
+            // The plan read again from its file (what a restart sees): proves what a scroll step saved.
+            case "/planreload" -> client(() -> {
+                PlanView.load(Planner.colony());
+                return "lines=" + PlanView.lines.size() + " pieceDy=" + PlanView.pieceDy;
+            });
+            // The road / wall tool's end markers: per open end its cell, direction, state (faint / near / snapped / blocked), joint, verdict and why it is blocked.
+            case "/endmarks" -> client(EndMarkers::dump);
+            // The cells the white cursor boxes are drawn on (hover / start, and the snapped end's) against the snap state they should match.
+            case "/snapcell" -> client(() -> "box=" + (LineView.drawnBox == null ? "-" : LineView.drawnBox[0] + "," + LineView.drawnBox[1])
+                    + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
+                    + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
+                    + " snap=" + LineView.snap + " grow=" + LineView.growNow());
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on);
             // hutId x y z: a hut ghost dropped at that anchor (as if placed and clicked once), shared with mates.
             case "/ghost" -> client(() -> {
@@ -1095,6 +1191,15 @@ public final class DevBridge {
         s.keyPressed(k, 0, mods);
         s.keyReleased(k, 0, mods);
         return "ok " + k;
+    }
+
+    /** The hovered planned segment's height offset, the hovered piece's step and level, and the by-hand piece steps. */
+    private static String stepState() {
+        int i = LineView.hoverLine;
+        var p = LineView.hoverPiece;
+        return "hoverLine=" + i + " dy=" + (i >= 0 && i < PlanView.lines.size() ? PlanView.lines.get(i).dy() : "-") + " lines=" + PlanView.lines.size()
+                + " piece=" + (p == null ? "-" : p.box()[0] + "," + p.box()[1] + " level=" + p.level() + " y0=" + p.y0() + " joint=" + p.joint())
+                + " pieceDy=" + PlanView.pieceDy + " joints=" + PlanView.jointTypes + " text=" + LineView.stepText();
     }
 
     private static String shot(String name) throws IOException {

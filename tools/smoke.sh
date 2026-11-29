@@ -165,9 +165,12 @@ else
   B materials "mode BUILDERS" >/dev/null; sleep 1
   [ "$(mfield shown)" = true ] && [ "$(B anchor materials)" != none ] && step "materials: shown in creative Builders" ok || step "materials: shown in creative Builders" fail "shown=$(mfield shown) row=$(B anchor materials)"
   B tool off >/dev/null; B tool road >/dev/null; sleep 1
+  # Deltas, not absolutes: the world's own plan (huts, roads) may already need items.
+  for _ in $(seq 20); do [ "$(mfield loading)" = false ] && break; sleep 1; done
+  need_a=$(mfield need); huts_a=$(mfield huts); roads_a=$(mfield roads)
   chain $mx $my $mz -8 0 8 0
-  need=0; for _ in $(seq 30); do need=$(mfield need); [ "${need:-0}" -gt 0 ] && [ "$(mfield loading)" = false ] && break; sleep 1; done
-  [ "${need:-0}" -gt 0 ] && [ "$(mfield roads)" = "$need" ] && [ "$(mfield huts)" = 0 ] && step "materials: a planned road needs items ($(mfield need), roads only)" ok || step "materials: a planned road needs items" fail "$(B materials | head -1)"
+  need=0; for _ in $(seq 30); do need=$(mfield need); [ "${need:-0}" -gt "${need_a:-0}" ] && [ "$(mfield loading)" = false ] && break; sleep 1; done
+  [ "${need:-0}" -gt "${need_a:-0}" ] && [ "$(mfield roads)" -gt "${roads_a:-0}" ] && [ "$(mfield huts)" = "$huts_a" ] && [ $((need - need_a)) = $(( $(mfield roads) - roads_a )) ] && step "materials: a planned road needs items (+$((need - need_a)) items, all in roads; huts unchanged at $huts_a)" ok || step "materials: a planned road needs items" fail "before need=$need_a roads=$roads_a huts=$huts_a; $(B materials | head -1)"
   item=$(B materials | sed -n '2p' | cut -d' ' -f1)
   need0=$(mrow "$item" need); miss0=$(mfield missing)
   # The open panel: tabs, rows, screenshots.
@@ -175,13 +178,16 @@ else
   [ "$(mfield open)" = true ] && [ "$(B anchor materials_tab_huts)" != none ] && step "materials: the row opens the panel" ok || step "materials: the row opens the panel" fail "open=$(mfield open)"
   B screenshot "materials-panel" >/dev/null
   aclick materials_tab_huts; sleep 1
-  [ "$(B materials | sed -n 2p)" = "" ] && step "materials: Huts tab empty without huts planned" ok || step "materials: Huts tab empty without huts planned" fail "$(B materials | sed -n 2p)"
+  [ "$(mfield huts)" = "$huts_a" ] && [ "$(mfield tab)" = HUTS ] && step "materials: Huts tab total not changed by the planned road ($huts_a)" ok || step "materials: Huts tab total not changed by the planned road" fail "$(B materials | head -1)"
   aclick materials_tab_roads; sleep 1
   [ -n "$(B materials | sed -n 2p)" ] && step "materials: Roads & walls tab lists the road's items" ok || step "materials: Roads & walls tab lists the road's items" fail "empty"
   aclick materials_tab_all; sleep 1
   # Inventory raises have.
-  B cmd "give @s $item $need0" >/dev/null; sleep 2
-  [ "$(mrow "$item" have)" -ge "$need0" ] 2>/dev/null && [ "$(mfield missing)" -lt "$miss0" ] && step "materials: items in the inventory raise have ($item $need0)" ok || step "materials: items in the inventory raise have" fail "$(B materials | head -3 | tr '\n' '|')"
+  # A modest amount (the creative inventory holds only so much): have rises by exactly what was given, short falls with it.
+  amt=$need0; [ "$amt" -gt 256 ] && amt=256
+  have0=$(mrow "$item" have)
+  B cmd "give @s $item $amt" >/dev/null; sleep 2
+  [ "$(mrow "$item" have)" = $((have0 + amt)) ] && [ "$(mfield missing)" -lt "$miss0" ] && step "materials: items in the inventory raise have by what was given ($item +$amt)" ok || step "materials: items in the inventory raise have" fail "have $have0 +$amt -> $(mrow "$item" have); $(B materials | head -3 | tr '\n' '|')"
   # Warehouse racks raise have, after the refresh button asks the server (at most one request per 2 s).
   if [ -z "$wh" ]; then step "materials: warehouse stock (no warehouse registered: skipped)" fail "warehouse not found"
   else
@@ -193,8 +199,8 @@ else
   fi
   # A planned hut shows under Huts, and the totals add up.
   B planentry "minecolonies:blockhutbuilder Colonial fundamentals/builder1.blueprint 1 $((mx + 20)) $my $((mz + 20))" >/dev/null
-  hn=0; for _ in $(seq 30); do hn=$(mfield huts); [ "${hn:-0}" -gt 0 ] && [ "$(mfield loading)" = false ] && break; sleep 1; done
-  [ "${hn:-0}" -gt 0 ] && [ "$(mfield need)" -ge "$hn" ] && step "materials: a planned hut adds to Huts ($hn)" ok || step "materials: a planned hut adds to Huts" fail "$(B materials | head -1)"
+  hn=0; for _ in $(seq 30); do hn=$(mfield huts); [ "${hn:-0}" -gt "$huts_a" ] && [ "$(mfield loading)" = false ] && break; sleep 1; done
+  [ "${hn:-0}" -gt "$huts_a" ] && [ "$(mfield need)" -ge "$hn" ] && step "materials: a planned hut adds to Huts ($huts_a -> $hn)" ok || step "materials: a planned hut adds to Huts" fail "$(B materials | head -1)"
   B screenshot "materials-huts" >/dev/null
   # Fit: the panel stays on screen in a small window.
   setwin 852 480 2
@@ -518,6 +524,9 @@ done < "$SELF/src/test/resources/joint-tuned.txt"
 # Route (auto-route): its own file, also runnable alone against a running client.
 recover "route: start on the planner"
 . "$SELF/tools/smoke_route.sh"
+# Step / builders' stock / end markers / guide: its own file, also runnable alone.
+recover "tools: start on the planner"
+. "$SELF/tools/smoke_tools.sh"
 
 # The game log: failures the mod reports itself, exceptions out of the mod, and baked pieces with no blocks.
 echo "== log $LOG"

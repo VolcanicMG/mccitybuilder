@@ -140,7 +140,7 @@ public final class InstantBuild {
      * the channels (optional, so the planner falls back to MineColonies' own messages) instead of failing NeoForge's
      * version check, which disconnects. 7: record pages carry road / wall pieces; 8: and their owners; 9: shared
      * ghosts and plans ({@link PlanShare}); 10: survival orders carry the chosen builder hut; 11: creative free-material
-     * marks ({@link FreeMaterials}) and the planner-open state ({@link PlannerRange}); the Materials panel's stock request ({@link WarehouseStock}) joined 11 as new payload types.
+     * marks ({@link FreeMaterials}) and the planner-open state ({@link PlannerRange}); the Materials panel's stock request ({@link WarehouseStock}) joined 11 as new payload types, and so did its builders' variant (a new type pair beside the old one, so protocol 11 kept its meaning: an older peer just lacks the channel and the other side falls back).
      */
     public static final String PROTOCOL = "11";
 
@@ -156,7 +156,9 @@ public final class InstantBuild {
                 .playToServer(FreeMaterials.Fund.TYPE, FreeMaterials.Fund.CODEC, FreeMaterials::handle)
                 .playToServer(PlannerRange.Open.TYPE, PlannerRange.Open.CODEC, PlannerRange::handle)
                 .playToServer(WarehouseStock.Query.TYPE, WarehouseStock.Query.CODEC, WarehouseStock::handle)
-                .playToClient(WarehouseStock.Stock.TYPE, WarehouseStock.Stock.CODEC, (s, ctx) -> WarehouseStock.accept(s));
+                .playToClient(WarehouseStock.Stock.TYPE, WarehouseStock.Stock.CODEC, (s, ctx) -> WarehouseStock.accept(s))
+                .playToServer(WarehouseStock.Query2.TYPE, WarehouseStock.Query2.CODEC, WarehouseStock::handle)
+                .playToClient(WarehouseStock.Stock2.TYPE, WarehouseStock.Stock2.CODEC, (s, ctx) -> WarehouseStock.accept(s));
     }
 
     /** Prunes per-player state on logout. */
