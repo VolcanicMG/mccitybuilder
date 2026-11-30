@@ -168,7 +168,11 @@ else
   # Deltas, not absolutes: the world's own plan (huts, roads) may already need items.
   for _ in $(seq 20); do [ "$(mfield loading)" = false ] && break; sleep 1; done
   need_a=$(mfield need); huts_a=$(mfield huts); roads_a=$(mfield roads)
-  chain $mx $my $mz -8 0 8 0
+  # The road must land (a click during the warehouse's arrival could miss): drawn again until a new road is planned,
+  # then its pieces laid out (complete=true) before the needs are read.
+  lines_a=$(B route lines | wc -w)
+  for _ in 1 2 3; do chain $mx $my $mz -8 0 8 0; sleep 1; [ "$(B route lines | wc -w)" -gt "$lines_a" ] && break; done
+  for _ in $(seq 20); do [[ "$(B lineinfo | grep -v "^$" | tail -1)" == *"complete=true pieces="[1-9]* ]] && break; sleep 1; done
   need=0; for _ in $(seq 30); do need=$(mfield need); [ "${need:-0}" -gt "${need_a:-0}" ] && [ "$(mfield loading)" = false ] && break; sleep 1; done
   [ "${need:-0}" -gt "${need_a:-0}" ] && [ "$(mfield roads)" -gt "${roads_a:-0}" ] && [ "$(mfield huts)" = "$huts_a" ] && [ $((need - need_a)) = $(( $(mfield roads) - roads_a )) ] && step "materials: a planned road needs items (+$((need - need_a)) items, all in roads; huts unchanged at $huts_a)" ok || step "materials: a planned road needs items" fail "before need=$need_a roads=$roads_a huts=$huts_a; $(B materials | head -1)"
   item=$(B materials | sed -n '2p' | cut -d' ' -f1)

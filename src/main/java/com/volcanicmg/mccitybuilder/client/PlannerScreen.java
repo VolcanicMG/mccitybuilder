@@ -79,6 +79,45 @@ final class PlannerScreen extends Screen {
         return font.plainSubstrByWidth(text, Math.max(0, w - font.width("…"))) + "…";
     }
     private final List<int[]> panels = new ArrayList<>();
+    // Labels by the cursor this frame {x, y, w, h} (the length readout first): each new one stacks clear of them.
+    private final List<int[]> labelBoxes = new ArrayList<>();
+
+    // Labels moved aside last frame (by key): they stay moved until clear by a margin, so a label doesn't hop back and forth.
+    private static final java.util.Set<String> movedLabels = new java.util.HashSet<>();
+
+    /**
+     * Places a cursor-side label so it covers none placed this frame: moved below (else above) each one it would
+     * overlap, 2 px apart, kept on screen; the box is recorded. A label moved last frame keeps moving until it is 8 px
+     * clear (hysteresis), so one just touching another doesn't flicker between the two places.
+     *
+     * @param key the label's name (its hysteresis state)
+     * @return the label's y
+     */
+    private int stackLabel(String key, int x, int y, int w, int h) {
+        int gap = movedLabels.contains(key) ? 8 : 2;
+        boolean moved = false;
+        for (int pass = 0; pass <= labelBoxes.size(); pass++) {
+            int[] hit = null;
+            for (int[] b : labelBoxes)
+                if (x < b[0] + b[2] && b[0] < x + w && y < b[1] + b[3] + gap && b[1] < y + h + gap) hit = b;
+            if (hit == null) break;
+            moved = true;
+            int below = hit[1] + hit[3] + 2;
+            y = below + h <= height - 4 ? below : hit[1] - 2 - h;
+            gap = 2;
+        }
+        if (moved) movedLabels.add(key);
+        else movedLabels.remove(key);
+        y = Math.max(4, Math.min(y, height - 4 - h));
+        labelBoxes.add(new int[]{x, y, w, h});
+        return y;
+    }
+
+    /** @return true when the box overlaps a panel drawn this frame (a world label there is left out, not drawn over it) */
+    private boolean onPanel(int x, int y, int w, int h) {
+        for (int[] r : panels) if (x < r[0] + r[2] && r[0] < x + w && y < r[1] + r[3] && r[1] < y + h) return true;
+        return false;
+    }
     // Queue drag: the row index pressed and the row it is over now.
     private int dragFrom = -1, dragOver = -1;
     private List<IWorkOrderView> shownOrders = List.of();
@@ -194,6 +233,7 @@ final class PlannerScreen extends Screen {
         setupHits.clear();
         panels.clear();
         anchors.clear();
+        labelBoxes.clear();
         IColonyView colony = Planner.colony();
         if (colony == null) return;
         // Aim the ghost and find the building under the cursor (every frame, so both follow smoothly).
@@ -204,7 +244,6 @@ final class PlannerScreen extends Screen {
         banner(g, colony);
         overlayMarkers(g);
         citizenRangeHint(g);
-        singleHints(g, mouseX, mouseY);
         overlayPicker(g, mouseX, mouseY);
         palette(g, mouseX, mouseY);
         queue(g, colony, mouseX, mouseY);
@@ -217,6 +256,8 @@ final class PlannerScreen extends Screen {
         planPanel(g, mouseX, mouseY);
         g.pose().popPose();
         lineLabels(g, mouseX, mouseY);
+        // After the length readout: the cursor labels stack clear of it.
+        singleHints(g, mouseX, mouseY);
         Others.labels(g, font, width, height);
         editOverlay(g, mouseX, mouseY);
         actionBar(g, mouseX, mouseY);
@@ -1192,7 +1233,7 @@ final class PlannerScreen extends Screen {
         boolean over = mx >= x && mx < x + w && my >= y && my < y + 14;
         VanillaUi.slot(g, x, y, w, 14);
         if (over || MaterialsView.open) g.fill(x + 1, y + 1, x + w - 1, y + 13, over ? 0x40FFFFFF : 0x20FFFFFF);
-        g.drawString(font, font.plainSubstrByWidth(t, w - 16), x + 4, y + 3, v.need() == 0 ? 0xFFB0B0B0 : shortInk(v.missing(), true), false);
+        g.drawString(font, fit(t, x + 4, y + 2, w - 16), x + 4, y + 3, v.need() == 0 ? 0xFFB0B0B0 : shortInk(v.missing(), true), false);
         g.drawString(font, MaterialsView.open ? "<" : ">", x + w - 10, y + 3, 0xFF555555, false);
         anchor("materials", x, y, w, 14);
         hits.add(new Hit(x, y, w, 14, () -> {
@@ -1239,7 +1280,7 @@ final class PlannerScreen extends Screen {
         int iy = hy + 22;
         String sum = v.need() == 0 ? Component.translatable(MaterialsView.loading() ? "mccitybuilder.materials.loading" : "mccitybuilder.materials.row_none").getString()
                 : Component.translatable(v.missing() > 0 ? "mccitybuilder.materials.row_short" : "mccitybuilder.materials.row_ok", num(v.need()), num(v.missing())).getString();
-        g.drawString(font, font.plainSubstrByWidth(sum, iw - 2), ix + 1, iy + 1, v.need() == 0 ? 0xFF6A6A6A : shortInk(v.missing(), false), false);
+        g.drawString(font, fit(sum, ix + 1, iy, iw - 2), ix + 1, iy + 1, v.need() == 0 ? 0xFF6A6A6A : shortInk(v.missing(), false), false);
         iy += 12;
         // Tabs: All, Roads & walls, Huts (the chosen one an inset).
         Materials.Tab[] tabs = Materials.Tab.values();
@@ -1249,14 +1290,14 @@ final class PlannerScreen extends Screen {
             Materials.Tab t = tabs[i];
             boolean on = MaterialsView.tab == t;
             VanillaUi.button(g, tx, iy, tw[i], 16, on, false, mx >= tx && mx < tx + tw[i] && my >= iy && my < iy + 16);
-            VanillaUi.buttonLabel(g, font, Component.translatable("mccitybuilder.materials.tab." + t.name().toLowerCase(java.util.Locale.ROOT)).getString(), tx, iy, tw[i], 16,
-                    VanillaUi.ink(on, false));
+            String tl = Component.translatable("mccitybuilder.materials.tab." + t.name().toLowerCase(java.util.Locale.ROOT)).getString();
+            VanillaUi.buttonLabel(g, font, tl, tx, iy, tw[i], 16, VanillaUi.ink(on, false));
             anchor("materials_tab_" + t.name().toLowerCase(java.util.Locale.ROOT), tx, iy, tw[i], 16);
             hits.add(new Hit(tx, iy, tw[i], 16, () -> {
                 click();
                 MaterialsView.tab = t;
                 MaterialsView.scroll = 0;
-            }, null));
+            }, font.width(tl) > tw[i] - 4 ? Component.literal(tl) : null));
             tx += tw[i] + 2;
         }
         iy += 18;
@@ -1274,14 +1315,14 @@ final class PlannerScreen extends Screen {
         List<Materials.Row> rows = v.rows();
         MaterialsView.scroll = Math.max(0, Math.min(MaterialsView.scroll, rows.size() - vis));
         matListBox = new int[]{ix, iy, iw, vis * MAT_RH};
-        if (rows.isEmpty()) g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.materials.empty").getString(), iw - 2), ix + 1, iy + 4, 0xFF6A6A6A, false);
+        if (rows.isEmpty()) g.drawString(font, fit(Component.translatable("mccitybuilder.materials.empty").getString(), ix + 1, iy + 3, iw - 2), ix + 1, iy + 4, 0xFF6A6A6A, false);
         for (int i = 0; i < vis && i + MaterialsView.scroll < rows.size(); i++) {
             Materials.Row r = rows.get(i + MaterialsView.scroll);
             int ry = iy + i * MAT_RH;
             ItemStack st = new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(r.item())));
             g.renderItem(st, ix + 1, ry + 1);
             if (my >= ry && my < ry + MAT_RH && mx >= ix && mx < ix + iw) g.fill(ix, ry, ix + iw - 7, ry + MAT_RH, 0x30FFFFFF);
-            g.drawString(font, font.plainSubstrByWidth(st.getHoverName().getString(), needR - font.width(num(r.need())) - nameX - 4), nameX, ry + 5, VanillaUi.LABEL, false);
+            g.drawString(font, fit(st.getHoverName().getString(), nameX, ry + 4, needR - font.width(num(r.need())) - nameX - 4), nameX, ry + 5, VanillaUi.LABEL, false);
             int[] vals = {r.need(), r.have(), r.missing()}, rights = {needR, haveR, shortR};
             // Hovering Have: where it comes from (you · warehouse · builders), each source once.
             String breakdown = com.volcanicmg.mccitybuilder.planner.Materials.breakdown(Component.translatable("mccitybuilder.materials.breakdown").getString(), MaterialsView.have(r.item()));
@@ -1299,10 +1340,16 @@ final class PlannerScreen extends Screen {
             int th = Math.max(8, vis * MAT_RH * vis / rows.size()), ty = iy + (vis * MAT_RH - th) * MaterialsView.scroll / (rows.size() - vis);
             VanillaUi.scroller(g, ix + iw - 6, iy, vis * MAT_RH, ty, th);
         }
-        // Hint: what "have" counts (and what it doesn't).
+        // Hint: what "have" counts (and what it doesn't), wrapped on up to two lines; a third is cut, whole on hover.
         int hint = y + h - PAD - 20;
         String hintKey = !MaterialsView.serverKnows() ? "hint_nostock" : MaterialsView.serverCountsBuilders() ? "hint" : "hint_wh";
-        g.drawString(font, fit(Component.translatable("mccitybuilder.materials." + hintKey).getString(), ix + 1, hint + 4, iw), ix + 1, hint + 5, 0xFF555555, false);
+        anchor("materials_hint", ix, hint, iw, 20);
+        List<String> hl = LineHelp.wrap(Component.translatable("mccitybuilder.materials." + hintKey).getString(), iw - 2, font::width);
+        for (int i = 0; i < Math.min(2, hl.size()); i++) {
+            int ly = hl.size() == 1 ? hint + 5 : hint + 1 + 10 * i;
+            String line = i == 1 ? String.join(" ", hl.subList(1, hl.size())) : hl.get(0);
+            g.drawString(font, fit(line, ix + 1, ly - 1, iw - 2), ix + 1, ly, 0xFF555555, false);
+        }
         List<Hit> mine = new ArrayList<>(hits.subList(before, hits.size()));
         hits.subList(before, hits.size()).clear();
         matBlock = new Hit(x, y, w, h, BLOCK, null);
@@ -1894,9 +1941,21 @@ final class PlannerScreen extends Screen {
             for (PieceCatalog.Placed p : LineView.live) top = Math.max(top, p.y0() + p.h());
             double[] ndc = Planner.project(wx, Math.max(top, (gy == null ? 64 : gy) + 2) + 1, wz);
             if (ndc != null && Math.abs(ndc[0]) <= 1 && Math.abs(ndc[1]) <= 1) {
-                int sx = (int) Math.round((ndc[0] + 1) / 2 * width), sy = (int) Math.round((1 - ndc[1]) / 2 * height), tw = font.width(t);
-                g.fill(sx - tw / 2 - 3, sy - 6, sx + tw / 2 + 3, sy + 6, 0xC0202020);
-                g.drawString(font, t, sx - tw / 2, sy - 4, fits ? 0xFFFFFFFF : 0xFFFF8080, false);
+                int tw = Math.min(font.width(t), width - 14), sx = Math.max(7 + tw / 2, Math.min((int) Math.round((ndc[0] + 1) / 2 * width), width - 7 - tw / 2)),
+                        sy = (int) Math.round((1 - ndc[1]) / 2 * height);
+                // Clear of the line panel (it would cover the readout's end).
+                if (linePanelBox != null && sy + 6 > linePanelBox[1] && sx + tw / 2 + 5 > linePanelBox[0]) sx = Math.max(7 + tw / 2, linePanelBox[0] - 5 - tw / 2);
+                String ts = fit(t.getString(), sx - tw / 2, sy - 5, tw);
+                tw = font.width(ts);
+                // Over the panels like the cursor labels, stacked clear of the end badges.
+                int ty = onPanel(sx - tw / 2 - 3, sy - 6, tw + 6, 12) ? Integer.MIN_VALUE : stackLabel("readout", sx - tw / 2 - 3, sy - 6, tw + 6, 12);
+                if (ty != Integer.MIN_VALUE && !onPanel(sx - tw / 2 - 3, ty, tw + 6, 12)) {
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 300);
+                g.fill(sx - tw / 2 - 3, ty, sx + tw / 2 + 3, ty + 12, 0xC0202020);
+                g.drawString(font, ts, sx - tw / 2, ty + 2, fits ? 0xFFFFFFFF : 0xFFFF8080, false);
+                g.pose().popPose();
+                }
             }
             if (!fits) {
                 warn = t.getString();
@@ -1941,10 +2000,16 @@ final class PlannerScreen extends Screen {
             warnColour = 0xFFFF8080;
         }
         if (warn == null || overPanel(mx, my)) return;
-        if (icon != null) {
-            snapBadge(g, mx, my, icon, warn, warnColour);
-            return;
-        }
+        // Over the panels' item icons (z 150 + 200), like the single piece's label.
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        if (icon != null) snapBadge(g, mx, my, icon, warn, warnColour);
+        else cursorWarn(g, mx, my, warn, warnColour);
+        g.pose().popPose();
+    }
+
+    // The cursor's warning / hint box: at most two lines (the last cut with an ellipsis), on screen, stacked clear.
+    private void cursorWarn(GuiGraphics g, int mx, int my, String warn, int warnColour) {
         // At most two lines (the last cut with an ellipsis), the box grows with them and stays on screen.
         int room = Math.min(240, width - 14);
         List<String> rows = LineHelp.wrap(warn, room, font::width);
@@ -1957,7 +2022,7 @@ final class PlannerScreen extends Screen {
         if (lx + w + 6 > limit) lx = mx - 16 - w;
         // Always fully on screen.
         lx = Math.max(4, Math.min(lx, width - 4 - w - 6));
-        int ly = my + 10 + bh > height - 4 ? my - 10 - bh : my + 10;
+        int ly = stackLabel("warn", lx, my + 10 + bh > height - 4 ? my - 10 - bh : my + 10, w + 6, bh);
         g.fill(lx, ly, lx + w + 6, ly + bh, 0xC0202020);
         int ink = LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour;
         for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), lx + 3, ly + 3 + 10 * k, ink, false);
@@ -1988,7 +2053,7 @@ final class PlannerScreen extends Screen {
         int lx = mx + 12, limit = linePanelBox != null && my + 12 + bh > linePanelBox[1] ? linePanelBox[0] : width - 4;
         if (lx + bw > limit) lx = mx - 14 - bw;
         lx = Math.max(4, Math.min(lx, width - 4 - bw));
-        int ly = my + 12 + bh > height - 4 ? my - 12 - bh : my + 12;
+        int ly = stackLabel("badge", lx, my + 12 + bh > height - 4 ? my - 12 - bh : my + 12, bw, bh);
         long age = System.currentTimeMillis() - badgeSince;
         // A new target: the border glows brighter, easing back over 400 ms.
         float glow = age < 400 ? 1f - age / 400f : 0f;
@@ -2009,7 +2074,7 @@ final class PlannerScreen extends Screen {
     /**
      * Over a snapped end (and an end that can't take the segment): a small badge above it, billboarded, naming the joint
      * the new segment makes and the joint check's verdict ("L \u00b7 fits": green fits, grey minor, amber a real problem), or
-     * why it can't join. The box is sized to its text, which is cut with an ellipsis past a maximum width.
+     * why it can't join. The box is sized to its text, wrapped onto at most two rows.
      */
     private void endBadges(GuiGraphics g) {
         if (LineView.edit || RouteView.on || LineView.start == null) return;
@@ -2034,15 +2099,24 @@ final class PlannerScreen extends Screen {
             double[] p = Planner.project(m.x() + 0.5, LineView.groundY(m.x(), m.z()) + 3, m.z() + 0.5);
             if (p == null || Math.abs(p[0]) > 1 || Math.abs(p[1]) > 1) continue;
             int sx = (int) Math.round((p[0] + 1) / 2 * width), sy = (int) Math.round((1 - p[1]) / 2 * height);
-            String shown = com.volcanicmg.mccitybuilder.planner.EndMark.fit(text, 150, font::width);
-            int bw = font.width(shown) + 22, bx = sx - 9, by = Math.max(2, sy - 16);
+            // Up to two rows of 180 px (the longest reason fits), the box growing with them.
+            List<String> rows = twoRows(text, Math.min(180, width - 26));
+            int tw = 0;
+            for (String r : rows) tw = Math.max(tw, font.width(r));
+            int bh = 4 + 10 * rows.size(), bw = tw + 22, bx = sx - 9, by = Math.max(2, sy - 2 - bh);
             // Would run off the right edge: it flips to the other side of the end.
             if (bx + bw > width - 2) bx = sx + 9 - bw;
             bx = Math.max(2, Math.min(bx, width - 2 - bw));
-            g.fill(bx - 1, by - 1, bx + bw + 1, by + 15, ink);
-            g.fill(bx, by, bx + bw, by + 14, 0xFF100010);
-            PanelIcons.draw(g, ok ? "okb" : "warnb", bx + 3, by + 3, 1, false);
-            g.drawString(font, shown, bx + 16, by + 3, ink, false);
+            if (onPanel(bx - 1, by - 1, bw + 2, bh + 2)) continue;
+            by = stackLabel("end" + m.x() + "," + m.z(), bx - 1, by - 1, bw + 2, bh + 2) + 1;
+            if (onPanel(bx - 1, by - 1, bw + 2, bh + 2)) continue;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 300);
+            g.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, ink);
+            g.fill(bx, by, bx + bw, by + bh, 0xFF100010);
+            PanelIcons.draw(g, ok ? "okb" : "warnb", bx + 3, by + (bh - 8) / 2, 1, false);
+            for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), bx + 16, by + 3 + 10 * k, ink, false);
+            g.pose().popPose();
         }
     }
 
@@ -2348,7 +2422,7 @@ final class PlannerScreen extends Screen {
         int w = 0;
         for (String r : rows) w = Math.max(w, font.width(r));
         w += 8;
-        int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = my + 22 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 22;
+        int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = stackLabel("step", x, my + 22 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 22, w, bh);
         g.pose().pushPose();
         g.pose().translate(0, 0, 300);
         g.fill(x, y, x + w, y + bh, 0xC0101020);
@@ -2375,7 +2449,7 @@ final class PlannerScreen extends Screen {
             int w = 0;
             for (String r : rows) w = Math.max(w, font.width(r));
             w += 8;
-            int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = my + 10 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 10;
+            int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = stackLabel("single", x, my + 10 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 10, w, bh);
             g.pose().pushPose();
             g.pose().translate(0, 0, 300);
             g.fill(x, y, x + w, y + bh, 0xE0101020);
@@ -2384,14 +2458,18 @@ final class PlannerScreen extends Screen {
                 g.drawString(font, rows.get(k), x + 4, y + 3 + 10 * k, k < r1.size() ? why.isEmpty() ? 0xFF4FD8F0 : 0xFFFF7070 : 0xFFC0C0C0, false);
             g.pose().popPose();
         }
-        // The keys under the top toolbar, between the palette and the queue panel (cut with "…", whole on hover).
+        // The keys under the top toolbar, between the palette and the queue panel: two rows, like Edit's bar (still cut: whole on hover).
         String keys = name + " · " + Component.translatable("mccitybuilder.single.keys").getString();
         int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = right - left;
         if (room < 60) return;
-        String t = fit(keys, left + 4, 48, room - 8);
-        int w = font.width(t) + 8, cx = left + (room - w) / 2, y = 48;
-        g.fill(cx, y, cx + w, y + 12, 0xC0000000);
-        g.drawString(font, t, cx + 4, y + 2, 0xFFFFD040, false);
+        List<String> rows = twoRows(keys, room - 8);
+        int w = 0;
+        for (String r : rows) w = Math.max(w, font.width(r));
+        w += 8;
+        int cx = left + (room - w) / 2, y = 48, bh = 2 + 10 * rows.size();
+        g.fill(cx, y, cx + w, y + bh, 0xC0000000);
+        for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), cx + 4, y + 2 + 10 * k, 0xFFFFD040, false);
+        if (!String.join(" ", rows).equals(keys)) fitTips.add(new Hit(cx, y, w, bh, null, Component.literal(keys)));
     }
 
     /** @return the text wrapped to {@code w}, at most two rows (the second cut with an ellipsis) */

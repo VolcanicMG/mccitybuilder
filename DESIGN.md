@@ -552,7 +552,10 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   change) are drawn from it too and the plan skips its own ghosts for them meanwhile (`LineView.liveTouches`);
   before, only the joint piece came from the live layout and the old segment kept its cap and unshifted end beside
   the new run (Ethan's "snap: joint" preview). A label at the midpoint shows
-  "N blocks · M pieces" or "Too short: needs ≥ N"; the cursor shows the gap, the too-short hint or what snapped. A
+  "N blocks · M pieces" or "Too short: needs ≥ N"; the cursor shows the gap, the too-short hint or what snapped. The
+  cursor labels (warning / snap badge, single piece ghost label, wheel-step hint) stack clear of the readout and each
+  other (`PlannerScreen.stackLabel`: below, else above, on screen; one moved stays moved until 8 px clear). World
+  labels (readout, end badges) over a panel are left out. A
   click on a segment shorter than its need (`PieceLayout.need`; `LineSnap.canDrop`) is refused with a hint.
 - Snapping (radius `LineSnap.radius`: 2.5 blocks, growing with the camera's height to 10). Start: a segment's end
   within the radius, or anywhere over an open end's piece and a cell round it (`LineSnap.endUnder`; the whole end face,
@@ -935,7 +938,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   "Needs 2,140 items · short 340" row above the footer (amber short, green covered) opens the Materials panel in the Pieces
   panel's place (`piecesBox` is whichever side panel is open; one at a time; same BLOCK hit priority, fit and tooltip rules;
   the wheel scrolls its list). Tabs All / Roads and walls / Huts (huts include decorations); rows: item icon, name, need, have,
-  short (red); refresh button; hint "Have = your inventory + warehouse + builders" (an older server: "...warehouse racks."). Needs =
+  short (red); refresh button; hint "Have = your inventory + warehouse + builders" (an older server: "...warehouse racks."), wrapped on up to two
+  lines (any more cut, whole on hover); every cut text in the panel (title, summary, item names, tabs) shows whole on hover. Needs =
   `Blueprints.cost` (the palette's own GET_RES_REQUIREMENTS walk, any pack / path; a cropped straight is cropped first) of
   every plan entry (a hut at level L counts levels 1..L, each its own blueprint, as survival builds it; decorations once) plus every piece of every planned, unbuilt line (`PlanView.linePieces`, built lines
   skipped; entries leave the plan once built), merged per distinct blueprint. Totals are cached on
@@ -1074,14 +1078,15 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   snapped (`LineView.snappedTo`, which also covers a free end that moves, `join_moved`: solid green face and brackets, chevrons hidden, the
   badge) or blocked (an arm already runs that way, or the set has no piece for the joint: amber face and brackets, an X on the face and the
   reason in the badge).
-- Badge (`PlannerScreen.endBadges`, billboarded, sized to its text, ellipsis past 150 px, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
+- Badge (`PlannerScreen.endBadges`, billboarded, sized to its text, wrapped onto at most two 180 px rows, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
   `EndMark.joint`) and the verdict from the live layout's `jointMatch` / `jointGapAir` (`EndMark.verdict`: gap -> problem, amber; below
   90% -> minor, grey; else fits, green). Dev bridge: `endmarks`.
 
 ### Auto-route (`planner/Route`, `client/RouteView`)
 
 - The road panel's Route toggle (SHAPE row: Flip | Fill gaps | Route; icons only when the panel is narrow). Clicks then
-  go to `RouteView`: a start, then an end (`pickCell`: a planned road's end, else onto a road's body = a T, else the
+  go to `RouteView`: a start, then an end (`pickCell`: a click inside a building's or plan entry's box is pulled out
+  first (below), before any road end in snap reach outside that box (one inside it is still snapped to); else a planned road's end, else onto a road's body = a T, else the
   clicked cell; on or within the road's half width of a building's or plan entry's box it moves out, `Route.pullOut`:
   first the cell in front of the hut's door (`Blueprints.front`: the rotated blueprint's lower door half nearest the
   box's edge, lowest first), then each side nearest the click, each sliding up to `Route.SLIDE` cells along the side,
@@ -1109,7 +1114,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   before 3 per cell (Try another; the same route again reads "no other route"). Obstacles and water are widened by
   the road's half width; ROAD cells are free only near the two ends (a route never runs along another road), and the
   first / last segment never leave / arrive along an arm already there (`Plan.arms`). Refused: ends farther apart than
-  `routeMaxLength` (Manhattan), an end on an obstacle, no way within the length.
+  `routeMaxLength` (Manhattan), ends whose road squares overlap with no straight between them (`touching`, `Route.touching`: off line,
+  or in line but shorter than the offsets plus the shortest straight; a pulled door cell on the street it is beside,
+  whose only route was a loop round the hut), an end on an obstacle, no way within the length.
 - Preview: the route's segments (`LineView.next`, the panel's options) laid out with the plan, its ends split as the
   drop will, as the live ghosts (`LineView.showPreview`, so the roads it joins are drawn from the same layout), a cyan
   centreline, the label "Route: N blocks · M turns" and a floating Accept / Try another / Cancel bar under its end.

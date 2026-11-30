@@ -75,6 +75,70 @@ route_hut() {
     B route undo >/dev/null; sleep 1
   fi
   B route cancel >/dev/null; B route cancel >/dev/null
+  route_hut_street "$x0" "$z0" "$x1" "$z1" "$f" "$door" "$sx" "$sz"
+}
+
+# route_hut_street <hut box, front, door, step>: a street laid in the open 14..28 out in front of the hut, 16 aside, then a
+# route from the hut's front step to its near end: found, and no longer than twice the straight-line distance (it used
+# to loop round the hut).
+route_hut_street() {
+  local x0=$1 z0=$2 x1=$3 z1=$4 f=$5 door=$6 sx=$7 sz=$8 ox oz ax=0 az=0 bx bz near len ans
+  case $f in 0) ox=1; oz=0; az=1; bx=$x1; bz=$door ;; 1) ox=0; oz=1; ax=1; bx=$door; bz=$z1 ;;
+    2) ox=-1; oz=0; az=1; bx=$x0; bz=$door ;; *) ox=0; oz=-1; ax=1; bx=$door; bz=$z0 ;; esac
+  # A street 14..28 out, 16 to either side (room for an L of whole pieces); the first side whose ground is open.
+  local s1x s1z s2x s2z lx lz hx hz side found=0
+  for side in 16 -16; do
+    s1x=$((bx + 14 * ox + side * ax)); s1z=$((bz + 14 * oz + side * az)); s2x=$((bx + 28 * ox + side * ax)); s2z=$((bz + 28 * oz + side * az))
+    lx=$(( (sx < s2x ? sx : s2x) - 3 )); lz=$(( (sz < s2z ? sz : s2z) - 3 )); hx=$(( (sx > s2x ? sx : s2x) + 3 )); hz=$(( (sz > s2z ? sz : s2z) + 3 ))
+    case $f in 0) lx=$((x1 + 2)) ;; 1) lz=$((z1 + 2)) ;; 2) hx=$((x0 - 2)) ;; *) hz=$((z0 - 2)) ;; esac
+    [ "$(B openarea "$lx $lz $hx $hz")" = open ] && { found=1; break; }
+  done
+  if [ $found = 0 ]; then echo "SKIP  route: hut step to a nearby street (no open ground in front of the hut)"; return; fi
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B route "at $s1x $s1z" >/dev/null; B route "at $s2x $s2z" >/dev/null; route_wait
+  [[ "$rs" == preview* ]] || { step "route: hut step to a nearby street" fail "street $s1x,$s1z>$s2x,$s2z: $rs"; return; }
+  local spts; spts=$(route_pts); near=${spts%% *}
+  B route accept >/dev/null; sleep 2
+  B route "at $sx $sz" >/dev/null; B route "at ${near%,*} ${near#*,}" >/dev/null; route_wait; sleep 1
+  B screenshot route-hut-street >/dev/null
+  len=$(sed -n 's/.* len=\([0-9]*\).*/\1/p' <<< "$rs")
+  ans=$(awk -v a="$sx" -v b="$sz" -v c="${near%,*}" -v d="${near#*,}" -v l="${len:-999999}" 'BEGIN { s = sqrt((a - c) ^ 2 + (b - d) ^ 2); print (l <= 2 * s ? "ok" : "long") " " int(s) }')
+  # Steep ground (a step over 1 block) along either L between them is gone round on purpose: then only "found" is asserted.
+  local steep=0 ex=${near%,*} ez=${near#*,} c prev k
+  for k in x z; do
+    prev=""
+    for c in $(if [ $k = x ]; then seq $((sx < ex ? sx : ex)) $((sx < ex ? ex : sx)) | sed "s/$/ $sz/"; seq $((sz < ez ? sz : ez)) $((sz < ez ? ez : sz)) | sed "s/^/$ex /";
+               else seq $((sz < ez ? sz : ez)) $((sz < ez ? ez : sz)) | sed "s/^/$sx /"; seq $((sx < ex ? sx : ex)) $((sx < ex ? ex : sx)) | sed "s/$/ $ez/"; fi | tr ' ' ','); do
+      local gy; gy=$(B ground "${c%,*} ${c#*,}"); [[ "$gy" =~ ^-?[0-9]+$ ]] || continue
+      [ -n "$prev" ] && [ $(( gy > prev ? gy - prev : prev - gy )) -gt 1 ] && steep=1
+      prev=$gy
+    done
+  done
+  if [[ "$rs" == preview* ]] && [ $steep = 1 ] && [[ "$ans" != ok* ]]; then
+    echo "NOTE  route: hut step to a nearby street: steep ground between, $len blocks for straight ${ans#* } (not asserted)"
+    step "route: hut step to a nearby street (found; steep ground, length not asserted)" ok
+  else
+    [[ "$rs" == preview* && "$ans" == ok* ]] && step "route: hut step to a nearby street ($sx,$sz -> $near: $len blocks, straight ${ans#* })" ok \
+      || step "route: hut step to a nearby street" fail "$sx,$sz -> $near (street $spts), straight ${ans#* }, steep=$steep: $rs"
+  fi
+  # The other way round: the street's end first, then a click in the hut's middle (within the street end's snap reach
+  # once it was beside it): the end moves out of the hut, it isn't taken as the street end again and ignored.
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B route "at ${near%,*} ${near#*,}" >/dev/null; ans=$(B route "at $(( (x0 + x1) / 2 )) $(( (z0 + z1) / 2 ))")
+  local tc; tc=$(sed -n 's/.* to=\(-\?[0-9]*\),\(-\?[0-9]*\).*/\1 \2/p' <<< "$ans")
+  local tin=1; if [ -n "$tc" ]; then set -- $tc; { [ $1 -lt $x0 ] || [ $1 -gt $x1 ] || [ $2 -lt $z0 ] || [ $2 -gt $z1 ]; } && tin=0; fi
+  [[ "$ans" != ignored* ]] && [ -n "$tc" ] && [ $tin = 0 ] && step "route: an end clicked inside a hut moves out of it ($tc)" ok \
+    || step "route: an end clicked inside a hut moves out of it" fail "$ans"
+  # A road end inside a box (a plan entry over the street's end, as a single piece or a hut's yard would be): a click
+  # there still snaps to the road end, not out to the box's side.
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B planentry "- Colonial smoke/marker.blueprint 0 ${near%,*} $(B ground "${near%,*} ${near#*,}") ${near#*,}" >/dev/null; sleep 1
+  ans=$(B route "at ${near%,*} ${near#*,}")
+  [[ "$ans" == *"from=$near"* ]] && step "route: a road end inside a box is still snapped to ($near)" ok \
+    || step "route: a road end inside a box is still snapped to" fail "end $near: $ans"
+  B planentry pop >/dev/null; sleep 1
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B route undo >/dev/null; sleep 1
 }
 
 # route_border: start inside the claims, end just past the border (east of the test spot): refused, the message names the border.

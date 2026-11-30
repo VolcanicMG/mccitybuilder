@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Materials panel: the "Have = ..." footer wraps onto two lines instead of being cut, and every cut text in the panel
+  (summary, item names, tabs) shows in full on hover. Route: a hut's door cell already on the street it is beside is
+  refused as "Already joined" instead of looping ~60 blocks round the hut.
+- Cursor labels stack instead of overlapping: the length readout, the snap badge, the single piece's ghost label and
+  the wheel-step hint each move clear of the others. The single piece key bar wraps onto two rows. Route: an end
+  clicked inside a hut moves out to its door even when a street end is in snap reach (it used to be taken as the
+  route's start again and ignored); the badge for a T onto a road's body reads "T · onto the road".
+- End badges wrap onto two rows instead of being cut. "Already joined" only refuses ends with no straight between
+  them (a short in-line spur still routes); a road end inside a box is still snapped to.
 - Single pieces can be edited: with the road / wall tool's Edit on, hover one (it lights up) and click to select it; drag
   it (it snaps flush like placing; Alt = free), arrows nudge it, PgUp / PgDn or Shift + wheel raise and lower it, R
   turns, M mirrors, Del removes, Esc deselects. Each change is one Undo step. A piece on its way to being built can't

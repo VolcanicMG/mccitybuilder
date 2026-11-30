@@ -96,7 +96,7 @@ public final class Route {
     /**
      * @param cancelled polled now and then: true stops the search ("cancelled")
      * @return the cheapest route, or a failure: {@code too_far} (straight-line distance over the maximum), {@code blocked}
-     * (an end on an obstacle), {@code no_route}, {@code cancelled}
+     * (an end on an obstacle), {@code touching} (the ends' road squares overlap), {@code no_route}, {@code cancelled}
      */
     public static Result find(Grid g, Params p, BooleanSupplier cancelled) {
         return find(g, p, cancelled, 0);
@@ -110,6 +110,7 @@ public final class Route {
         int[] s = p.start(), t = p.end();
         if (Math.abs(s[0] - t[0]) + Math.abs(s[1] - t[1]) > p.maxLen()) return Result.failed("too_far");
         if (!g.in(s[0], s[1]) || !g.in(t[0], t[1]) || s[0] == t[0] && s[1] == t[1]) return Result.failed("no_route");
+        if (touching(s, t, p)) return Result.failed("touching");
         int w = g.w(), h = g.h(), n = w * h;
         boolean[] bad = new boolean[n], wet = new boolean[n];
         byte[] f = g.flags();
@@ -223,6 +224,20 @@ public final class Route {
         int o0 = last == 1 ? p.offStart() : p.corner(), u1 = te ? uncovered(LineSnap.length(pts.get(last - 1), pts.get(last)) + 1, o0, p.offEnd(), p.lens()) : 0;
         length -= trim(pts, last, last - 1, u1);
         return new Result(pts, length, null);
+    }
+
+    /**
+     * @return true when the ends' road squares overlap and no straight spur fits between them (off line, or in line
+     * but shorter than the ends' offsets plus the shortest straight): the only route would loop round (a door cell on
+     * the street it is beside)
+     */
+    static boolean touching(int[] s, int[] t, Params p) {
+        int dx = Math.abs(s[0] - t[0]), dz = Math.abs(s[1] - t[1]);
+        if (dx > 2 * p.half() || dz > 2 * p.half()) return false;
+        if (dx != 0 && dz != 0) return true;
+        int min = Integer.MAX_VALUE;
+        for (int l : p.lens()) if (l > 0) min = Math.min(min, l);
+        return dx + dz + 1 - p.offStart() - p.offEnd() < min;
     }
 
     /** @return true when the route's start moves in by its first segment's leftover (free, not kept) */

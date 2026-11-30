@@ -1030,7 +1030,13 @@ public final class DevBridge {
             // hutId|- pack (spaces as _) path level x y z: an entry added to this player's plan (box = the anchor block); "clear" clears it.
             case "/planentry" -> client(() -> {
                 if (a[0].equals("clear")) PlanView.clear();
-                else {
+                else if (a[0].equals("pop")) {
+                    // The last entry only (the plan's lines and the undo history untouched).
+                    var es = new java.util.ArrayList<>(PlanView.entries);
+                    if (!es.isEmpty()) es.remove(es.size() - 1);
+                    PlanView.setEntries(es);
+                    PlanView.setLines(PlanView.lines);
+                } else {
                     int x = Integer.parseInt(a[4]), y = Integer.parseInt(a[5]), z = Integer.parseInt(a[6]);
                     var es = new java.util.ArrayList<>(PlanView.entries);
                     es.add(new com.volcanicmg.mccitybuilder.planner.Plan.Entry(a[0].equals("-") ? null : a[0], a[1].replace('_', ' '), a[2], Integer.parseInt(a[3]),

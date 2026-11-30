@@ -3890,6 +3890,47 @@ public final class SelfCheck {
                 Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true, true, false);
         List<int[]> tp = Route.find(routeGrid(), trimmed, () -> false).points();
         check(tp.size() == 2 && tp.get(1)[0] < far[0], "route kept start: the leftover is trimmed off the far end (" + tp.get(1)[0] + ")");
+        routeHutToStreet();
+    }
+
+    /**
+     * The showcase case: a Builder's Hut (x 10..16, z -76..-61, door east at z -64) and a street (40,-62)->(19,-62) ending
+     * beside it; Colonial roads (5 wide, straights 8 / 4, corner reach 3). Its door cell is on the street's surface: refused
+     * as touching (it used to loop ~60 blocks round the hut); a street further out is reached within twice the distance.
+     */
+    private static void routeHutToStreet() {
+        int x0 = 0, z0 = -100, w = 60, h = 60;
+        int[] gr = new int[w * h];
+        java.util.Arrays.fill(gr, 70);
+        Route.Grid g = new Route.Grid(x0, z0, w, h, gr, new byte[w * h]);
+        for (int z = -76; z <= -61; z++) for (int x = 10; x <= 16; x++) g.flags()[g.at(x, z)] |= Route.BLOCKED;
+        for (int z = -64; z <= -60; z++) for (int x = 19; x <= 42; x++) g.flags()[g.at(x, z)] |= Route.ROAD;
+        int[] hut = {10, -76, 16, -61, 0, -64};
+        int[] door = Route.pullOut(new int[]{17, -64}, List.of(hut), 2, (x, z) -> true);
+        check(java.util.Arrays.equals(door, new int[]{19, -64}), "route hut->street: the step pulls to the door cell (" + java.util.Arrays.toString(door) + ")");
+        Route.Params p = new Route.Params(door, new int[]{19, -62}, 2, new int[]{8, 4}, 0, 3, 3, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE,
+                List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(2), true, false, true, false);
+        Route.Result r = Route.find(g, p, () -> false);
+        check("touching".equals(r.fail()), "route hut->street: a door cell on the street's surface is refused as touching (" + r.fail() + ", " + r.length() + " blocks)");
+        // Within a road's width but in line and long enough for a straight: a spur, not "touching"; off line: touching.
+        Route.Params spur = new Route.Params(new int[]{10, 15}, new int[]{13, 15}, 2, new int[]{4}, 0, 0, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0,
+                Route.BRIDGE, List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true);
+        Route.Result sr = Route.find(routeGrid(), spur, () -> false);
+        check(sr.fail() == null && sr.points().size() == 2, "route: an in-line 4-cell spur within a road's width is routed (" + sr.fail() + ")");
+        Route.Params off = new Route.Params(new int[]{10, 15}, new int[]{12, 17}, 2, new int[]{4}, 0, 0, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0,
+                Route.BRIDGE, List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true);
+        check("touching".equals(Route.find(routeGrid(), off, () -> false).fail()), "route: an offset pair within a road's width is refused as touching");
+        // A street end 14 out and 12 aside (its arm east): a direct route, at most twice the Manhattan distance, clear of the hut.
+        int[] end = {33, -52};
+        Route.Grid g2 = new Route.Grid(x0, z0, w, h, gr, new byte[w * h]);
+        for (int z = -76; z <= -61; z++) for (int x = 10; x <= 16; x++) g2.flags()[g2.at(x, z)] |= Route.BLOCKED;
+        for (int z = -54; z <= -50; z++) for (int x = 33; x <= 55; x++) g2.flags()[g2.at(x, z)] |= Route.ROAD;
+        Route.Params p2 = new Route.Params(door, end, 2, new int[]{8, 4}, 0, 3, 3, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE,
+                List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(2), true, false, true, false);
+        Route.Result r2 = Route.find(g2, p2, () -> false);
+        int man = Math.abs(end[0] - door[0]) + Math.abs(end[1] - door[1]);
+        check(r2.fail() == null && r2.length() <= 2 * man && !routeTouches(r2, g2, Route.BLOCKED, 2),
+                "route hut->street: a nearby street is reached directly (" + r2.fail() + ", " + r2.length() + " blocks for " + man + ")");
     }
 
     private static Route.Grid routeGrid() {
