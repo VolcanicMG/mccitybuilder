@@ -266,34 +266,19 @@ public final class Plan {
     public enum Conflict { NONE, OVERLAP_PLAN, OVERLAP_BUILDING, OUTSIDE }
 
     /** What Build all does with one planned item: send it, or keep it in the plan for a reason the player is told. */
-    public enum Build { SEND, OUTSIDE, NO_ITEM, DECO_WINDOW, NEEDS_SERVER, NO_PIECES, LOADING, IN_FLIGHT, REPLACE_PENDING, REPLACE_TOO_BIG }
+    public enum Build { SEND, OUTSIDE, NO_ITEM, DECO_WINDOW, NEEDS_SERVER, NO_PIECES, LOADING, IN_FLIGHT, REPLACE_TOO_BIG }
 
     /**
-     * A segment whose new joint replaces built pieces ({@link #replacesBuilt}), in one server batch of at most
-     * {@code max} pieces (Instant: pasted, then the old ones taken down; builder modes: the new pieces ordered over the
-     * old ones). A replaced piece whose own builder order is still open stays: that order could run after the new
-     * pieces and lay the old piece back over them.
+     * A segment whose new joint replaces built pieces ({@link #replacesBuilt}), in any build mode, in one server batch
+     * of at most {@code max} pieces (Instant: pasted, then the old ones taken down; builder modes: the new pieces
+     * ordered over the old ones). A replaced piece's own open build order is the server's to judge
+     * ({@link QueueOrder#oldOrder}).
      *
-     * @param pending a replaced piece still has an open work order at its anchor
-     * @param pieces  the new pieces plus the replaced ones
+     * @param pieces the new pieces plus the replaced ones
      * @return {@link Build#SEND}, or why it stays
      */
-    public static Build decideReplace(boolean replaces, boolean pending, int pieces, int max) {
-        if (!replaces) return Build.SEND;
-        if (pending) return Build.REPLACE_PENDING;
-        return pieces > max ? Build.REPLACE_TOO_BIG : Build.SEND;
-    }
-
-    /**
-     * @param orderAt whether an open work order stands at an anchor {x, y, z}
-     * @return true when a built piece whose box covers cell c still has an open work order at its anchor
-     */
-    public static boolean pendingUnder(java.util.Collection<List<BuiltPiece>> built, int[] c, java.util.function.Predicate<int[]> orderAt) {
-        for (List<BuiltPiece> ps : built)
-            for (BuiltPiece b : ps)
-                if (c[0] >= Math.min(b.bx0(), b.bx1()) && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1())
-                        && c[1] <= Math.max(b.bz0(), b.bz1()) && orderAt.test(new int[]{b.ax(), b.ay(), b.az()})) return true;
-        return false;
+    public static Build decideReplace(boolean replaces, int pieces, int max) {
+        return replaces && pieces > max ? Build.REPLACE_TOO_BIG : Build.SEND;
     }
 
     /**

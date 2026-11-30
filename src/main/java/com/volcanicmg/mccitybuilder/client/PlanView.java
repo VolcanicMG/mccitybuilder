@@ -684,12 +684,10 @@ final class PlanView {
                 continue;
             }
             // A joint replacing built pieces: its new pieces and the old ones in one batch (Instant: pasted, the old taken
-            // down; builder modes: the new ones ordered over the old), never over an old piece whose own order is open.
+            // down; builder modes: the new ones ordered over the old). An old piece's own unstarted order the server cancels.
             PieceCatalog.Swap sw = i < lineReplaced.size() ? lineReplaced.get(i) : null;
             boolean swaps = sw != null && !sw.old().isEmpty();
-            java.util.Set<BlockPos> sites = swaps ? orderSites() : java.util.Set.of();
-            d = Plan.decideReplace(swaps, swaps && sw.old().stream().anyMatch(p -> sites.contains(p.anchor())),
-                    swaps ? sw.old().size() + sw.fresh().size() : 0, InstantBuild.MAX_BATCH);
+            d = Plan.decideReplace(swaps, swaps ? sw.old().size() + sw.fresh().size() : 0, InstantBuild.MAX_BATCH);
             if (d != Plan.Build.SEND) {
                 kept.merge(d, 1, Integer::sum);
                 continue;
@@ -1216,23 +1214,6 @@ final class PlanView {
                 lines.removeIf(l -> l.built() && Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(k));
             }
         return taken;
-    }
-
-    /** @return the anchors of the colony's open work orders (a built piece still waiting for its builder) */
-    private static java.util.Set<BlockPos> orderSites() {
-        var c = Planner.colony();
-        java.util.Set<BlockPos> out = new java.util.HashSet<>();
-        if (c != null) for (var o : c.getWorkOrders()) out.add(o.getLocation());
-        return out;
-    }
-
-    /**
-     * @return true when a built piece under cell c still has its own builder order open: a joint replacing it would
-     * be built over by that order later, so it waits until the order is done
-     */
-    static boolean replacePending(int[] c) {
-        java.util.Set<BlockPos> sites = orderSites();
-        return !sites.isEmpty() && Plan.pendingUnder(builtPieces.values(), c, a -> sites.contains(new BlockPos(a[0], a[1], a[2])));
     }
 
     /** @return true when the piece anchored at the "kept x y z" position went back into its record (its segment still there) */

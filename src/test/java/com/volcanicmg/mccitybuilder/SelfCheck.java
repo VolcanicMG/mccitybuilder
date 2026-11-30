@@ -1454,7 +1454,7 @@ public final class SelfCheck {
         // Blueprints still loading: pieces could be missing or a joint a butt joint, so it waits (even with pieces).
         check(Plan.decideLine(true, false, false, false, false) == Plan.Build.LOADING && Plan.decideLine(true, false, true, false, false) == Plan.Build.LOADING,
                 "incomplete layout is never sent");
-        check(Plan.Build.values().length == 10, "reasons");
+        check(Plan.Build.values().length == 9, "reasons");
     }
 
     /**
@@ -4169,13 +4169,15 @@ public final class SelfCheck {
         check(kept.size() == 1 && kept.containsKey(nPieces.get(0)) && (kept.get(nPieces.get(0)).equals(s1) || kept.get(nPieces.get(0)).equals(s2)),
                 "built T: removing the branch keeps its T on the through road");
         check(Plan.sharedJoints(List.of(s1, n), n, nPieces).isEmpty(), "built T: an L's corner goes with its leg");
-        // Any build mode; a replaced piece with its own order still open stays; too many pieces for one batch: kept.
-        check(Plan.decideReplace(true, true, 4, 16) == Plan.Build.REPLACE_PENDING && Plan.decideReplace(true, false, 17, 16) == Plan.Build.REPLACE_TOO_BIG
-                && Plan.decideReplace(true, false, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, true, 0, 16) == Plan.Build.SEND,
-                "built T: any mode, not over an open order, one batch");
-        java.util.function.Predicate<int[]> orderAtT = q -> q[0] == 12 && q[1] == 64 && q[2] == 0;
-        check(Plan.pendingUnder(List.of(nPieces), new int[]{12, 0}, orderAtT) && !Plan.pendingUnder(List.of(nPieces), new int[]{12, 8}, orderAtT)
-                && !Plan.pendingUnder(List.of(nPieces), new int[]{30, 0}, q -> true), "built T: an open order under the cell is found by the piece's box and anchor");
+        // Any build mode; too many pieces for one batch: kept.
+        check(Plan.decideReplace(true, 17, 16) == Plan.Build.REPLACE_TOO_BIG && Plan.decideReplace(true, 6, 16) == Plan.Build.SEND
+                && Plan.decideReplace(false, 40, 16) == Plan.Build.SEND, "built T: any mode, one batch");
+        // A replaced piece placed but not built: its own build order is cancelled unless a builder began it; other orders refuse.
+        var Q = com.volcanicmg.mccitybuilder.planner.QueueOrder.OldOrder.class.getEnumConstants();
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(true, false).name().equals("CANCEL")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(true, true).name().equals("REFUSE")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(false, false).name().equals("REFUSE") && Q.length == 2,
+                "built T: an unstarted order of the old piece is cancelled, a started one (or another kind) refuses");
         // Builder modes: a replacement order's watch.
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(true, true, false, false, 0).name().equals("WAIT"), "built T: an open order waits");
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, true, false, 0).name().equals("DONE")

@@ -78,6 +78,21 @@ public final class QueueOrder {
         return ageMs > (window ? FUND_WINDOW_MS : FUND_DIRECT_MS);
     }
 
+    /** What happens to a replaced piece's own open work order when a T / cross replaces it. */
+    public enum OldOrder { CANCEL, REFUSE }
+
+    /**
+     * A road piece placed but not built yet (its build order still open): the new joint replaces it, so its order is
+     * cancelled and the new pieces ordered in its place, but only while no builder has begun it. A started order (or
+     * any other kind of order there) is never fought: the replacement is refused until it is done.
+     *
+     * @param build   the order is a decoration build order (the piece's own)
+     * @param started a builder has begun it (cleared, or has progress on it)
+     */
+    public static OldOrder oldOrder(boolean build, boolean started) {
+        return build && !started ? OldOrder.CANCEL : OldOrder.REFUSE;
+    }
+
     /** What a watched replacement order (a new piece built over a built road) needs next. */
     public enum ReplaceStep { WAIT, DONE, REORDER, GIVE_UP }
 

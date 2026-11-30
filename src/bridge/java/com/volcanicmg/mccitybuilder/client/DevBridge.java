@@ -726,7 +726,7 @@ public final class DevBridge {
                     }
                 return sb.toString();
             });
-            // <id> clear|full|cancel: stands in for a builder on a decoration BUILD order. clear = its CLEAR stage (every
+            // <id> clear|full|cancel|start|unstart: stands in for a builder on a decoration BUILD order. clear = its CLEAR stage (every
             // non-air block that differs from the blueprint, placeholders left, taken out: a builder stopped there leaves
             // that); full = clear, then every blueprint block placed and the order finished (removed, as complete() does);
             // cancel = the order removed as the queue's cancel does. Answers the order's name, or "no order".
@@ -737,6 +737,11 @@ public final class DevBridge {
                     var o = c.getWorkManager().getWorkOrder(id);
                     if (o == null) continue;
                     String name = o.getDisplayName().getString();
+                    // start / unstart: marks the order cleared (what a builder's first stage does), so City Builder sees it begun.
+                    if (a[1].equals("start") || a[1].equals("unstart")) {
+                        ((com.minecolonies.core.colony.workorders.AbstractWorkOrder) o).setCleared(a[1].equals("start"));
+                        return name + " " + a[1] + "ed";
+                    }
                     if (!a[1].equals("cancel")) {
                         var raw = com.ldtteam.structurize.storage.StructurePacks.getBlueprint(o.getStructurePack(), o.getStructurePath(), level.registryAccess());
                         if (raw == null) return "no blueprint";

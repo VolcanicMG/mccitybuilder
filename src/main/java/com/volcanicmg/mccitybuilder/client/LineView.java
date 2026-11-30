@@ -1775,13 +1775,6 @@ final class LineView {
                 flashUntil = System.currentTimeMillis() + 2500;
                 return true;
             }
-        // A T into a built body, or a built T made a cross, replaces built pieces: not while their own orders are open.
-        for (int[] c : new int[][]{s, e})
-            if ((Plan.builtThrough(PlanView.lines, c, tool) >= 0 || builtEnds(c) >= 2) && PlanView.replacePending(c)) {
-                flash = "mccitybuilder.line.replace_pending";
-                flashUntil = System.currentTimeMillis() + 2500;
-                return true;
-            }
         // A new arm where a built joint piece already stands would need another piece there: refused (a built T on its
         // open side becomes a cross). A built segment's plain end has none: the new joint is placed at its level.
         for (int[] c : new int[][]{s, e}) {

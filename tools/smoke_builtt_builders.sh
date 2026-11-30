@@ -6,7 +6,8 @@
 # pieces ("... (replaces road)"), the deck unchanged while they wait; the T's order stopped after its clear and
 # cancelled is ordered again; the orders built one at a time with the deck probed after each (no hole); then the cross,
 # one of its orders cancelled before it started (not ordered again, no hole). Screenshots builtT-builder-queue /
-# -after / -cross (bridge screenshots dir). Cleanup in Instant mode.
+# -after / -cross / -unbuilt-queue / -unbuilt-after (bridge screenshots dir). Then a T into a road placed but not yet
+# built: refused while its orders are started (/orderrun start), else its orders swapped for the replacement. Cleanup in Instant mode.
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
   fails=0; passes=0; failed=()
@@ -124,6 +125,43 @@ else
       # Cleanup (Instant): every segment there taken down.
       B materials "mode INSTANT" >/dev/null; sleep 1
       for seg in "$cx $((cz - 20)) $cx $cz" "$cx $((cz + 14)) $cx $cz" "$((cx - 18)) $cz $cx $cz" "$cx $cz $((cx + 18)) $cz" "$((cx - 18)) $cz $((cx + 18)) $cz"; do
+        B removeline "$seg take" >/dev/null; sleep 4
+      done
+      # A T into a road placed but not built yet (its orders still open). Started orders: refused, nothing changes.
+      # Unstarted: their orders go, the replacement is ordered in their place, and building everything gives the T.
+      B materials "mode ${BB_MODE:-BUILDERS}" >/dev/null; sleep 1
+      terr=$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
+      B drawline "road $a $b" >/dev/null; sleep 1.5
+      if bb_build && bb_wait road "$a" "$b"; then
+        sleep 2
+        ids0=$(bb_orders $box | cut -d' ' -f1 | sort)
+        for id in $ids0; do B orderrun "$id start" >/dev/null; done
+        B drawline "road $cx,$((cz + 14)) $cx,$cz" >/dev/null; sleep 2; bb_build; sleep 6
+        k=$(bb_index road "$cx,$((cz + 14))" "$cx,$cz")
+        [ -n "$k" ] && [ "$(bb_field "$k" built)" = false ] && [ "$(bb_orders $box | cut -d' ' -f1 | sort)" = "$ids0" ] \
+          && step "builder T: a T into a road whose orders a builder started is refused, its orders untouched" ok \
+          || step "builder T: a T into a road being built is refused" fail "built=$(bb_field "$k" built); orders [$(bb_orders $box | tr '\n' '|')] vs [$ids0]"
+        B removeline "$cx $((cz + 14)) $cx $cz" >/dev/null; sleep 1
+        for id in $ids0; do B orderrun "$id unstart" >/dev/null; done
+        B drawline "road $cx,$((cz + 14)) $cx,$cz" >/dev/null; sleep 2
+        if bb_build && bb_wait road "$cx,$((cz + 14))" "$cx,$cz"; then
+          sleep 2
+          now=$(bb_orders $box)
+          gone=$(comm -23 <(echo "$ids0") <(echo "$now" | cut -d' ' -f1 | sort) | wc -l)
+          [ "$gone" -gt 0 ] && echo "$now" | grep -q 'replaces_road' \
+            && step "builder T: into an unbuilt road: $gone of its orders cancelled, replacement orders queued in their place" ok \
+            || step "builder T: into an unbuilt road: orders swapped" fail "gone $gone; [$(echo "$now" | tr '\n' '|')]"
+          B screenshot builtT-builder-unbuilt-queue >/dev/null
+          for id in $(bb_orders $box | cut -d' ' -f1); do B orderrun "$id full" >/dev/null; done; sleep 3
+          k=$(bb_index road "$cx,$((cz + 14))" "$cx,$cz")
+          [[ "$(bb_field "$k" joints)" == *TEE* ]] && [ "$(bb_holes "$terr" "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))")" = 0 ] \
+            && [ -z "$(bb_orders $box)" ] && step "builder T: built, the T stands on a continuous road (no column below the land)" ok \
+            || step "builder T: the T on the once-unbuilt road" fail "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6))) vs [$terr]; $(bb_orders $box | tr '\n' '|')"
+          B screenshot builtT-builder-unbuilt-after >/dev/null
+        else step "builder T: the T into an unbuilt road is ordered" fail "$(B lineinfo | tail -3)"; fi
+      else step "builder T: the unbuilt straight is ordered" fail "$(B lineinfo | tail -3)"; fi
+      B materials "mode INSTANT" >/dev/null; sleep 1
+      for seg in "$cx $((cz + 14)) $cx $cz" "$((cx - 18)) $cz $cx $cz" "$cx $cz $((cx + 18)) $cz" "$((cx - 18)) $cz $((cx + 18)) $cz"; do
         B removeline "$seg take" >/dev/null; sleep 4
       done
     fi
