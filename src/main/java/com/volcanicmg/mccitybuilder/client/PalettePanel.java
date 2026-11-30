@@ -224,7 +224,7 @@ final class PalettePanel {
         List<Object> drows = decoMode ? decoRows() : List.of();
         decoScroll = Math.max(0, Math.min(decoScroll, drows.size() - DECO_ROWS));
         int gridH = decoMode ? Math.max(1, Math.min(drows.size(), DECO_ROWS)) * DECO_ROW_H : rows * SLOT;
-        Map<String, Integer> need = Planner.placingHut != null ? Blueprints.cost(Planner.placingHut) : null;
+        Map<String, Integer> need = PlannerPlacing.placingHut != null ? Blueprints.cost(PlannerPlacing.placingHut) : null;
         // The placing block; a hut adds a level picker row.
         int placingH = !placingInPalette() ? 12 : 62 + (levelPicker() ? 20 : 0) + (designPicker() ? 20 : 0) + (modePickerShown() ? 20 : 0) + (builderPickerShown() ? 20 : 0);
         int fixedH = PAD + 20 + 16 + 4 + 20 + 20 + (recent.isEmpty() ? 0 : 10 + SLOT + 4) + gridH + 6 + placingH + 12 + 10 + PAD;
@@ -258,7 +258,7 @@ final class PalettePanel {
                 if (deco && wasDeco) category = null;
                 search = "";
                 decoScroll = 0;
-                if (deco ? Planner.placing != null : Planner.deco != null) Planner.stopPlacing();
+                if (deco ? PlannerPlacing.placing != null : PlannerPlacing.deco != null) PlannerPlacing.stopPlacing();
             }, Component.translatable(i == 2 ? "mccitybuilder.other.tip" : deco ? "mccitybuilder.decorations.tip" : "mccitybuilder.huts.tip")));
         }
         yy += 20;
@@ -278,8 +278,8 @@ final class PalettePanel {
             int i = Math.max(0, packs.indexOf(pack()));
             pickPack(packs.get(Math.floorMod(i + d, packs.size())));
             // A building move keeps going; the pack only changes what a new hut would be.
-            if (Planner.placing != null && Planner.moving == null) Planner.startPlacing(Planner.placing);
-            else if (Planner.deco != null) Planner.stopPlacing();
+            if (PlannerPlacing.placing != null && Planner.moving == null) PlannerPlacing.startPlacing(PlannerPlacing.placing);
+            else if (PlannerPlacing.deco != null) PlannerPlacing.stopPlacing();
             click();
         }, Component.translatable("mccitybuilder.pack"));
         String catLabel = !search.isEmpty() ? Component.translatable("mccitybuilder.search_results", decoMode ? decos.size() : huts.size()).getString()
@@ -318,7 +318,7 @@ final class PalettePanel {
                 Blueprints.Hut d = (Blueprints.Hut) drows.get(decoScroll + i);
                 String dFolder = com.volcanicmg.mccitybuilder.planner.PieceSets.folder(d.path());
                 setupHits.add(new Hit(ix, ry, iw, DECO_ROW_H, () -> ui.minecraft().setScreen(new PieceSetScreen(pack(), dFolder, null)), null));
-                boolean sel = Planner.deco != null && Planner.deco.path().equals(d.path()), over = mx >= ix && mx < ix + iw && my >= ry && my < ry + DECO_ROW_H;
+                boolean sel = PlannerPlacing.deco != null && PlannerPlacing.deco.path().equals(d.path()), over = mx >= ix && mx < ix + iw && my >= ry && my < ry + DECO_ROW_H;
                 if (over) {
                     previewDeco = d;
                     previewY = ry;
@@ -327,8 +327,8 @@ final class PalettePanel {
                 g.drawString(ui.font(), ui.font().plainSubstrByWidth(d.blueprint().getFileName(), iw - 4), ix + 2, ry + 2, VanillaUi.LABEL, false);
                 ui.hits.add(new Hit(ix, ry, iw, DECO_ROW_H, () -> {
                     click();
-                    if (sel) Planner.stopPlacing();
-                    else Planner.startPlacingDeco(d);
+                    if (sel) PlannerPlacing.stopPlacing();
+                    else PlannerPlacing.startPlacingDeco(d);
                 }, Component.translatable("mccitybuilder.sets.deco.tip")));
             }
         } else for (int i = 0; i < huts.size(); i++) hutSlot(g, huts.get(i), ix + i % COLS * SLOT, yy + i / COLS * SLOT, mx, my);
@@ -347,40 +347,40 @@ final class PalettePanel {
             return;
         }
         // What is being placed, its state, and its materials.
-        g.drawString(ui.font(), ui.font().plainSubstrByWidth(Planner.placingName(), iw - cw), ix + 1, yy, VanillaUi.LABEL, false);
-        String reason = Planner.invalidReason;
+        g.drawString(ui.font(), ui.font().plainSubstrByWidth(PlannerPlacing.placingName(), iw - cw), ix + 1, yy, VanillaUi.LABEL, false);
+        String reason = PlannerPlacing.invalidReason;
         Component line = reason != null ? Component.translatable("mccitybuilder.invalid." + reason)
-                : Component.translatable(Planner.adjusting() ? "mccitybuilder.adjust_then_place" : "mccitybuilder.click_to_drop");
-        if (Planner.placing != null && Blueprints.loading(pack(), Planner.placing)) line = Component.translatable("mccitybuilder.invalid.loading");
-        else if (Planner.placing != null && Blueprints.missing(pack(), Planner.placing)) line = Component.translatable("mccitybuilder.no_blueprint");
+                : Component.translatable(PlannerPlacing.adjusting() ? "mccitybuilder.adjust_then_place" : "mccitybuilder.click_to_drop");
+        if (PlannerPlacing.placing != null && Blueprints.loading(pack(), PlannerPlacing.placing)) line = Component.translatable("mccitybuilder.invalid.loading");
+        else if (PlannerPlacing.placing != null && Blueprints.missing(pack(), PlannerPlacing.placing)) line = Component.translatable("mccitybuilder.no_blueprint");
         g.drawString(ui.font(), ui.font().plainSubstrByWidth(line.getString(), iw), ix + 1, yy + 11, reason == null ? 0xFF206020 : 0xFFA02020, false);
-        g.drawString(ui.font(), ui.fit(Component.translatable(Planner.rotation.isMirrored() ? "mccitybuilder.rotation_mirrored" : "mccitybuilder.rotation",
-                degrees(Planner.rotation.rotation())).getString(), ix + 1, yy + 21, iw - 2), ix + 1, yy + 22, VanillaUi.LABEL, false);
+        g.drawString(ui.font(), ui.fit(Component.translatable(PlannerPlacing.rotation.isMirrored() ? "mccitybuilder.rotation_mirrored" : "mccitybuilder.rotation",
+                degrees(PlannerPlacing.rotation.rotation())).getString(), ix + 1, yy + 21, iw - 2), ix + 1, yy + 22, VanillaUi.LABEL, false);
         // Height relative to the ground, with ▲ ▼ buttons.
-        String off = Planner.place.offset == 0 ? Component.translatable("mccitybuilder.height_ground").getString() : Planner.place.offsetLabel();
+        String off = PlannerPlacing.place.offset == 0 ? Component.translatable("mccitybuilder.height_ground").getString() : PlannerPlacing.place.offsetLabel();
         g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.height", off).getString(), ix + 1, yy + 36, iw - 46), ix + 1, yy + 37, VanillaUi.LABEL, false);
-        ui.iconButton(g, "up", ix + iw - 40, yy + 32, mx, my, () -> Planner.raise(1), Component.translatable("mccitybuilder.raise"));
-        ui.iconButton(g, "down", ix + iw - 20, yy + 32, mx, my, () -> Planner.raise(-1), Component.translatable("mccitybuilder.lower"));
+        ui.iconButton(g, "up", ix + iw - 40, yy + 32, mx, my, () -> PlannerPlacing.raise(1), Component.translatable("mccitybuilder.raise"));
+        ui.iconButton(g, "down", ix + iw - 20, yy + 32, mx, my, () -> PlannerPlacing.raise(-1), Component.translatable("mccitybuilder.lower"));
         if (Planner.instant() || Planner.moving != null || Planner.movingDeco != null)
             g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.creative_instant").getString(), ix + 1, yy + 49, iw - 2), ix + 1, yy + 50, 0xFF2050A0, false);
-        else if (Planner.deco != null) g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.deco_survival").getString(), ix + 1, yy + 49, iw - 2), ix + 1, yy + 50, 0xFF2050A0, false);
+        else if (PlannerPlacing.deco != null) g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.deco_survival").getString(), ix + 1, yy + 49, iw - 2), ix + 1, yy + 50, 0xFF2050A0, false);
         if (levelPicker()) {
             // Level picker: 1 .. the highest level the style pack has a blueprint for (survival: placed at 1, then built up to it).
-            Blueprints.Hut one = Blueprints.alt(pack(), Planner.placing, Planner.placingAlt);
+            Blueprints.Hut one = Blueprints.alt(pack(), PlannerPlacing.placing, PlannerPlacing.placingAlt);
             int max = one == null ? 1 : Blueprints.maxLevel(one);
             boolean c = Planner.instant() || Planner.moving != null;
-            ui.picker(g, ix, yy + 62, iw, Component.translatable(c ? "mccitybuilder.paste_level" : "mccitybuilder.build_level", Planner.placingLevel, max).getString(), mx, my, d -> {
-                Planner.setPlacingLevel(Math.floorMod(Planner.placingLevel - 1 + d, max) + 1);
+            ui.picker(g, ix, yy + 62, iw, Component.translatable(c ? "mccitybuilder.paste_level" : "mccitybuilder.build_level", PlannerPlacing.placingLevel, max).getString(), mx, my, d -> {
+                PlannerPlacing.setPlacingLevel(Math.floorMod(PlannerPlacing.placingLevel - 1 + d, max) + 1);
                 click();
             }, Component.translatable(c ? "mccitybuilder.paste_level.tip" : "mccitybuilder.build_level.tip"));
         }
         yy += levelPicker() ? 82 : 62;
         // Design picker for huts the style pack has alternatives for (a move keeps the building's own).
-        List<Blueprints.Hut> alts = designPicker() ? Blueprints.alts(pack(), Planner.placing) : null;
+        List<Blueprints.Hut> alts = designPicker() ? Blueprints.alts(pack(), PlannerPlacing.placing) : null;
         if (alts != null) {
-            int n = Math.floorMod(Planner.placingAlt, alts.size());
+            int n = Math.floorMod(PlannerPlacing.placingAlt, alts.size());
             yy = ui.picker(g, ix, yy - 2, iw, Component.translatable("mccitybuilder.design", Blueprints.altName(alts, n), n + 1, alts.size()).getString(), mx, my, d -> {
-                Planner.setPlacingAlt(Math.floorMod(n + d, alts.size()));
+                PlannerPlacing.setPlacingAlt(Math.floorMod(n + d, alts.size()));
                 click();
             }, Component.translatable("mccitybuilder.design.tip"));
         }
@@ -388,7 +388,7 @@ final class PalettePanel {
         // Survival huts: which builder takes the build order (decorations go through MineColonies' own window, which asks).
         if (builderPickerShown()) yy = ui.builderPicker(g, ix, yy - 2, iw, mx, my, false);
         // The list is the shown blueprint's: the picked level's for a hut (that level alone, not the levels below).
-        g.drawString(ui.font(), ui.fit((Planner.placing != null ? Component.translatable("mccitybuilder.materials", Planner.placingLevel)
+        g.drawString(ui.font(), ui.fit((PlannerPlacing.placing != null ? Component.translatable("mccitybuilder.materials", PlannerPlacing.placingLevel)
                 : Component.translatable("mccitybuilder.materials_deco")).getString(), ix + 1, yy - 1, iw - 2), ix + 1, yy, VanillaUi.LABEL, false);
         yy += 12;
         if (cost == null) {
@@ -459,7 +459,7 @@ final class PalettePanel {
         g.renderItem(new ItemStack(hut), sx + 1, sy + 1);
         if (count > 0) g.renderItemDecorations(ui.font(), new ItemStack(hut, count), sx + 1, sy + 1);
         if (blocked || missing || count <= 0 && !creative && !PlanView.on) g.fill(sx + 1, sy + 1, sx + SLOT - 1, sy + SLOT - 1, blocked ? 0xB0555555 : 0x908B8B8B);
-        if (hut == Planner.placing) outline(g, sx + 1, sy + 1, SLOT - 2, SLOT - 2, 0xFFFFFFFF);
+        if (hut == PlannerPlacing.placing) outline(g, sx + 1, sy + 1, SLOT - 2, SLOT - 2, 0xFFFFFFFF);
         // Survival: huts in the inventory get a green frame.
         else if (!creative && count > 0) outline(g, sx + 1, sy + 1, SLOT - 2, SLOT - 2, 0xFF55DD55);
         if (mx >= sx && mx < sx + SLOT && my >= sy && my < sy + SLOT) g.fill(sx + 1, sy + 1, sx + SLOT - 1, sy + SLOT - 1, 0x80FFFFFF);
@@ -474,8 +474,8 @@ final class PalettePanel {
         ui.hits.add(new Hit(sx, sy, SLOT, SLOT, () -> {
             if (blocked) return;
             click();
-            if (Planner.placing == hut) Planner.stopPlacing();
-            else Planner.startPlacing(hut);
+            if (PlannerPlacing.placing == hut) PlannerPlacing.stopPlacing();
+            else PlannerPlacing.startPlacing(hut);
         }, tip));
     }
 

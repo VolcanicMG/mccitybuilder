@@ -121,16 +121,16 @@ final class GuideCoach {
     }
 
     void singleHints(GuiGraphics g, int mx, int my) {
-        if (Planner.single == null) {
+        if (PlannerPlacing.single == null) {
             editBars(g, mx, my);
             return;
         }
-        BlockPos at = Planner.anchor();
-        String name = Planner.placingName();
+        BlockPos at = PlannerPlacing.anchor();
+        String name = PlannerPlacing.placingName();
         if (at != null) {
-            String why = Planner.invalidReason == null || Planner.invalidReason.equals("loading") ? "" : " · " + Component.translatable("mccitybuilder.invalid." + Planner.invalidReason).getString();
-            String l1 = name + " · " + Component.translatable(Planner.singleFace != null ? "mccitybuilder.single.flush" : "mccitybuilder.single.free").getString() + why;
-            String l2 = Component.translatable("mccitybuilder.single.where", Planner.rotation.ordinal() % 4 * 90, at.getY(), Planner.place.offsetLabel()).getString();
+            String why = PlannerPlacing.invalidReason == null || PlannerPlacing.invalidReason.equals("loading") ? "" : " · " + Component.translatable("mccitybuilder.invalid." + PlannerPlacing.invalidReason).getString();
+            String l1 = name + " · " + Component.translatable(PlannerPlacing.singleFace != null ? "mccitybuilder.single.flush" : "mccitybuilder.single.free").getString() + why;
+            String l2 = Component.translatable("mccitybuilder.single.where", PlannerPlacing.rotation.ordinal() % 4 * 90, at.getY(), PlannerPlacing.place.offsetLabel()).getString();
             // Each line wraps to at most two rows (the last cut with an ellipsis), like the line tools' cursor warning: no hover needed.
             int room = Math.min(220, ui.width - 16);
             List<String> rows = new ArrayList<>(), r1 = twoRows(l1, room), r2 = twoRows(l2, room);
@@ -354,8 +354,8 @@ final class GuideCoach {
 
     /** @return the controls guide's state ({@link Hints#SECTIONS}): what the player is doing right now */
     static String guideState() {
-        if (Planner.adjusting()) return "adjusting";
-        if (Planner.isPlacing()) return Planner.deco != null ? "placing_deco" : "placing";
+        if (PlannerPlacing.adjusting()) return "adjusting";
+        if (PlannerPlacing.isPlacing()) return PlannerPlacing.deco != null ? "placing_deco" : "placing";
         if (LineView.active()) {
             if (LineEdit.edit) {
                 if (LineEdit.selectedJoint != null) return "line_edit_joint";

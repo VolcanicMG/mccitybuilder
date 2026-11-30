@@ -74,7 +74,7 @@ final class SinglePicker {
     /** Closes the picker and puts the picked piece away. */
     static void closeSingle() {
         singleOpen = false;
-        if (Planner.single != null) Planner.stopPlacing();
+        if (PlannerPlacing.single != null) PlannerPlacing.stopPlacing();
     }
 
     /**
@@ -194,12 +194,12 @@ final class SinglePicker {
 
     /** One picker tile: the piece in 3D, its name under it (cut with "…"), white when picked; hover tells more, a click picks it. */
     void singleTileAt(GuiGraphics g, int x, int y, int t, String pk, PieceSets.Piece p, int mx, int my) {
-        boolean picked = Planner.single != null && Planner.single[1].equals(p.path());
+        boolean picked = PlannerPlacing.single != null && PlannerPlacing.single[1].equals(p.path());
         String name = p.path().substring(p.path().lastIndexOf('/') + 1).replace(".blueprint", "");
         tileAt(g, x, y, t, pk, p.path(), name, "single_" + name, picked, mx, my,
                 Component.translatable(picked ? "mccitybuilder.single.tile.picked" : "mccitybuilder.single.tile.tip"), () -> {
-                    if (picked) Planner.stopPlacing();
-                    else Planner.startPlacingSingle(pk, p.path());
+                    if (picked) PlannerPlacing.stopPlacing();
+                    else PlannerPlacing.startPlacingSingle(pk, p.path());
                 });
     }
 

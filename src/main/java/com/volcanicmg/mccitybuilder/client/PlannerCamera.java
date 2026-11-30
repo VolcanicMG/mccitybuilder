@@ -47,6 +47,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import static com.volcanicmg.mccitybuilder.client.Planner.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerBorder.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerPlacing.*;
 
 /**
  * The overhead camera: the drone and its height rig, zoom / pitch / turn, terrain sampling, and picking the world under the cursor.

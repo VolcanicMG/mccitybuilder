@@ -161,7 +161,7 @@ public final class DevBridge {
                 setPlanner("category", null);
                 setPlanner("search", "");
                 setPlanner("decoScroll", 0);
-                if (Planner.placing != null || Planner.deco != null) Planner.stopPlacing();
+                if (PlannerPlacing.placing != null || PlannerPlacing.deco != null) PlannerPlacing.stopPlacing();
                 return palette();
             });
             // text: the palette search field's text (empty clears it); answers the palette.
@@ -1020,17 +1020,17 @@ public final class DevBridge {
                     yield sb.toString();
                 }
                 case "pick" -> {
-                    Planner.startPlacingSingle(PlannerScreen.pack(), a[1]);
+                    PlannerPlacing.startPlacingSingle(PlannerScreen.pack(), a[1]);
                     yield "picked " + a[1];
                 }
                 case "off" -> {
-                    Planner.stopPlacing();
+                    PlannerPlacing.stopPlacing();
                     yield "off";
                 }
                 default -> {
-                    var at = Planner.anchor();
-                    StringBuilder sb = new StringBuilder("picked=" + (Planner.single == null ? "-" : Planner.single[1]) + " loaded=" + (Planner.placingHut != null)
-                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (Planner.singleFace != null) + "\n");
+                    var at = PlannerPlacing.anchor();
+                    StringBuilder sb = new StringBuilder("picked=" + (PlannerPlacing.single == null ? "-" : PlannerPlacing.single[1]) + " loaded=" + (PlannerPlacing.placingHut != null)
+                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (PlannerPlacing.singleFace != null) + "\n");
                     for (int i = 0; i < PlanView.entries.size(); i++) {
                         var e = PlanView.entries.get(i);
                         // " sel": the single selected in Edit; " bad": drawn red (a clash).
@@ -1042,11 +1042,11 @@ public final class DevBridge {
             });
             // hutId x y z: a hut ghost dropped at that anchor (as if placed and clicked once), shared with mates.
             case "/ghost" -> client(() -> {
-                if (a[0].equals("off")) Planner.stopPlacing();
+                if (a[0].equals("off")) PlannerPlacing.stopPlacing();
                 else {
-                    Planner.startPlacing(BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(a[0])));
-                    Planner.place.follow(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
-                    Planner.place.drop();
+                    PlannerPlacing.startPlacing(BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(a[0])));
+                    PlannerPlacing.place.follow(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                    PlannerPlacing.place.drop();
                 }
                 return "ok";
             });
@@ -1416,7 +1416,7 @@ public final class DevBridge {
             var d = PlannerCamera.drone;
             sb.append(String.format(" camera=%.1f %.1f %.1f yaw=%.0f pitch=%.0f", d.x, d.altitude, d.z, d.yaw, d.pitch));
         }
-        if (Planner.isPlacing()) sb.append(" placing=").append(Planner.placingName()).append(" anchor=").append(Planner.anchor());
+        if (PlannerPlacing.isPlacing()) sb.append(" placing=").append(PlannerPlacing.placingName()).append(" anchor=").append(PlannerPlacing.anchor());
         sb.append(" bar=").append(actionBar());
         return sb.toString();
     }

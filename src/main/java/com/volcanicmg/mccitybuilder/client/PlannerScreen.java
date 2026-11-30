@@ -278,9 +278,9 @@ final class PlannerScreen extends Screen {
         if (colony == null) return;
         // Aim the ghost and find the building under the cursor (every frame, so both follow smoothly).
         BlockHitResult hit = PlannerCamera.pick(mouseX / (double) width, mouseY / (double) height);
-        Planner.aim(hit);
+        PlannerPlacing.aim(hit);
         // The Single piece tool's ghost has the cursor: no road / wall cursor or live segment under it.
-        if (Planner.single == null) LineView.aim(hit);
+        if (PlannerPlacing.single == null) LineView.aim(hit);
         banner(g, colony);
         markerOverlay.overlayMarkers(g);
         guideCoach.citizenRangeHint(g);
@@ -323,11 +323,11 @@ final class PlannerScreen extends Screen {
         if (!overUi) {
             LineView.hoverLine = LineView.active() && LineView.start == null && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
             LineView.hoverPiece = LineView.hoverLine >= 0 ? PlanView.pieceAt(LineView.hoverLine, hit.getBlockPos()) : null;
-            LineSingle.hoverSingle = LineView.active() && LineEdit.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
+            LineSingle.hoverSingle = LineView.active() && LineEdit.edit && hit != null && !PlannerPlacing.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
         }
         // Re-picked every frame from the current camera; a miss only clears it after a few frames, so it holds steady.
-        Object now = !overUi && !Planner.isPlacing() ? PlannerCamera.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
-        if (now != null || overUi || Planner.isPlacing() || ++hoverMisses > HOVER_HOLD) {
+        Object now = !overUi && !PlannerPlacing.isPlacing() ? PlannerCamera.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
+        if (now != null || overUi || PlannerPlacing.isPlacing() || ++hoverMisses > HOVER_HOLD) {
             Planner.hovered = now instanceof IBuildingView b ? b : null;
             Planner.hoveredDeco = now instanceof Planner.Deco d ? d : null;
             hoverMisses = 0;
@@ -367,9 +367,9 @@ final class PlannerScreen extends Screen {
         if (Planner.hovered != null)
             g.renderTooltip(font, Component.literal(name(Planner.hovered) + " " + levelText(Planner.hovered)), mouseX, mouseY);
         else if (Planner.hoveredDeco != null) g.renderTooltip(font, Component.literal(Planner.hoveredDeco.name()), mouseX, mouseY);
-        else if (Planner.isPlacing() && Planner.single == null && Planner.invalidReason != null && !Planner.invalidReason.equals("loading")) {
+        else if (PlannerPlacing.isPlacing() && PlannerPlacing.single == null && PlannerPlacing.invalidReason != null && !PlannerPlacing.invalidReason.equals("loading")) {
             // Why it cannot go here, right at the cursor.
-            Component r = Component.translatable("mccitybuilder.invalid." + Planner.invalidReason);
+            Component r = Component.translatable("mccitybuilder.invalid." + PlannerPlacing.invalidReason);
             int w = font.width(r);
             g.fill(mouseX + 10, mouseY + 10, mouseX + 16 + w, mouseY + 23, 0xC0300000);
             g.drawString(font, r, mouseX + 13, mouseY + 13, 0xFFFF8080, false);
@@ -586,7 +586,7 @@ final class PlannerScreen extends Screen {
 
     /** @return true when the palette shows what is being placed (a hut or decoration; the Single piece tool has its own picker) */
     static boolean placingInPalette() {
-        return Planner.isPlacing() && Planner.single == null;
+        return PlannerPlacing.isPlacing() && PlannerPlacing.single == null;
     }
 
     /** Moves the hits added since {@code from} to the front of {@code hits}, behind a blocker over the box (a panel drawn over the others takes its clicks and tooltips). */
@@ -667,8 +667,8 @@ final class PlannerScreen extends Screen {
     }
 
     void actionBar(GuiGraphics g, int mx, int my) {
-        BlockPos at = Planner.anchor();
-        if (!Planner.adjusting() || at == null) return;
+        BlockPos at = PlannerPlacing.anchor();
+        if (!PlannerPlacing.adjusting() || at == null) return;
         double[] ndc = PlannerCamera.project(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
         int n = 10, w = n * 22 + 6, h = 28;
         int x = ndc == null ? (width - w) / 2 : (int) Math.round((ndc[0] + 1) / 2 * width) - w / 2;
@@ -681,9 +681,9 @@ final class PlannerScreen extends Screen {
         String[] tips = {"mccitybuilder.action.place", "mccitybuilder.action.rotate", "mccitybuilder.action.mirror", "mccitybuilder.action.left",
                 "mccitybuilder.action.forward", "mccitybuilder.action.back", "mccitybuilder.action.right", "mccitybuilder.raise", "mccitybuilder.lower",
                 "mccitybuilder.action.cancel"};
-        Runnable[] run = {this::place, Planner::rotatePlacing, Planner::mirrorPlacing, () -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT, hasShiftDown()),
-                () -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD, hasShiftDown()), () -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK, hasShiftDown()),
-                () -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT, hasShiftDown()), () -> Planner.raise(1), () -> Planner.raise(-1), Planner::back};
+        Runnable[] run = {this::place, PlannerPlacing::rotatePlacing, PlannerPlacing::mirrorPlacing, () -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT, hasShiftDown()),
+                () -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD, hasShiftDown()), () -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK, hasShiftDown()),
+                () -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT, hasShiftDown()), () -> PlannerPlacing.raise(1), () -> PlannerPlacing.raise(-1), PlannerPlacing::back};
         for (int i = 0; i < n; i++) iconButton(g, icons[i], x + 4 + i * 22, y + 4, mx, my, run[i], Component.translatable(tips[i]));
     }
 
@@ -693,7 +693,7 @@ final class PlannerScreen extends Screen {
             toast(Component.translatable(Planner.instant() ? "mccitybuilder.placed_creative" : "mccitybuilder.placed"));
             Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                     net.minecraft.sounds.SoundEvents.ANVIL_PLACE, 1.2f, 0.35f));
-        } else if (Planner.invalidReason != null) toast(Component.translatable("mccitybuilder.invalid." + Planner.invalidReason));
+        } else if (PlannerPlacing.invalidReason != null) toast(Component.translatable("mccitybuilder.invalid." + PlannerPlacing.invalidReason));
     }
 
     static void click() {
@@ -783,18 +783,18 @@ final class PlannerScreen extends Screen {
 
     /** @return true when the placing panel offers a level: a hut (survival: not while moving, which is creative anyway) */
     static boolean levelPicker() {
-        return Planner.placing != null && (Planner.creative() || Planner.moving == null);
+        return PlannerPlacing.placing != null && (Planner.creative() || Planner.moving == null);
     }
 
     // The placing panel's optional rows: one condition each for its height and its drawing.
     static boolean designPicker() {
-        if (Planner.placing == null || Planner.moving != null) return false;
-        List<Blueprints.Hut> alts = Blueprints.alts(pack(), Planner.placing);
+        if (PlannerPlacing.placing == null || Planner.moving != null) return false;
+        List<Blueprints.Hut> alts = Blueprints.alts(pack(), PlannerPlacing.placing);
         return alts != null && alts.size() > 1;
     }
 
     static boolean builderPickerShown() {
-        return Planner.placing != null && Planner.moving == null && !Planner.instant();
+        return PlannerPlacing.placing != null && Planner.moving == null && !Planner.instant();
     }
 
     // Creative build mode: not while moving (always instant).

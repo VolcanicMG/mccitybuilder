@@ -48,6 +48,7 @@ import net.minecraft.world.phys.Vec3;
 import static com.volcanicmg.mccitybuilder.client.PlannerCamera.*;
 import static com.volcanicmg.mccitybuilder.client.Planner.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerCamera.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerPlacing.*;
 
 /**
  * The colony border drawn in the world (with its fog) and the planner's world rendering.

@@ -130,15 +130,15 @@ final class PlannerInput {
             return true;
         }
         if (button != 0) return false;
-        if (Planner.single != null) {
+        if (PlannerPlacing.single != null) {
             // Single piece: each click plans one where the ghost is; the piece stays picked.
-            if (Planner.placeSingle()) click();
+            if (PlannerPlacing.placeSingle()) click();
             return true;
         }
-        if (Planner.isPlacing()) {
+        if (PlannerPlacing.isPlacing()) {
             // Follow: the first click drops the ghost for fine adjustment. Adjust: a press starts dragging it.
-            if (Planner.adjusting()) Planner.startGhostDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
-            else if (Planner.drop()) click();
+            if (PlannerPlacing.adjusting()) PlannerPlacing.startGhostDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
+            else if (PlannerPlacing.drop()) click();
             return true;
         }
         BlockHitResult hit = PlannerCamera.pick(mx / ui.width, my / ui.height);
@@ -184,7 +184,7 @@ final class PlannerInput {
             PieceView.pitch = Math.max(-10, Math.min(89, PieceView.pitch + (float) dy * 1.5f));
             return true;
         }
-        if (Planner.adjusting()) Planner.ghostDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
+        if (PlannerPlacing.adjusting()) PlannerPlacing.ghostDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
         if (ui.rightDown) {
             if (!ui.rightDragged && Math.hypot(mx - ui.rightX, my - ui.rightY) >= DRAG_PX) {
                 ui.rightDragged = true;
@@ -232,13 +232,13 @@ final class PlannerInput {
                     ui.rightDown = false;
                     return true;
                 }
-                if (Planner.isPlacing()) Planner.back();
+                if (PlannerPlacing.isPlacing()) PlannerPlacing.back();
                 Planner.select(null);
                 PlanView.selected = -1;
             }
             return true;
         }
-        if (button == 0) Planner.endGhostDrag();
+        if (button == 0) PlannerPlacing.endGhostDrag();
         if (button == 0 && ui.queuePanel.dragFrom >= 0) {
             if (ui.queuePanel.dragOver >= 0 && ui.queuePanel.dragOver != ui.queuePanel.dragFrom && Planner.colony() != null) ui.queuePanel.reorder(Planner.colony(), ui.queuePanel.dragFrom, ui.queuePanel.dragOver);
             // A click without a drag opens the assigned builder's hut.
@@ -289,14 +289,14 @@ final class PlannerInput {
         // Shift+wheel on a hovered planned segment raises / lowers it, Ctrl+wheel just the hovered piece (a hut ghost keeps Shift).
         // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
         // selected single takes Shift + wheel with nothing under the cursor.
-        if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineEdit.edit && !Planner.isPlacing()
+        if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineEdit.edit && !PlannerPlacing.isPlacing()
                 && (LineSingle.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
             LineSingle.singleWheel(LineSingle.hoverSingle >= 0 ? LineSingle.hoverSingle : PlanView.selected, sy);
             return true;
         }
-        if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
+        if ((hasShiftDown() || hasControlDown()) && !PlannerPlacing.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
-        if (Planner.isPlacing() && hasShiftDown()) Planner.raise((int) Math.signum(sy));
+        if (PlannerPlacing.isPlacing() && hasShiftDown()) PlannerPlacing.raise((int) Math.signum(sy));
         else PlannerCamera.zoom(sy, mx / ui.width, my / ui.height);
         return true;
     }
@@ -346,7 +346,7 @@ final class PlannerInput {
                 roleOpen = null;
                 return true;
             }
-            if (Planner.isPlacing()) Planner.back();
+            if (PlannerPlacing.isPlacing()) PlannerPlacing.back();
             else if (LineView.active() && LineEdit.edit) {
                 if (!LineEdit.deselect()) LineEdit.toggleEdit();
             } else if (LineView.active() && LineView.start != null) LineView.finishChain();
@@ -361,20 +361,20 @@ final class PlannerInput {
             PlannerCamera.togglePitch();
             return true;
         }
-        if (Planner.isPlacing()) {
+        if (PlannerPlacing.isPlacing()) {
             switch (key) {
-                case GLFW.GLFW_KEY_R -> Planner.rotatePlacing();
-                case GLFW.GLFW_KEY_M -> Planner.mirrorPlacing();
-                case GLFW.GLFW_KEY_PAGE_UP -> Planner.raise(1);
-                case GLFW.GLFW_KEY_PAGE_DOWN -> Planner.raise(-1);
-                case GLFW.GLFW_KEY_G -> Planner.snapToGround();
+                case GLFW.GLFW_KEY_R -> PlannerPlacing.rotatePlacing();
+                case GLFW.GLFW_KEY_M -> PlannerPlacing.mirrorPlacing();
+                case GLFW.GLFW_KEY_PAGE_UP -> PlannerPlacing.raise(1);
+                case GLFW.GLFW_KEY_PAGE_DOWN -> PlannerPlacing.raise(-1);
+                case GLFW.GLFW_KEY_G -> PlannerPlacing.snapToGround();
                 case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
-                    if (Planner.adjusting()) ui.place();
+                    if (PlannerPlacing.adjusting()) ui.place();
                 }
-                case GLFW.GLFW_KEY_UP -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD, hasShiftDown());
-                case GLFW.GLFW_KEY_DOWN -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK, hasShiftDown());
-                case GLFW.GLFW_KEY_LEFT -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT, hasShiftDown());
-                case GLFW.GLFW_KEY_RIGHT -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT, hasShiftDown());
+                case GLFW.GLFW_KEY_UP -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD, hasShiftDown());
+                case GLFW.GLFW_KEY_DOWN -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK, hasShiftDown());
+                case GLFW.GLFW_KEY_LEFT -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT, hasShiftDown());
+                case GLFW.GLFW_KEY_RIGHT -> PlannerPlacing.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT, hasShiftDown());
                 default -> {
                 }
             }
@@ -389,8 +389,8 @@ final class PlannerInput {
             return true;
         }
         // Edit: a selected single piece takes the entry keys (move, raise / lower, turn, mirror, delete); the rest go on.
-        if (PlanView.singleSelected() && !Planner.isPlacing() && entryKeys(key)) return true;
-        if ((LineView.active() || PlanView.selectedLine() != null) && !Planner.isPlacing()) {
+        if (PlanView.singleSelected() && !PlannerPlacing.isPlacing() && entryKeys(key)) return true;
+        if ((LineView.active() || PlanView.selectedLine() != null) && !PlannerPlacing.isPlacing()) {
             switch (key) {
                 case GLFW.GLFW_KEY_BACKSPACE -> LineUndo.undo();
                 case GLFW.GLFW_KEY_DELETE -> {

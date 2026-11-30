@@ -310,7 +310,7 @@ final class LinePanel {
                 if (singleOpen) {
                     editorOpen = false;
                     MaterialsView.open = false;
-                } else Planner.stopPlacing();
+                } else PlannerPlacing.stopPlacing();
             }, Component.translatable("mccitybuilder.single.btn.tip")));
         }
         ui.iconButton(g, ix, iy, ew, 20, "pencil", Component.translatable((LineEdit.edit ? "mccitybuilder.line.editing_btn." : "mccitybuilder.line.edit_btn.") + tool).getString(),

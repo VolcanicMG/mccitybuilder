@@ -153,11 +153,11 @@ final class Others {
     private static PlanShare.Ghost ownGhost() {
         var c = Planner.colony();
         if (c == null) return null;
-        BlockPos at = Planner.anchor();
-        if (Planner.placingHut != null && at != null) {
-            int kind = Planner.moving != null || Planner.movingDeco != null ? PlanShare.MOVE : Planner.deco != null ? PlanShare.DECO : PlanShare.HUT;
-            return PlanShare.Ghost.of(c.getID(), kind, Planner.placingHut.pack(), Planner.placingHut.path(), Planner.deco != null ? 0 : Planner.placingLevel, at,
-                    Planner.rotation.ordinal(), BlockPos.ZERO);
+        BlockPos at = PlannerPlacing.anchor();
+        if (PlannerPlacing.placingHut != null && at != null) {
+            int kind = Planner.moving != null || Planner.movingDeco != null ? PlanShare.MOVE : PlannerPlacing.deco != null ? PlanShare.DECO : PlanShare.HUT;
+            return PlanShare.Ghost.of(c.getID(), kind, PlannerPlacing.placingHut.pack(), PlannerPlacing.placingHut.path(), PlannerPlacing.deco != null ? 0 : PlannerPlacing.placingLevel, at,
+                    PlannerPlacing.rotation.ordinal(), BlockPos.ZERO);
         }
         if (LineView.active() && LineView.start != null && LineView.end != null) {
             Integer gy = LineView.liveY != Integer.MIN_VALUE ? Integer.valueOf(LineView.liveY) : Planner.groundAt(LineView.start[0], LineView.start[1]);

@@ -74,7 +74,7 @@ final class LineSingle {
         es.remove(PlanView.selected);
         PlanView.selected = -1;
         PlanView.setEntries(es);
-        Planner.liftSingle(e);
+        PlannerPlacing.liftSingle(e);
     }
 
     /** The release after a single's press: a lifted one is planned where its ghost is (else back where it was) and stays selected. */
@@ -84,11 +84,11 @@ final class LineSingle {
         Plan.Entry e = lifted;
         lifted = null;
         // Still loading or off the ground: it goes back where it was.
-        if (!Planner.placeSingle()) {
+        if (!PlannerPlacing.placeSingle()) {
             putBack(e);
             return;
         }
-        Planner.stopPlacing();
+        PlannerPlacing.stopPlacing();
         PlanView.selected = PlanView.entries.size() - 1;
         PlanView.saveEntries();
     }
@@ -114,7 +114,7 @@ final class LineSingle {
     /** A lifted single back at its index, selected, saved; the ghost put away. */
     static void putBack(Plan.Entry e) {
         singlePress = null;
-        Planner.stopPlacing();
+        PlannerPlacing.stopPlacing();
         List<Plan.Entry> es = new ArrayList<>(PlanView.entries);
         int at = Math.max(0, Math.min(liftedIndex, es.size()));
         es.add(at, e);
