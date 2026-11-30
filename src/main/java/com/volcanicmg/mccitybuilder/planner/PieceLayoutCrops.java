@@ -1,8 +1,5 @@
 package com.volcanicmg.mccitybuilder.planner;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.*;

@@ -1,19 +1,9 @@
 package com.volcanicmg.mccitybuilder.client;
 
-import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.storage.rendering.RenderingCache;
-import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.volcanicmg.mccitybuilder.planner.LineSnap;
-import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
-import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.world.phys.BlockHitResult;
 import static com.volcanicmg.mccitybuilder.client.LineRender.*;
 import static com.volcanicmg.mccitybuilder.client.LineWheel.*;
 import static com.volcanicmg.mccitybuilder.client.LineActions.*;

@@ -1,20 +1,12 @@
 package com.volcanicmg.mccitybuilder.client;
 
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.mojang.blaze3d.platform.InputConstants;
-import com.volcanicmg.mccitybuilder.planner.JointCount;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
-import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
-import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import static com.volcanicmg.mccitybuilder.client.JointTuning.*;
 import static com.volcanicmg.mccitybuilder.client.JointEditorScreen.*;

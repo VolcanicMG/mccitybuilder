@@ -2,7 +2,6 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.volcanicmg.mccitybuilder.planner.JointCount;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
