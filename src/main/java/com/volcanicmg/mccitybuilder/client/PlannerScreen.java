@@ -2343,7 +2343,7 @@ final class PlannerScreen extends Screen {
             stepHover = h;
             stepHoverSince = now;
         }
-        if (h < 0 || now - stepHoverSince < 700 || overPanel(mx, my)) return;
+        if (h < 0 || LineView.snap != null || now - stepHoverSince < 700 || overPanel(mx, my)) return;
         List<String> rows = twoRows(Component.translatable("mccitybuilder.line.step_keys").getString(), Math.min(200, width - 16));
         int w = 0;
         for (String r : rows) w = Math.max(w, font.width(r));
