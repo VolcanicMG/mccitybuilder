@@ -215,7 +215,7 @@ final class PlanView {
 
     /** Logout: nothing of this server's plan stays loaded. */
     static void unload() {
-        LineView.restoreLifted();
+        LineSingle.restoreLifted();
         flushSave();
         file = null;
         colonyId = -1;
@@ -543,7 +543,7 @@ final class PlanView {
             AABB box = new AABB(e.minX(), e.minY(), e.minZ(), e.maxX() + 1, e.maxY() + 1, e.maxZ() + 1).inflate(0.04);
             if (i == selected && (on || singleSelected())) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);
             // Edit: the single under the cursor, as a hovered segment shows.
-            else if (LineView.edit && i == LineView.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
+            else if (LineView.edit && i == LineSingle.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
             else LevelRenderer.renderLineBox(pose, lines, box, bad ? 1f : 0.3f, bad ? 0.25f : 1f, bad ? 0.25f : 0.3f, 0.9f);
         }
     }

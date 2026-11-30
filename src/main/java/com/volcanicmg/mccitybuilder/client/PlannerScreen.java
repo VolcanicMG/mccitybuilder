@@ -283,7 +283,7 @@ final class PlannerScreen extends Screen {
         if (!overUi) {
             LineView.hoverLine = LineView.active() && LineView.start == null && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
             LineView.hoverPiece = LineView.hoverLine >= 0 ? PlanView.pieceAt(LineView.hoverLine, hit.getBlockPos()) : null;
-            LineView.hoverSingle = LineView.active() && LineView.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
+            LineSingle.hoverSingle = LineView.active() && LineView.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
         }
         // Re-picked every frame from the current camera; a miss only clears it after a few frames, so it holds steady.
         Object now = !overUi && !Planner.isPlacing() ? Planner.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
@@ -2410,7 +2410,7 @@ final class PlannerScreen extends Screen {
             g.fill(cx, y, cx + w, y + 2 + 10 * rows.size(), 0xC0000000);
             for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), cx + 4, y + 2 + 10 * k, 0xFFFFD040, false);
         }
-        int h = LineView.active() && LineView.start == null && LineView.hoverSingle < 0 && !LineView.dragging() && !RouteView.on ? LineView.hoverLine : -1;
+        int h = LineView.active() && LineView.start == null && LineSingle.hoverSingle < 0 && !LineView.dragging() && !RouteView.on ? LineView.hoverLine : -1;
         if (h >= PlanView.lines.size() || h >= 0 && PlanView.locked(PlanView.lines.get(h))) h = -1;
         long now = System.currentTimeMillis();
         if (h != stepHover) {
@@ -3802,8 +3802,8 @@ final class PlannerScreen extends Screen {
     }
 
     private boolean draggedImpl(double mx, double my, double dx, double dy) {
-        if (LineView.singleHeld()) {
-            LineView.singleDrag(Planner.pick(mx / width, my / height));
+        if (LineSingle.singleHeld()) {
+            LineSingle.singleDrag(Planner.pick(mx / width, my / height));
             return true;
         }
         if (LineView.dragging()) {
@@ -3841,8 +3841,8 @@ final class PlannerScreen extends Screen {
             LineView.release();
             return true;
         }
-        if (button == 0 && LineView.singleHeld()) {
-            LineView.singleRelease();
+        if (button == 0 && LineSingle.singleHeld()) {
+            LineSingle.singleRelease();
             return true;
         }
         if (button == 1 && rightDown) {
@@ -3921,8 +3921,8 @@ final class PlannerScreen extends Screen {
         // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
         // selected single takes Shift + wheel with nothing under the cursor.
         if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineView.edit && !Planner.isPlacing()
-                && (LineView.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
-            LineView.singleWheel(LineView.hoverSingle >= 0 ? LineView.hoverSingle : PlanView.selected, sy);
+                && (LineSingle.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
+            LineSingle.singleWheel(LineSingle.hoverSingle >= 0 ? LineSingle.hoverSingle : PlanView.selected, sy);
             return true;
         }
         if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
@@ -3979,9 +3979,9 @@ final class PlannerScreen extends Screen {
             }
         }
         // A single held by the mouse (pressed or lifted): only Esc counts (an Undo or edit key now would duplicate or lose it).
-        if (LineView.singleHeld() && key != GLFW.GLFW_KEY_ESCAPE) return true;
+        if (LineSingle.singleHeld() && key != GLFW.GLFW_KEY_ESCAPE) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            if (LineView.cancelSingleDrag()) return true;
+            if (LineSingle.cancelSingleDrag()) return true;
             if (roleOpen != null) {
                 roleOpen = null;
                 return true;

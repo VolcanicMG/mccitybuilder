@@ -369,7 +369,7 @@ public final class Planner {
         plannerState(0);
         stopPlacing();
         PlannerScreen.tipStep = -1;
-        LineView.restoreLifted();
+        LineSingle.restoreLifted();
         PlanView.flushSave();
         PlanView.hide();
         selected = null;

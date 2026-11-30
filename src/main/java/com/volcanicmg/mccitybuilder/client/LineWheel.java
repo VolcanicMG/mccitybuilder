@@ -19,6 +19,7 @@ import static com.volcanicmg.mccitybuilder.client.LineView.*;
 import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
 import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
 import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
+import static com.volcanicmg.mccitybuilder.client.LineSingle.*;
 
 /**
  * Shift / Ctrl + wheel stepping of a hovered planned segment or piece, and the "Y 72 (+3)" label it reads.
