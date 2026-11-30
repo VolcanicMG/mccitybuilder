@@ -112,12 +112,12 @@ final class MaterialsView {
     /** @return the tab's rows against the player's inventory plus the warehouse stock plus the builders' */
     static Materials.View view(Materials.Tab t) {
         refresh();
-        return Materials.view(roads, huts, t, Materials.total(PlannerScreen.inventory(), stock, builderStock));
+        return Materials.view(roads, huts, t, Materials.total(PalettePanel.inventory(), stock, builderStock));
     }
 
     /** @return one item's stock by source (inventory, warehouse, builders) */
     static Materials.Have have(String item) {
-        return Materials.have(item, PlannerScreen.inventory(), stock, builderStock);
+        return Materials.have(item, PalettePanel.inventory(), stock, builderStock);
     }
 
     /** @return true while some blueprint's list isn't counted yet (the totals may grow) */

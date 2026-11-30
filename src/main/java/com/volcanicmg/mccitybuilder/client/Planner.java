@@ -593,8 +593,8 @@ public final class Planner {
         }
         double right = 0, ahead = 0, turn = 0;
         // Shift: faster panning; the velocity eases to the new speed, so no jump on press or release.
-        boolean fast = mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PlannerScreen.typing() && Screen.hasShiftDown();
-        if (mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PlannerScreen.typing()) {
+        boolean fast = mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PalettePanel.typing() && Screen.hasShiftDown();
+        if (mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PalettePanel.typing()) {
             if (PlannerClient.down(mc.options.keyUp.getKey().getValue())) ahead++;
             if (PlannerClient.down(mc.options.keyDown.getKey().getValue())) ahead--;
             if (PlannerClient.down(mc.options.keyRight.getKey().getValue())) right++;

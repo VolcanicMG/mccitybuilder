@@ -48,6 +48,7 @@ import static com.volcanicmg.mccitybuilder.client.RolePicker.*;
 import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
 import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
+import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 
 /**
  * The Single piece picker: the tile grid of whole pieces to place one by one.

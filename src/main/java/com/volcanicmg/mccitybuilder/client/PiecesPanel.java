@@ -50,6 +50,7 @@ import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
 import static com.volcanicmg.mccitybuilder.client.RolePicker.*;
 import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
+import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 
 /**
  * The Pieces panel of the line tool: the role rows and tiles, the preview card and its 3D tooltip.
