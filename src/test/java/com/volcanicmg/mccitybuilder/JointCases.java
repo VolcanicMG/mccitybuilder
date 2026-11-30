@@ -2,6 +2,7 @@ package com.volcanicmg.mccitybuilder;
 
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
@@ -295,7 +296,7 @@ final class JointCases {
         PieceLayout.Grid s2 = sg.turned(2);
         boolean[] sym = new boolean[outs.length];
         java.util.Arrays.fill(sym, s2.sx() == sg.sx() && java.util.Arrays.equals(s2.ids(), sg.ids()));
-        int[] frames = role == PieceSets.Role.END ? new int[]{0} : PieceLayout.frameRots(outs, kinds(outs, sts), PieceLayout.jointKey(jp.path(), outs, sps, sts, sym).rot());
+        int[] frames = role == PieceSets.Role.END ? new int[]{0} : PieceLayout.frameRots(outs, kinds(outs, sts), PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym).rot());
         int rot = frames[0], best = 0;
         int[] oc = new int[outs.length], dc = new int[outs.length];
         double bestScore = -1;
@@ -366,10 +367,10 @@ final class JointCases {
                 dc = dcf;
             }
         }
-        PieceLayout.JointFix fix = null;
+        PieceLayoutAlign.JointFix fix = null;
         if (role != PieceSets.Role.END) {
             // The mod's built-in setting for this configuration, as the planner reads it.
-            fix = PieceLayout.jointFix(PieceSets.builtIn(PackPieces.packName(pack))::get, k -> false, jp.path(), outs, sps, sts, sym);
+            fix = PieceLayoutAlign.jointFix(PieceSets.builtIn(PackPieces.packName(pack))::get, k -> false, jp.path(), outs, sps, sts, sym);
             if (fix != null) best = PieceLayout.orient(fix.turn(), -rot);
         }
         PieceLayout.Grid tc = jg.oriented(best);
@@ -381,9 +382,9 @@ final class JointCases {
         for (int q = 0; q < outs.length; q++) {
             // The built-in alignment of this run (align| keys), read as the game does after the player's (none here).
             String av = PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of(), PieceSets.builtIn(PackPieces.packName(pack)),
-                    PieceLayout.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
-            int[] al = av == null ? null : PieceLayout.parseAlign(av);
-            PieceLayout.Fit fc = PieceLayout.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), al != null && al.length > 2 ? null : al,
+                    PieceLayoutAlign.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
+            int[] al = av == null ? null : PieceLayoutAlign.parseAlign(av);
+            PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), al != null && al.length > 2 ? null : al,
                     fix == null ? null : fix.runs()[q]);
             if (move) fc = PieceLayoutJoints.outerFit(c, oc[q], oc[1 - q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), fc);
             fw[q] = PieceLayout.fitBack(c, oc[q], fc, width, run, rot);
@@ -426,11 +427,11 @@ final class JointCases {
             sps[q] = st.path();
             sym[q] = s2.sx() == sg.sx() && java.util.Arrays.equals(s2.ids(), sg.ids());
         }
-        var k = PieceLayout.jointKey(jointPath, outs, sps, sts, sym);
+        var k = PieceLayoutAlign.jointKey(jointPath, outs, sps, sts, sym);
         StringBuilder v = new StringBuilder("" + Math.floorMod(turn - k.rot(), 4));
         for (int q = 0; q < n; q++)
             v.append(' ').append(Math.floorMod(outs[q] - k.rot(), 4)).append(':')
-                    .append(PieceLayout.alignShift(new int[]{0, 0}, outs[q], jb, st.across(), runs.get(q).fit().shift())).append(',').append(runs.get(q).fit().depth());
+                    .append(PieceLayoutAlign.alignShift(new int[]{0, 0}, outs[q], jb, st.across(), runs.get(q).fit().shift())).append(',').append(runs.get(q).fit().depth());
         return PackPieces.packName(pack) + "\t" + k.key() + "\t" + v;
     }
 

@@ -6,6 +6,7 @@ import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
@@ -386,12 +387,12 @@ final class PieceCatalog {
 
     static {
         // Player alignments from the joint alignment editor: looked up per joint / straight / direction.
-        PieceLayout.setAlign((j, st, d) -> {
+        PieceLayoutAlign.setAlign((j, st, d) -> {
             Object[] a = gridOf.get(j), b = gridOf.get(st);
             if (a == null || b == null) return null;
-            String k = PieceLayout.alignKey((String) a[1], (Integer) a[2], (String) b[1], (Integer) b[2], d);
+            String k = PieceLayoutAlign.alignKey((String) a[1], (Integer) a[2], (String) b[1], (Integer) b[2], d);
             String v = PieceSets.alignLookup(PieceCatalog.drafts.getOrDefault((String) a[0], Map.of()), overrides((String) a[0]), PieceSets.builtIn((String) a[0]), k);
-            return v == null ? null : PieceLayout.parseAlign(v);
+            return v == null ? null : PieceLayoutAlign.parseAlign(v);
         });
     }
 
@@ -843,9 +844,9 @@ final class PieceCatalog {
                         PieceLayout.Grid jgC = grid(l.pack(), joint.path(), PieceLayout.orient(joint.turns(), -rot)), sgC = grid(l.pack(), primary.path(), sturn(primary, dir, l.flip()) - rot);
                         PieceLayout.Fit ft = jgC == null || sgC == null ? PieceLayout.fit(c, d, jb, jg, sg, width, primary.run(), Math.max(3, width), jointFixes.getOrDefault(Plan.cell(c[0], c[1]), Map.of()).get(d))
                                 : PieceLayout.fitBack(c, dC, roadRun(c, d, dC, rot, PieceLayout.rotBox(c, jb, -rot), jgC, sgC, width, primary.run(),
-                                PieceLayout.fitWith(c, dC, PieceLayout.rotBox(c, jb, -rot), jgC, sgC, width, primary.run(), Math.max(3, width),
+                                PieceLayoutAlign.fitWith(c, dC, PieceLayout.rotBox(c, jb, -rot), jgC, sgC, width, primary.run(), Math.max(3, width),
                                 // The player's alignment as seen on the world's joint (a legacy world shift converted there).
-                                PieceLayout.relAlign(PieceLayout.alignAt(jg, sg, d), c, d, jb, width), jointFixes.getOrDefault(Plan.cell(c[0], c[1]), Map.of()).get(d))),
+                                PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jg, sg, d), c, d, jb, width), jointFixes.getOrDefault(Plan.cell(c[0], c[1]), Map.of()).get(d))),
                                 width, primary.run(), rot);
                         noteFit(Plan.cell(c[0], c[1]), ft);
                         off[end] = ft.off();
@@ -1739,7 +1740,7 @@ final class PieceCatalog {
     // Per joint cell, from the last layout: {role ordinal, cells the meeting runs leave uncovered, the same with a
     // tower (-1: no tower)}, for the edit-mode labels and the "try Tower" hint.
     static final Map<Long, int[]> jointNotes = new HashMap<>();
-    // Per joint cell from the last layout: its configuration's set run alignments by direction out ({@link PieceLayout.JointFix}).
+    // Per joint cell from the last layout: its configuration's set run alignments by direction out ({@link PieceLayoutAlign.JointFix}).
     private static final Map<Long, Map<Integer, int[]>> jointFixes = new HashMap<>();
     // Per joint cell from the last layout: the quarter turns from its configuration's frame to the world.
     private static final Map<Long, Integer> jointRots = new HashMap<>();
@@ -1826,7 +1827,7 @@ final class PieceCatalog {
         if (cands.isEmpty()) return null;
         List<int[]> fits = new ArrayList<>();
         int[] turns = new int[cands.size()];
-        PieceLayout.JointFix[] fixes = new PieceLayout.JointFix[cands.size()];
+        PieceLayoutAlign.JointFix[] fixes = new PieceLayoutAlign.JointFix[cands.size()];
         int[] rots = new int[cands.size()];
         boolean[] turned = new boolean[cands.size()];
         // A square straight (jungle's diagonal walks) has no run axis to compare a corner's arms with.
@@ -2030,7 +2031,7 @@ final class PieceCatalog {
         }
         int[] kinds = new int[o.length];
         for (int q = 0; q < o.length; q++) kinds[q] = Math.floorMod(st[q] - o[q], 4);
-        return PieceLayout.frameRots(o, kinds, PieceLayout.jointKey("", o, sp, st, sym).rot());
+        return PieceLayout.frameRots(o, kinds, PieceLayoutAlign.jointKey("", o, sp, st, sym).rot());
     }
 
 
@@ -2072,7 +2073,7 @@ final class PieceCatalog {
     }
 
     /** @return the joint's setting from the player's or the built-in overrides for these lines meeting it, or null */
-    static PieceLayout.JointFix jointFix(String pack, String jointPath, List<Integer> outs, List<Plan.Line> at) {
+    static PieceLayoutAlign.JointFix jointFix(String pack, String jointPath, List<Integer> outs, List<Plan.Line> at) {
         int[] o = new int[outs.size()], st = new int[outs.size()];
         String[] sp = new String[outs.size()];
         boolean[] sym = new boolean[outs.size()];
@@ -2085,7 +2086,7 @@ final class PieceCatalog {
             st[q] = Math.floorMod(sturn(p, PieceLayout.dir(new int[]{ln.x0(), ln.z0()}, new int[]{ln.x1(), ln.z1()}), ln.flip()), 4);
             sym[q] = symmetric(ln.pack(), p.path());
         }
-        return PieceLayout.jointFix(jointLookup(pack), playerAligned(pack), jointPath, o, sp, st, sym);
+        return PieceLayoutAlign.jointFix(jointLookup(pack), playerAligned(pack), jointPath, o, sp, st, sym);
     }
 
     /** @return whether the player has an alignment saved or drafted under a key of the pack */

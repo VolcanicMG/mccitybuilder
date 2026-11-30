@@ -4,6 +4,7 @@ import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.volcanicmg.mccitybuilder.planner.JointCount;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import java.util.ArrayList;
@@ -324,7 +325,7 @@ final class JointEditorScreen extends Screen {
         for (int i = 0; i < st.length; i++) {
             Run r = lay.runs.get(i);
             PieceLayout.Fit f = r.fit();
-            boolean bad = r.bad() || PieceLayout.destructiveAt(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, f.shift(), f.depth());
+            boolean bad = r.bad() || PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, f.shift(), f.depth());
             st[i] = com.volcanicmg.mccitybuilder.planner.JointHelp.armState(bad, f.depth(), f.match());
         }
         return st;
@@ -643,7 +644,7 @@ final class JointEditorScreen extends Screen {
         // The configuration's built-in setting holds for its own turn only.
         boolean[] sym = new boolean[outs.length];
         java.util.Arrays.fill(sym, PieceCatalog.symmetric(pack, sp.path()));
-        PieceLayout.JointFix fix = PieceLayout.jointFix(PieceCatalog.jointLookup(pack), PieceCatalog.playerAligned(pack), jp.path(), outs, sps, sts, sym);
+        PieceLayoutAlign.JointFix fix = PieceLayoutAlign.jointFix(PieceCatalog.jointLookup(pack), PieceCatalog.playerAligned(pack), jp.path(), outs, sps, sts, sym);
         if (t < 0 && fix != null) t = fix.turn();
         if (fix != null && fix.turn() != t) fix = null;
         if (t < 0) {
@@ -672,15 +673,15 @@ final class JointEditorScreen extends Screen {
             int o = outs[q], stt = sturn(sp, outs, q, flipped);
             PieceLayout.Grid sg = PieceCatalog.gridFor(pack, sp.path(), stt);
             if (sg == null) return null;
-            String key = PieceLayout.alignKey(jp.path(), t, sp.path(), stt, o);
+            String key = PieceLayoutAlign.alignKey(jp.path(), t, sp.path(), stt, o);
             int[] dr = drafts.get(key);
-            PieceLayout.Fit fit = dr != null ? PieceLayout.fitAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]) : PieceLayout.fitWith(c, o, jb, jg, sg, width, run, Math.max(3, width),
+            PieceLayout.Fit fit = dr != null ? PieceLayoutAlign.fitAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]) : PieceLayoutAlign.fitWith(c, o, jb, jg, sg, width, run, Math.max(3, width),
                     // As the planner places it: a legacy world shift converted on this joint.
-                    PieceLayout.relAlign(PieceLayout.alignAt(jg, sg, o), c, o, jb, width), fix == null ? null : fix.runs()[q]);
-            boolean bad = dr != null && PieceLayout.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]);
+                    PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jg, sg, o), c, o, jb, width), fix == null ? null : fix.runs()[q]);
+            boolean bad = dr != null && PieceLayoutAlign.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]);
             runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalog.overrides(pack).containsKey(key)));
         }
-        PieceLayout.JointKey jk = PieceLayout.jointKey(jp.path(), outs, sps, sts, sym);
+        PieceLayoutAlign.JointKey jk = PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym);
         return new Layout(jp.path(), t, jbp, jg, jb, width, run, runs, jk.key(), jk.rot(), ROLES[role] == PieceSets.Role.TOWER);
     }
 
@@ -707,7 +708,7 @@ final class JointEditorScreen extends Screen {
 
     /** @return a run's {world shift, depth} as stored (the shift relative to the joint box, {@link PieceLayout#alignShift}) */
     private static int[] stored(Layout lay, Run r, int[] n) {
-        return new int[]{PieceLayout.alignShift(new int[]{0, 0}, r.out(), lay.jb, lay.width, n[0]), n[1]};
+        return new int[]{PieceLayoutAlign.alignShift(new int[]{0, 0}, r.out(), lay.jb, lay.width, n[0]), n[1]};
     }
 
     /**
@@ -731,9 +732,9 @@ final class JointEditorScreen extends Screen {
         if (turn >= 0) {
             List<String> others = new ArrayList<>();
             for (Run r : lay.runs)
-                for (int t : PieceLayout.ORIENTS) if (t != turn) others.add(PieceLayout.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
+                for (int t : PieceLayout.ORIENTS) if (t != turn) others.add(PieceLayoutAlign.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
             PieceCatalog.clearAlignments(pack, com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(others, usedByOtherCases()));
-            PieceCatalog.setOverride(pack, lay.jkey(), PieceLayout.jointValue(turn, lay.jrot()));
+            PieceCatalog.setOverride(pack, lay.jkey(), PieceLayoutAlign.jointValue(turn, lay.jrot()));
         }
         int skipped = drafts.size() - ok.size();
         drafts.keySet().retainAll(bad);
@@ -755,7 +756,7 @@ final class JointEditorScreen extends Screen {
     private void autoAlign(Layout lay) {
         // Every joint turn's keys (and drafts): a setting saved while the joint stood another way would come back.
         List<String> runKeys = new ArrayList<>();
-        for (Run r : lay.runs) for (int t : PieceLayout.ORIENTS) runKeys.add(PieceLayout.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
+        for (Run r : lay.runs) for (int t : PieceLayout.ORIENTS) runKeys.add(PieceLayoutAlign.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
         List<String> keys = new ArrayList<>(List.of(lay.jkey()));
         keys.addAll(com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(runKeys, usedByOtherCases()));
         drafts.keySet().removeAll(keys);
@@ -814,10 +815,10 @@ final class JointEditorScreen extends Screen {
             int[] ba = runBoxes(lay, a).get(0);
             int lat = a.out() % 2 == 0 ? 1 : 0, gLo = ba[lat] - lay.jb[lat], gHi = lay.jb[lat + 2] - ba[lat + 2];
             int depth = a.fit().depth();
-            PieceLayout.Fit f0 = PieceLayout.fitAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, 0, depth);
+            PieceLayout.Fit f0 = PieceLayoutAlign.fitAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, 0, depth);
             int[] b0 = PieceLayout.boxes(c, b.out(), f0.off(), List.of(m.run), m.width, 0).get(0);
             int shift = m.jb[lat] + (a.out() % 2 == 0 ? gHi : gLo) - b0[lat];
-            if (Math.abs(shift) > 16 || PieceLayout.destructiveAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, shift, depth)) continue;
+            if (Math.abs(shift) > 16 || PieceLayoutAlign.destructiveAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, shift, depth)) continue;
             copies.put(b.key(), new int[]{shift, depth});
             asStored.put(b.key(), stored(m, b, new int[]{shift, depth}));
             done++;
@@ -1141,8 +1142,8 @@ final class JointEditorScreen extends Screen {
         boolean overlap = false, nofit = false, off = false, opening = false, road = fam != null && fam.startsWith("road:");
         for (Run r : l.runs) {
             PieceLayout.Fit f = r.fit();
-            overlap |= PieceLayout.destructiveAt(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, f.shift(), f.depth());
-            opening |= PieceLayout.openingAt(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, f.shift(), f.depth(), road);
+            overlap |= PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, f.shift(), f.depth());
+            opening |= PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, f.shift(), f.depth(), road);
             nofit |= f.depth() < 0 || f.match() < 0.3;
             int[] b = runBoxes(l, r).get(0);
             int lat = r.out() % 2 == 0 ? 1 : 0;

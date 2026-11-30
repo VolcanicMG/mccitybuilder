@@ -4,6 +4,7 @@ import com.volcanicmg.mccitybuilder.planner.CameraMath;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.Materials;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
@@ -2634,12 +2635,12 @@ public final class SelfCheck {
     private static void alignments() throws Exception {
         var m = new java.util.LinkedHashMap<String, String>();
         m.put("wall:walls|CORNER", "corner");
-        String key = PieceLayout.alignKey("walls/tower/tower5.blueprint", 3, "walls/segment/segment5.blueprint", 1, 2);
+        String key = PieceLayoutAlign.alignKey("walls/tower/tower5.blueprint", 3, "walls/segment/segment5.blueprint", 1, 2);
         m.put(key, "1,2");
         var back = com.volcanicmg.mccitybuilder.planner.PieceSets.loadOverrides(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(m) + "junk\n");
-        check(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(m).startsWith("#v2\n") && back.equals(m) && java.util.Arrays.equals(PieceLayout.parseAlign(back.get(key)), new int[]{1, 2}) && PieceLayout.parseAlign("x,1") == null
-                && PieceLayout.parseAlign("99,1") == null, "alignment overrides round trip");
-        check(key.equals(PieceLayout.alignKey("walls/tower/tower5.blueprint", 0, "walls/segment/segment5.blueprint", 2, 3)), "key relative to the run's direction");
+        check(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(m).startsWith("#v2\n") && back.equals(m) && java.util.Arrays.equals(PieceLayoutAlign.parseAlign(back.get(key)), new int[]{1, 2}) && PieceLayoutAlign.parseAlign("x,1") == null
+                && PieceLayoutAlign.parseAlign("99,1") == null, "alignment overrides round trip");
+        check(key.equals(PieceLayoutAlign.alignKey("walls/tower/tower5.blueprint", 0, "walls/segment/segment5.blueprint", 2, 3)), "key relative to the run's direction");
         // Drafts: read before the saved value, never part of what is written; Save skips drafts that would break blocks.
         var saved = new java.util.LinkedHashMap<>(m);
         var drafts = java.util.Map.of(key, "3,1", "align|x|0|y|0", "0,0");
@@ -2650,26 +2651,26 @@ public final class SelfCheck {
         // A joint configuration's setting holds however the shape is turned (the whole shape a quarter turn on: same
         // key, turn + 1, each run's setting following its line); a mirrored shape is another key.
         String[] sp = {"walls/s.blueprint", "walls/s.blueprint"};
-        var jk = PieceLayout.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        var jk = PieceLayoutAlign.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
         java.util.function.Predicate<String> none = k -> false;
         java.util.function.Function<String, String> one = k -> k.equals(jk.key())
                 ? Math.floorMod(3 - jk.rot(), 4) + " " + Math.floorMod(2 - jk.rot(), 4) + ":1,0 " + Math.floorMod(1 - jk.rot(), 4) + ":-2,1" : null;
-        var f0 = PieceLayout.jointFix(one, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
-        var f1 = PieceLayout.jointFix(one, none, "walls/c.blueprint", new int[]{3, 2}, sp, new int[]{1, 2}, null);
+        var f0 = PieceLayoutAlign.jointFix(one, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        var f1 = PieceLayoutAlign.jointFix(one, none, "walls/c.blueprint", new int[]{3, 2}, sp, new int[]{1, 2}, null);
         check(f0 != null && f0.turn() == 3 && java.util.Arrays.equals(f0.runs()[0], new int[]{1, 0}) && java.util.Arrays.equals(f0.runs()[1], new int[]{-2, 1})
                 && f1 != null && f1.turn() == 0 && java.util.Arrays.equals(f1.runs()[0], new int[]{1, 0}) && java.util.Arrays.equals(f1.runs()[1], new int[]{-2, 1})
-                && PieceLayout.jointFix(one, none, "walls/c.blueprint", new int[]{2, 3}, sp, new int[]{0, 1}, null) == null, "joint setting relative to the shape");
+                && PieceLayoutAlign.jointFix(one, none, "walls/c.blueprint", new int[]{2, 3}, sp, new int[]{0, 1}, null) == null, "joint setting relative to the shape");
         // A player's run alignment under turn 1 keeps turn 1 and drops the setting's runs.
-        String mine = PieceLayout.alignKey("walls/c.blueprint", 1, sp[1], 1, 1);
-        var fp = PieceLayout.jointFix(one, mine::equals, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        String mine = PieceLayoutAlign.alignKey("walls/c.blueprint", 1, sp[1], 1, 1);
+        var fp = PieceLayoutAlign.jointFix(one, mine::equals, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
         check(fp != null && fp.turn() == 1 && fp.runs()[0] == null && fp.runs()[1] == null, "player alignments keep their turn over a built-in");
         // A straight that is the same turned 180°: both its turns give one key.
-        check(PieceLayout.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, new boolean[]{true, true}).key()
-                .equals(PieceLayout.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{2, 3}, new boolean[]{true, true}).key()), "symmetric straights share a key");
+        check(PieceLayoutAlign.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, new boolean[]{true, true}).key()
+                .equals(PieceLayoutAlign.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{2, 3}, new boolean[]{true, true}).key()), "symmetric straights share a key");
         mirrorChecks(jk, sp, none);
         // A file saved before the version line holds world shifts: marked and used as saved; re-saved, the mark stays until the editor writes it.
         var legacy = com.volcanicmg.mccitybuilder.planner.PieceSets.loadOverrides("wall:walls|CORNER\tcorner\n" + key + "\t1,2\n");
-        check("1,2,w".equals(legacy.get(key)) && "corner".equals(legacy.get("wall:walls|CORNER")) && java.util.Arrays.equals(PieceLayout.parseAlign("1,2,w"), new int[]{1, 2, 1})
+        check("1,2,w".equals(legacy.get(key)) && "corner".equals(legacy.get("wall:walls|CORNER")) && java.util.Arrays.equals(PieceLayoutAlign.parseAlign("1,2,w"), new int[]{1, 2, 1})
                 && "1,2,w".equals(com.volcanicmg.mccitybuilder.planner.PieceSets.loadOverrides(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(legacy)).get(key)) && "1,2".equals(back.get(key)), "legacy alignments load as world shifts");
         String file = com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(saved);
         check(!file.contains("3,1") && !file.contains("align|x|0|y|0"), "drafts are never written");
@@ -2686,12 +2687,12 @@ public final class SelfCheck {
             boolean sorted = true, safeAll = true, distinct = true;
             for (int i = 0; i < rk.size(); i++) {
                 var f = rk.get(i);
-                safeAll &= !PieceLayout.destructiveAt(c0, 0, jb0, jt, st, 3, 9, f.shift(), f.depth());
+                safeAll &= !PieceLayoutAlign.destructiveAt(c0, 0, jb0, jt, st, 3, 9, f.shift(), f.depth());
                 for (int j = 0; j < i; j++) distinct &= !(rk.get(j).shift() == f.shift() && rk.get(j).depth() == f.depth());
                 if (i > 1) sorted &= rk.get(i - 1).match() >= f.match() - 1e-9;
             }
             var au = PieceLayoutJoints.fitNow(c0, 0, jb0, jt, st, 3, 9, 3);
-            boolean autoFirst = PieceLayout.destructiveAt(c0, 0, jb0, jt, st, 3, 9, au.shift(), au.depth()) || !rk.isEmpty() && rk.get(0).equals(au);
+            boolean autoFirst = PieceLayoutAlign.destructiveAt(c0, 0, jb0, jt, st, 3, 9, au.shift(), au.depth()) || !rk.isEmpty() && rk.get(0).equals(au);
             check(autoFirst && sorted && safeAll && distinct, "ranked candidates: auto first when safe, all safe, distinct, best first (" + rk.size() + ")");
         }
         if (!new java.io.File(PackPieces.JAR).isFile()) return;
@@ -2704,13 +2705,13 @@ public final class SelfCheck {
         int[] safe = null, bad = null;
         for (int dp = 0; dp < 4; dp++)
             for (int sh = -3; sh <= 3; sh++) {
-                boolean de = PieceLayout.destructiveAt(c, d, jb, tw, sg, 6, 9, sh, dp);
+                boolean de = PieceLayoutAlign.destructiveAt(c, d, jb, tw, sg, 6, 9, sh, dp);
                 if (!de && safe == null && (sh != auto.shift() || dp != auto.depth())) safe = new int[]{sh, dp};
                 if (de && bad == null) bad = new int[]{sh, dp};
             }
         if (safe == null) safe = new int[]{2, -1};
-        int[][] set = {{PieceLayout.alignShift(c, d, jb, 6, safe[0]), safe[1]}};
-        PieceLayout.setAlign((j, s2, dd) -> j == tw && s2 == sg && dd == 0 ? set[0] : null);
+        int[][] set = {{PieceLayoutAlign.alignShift(c, d, jb, 6, safe[0]), safe[1]}};
+        PieceLayoutAlign.setAlign((j, s2, dd) -> j == tw && s2 == sg && dd == 0 ? set[0] : null);
         var f = PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6);
         int si = sg.inset(2), edge = PieceLayout.reach(c, d, jb);
         check(f.shift() == safe[0] && f.depth() == safe[1] && f.off() == (safe[1] < 0 ? edge : edge - safe[1] - si), "override used exactly as set: " + f);
@@ -2719,30 +2720,30 @@ public final class SelfCheck {
         for (int w = 0; w < 4; w++) {
             PieceLayout.Grid twW = tw.turned(w), sgW = sg0.turned(PieceLayout.turns(sg0.sx(), sg0.sz(), w));
             int[] jbW = PieceLayout.centred(c, twW.sx(), twW.sz());
-            var seen = PieceLayout.fitAt(c, w, jbW, twW, sgW, 6, 9, safe[0], safe[1]);
+            var seen = PieceLayoutAlign.fitAt(c, w, jbW, twW, sgW, 6, 9, safe[0], safe[1]);
             for (int r = 0; r < 4; r++) {
                 int dC = Math.floorMod(w - r, 4);
-                var got = PieceLayout.fitBack(c, dC, PieceLayout.fitWith(c, dC, PieceLayout.rotBox(c, jbW, -r), twW.turned(-r), sgW.turned(-r), 6, 9, 6,
-                        PieceLayout.relAlign(new int[]{safe[0], safe[1], 1}, c, w, jbW, 6), null), 6, 9, r);
+                var got = PieceLayout.fitBack(c, dC, PieceLayoutAlign.fitWith(c, dC, PieceLayout.rotBox(c, jbW, -r), twW.turned(-r), sgW.turned(-r), 6, 9, 6,
+                        PieceLayoutAlign.relAlign(new int[]{safe[0], safe[1], 1}, c, w, jbW, 6), null), 6, 9, r);
                 check(got.off() == seen.off() && got.shift() == seen.shift(), "legacy world shift as seen, run " + w + " frame " + r + ": " + got + " vs " + seen);
             }
         }
         set[0] = new int[]{safe[0], safe[1], 1};
         check(PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6).equals(auto), "a legacy value isn't applied without its world geometry");
-        set[0] = new int[]{PieceLayout.alignShift(c, d, jb, 6, safe[0]), safe[1]};
+        set[0] = new int[]{PieceLayoutAlign.alignShift(c, d, jb, 6, safe[0]), safe[1]};
         if (bad != null) {
-            set[0] = new int[]{PieceLayout.alignShift(c, d, jb, 6, bad[0]), bad[1]};
+            set[0] = new int[]{PieceLayoutAlign.alignShift(c, d, jb, 6, bad[0]), bad[1]};
             check(PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6).equals(auto), "a destructive override is refused (auto is used)");
         }
-        PieceLayout.setAlign(null);
+        PieceLayoutAlign.setAlign(null);
         check(PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6).equals(auto), "reset restores auto");
         // A stored shift places the run the same against the joint box however the shape is turned (an uneven box).
         int[] b0 = null, j0 = null;
         for (int dd = 0; dd < 4; dd++) {
             int[] jbd = PieceLayout.centred(c, dd % 2 == 0 ? 6 : 7, dd % 2 == 0 ? 7 : 6);
-            int ws = PieceLayout.worldShift(c, dd, jbd, 4, 1);
+            int ws = PieceLayoutAlign.worldShift(c, dd, jbd, 4, 1);
             int[] bd = PieceLayout.boxes(c, dd, PieceLayout.reach(c, dd, jbd), List.of(9), 4, ws).get(0);
-            check(PieceLayout.alignShift(c, dd, jbd, 4, ws) == 1, "stored shift round trip");
+            check(PieceLayoutAlign.alignShift(c, dd, jbd, 4, ws) == 1, "stored shift round trip");
             if (dd == 0) {
                 b0 = bd;
                 j0 = jbd;
@@ -3325,20 +3326,20 @@ public final class SelfCheck {
             int[] outs = {2, 1};
             String[] sps = {"walls/s.blueprint", "walls/s.blueprint"};
             int[] sts = {0, 1};
-            var jk = PieceLayout.jointKey("walls/t.blueprint", outs, sps, sts, null);
+            var jk = PieceLayoutAlign.jointKey("walls/t.blueprint", outs, sps, sts, null);
             for (int t = 0; t < 4; t++) {
-                String v = PieceLayout.jointValue(t, jk.rot());
-                var fx2 = PieceLayout.jointFix(k -> k.equals(jk.key()) ? v : null, k -> false, "walls/t.blueprint", outs, sps, sts, null);
+                String v = PieceLayoutAlign.jointValue(t, jk.rot());
+                var fx2 = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? v : null, k -> false, "walls/t.blueprint", outs, sps, sts, null);
                 check(fx2 != null && fx2.turn() == t, "joint turn round trip " + t + ": " + (fx2 == null ? null : fx2.turn()));
             }
             // A saved turn wins over alignments the player has under other turns (saved turn 2, alignments at 1 and 2).
-            String v2 = PieceLayout.jointValue(2, jk.rot());
-            java.util.Set<String> aligned = java.util.Set.of(PieceLayout.alignKey("walls/t.blueprint", 1, sps[0], sts[0], outs[0]),
-                    PieceLayout.alignKey("walls/t.blueprint", 2, sps[0], sts[0], outs[0]));
-            var fx3 = PieceLayout.jointFix(k -> k.equals(jk.key()) ? v2 : null, aligned::contains, "walls/t.blueprint", outs, sps, sts, null);
+            String v2 = PieceLayoutAlign.jointValue(2, jk.rot());
+            java.util.Set<String> aligned = java.util.Set.of(PieceLayoutAlign.alignKey("walls/t.blueprint", 1, sps[0], sts[0], outs[0]),
+                    PieceLayoutAlign.alignKey("walls/t.blueprint", 2, sps[0], sts[0], outs[0]));
+            var fx3 = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? v2 : null, aligned::contains, "walls/t.blueprint", outs, sps, sts, null);
             check(fx3 != null && fx3.turn() == 2, "a saved joint turn beats alignments under other turns: " + (fx3 == null ? null : fx3.turn()));
             // L-left and L-right share the first arm's keys: clearing one case spares what the other uses at its turn.
-            String shared = PieceLayout.alignKey("walls/t.blueprint", 1, sps[0], sts[0], 2), own = PieceLayout.alignKey("walls/t.blueprint", 3, sps[0], sts[0], 2);
+            String shared = PieceLayoutAlign.alignKey("walls/t.blueprint", 1, sps[0], sts[0], 2), own = PieceLayoutAlign.alignKey("walls/t.blueprint", 3, sps[0], sts[0], 2);
             check(com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(List.of(shared, own), java.util.Set.of(shared)).equals(List.of(own)), "mirrored case keys are spared");
         }
         // A line's family after a rename: itself, else the one family of its folder and tool (never the other tool), else none.
@@ -3416,7 +3417,7 @@ public final class SelfCheck {
      * joint settings ("1m") and alignment keys next to the old plain ones, and per-joint orientations in the plan's
      * joint rows (old rows load unchanged).
      */
-    private static void mirrorChecks(PieceLayout.JointKey jk, String[] sp, java.util.function.Predicate<String> none) {
+    private static void mirrorChecks(PieceLayoutAlign.JointKey jk, String[] sp, java.util.function.Predicate<String> none) {
         // An asymmetric 3 x 2 x 2 piece: ids 1..12 by position.
         int[] ids = new int[12];
         for (int i = 0; i < 12; i++) ids[i] = i + 1;
@@ -3454,17 +3455,17 @@ public final class SelfCheck {
         boolean values = true;
         for (int o : PieceLayout.ORIENTS) {
             for (int r = 0; r < 4; r++) {
-                String v = PieceLayout.jointValue(o, r);
+                String v = PieceLayoutAlign.jointValue(o, r);
                 values &= v.endsWith("m") == PieceLayout.mirrorOf(o) && (PieceLayout.mirrorOf(o) || v.equals(String.valueOf(Math.floorMod(o - r, 4))));
             }
-            String v = PieceLayout.jointValue(o, jk.rot());
-            var fx = PieceLayout.jointFix(k -> k.equals(jk.key()) ? v : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+            String v = PieceLayoutAlign.jointValue(o, jk.rot());
+            var fx = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? v : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
             values &= fx != null && fx.turn() == o;
         }
-        var fm = PieceLayout.jointFix(k -> k.equals(jk.key()) ? Math.floorMod(1 - jk.rot(), 4) + "m " + Math.floorMod(2 - jk.rot(), 4) + ":0,0" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        var fm = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? Math.floorMod(1 - jk.rot(), 4) + "m " + Math.floorMod(2 - jk.rot(), 4) + ":0,0" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
         check(values && fm != null && fm.turn() == (PieceLayout.MIRROR | 1) && fm.runs()[0] != null
-                && PieceLayout.jointFix(k -> k.equals(jk.key()) ? "5" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null) == null, "mirrored joint settings");
-        check(PieceLayout.alignKey("j", 1, "s", 0, 2).equals("align|j|3|s|2") && PieceLayout.alignKey("j", PieceLayout.MIRROR | 1, "s", 0, 2).equals("align|j|3m|s|2"),
+                && PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? "5" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null) == null, "mirrored joint settings");
+        check(PieceLayoutAlign.alignKey("j", 1, "s", 0, 2).equals("align|j|3|s|2") && PieceLayoutAlign.alignKey("j", PieceLayout.MIRROR | 1, "s", 0, 2).equals("align|j|3m|s|2"),
                 "a mirrored joint's alignments have their own keys, plain ones unchanged");
         // Per joint in the plan: the type and an orientation in one value; old rows load as they were.
         long c = Plan.cell(4, -7);
@@ -3519,16 +3520,16 @@ public final class SelfCheck {
                 "joint count: broken blocks and a hole through the wall are real, a bare gap, a tower gap and off-centre are minor");
         // Through-openings: a whole empty slice between the joint and the run is real; a gap that leaves blocks in every slice is minor.
         PieceLayout.Grid wJoint = block(4, 4, 2, 1, 1, 3, 0, 1), wRun = block(4, 4, 2, 1, 1, 3, 0, 1);
-        check(PieceLayout.opening(wJoint, 0, 0, wRun, 5, 0, 0, false) && !PieceLayout.opening(wJoint, 0, 0, wRun, 4, 0, 0, false) && !PieceLayout.opening(wJoint, 0, 0, wRun, 3, 0, 0, false),
+        check(PieceLayoutAlign.opening(wJoint, 0, 0, wRun, 5, 0, 0, false) && !PieceLayoutAlign.opening(wJoint, 0, 0, wRun, 4, 0, 0, false) && !PieceLayoutAlign.opening(wJoint, 0, 0, wRun, 3, 0, 0, false),
                 "through-opening: a full-height wall hole (an empty slice) is real, touching or overlapping runs have none");
         // A berm (low earth) missing at the seam while the wall body continues: every slice still has blocks.
         PieceLayout.Grid bJoint = blocks(6, 4, 3, new int[][]{{0, 1, 0, 3, 3, 1}, {0, 1, 2, 3, 1, 2}}, 1), bRun = blocks(6, 4, 3, new int[][]{{0, 1, 0, 3, 3, 1}}, 1);
-        check(!PieceLayout.opening(bJoint, 0, 0, bRun, 4, 0, 0, false), "through-opening: a gap in the berm only (the body is continuous) is minor");
+        check(!PieceLayoutAlign.opening(bJoint, 0, 0, bRun, 4, 0, 0, false), "through-opening: a gap in the berm only (the body is continuous) is minor");
         // A road: the surface (ground -1) missing across the whole width at the seam is a break; a missing kerb at the edges only is not.
         PieceLayout.Grid rJoint = blocks(6, 3, 5, new int[][]{{0, 0, 0, 3, 1, 4}}, 1), rRun = blocks(6, 3, 5, new int[][]{{0, 0, 0, 3, 1, 4}}, 1), rKerb = blocks(6, 3, 5, new int[][]{{0, 0, 1, 3, 1, 3}}, 1);
-        check(PieceLayout.opening(rJoint, 0, 0, rRun, 5, 0, 0, true) && !PieceLayout.opening(rJoint, 0, 0, rRun, 4, 0, 0, true) && !PieceLayout.opening(rJoint, 0, 0, rKerb, 4, 0, 0, true),
+        check(PieceLayoutAlign.opening(rJoint, 0, 0, rRun, 5, 0, 0, true) && !PieceLayoutAlign.opening(rJoint, 0, 0, rRun, 4, 0, 0, true) && !PieceLayoutAlign.opening(rJoint, 0, 0, rKerb, 4, 0, 0, true),
                 "through-opening: a break in the road's surface across its width is real, a missing kerb only is minor");
-        check(PieceLayout.opening(wJoint, 5, 0, wRun, 0, 0, 2, false) && !PieceLayout.opening(wJoint, 5, 0, wRun, 3, 0, 2, false), "through-opening: runs going west work the same");
+        check(PieceLayoutAlign.opening(wJoint, 5, 0, wRun, 0, 0, 2, false) && !PieceLayoutAlign.opening(wJoint, 5, 0, wRun, 3, 0, 2, false), "through-opening: runs going west work the same");
         check(JointCount.stateOf(List.of("opening", "nofit")) == JointCount.BAD && JointCount.stateOf(List.of("nofit")) == JointCount.MINOR && JointCount.stateOf(List.of("nofit", "offcentre")) == JointCount.MINOR
                         && JointCount.stateOf(List.of("overlap")) == JointCount.BAD, "joint count: only overlap and opening are real; a bare gap (nofit) and off-centre are minor");
         int[] many = new int[120];
