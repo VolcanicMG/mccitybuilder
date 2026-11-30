@@ -571,8 +571,8 @@ public final class DevBridge {
             });
             // The tool's Clear (armed, then confirmed); answers the planned segment count.
             case "/clearlines" -> client(() -> {
-                LineView.clearTool();
-                LineView.clearTool();
+                LineActions.clearTool();
+                LineActions.clearTool();
                 return "lines=" + PlanView.lines.size();
             });
             case "/screenshot" -> client(() -> shot(a.length > 0 ? a[0] : "shot"));

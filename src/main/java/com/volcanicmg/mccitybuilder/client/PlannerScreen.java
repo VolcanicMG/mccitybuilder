@@ -1036,7 +1036,7 @@ final class PlannerScreen extends Screen {
             anchor("gate", gx, tilesY, 22, 22);
             hits.add(new Hit(gx, tilesY, 22, 22, () -> {
                 click();
-                LineView.toggleGate();
+                LineActions.toggleGate();
             }, Component.translatable("mccitybuilder.line.gate.tip")));
         } else if (wall) {
             boolean gateOn = sel != null ? sel.gate() : LineView.gate;
@@ -1044,7 +1044,7 @@ final class PlannerScreen extends Screen {
             anchor("gate", ix, iy, iw, 20);
             hits.add(new Hit(ix, iy, iw, 20, () -> {
                 click();
-                LineView.toggleGate();
+                LineActions.toggleGate();
             }, Component.translatable("mccitybuilder.line.gate.tip")));
             iy += 20 + gb;
         }
@@ -1080,7 +1080,7 @@ final class PlannerScreen extends Screen {
             iy = picker(g, ix + hh + 2, iy, iw - hh - 2, Component.translatable(LineView.selectedJoint != null ? LineView.selectedIsEnd() ? "mccitybuilder.line.joint.this_end" : "mccitybuilder.line.joint.this"
                     : "mccitybuilder.line.joint.new", jText).getString(), mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         }
-        boolean canFill = !LineView.fillTargets().isEmpty(), flipOn = LineView.flipShown();
+        boolean canFill = !LineActions.fillTargets().isEmpty(), flipOn = LineView.flipShown();
         // Roads add Route (auto-route between two clicks) to the row: three buttons, icons only when narrow.
         int nb = "road".equals(tool) ? 3 : 2, hw = (iw - 2 * (nb - 1)) / nb;
         String[] bIcon = {"flip", "fill", "route"}, bKey = {"mccitybuilder.line.flip", "mccitybuilder.line.fill.btn", "mccitybuilder.route.btn"},
@@ -1099,7 +1099,7 @@ final class PlannerScreen extends Screen {
                 if (off) return;
                 click();
                 if (fi == 0) LineView.toggleFlip();
-                else if (fi == 1) LineView.fillGaps();
+                else if (fi == 1) LineActions.fillGaps();
                 else RouteView.toggle();
             }, Component.translatable(bTip[i])));
         }
@@ -1112,9 +1112,9 @@ final class PlannerScreen extends Screen {
                 var ps = idx < PlanView.linePieces.size() ? PlanView.linePieces.get(idx) : java.util.List.<PieceCatalog.Placed>of();
                 int sh = idx < PlanView.lineShort.size() ? PlanView.lineShort.get(idx) : 0;
                 info = Component.translatable("mccitybuilder.line.cost_selected", com.volcanicmg.mccitybuilder.planner.LineSnap.length(new int[]{sel.x0(), sel.z0()},
-                        new int[]{sel.x1(), sel.z1()}) + 1, ps.size(), LineView.cost(ps), sh).getString();
+                        new int[]{sel.x1(), sel.z1()}) + 1, ps.size(), LineActions.cost(ps), sh).getString();
             } else if (LineView.edit) info = Component.translatable(LineView.selectedJoint != null ? "mccitybuilder.line.edit_joint" : "mccitybuilder.line.edit_picks_hint." + tool).getString();
-            else if (LineView.hoverLine >= 0) info = Component.translatable(LineView.hoverBuilt() ? "mccitybuilder.line.hover_built" : "mccitybuilder.line.hover_remove").getString();
+            else if (LineView.hoverLine >= 0) info = Component.translatable(LineActions.hoverBuilt() ? "mccitybuilder.line.hover_built" : "mccitybuilder.line.hover_remove").getString();
             else if (LineView.start == null) info = Component.translatable("mccitybuilder.line.click_start").getString();
             else {
                 int chainPieces = 0;
@@ -1170,15 +1170,15 @@ final class PlannerScreen extends Screen {
         boolean[] off = {!LineView.canUndo(), !canRemove, PlanView.lines.stream().noneMatch(l -> l.tool().equals(tool) && !PlanView.locked(l)),
                 LineView.start == null, PlanView.lines.isEmpty() && PlanView.entries.isEmpty()};
         Runnable[] run = {LineView::undo, () -> {
-            if (LineView.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
-        }, LineView::clearTool, LineView::finishChain, () -> toast(PlanView.commit(false))};
+            if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
+        }, LineActions::clearTool, LineView::finishChain, () -> toast(PlanView.commit(false))};
         int[] fw = {22, 46, 42, 36, iw - 22 - 46 - 42 - 36 - 8};
         int bx = ix;
         for (int i = 0; i < 5; i++) {
             int bw = fw[i];
             boolean over = mx >= bx && mx < bx + bw && my >= iy && my < iy + 20;
             // Clear waiting for its second click: red "Sure?" and the time left draining along the bottom.
-            float arm = i == 2 && !off[i] ? LineView.clearArm() : 0;
+            float arm = i == 2 && !off[i] ? LineActions.clearArm() : 0;
             String bl = i == 0 ? "" : Component.translatable(arm > 0 ? "mccitybuilder.line.clear_sure" : "mccitybuilder.line." + bkeys[i]).getString();
             iconButton(g, bx, iy, bw, 20, i == 0 ? "undo" : i == 4 ? "hammer" : null, bl, i == 4 && !off[i], off[i], over, arm > 0 ? 0xFFFF5555 : 0);
             if (arm > 0) g.fill(bx + 2, iy + 16, bx + 2 + Math.round((bw - 4) * arm), iy + 18, 0xFFFF5555);
@@ -3550,7 +3550,7 @@ final class PlannerScreen extends Screen {
         boolean open = guideFits();
         String state = guideState();
         com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanView.selectedLine();
-        Hints.Ctx ctx = new Hints.Ctx(sl != null ? sl.isWall() : LineView.wall(), LineView.active() && !LineView.fillTargets().isEmpty());
+        Hints.Ctx ctx = new Hints.Ctx(sl != null ? sl.isWall() : LineView.wall(), LineView.active() && !LineActions.fillTargets().isEmpty());
         // The camera keys only while nothing else is going on; the guide must stay below the queue panel.
         List<String> ids = state.equals("browse") ? List.of(state, "view") : List.of(state);
         boolean all = Config.ALL_HINTS.get();
@@ -3855,10 +3855,10 @@ final class PlannerScreen extends Screen {
                         if (!RouteView.back()) RouteView.reset();
                     } else if (LineView.start != null) LineView.finishChain();
                     // On a planned segment: remove it (Undo brings it back); a built one only by Del / Remove; elsewhere: leave the tool.
-                    else if (LineView.hoverBuilt()) {
+                    else if (LineActions.hoverBuilt()) {
                         LineView.flash = "mccitybuilder.line.built_right_click";
                         LineView.flashUntil = System.currentTimeMillis() + 2500;
-                    } else if (LineView.hoverLine >= 0 && LineView.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
+                    } else if (LineView.hoverLine >= 0 && LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
                     else useTool(LineView.tool);
                     rightDown = false;
                     return true;
@@ -4034,14 +4034,14 @@ final class PlannerScreen extends Screen {
             switch (key) {
                 case GLFW.GLFW_KEY_BACKSPACE -> LineView.undo();
                 case GLFW.GLFW_KEY_DELETE -> {
-                    if (LineView.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
+                    if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
                 }
                 case GLFW.GLFW_KEY_R -> {
                     if (!LineView.flipElbow()) LineView.toggleFlip();
                 }
                 case GLFW.GLFW_KEY_H -> LineView.cycleHeight(1);
-                case GLFW.GLFW_KEY_PAGE_UP -> LineView.raise(1);
-                case GLFW.GLFW_KEY_PAGE_DOWN -> LineView.raise(-1);
+                case GLFW.GLFW_KEY_PAGE_UP -> LineActions.raise(1);
+                case GLFW.GLFW_KEY_PAGE_DOWN -> LineActions.raise(-1);
                 case GLFW.GLFW_KEY_LEFT_BRACKET -> {
                     int[] li = LineView.levelInfo();
                     LineView.cycleLevel(-1, li[0], li[1] == 1);
@@ -4056,8 +4056,8 @@ final class PlannerScreen extends Screen {
                 case GLFW.GLFW_KEY_X -> {
                     if (LineView.active()) LineView.toggleEdit();
                 }
-                case GLFW.GLFW_KEY_G -> LineView.toggleGate();
-                case GLFW.GLFW_KEY_F -> LineView.fillGaps();
+                case GLFW.GLFW_KEY_G -> LineActions.toggleGate();
+                case GLFW.GLFW_KEY_F -> LineActions.fillGaps();
                 default -> {
                     return false;
                 }
