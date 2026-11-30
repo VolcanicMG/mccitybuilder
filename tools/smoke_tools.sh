@@ -118,9 +118,11 @@ else
       && step "snap: over the end's piece ($off off its centre) starts on the end and continues in line, no clash (why=$why)" ok || step "snap: over the end's piece ($off off its centre)" fail "hover: $sc / drag: $sc2 / $li"
     B key escape >/dev/null; sleep 0.6
   done
-  # A T aimed into the middle of the road's last piece: a T there, never the end moved to the cursor (the road keeps its length).
-  s=$(tat $bx $py $bz $((rx - bx - 3)) $((rz - bz - 12))); B mouse "click $s" >/dev/null; sleep 0.8
-  s=$(tat $bx $py $bz $((rx - bx - 3)) $((rz - bz))); sleep 1.2; sc=$(B snapcell)
+  # A T aimed into the road's last piece past the snap radius (inside it a free end may move onto the line by design):
+  # a T there, never the end moved to the cursor (the road keeps its length).
+  sr=$(B endmarks | tail -1 | sed -n 's/.* r=\([0-9]*\).*/\1/p'); k=$(( ${sr:-3} + 2 ))
+  s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz - 12))); B mouse "click $s" >/dev/null; sleep 0.8
+  s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz))); sleep 1.2; sc=$(B snapcell)
   B mouse "click $s" >/dev/null; sleep 0.8; B key escape >/dev/null; sleep 1
   # The old road's cells on its row still reach its right end (split by the T or not).
   far=-999999; for l in $(B route lines); do a=${l%>*}; b=${l#*>}; [ "${a#*,}" = "$rz" ] && [ "${b#*,}" = "$rz" ] && { [ ${a%,*} -gt $far ] && far=${a%,*}; [ ${b%,*} -gt $far ] && far=${b%,*}; }; done
