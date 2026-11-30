@@ -1775,10 +1775,10 @@ final class LineView {
                 flashUntil = System.currentTimeMillis() + 2500;
                 return true;
             }
-        // A T into a built body, or a built T made a cross, replaces built pieces: Instant only for now.
+        // A T into a built body, or a built T made a cross, replaces built pieces: not while their own orders are open.
         for (int[] c : new int[][]{s, e})
-            if (!Planner.instant() && (Plan.builtThrough(PlanView.lines, c, tool) >= 0 || builtEnds(c) >= 2)) {
-                flash = "mccitybuilder.line.replace_instant";
+            if ((Plan.builtThrough(PlanView.lines, c, tool) >= 0 || builtEnds(c) >= 2) && PlanView.replacePending(c)) {
+                flash = "mccitybuilder.line.replace_pending";
                 flashUntil = System.currentTimeMillis() + 2500;
                 return true;
             }

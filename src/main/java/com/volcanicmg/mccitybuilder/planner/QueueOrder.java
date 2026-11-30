@@ -77,4 +77,42 @@ public final class QueueOrder {
     public static boolean fundExpired(boolean window, long ageMs) {
         return ageMs > (window ? FUND_WINDOW_MS : FUND_DIRECT_MS);
     }
+
+    /** What a watched replacement order (a new piece built over a built road) needs next. */
+    public enum ReplaceStep { WAIT, DONE, REORDER, GIVE_UP }
+
+    /** Re-orders of one replacement piece before City Builder stops (a builder that can never finish it). */
+    public static final int MAX_REORDERS = 3;
+
+    /**
+     * A replacement order's watch (builders take orders in any order and players may cancel them): while its order is
+     * open, wait; once it is gone (built or cancelled), done when the new piece stands, or when its box is exactly as it
+     * was when ordered (cancelled before the builder touched it: the old road still stands); otherwise the builder
+     * stopped partway and the road may have a hole, so the same piece is ordered again, at most {@link #MAX_REORDERS} times.
+     *
+     * @param open     its work order is still in the colony
+     * @param recorded City Builder still records the piece (removed on purpose: never ordered again)
+     * @param stands   the new piece's solid blocks stand
+     * @param untouched the box's blocks are as they were when it was ordered
+     */
+    public static ReplaceStep replaceStep(boolean open, boolean recorded, boolean stands, boolean untouched, int reorders) {
+        if (open) return ReplaceStep.WAIT;
+        if (!recorded || stands || untouched) return ReplaceStep.DONE;
+        return reorders < MAX_REORDERS ? ReplaceStep.REORDER : ReplaceStep.GIVE_UP;
+    }
+
+    /**
+     * @param file the blueprint's file name (a cropped straight's source name); @param tool "road" / "wall" / null
+     * @return a replacement order's name in the builder queue, e.g. "T junction (replaces road)"
+     */
+    public static String replaceName(String file, String tool) {
+        String base = file.replace(".blueprint", "");
+        String what = switch (PieceSets.role(base)) {
+            case TEE -> "T junction";
+            case CROSS -> "Crossroads";
+            case STRAIGHT -> "wall".equals(tool) ? "Wall" : "Road";
+            default -> base.isEmpty() ? "Piece" : Character.toUpperCase(base.charAt(0)) + base.substring(1).replace('_', ' ');
+        };
+        return what + " (replaces " + ("wall".equals(tool) ? "wall" : "road") + ")";
+    }
 }

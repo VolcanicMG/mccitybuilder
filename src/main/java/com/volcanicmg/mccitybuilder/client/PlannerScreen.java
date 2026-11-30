@@ -3138,7 +3138,7 @@ final class PlannerScreen extends Screen {
             icon(g, kind, rx + 3, ry + 3, 0xFFFFFFFF);
             String type = Component.translatable("mccitybuilder.wo." + kind).getString();
             String title = type + ": " + o.getDisplayName().getString();
-            g.drawString(font, font.plainSubstrByWidth(title, rw - 58), rx + 15, ry + 3, 0xFFFFFFFF, true);
+            g.drawString(font, fit(title, rx + 15, ry + 2, rw - 58), rx + 15, ry + 3, 0xFFFFFFFF, true);
             String builder = builderName(colony, o);
             String detail = Component.translatable("mccitybuilder.wo.levels", o.getCurrentLevel(), o.getTargetLevel()).getString() + "  " + builder;
             g.drawString(font, font.plainSubstrByWidth(detail, rw - 46), rx + 3, ry + 12, 0xFFE0E0E0, false);

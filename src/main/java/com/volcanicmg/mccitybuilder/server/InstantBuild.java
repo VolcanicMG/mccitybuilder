@@ -83,8 +83,12 @@ public final class InstantBuild {
      * pieces are pasted (as {@link #DECO}) in order; those whose rotation carries {@link #REMOVE_FLAG} are the old
      * pieces, taken down (as {@link #DECO_DELETE}, recorded pieces only) once every new piece of the batch is in place,
      * keeping the cells the new ones changed. A server without this mode refuses the batch ("refused").
+     * {@link #DECO_REPLACE_ORDER} is its builder-mode twin (survival too): the new pieces become ordinary decoration
+     * work orders ({@link #DECO_ORDER}) whose blueprints build over the old pieces (their air clears what it must, the
+     * old cells outside them stay), no removal order is ever made, and the old pieces only leave City Builder's records
+     * once every new piece was ordered. {@link ReplaceOrders} watches the new orders: one cancelled partway is ordered again.
      */
-    public static final int DECO_REPLACE = 12, REMOVE_FLAG = 16;
+    public static final int DECO_REPLACE = 12, REMOVE_FLAG = 16, DECO_REPLACE_ORDER = 13;
     static final long MIN_INTERVAL_MS = 1000;
     static final Map<UUID, Long> lastRequest = new HashMap<>();
 
@@ -173,6 +177,8 @@ public final class InstantBuild {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, e -> {
             DecoSync.flush();
             PlanShare.tick(e.getServer());
+            // Before FreeMaterials: a gone order's funding mark is still there to carry over to its re-order.
+            ReplaceOrders.tick(e.getServer());
             FreeMaterials.tick(e.getServer());
         });
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.server.ServerStoppedEvent.class, e -> {
@@ -346,7 +352,7 @@ public final class InstantBuild {
         }
 
         public boolean survival() {
-            return mode == DECO_ORDER || mode == DECO_REMOVE_ORDER;
+            return mode == DECO_ORDER || mode == DECO_REMOVE_ORDER || mode == DECO_REPLACE_ORDER;
         }
 
         public static final Type<PieceBatch> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(CityBuilder.MODID, "piece_batch_" + PROTOCOL));
@@ -428,6 +434,8 @@ public final class InstantBuild {
     /** A replacing batch's progress: its new pieces, and how many of them were pasted and recorded so far. */
     private static final class Replace {
         int pastes, placed, batch;
+        // Builder modes: the new pieces are ordered, the old ones only leave the records.
+        boolean ordered;
         // The new pieces' boxes {x0, y0, z0, x1, y1, z1} as pasted: the old pieces' take-down never touches their columns.
         final List<int[]> boxes = new ArrayList<>();
     }
@@ -462,9 +470,10 @@ public final class InstantBuild {
         java.util.ArrayDeque<Request> running = batches.get(p.getUUID());
         int[] st = batchStats.get(p.getUUID());
         boolean survival = b.survival();
-        // A replacing batch runs with plain DECO batches (one summary).
-        int kind = b.mode == DECO_REPLACE ? DECO : b.mode;
-        String why = b.pieces.isEmpty() ? "empty" : b.mode != DECO && b.mode != DECO_ORDER && b.mode != DECO_DELETE && b.mode != DECO_REMOVE_ORDER && b.mode != DECO_REPLACE ? "refused"
+        // A replacing batch runs with plain DECO / DECO_ORDER batches (one summary).
+        boolean replacing = b.mode == DECO_REPLACE || b.mode == DECO_REPLACE_ORDER;
+        int kind = b.mode == DECO_REPLACE ? DECO : b.mode == DECO_REPLACE_ORDER ? DECO_ORDER : b.mode;
+        String why = b.pieces.isEmpty() ? "empty" : b.mode != DECO && b.mode != DECO_ORDER && b.mode != DECO_DELETE && b.mode != DECO_REMOVE_ORDER && !replacing ? "refused"
                 : last != null && now - last < MIN_INTERVAL_MS ? "busy" : !survival && !p.isCreative() ? "creative"
                 : running != null && running.size() + b.pieces.size() > MAX_QUEUED ? "busy"
                 // One kind at a time, so the summary at the end is about one thing.
@@ -484,6 +493,12 @@ public final class InstantBuild {
         }
         // Survival: open road / wall orders plus what is already queued must stay under the colony's cap.
         if (why == null && survival && openPieceOrders(colony) + (running == null ? 0 : running.size()) + b.pieces.size() > MAX_OPEN_ORDERS) why = "too_many";
+        // A replaced piece whose own order is still open: that order could run after the new pieces and lay it back over them.
+        if (why == null && replacing)
+            for (Piece pc : b.pieces)
+                if ((pc.rot & REMOVE_FLAG) != 0)
+                    for (var wo : colony.getWorkManager().getWorkOrders().values())
+                        if (wo.getLocation().equals(pc.pos)) why = "replace_pending";
         if (why != null) {
             // Logged only: a single request still waiting keeps its own answer.
             CityBuilder.LOGGER.info("CityBuilder: rejected piece batch {} from {}: {}", b.id, p.getGameProfile().getName(), why);
@@ -492,8 +507,11 @@ public final class InstantBuild {
         }
         lastRequest.put(p.getUUID(), now);
         java.util.ArrayDeque<Request> q = new java.util.ArrayDeque<>();
-        Replace group = b.mode == DECO_REPLACE ? new Replace() : null;
-        if (group != null) group.batch = b.id;
+        Replace group = replacing ? new Replace() : null;
+        if (group != null) {
+            group.batch = b.id;
+            group.ordered = b.mode == DECO_REPLACE_ORDER;
+        }
         for (Piece pc : b.pieces) {
             boolean old = group != null && (pc.rot & REMOVE_FLAG) != 0;
             Request rq = new Request(old ? DECO_DELETE : kind, pc.pos, 0, b.pack, pc.path, RotationMirror.values()[Math.floorMod(pc.rot & ~REMOVE_FLAG, RotationMirror.values().length)],
@@ -554,7 +572,9 @@ public final class InstantBuild {
 
     /** @return true for requests survival players may send: the order modes, and REMOVE of an unbuilt hut (pick-up; levelOk pins level 0) */
     static boolean survivalOk(Request r) {
-        return survivalMode(r.mode) || r.mode == REMOVE && r.level == 0;
+        Replace g = r.mode == DECO_DELETE ? replaceOf.get(r) : null;
+        // An old piece of a builder-mode replacing batch: only its record goes (the server made that request itself).
+        return survivalMode(r.mode) || r.mode == REMOVE && r.level == 0 || g != null && g.ordered;
     }
 
     /** @return true for the modes that take a pack / path / rotation from the client */
@@ -779,6 +799,19 @@ public final class InstantBuild {
         boolean removes = r.mode == DECO_DELETE || r.mode == DECO_MOVE || r.mode == DECO_REMOVE_ORDER;
         BlockPos recAt = r.mode == DECO_MOVE ? r.from : r.pos;
         int recRot = r.mode == DECO_MOVE ? r.fromRot.ordinal() : rot.ordinal();
+        Replace og = r.mode == DECO_DELETE ? replaceOf.get(r) : null;
+        if (og != null && og.ordered) {
+            // Builder modes: the new pieces' orders build over it; its record goes once every one of them was ordered.
+            if (og.placed < og.pastes || !records.has(colonyId, pack, path, r.pos, rot.ordinal())) {
+                reject(p, r, "the replacing pieces were not all ordered (or no record): old piece kept " + path + " at " + r.pos.toShortString());
+                keptOld(p, og, r.pos);
+            } else {
+                records.remove(colonyId, pack, path, r.pos, rot.ordinal());
+                // Builders build over what stands: what stood before the old piece can't come back on top of that.
+                Snapshots.delete(level, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()));
+            }
+            return false;
+        }
         // A repair, too: only what City Builder or a builder put there.
         if ((removes || r.mode == DECO_REPAIR) && !records.has(colonyId, pack, path, recAt, recRot) && !liveController(level, recAt, pack, path, recRot)) {
             reject(p, r, "not something City Builder built: " + pack + " " + path + " at " + recAt.toShortString());
@@ -881,6 +914,12 @@ public final class InstantBuild {
                 reject(p, r, "too many open road / wall work orders in colony " + colony.getID());
                 return false;
             }
+            // A replacing piece: a builder can't keep storage or huts the way a paste does, so it never orders over them.
+            Replace rg = replaceOf.get(r);
+            if (rg != null && holdsHutOrStorage(level, origin, far)) {
+                reject(p, r, "a replacing piece's footprint holds a hut or storage at " + r.pos.toShortString());
+                return false;
+            }
             // A removal only of what still stands there (an order that was cancelled left nothing to remove).
             if (r.mode == DECO_REMOVE_ORDER && !mostlyThere(level, bp, origin)) {
                 reject(p, r, "the decoration isn't standing at " + r.pos.toShortString());
@@ -894,10 +933,16 @@ public final class InstantBuild {
                     reject(p, r, "can't write crop " + path + ": " + ex.getMessage());
                     return false;
                 }
-            String[] split = path.split("/");
+            String[] split = path.split("/"), srcPath = r.path.replace('\\', '/').split("/");
+            // The builder queue says what a replacing piece does ("T junction (replaces road)").
+            String name = rg != null ? com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName(srcPath[srcPath.length - 1],
+                    com.volcanicmg.mccitybuilder.planner.PieceSets.tool(r.path.replace('\\', '/')))
+                    : org.apache.commons.lang3.text.WordUtils.capitalizeFully(split[split.length - 1].replace(".blueprint", ""));
+            // What stands in the box now: a replacing order cancelled before the builder touched it left the old road.
+            long before = rg != null ? ReplaceOrders.hash(level, origin, far) : 0;
             var order = com.minecolonies.core.colony.workorders.WorkOrderDecoration.create(
                     r.mode == DECO_REMOVE_ORDER ? com.minecolonies.api.colony.workorders.WorkOrderType.REMOVE : com.minecolonies.api.colony.workorders.WorkOrderType.BUILD, pack, path,
-                    org.apache.commons.lang3.text.WordUtils.capitalizeFully(split[split.length - 1].replace(".blueprint", "")), r.pos, rot, 0);
+                    name, r.pos, rot, 0);
             order.setBlueprint(bp, level);
             // The chosen builder, as MineColonies' DecorationBuildRequestMessage does it: only a builder hut of this colony.
             if (builderOf(colony, r.builder) != null) order.setClaimedBy(r.builder);
@@ -911,6 +956,12 @@ public final class InstantBuild {
                 if (fromBatch.contains(r)) records.markPiece(colonyId, pack, path, r.pos, rot.ordinal());
                 // A builder builds it over whatever stands then: an older snapshot of this spot no longer holds.
                 Snapshots.delete(level, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()));
+                // A replacing piece counts only once its order is really in the colony (MineColonies may drop it).
+                if (rg != null && colony.getWorkManager().getWorkOrder(order.getID()) != null) {
+                    rg.placed++;
+                    ReplaceOrders.track(level, colonyId, order.getID(), pack, path, r.pos, rot.ordinal(), origin, far, before, p.getUUID(),
+                            builderOf(colony, r.builder) != null ? r.builder : BlockPos.ZERO, name);
+                }
             }
             done(p);
             return false;
@@ -1224,7 +1275,7 @@ public final class InstantBuild {
     }
 
     /** @return an unturned copy of an unturned blueprint (its own block and entity arrays) */
-    private static Blueprint copy(Blueprint bp, ServerLevel level) {
+    static Blueprint copy(Blueprint bp, ServerLevel level) {
         Blueprint c = com.ldtteam.structurize.blueprints.v1.BlueprintUtil.readBlueprintFromNBT(com.ldtteam.structurize.blueprints.v1.BlueprintUtil.writeBlueprintToNBT(bp).copy(), level.registryAccess());
         c.setPackName(bp.getPackName());
         if (bp.getFilePath() != null) c.setFilePath(bp.getFilePath());
@@ -1245,6 +1296,11 @@ public final class InstantBuild {
             if (PasteRules.overlap(box, new int[]{Math.min(a.getX(), z.getX()), Math.min(a.getY(), z.getY()), Math.min(a.getZ(), z.getZ()),
                     Math.max(a.getX(), z.getX()), Math.max(a.getY(), z.getY()), Math.max(a.getZ(), z.getZ())})) return true;
         }
+        return holdsHutOrStorage(level, origin, far);
+    }
+
+    /** @return true when the box holds a hut block or storage with items in it */
+    private static boolean holdsHutOrStorage(ServerLevel level, BlockPos origin, BlockPos far) {
         for (BlockPos w : BlockPos.betweenClosed(origin, far)) {
             BlockState st = level.getBlockState(w);
             if (st.getBlock() instanceof AbstractBlockHut<?>) return true;

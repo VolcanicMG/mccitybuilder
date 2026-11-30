@@ -4169,9 +4169,27 @@ public final class SelfCheck {
         check(kept.size() == 1 && kept.containsKey(nPieces.get(0)) && (kept.get(nPieces.get(0)).equals(s1) || kept.get(nPieces.get(0)).equals(s2)),
                 "built T: removing the branch keeps its T on the through road");
         check(Plan.sharedJoints(List.of(s1, n), n, nPieces).isEmpty(), "built T: an L's corner goes with its leg");
-        // Survival / builder modes: refused for now; too many pieces for one batch: kept.
-        check(Plan.decideReplace(true, false, 4, 16) == Plan.Build.NEEDS_INSTANT && Plan.decideReplace(true, true, 17, 16) == Plan.Build.REPLACE_TOO_BIG
-                && Plan.decideReplace(true, true, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, false, 0, 16) == Plan.Build.SEND, "built T: Instant only, one batch");
+        // Any build mode; a replaced piece with its own order still open stays; too many pieces for one batch: kept.
+        check(Plan.decideReplace(true, true, 4, 16) == Plan.Build.REPLACE_PENDING && Plan.decideReplace(true, false, 17, 16) == Plan.Build.REPLACE_TOO_BIG
+                && Plan.decideReplace(true, false, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, true, 0, 16) == Plan.Build.SEND,
+                "built T: any mode, not over an open order, one batch");
+        java.util.function.Predicate<int[]> orderAtT = q -> q[0] == 12 && q[1] == 64 && q[2] == 0;
+        check(Plan.pendingUnder(List.of(nPieces), new int[]{12, 0}, orderAtT) && !Plan.pendingUnder(List.of(nPieces), new int[]{12, 8}, orderAtT)
+                && !Plan.pendingUnder(List.of(nPieces), new int[]{30, 0}, q -> true), "built T: an open order under the cell is found by the piece's box and anchor");
+        // Builder modes: a replacement order's watch.
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(true, true, false, false, 0).name().equals("WAIT"), "built T: an open order waits");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, true, false, 0).name().equals("DONE")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, true, 0).name().equals("DONE")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, false, false, false, 0).name().equals("DONE"),
+                "built T: built, cancelled untouched, or removed on purpose: done");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, false, 0).name().equals("REORDER")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, false, 2).name().equals("REORDER")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, false, 3).name().equals("GIVE_UP"),
+                "built T: cancelled partway: ordered again, at most 3 times");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName("tjunction.blueprint", "road").equals("T junction (replaces road)")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName("crossroad1.blueprint", "road").equals("Crossroads (replaces road)")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName("long2.blueprint", "wall").equals("Wall (replaces wall)"),
+                "built T: replacement order names");
     }
 
     private static void check(boolean ok, String what) {
