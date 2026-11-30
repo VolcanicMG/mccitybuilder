@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Single pieces can be edited: with the road / wall tool's Edit on, hover one (it lights up) and click to select it; drag
+  it (it snaps flush like placing; Alt = free), arrows nudge it, PgUp / PgDn or Shift + wheel raise and lower it, R
+  turns, M mirrors, Del removes, Esc deselects. Each change is one Undo step. A piece on its way to being built can't
+  change. The keys show in a bar under the toolbar and in the controls guide.
+- Shift + wheel (segment) and Ctrl + wheel (piece) height steps now work in Edit too; whatever is under the cursor
+  takes the wheel. Hovering a planned segment for a moment shows "Shift+wheel raise segment · Ctrl+wheel raise piece".
+- Pieces panel: click a part's icon or name to pick its piece from 3D tiles (the same choices as the < > arrows, which
+  stay); the current one is framed white.
 - Roads never leave a step a player can't climb: in Follow ground (with or without slopes) no two neighbouring road
   pieces differ by more than 1 block where no slope covers it. A taller climb is spread over the pieces before it, half
   raised as an embankment and half cut into the hill (ties raised); joints, caps and pieces next to another segment keep

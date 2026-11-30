@@ -2251,7 +2251,8 @@ final class PlannerScreen extends Screen {
      * or Edit): its wheel steps by the cursor. Both wrap to two rows (no hover needed).
      */
     private void editBars(GuiGraphics g, int mx, int my) {
-        int left = 4 + PALETTE_W + 4, right = width - 4 - QUEUE_W - 4, room = Math.max(60, right - left);
+        // Between the palette and the line panel (its last box: it is drawn after this).
+        int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = Math.max(60, right - left);
         if (PlanView.singleSelected()) {
             com.volcanicmg.mccitybuilder.planner.Plan.Entry e = PlanView.entries.get(PlanView.selected);
             String name = e.path().substring(e.path().lastIndexOf('/') + 1).replace(".blueprint", "");
@@ -2314,7 +2315,7 @@ final class PlannerScreen extends Screen {
         }
         // The keys under the top toolbar, between the palette and the queue panel (cut with "…", whole on hover).
         String keys = name + " · " + Component.translatable("mccitybuilder.single.keys").getString();
-        int left = 4 + PALETTE_W + 4, right = width - 4 - QUEUE_W - 4, room = Math.max(60, right - left);
+        int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = Math.max(60, right - left);
         String t = fit(keys, left + 4, 48, room - 8);
         int w = font.width(t) + 8, cx = left + (room - w) / 2, y = 48;
         g.fill(cx, y, cx + w, y + 12, 0xC0000000);

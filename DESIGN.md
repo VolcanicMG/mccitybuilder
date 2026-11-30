@@ -1001,6 +1001,21 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Singles are entries, so Build sends them like decorations (server part DECO / DECO_ORDER), Materials counts them with
   the roads and walls, and they render whenever plan mode or a line tool is on. Saved as `SP` + the entry's 14 fields
   (older builds read only 14-field rows: they skip them). They never take part in joints or layouts.
+- Editing (`PlanView.singleSelected / singleAt`, `LineView.press / singleDrag / singleRelease`): with the road / wall
+  tool's Edit on, a single under the cursor wins the click over a segment (outlined while hovered, white when
+  selected) and takes the plan-entry keys (`PlannerScreen.entryKeys`: arrows, PgUp / PgDn, R, M, Del; Backspace stays
+  Undo; `[ ]` stay the tool's level). A drag lifts it out of the plan into the Single piece ghost (`Planner.liftSingle`,
+  its turn kept), so it snaps flush like placement; the release plans it there (no second undo step), Esc puts it back.
+  Every single edit is one LineView undo step (entries included), saves and re-runs the clash pass; one in the entry
+  queue (being built) is refused with a flash. Built singles leave the plan, so there is nothing to edit. Plan mode
+  selects singles too (its edits are now undo steps for singles).
+- Hand steps in Edit: `LineView.scrollStep` runs in Edit (not during a drag or a lifted single). The thing under the
+  cursor wins: a hovered single takes Shift / Ctrl + wheel as raise / lower, else a hovered segment steps; a selected
+  single takes Shift + wheel with nothing under the cursor. A planned segment hovered 0.7 s shows the wheel keys by the
+  cursor (two rows at most).
+- The Pieces panel's rows open a part picker (`PlannerScreen.rolePicker`): the < > arrows' choices (auto, none, every
+  group of the family) as tiles drawn by the Single picker's `tileAt`, the current one framed white, a click sets the
+  part like the arrows (override + relayout). Left of the Pieces panel, else over it; wheel scrolls; Esc / outside closes.
 
 ### How-to guide (`client/PonderScreen`, `planner/Ponder`)
 
