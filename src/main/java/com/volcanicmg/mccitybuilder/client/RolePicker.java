@@ -46,6 +46,7 @@ import static com.volcanicmg.mccitybuilder.client.PlannerScreen.*;
 import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
 import static com.volcanicmg.mccitybuilder.client.MaterialsPanel.*;
 import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
+import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
 
 /**
  * The part picker opened from a row of the Pieces panel: which piece fills that role.

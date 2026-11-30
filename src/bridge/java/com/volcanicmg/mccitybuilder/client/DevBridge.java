@@ -292,7 +292,7 @@ public final class DevBridge {
                 }
             });
             // The 3D hover tooltip drawn last frame ("title | size"), "" when none.
-            case "/tip" -> client(() -> PlannerScreen.tip3dText);
+            case "/tip" -> client(() -> PiecesPanel.tip3dText);
             // The set-up screen's last frame: "tool=.. tiles=ROLE:ok|missing,.. rows=index:ROLE,.." (rows in path order); setupstep <row> <+1|-1> steps a row's role picker.
             case "/setupstate" -> client(() -> Minecraft.getInstance().screen instanceof PieceSetScreen s ? s.dump() : "not the set-up screen");
             case "/setupstep" -> client(() -> {
