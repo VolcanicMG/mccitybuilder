@@ -554,7 +554,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   the new run (Ethan's "snap: joint" preview). A label at the midpoint shows
   "N blocks · M pieces" or "Too short: needs ≥ N"; the cursor shows the gap, the too-short hint or what snapped. The
   cursor labels (warning / snap badge, single piece ghost label, wheel-step hint) stack clear of the readout and each
-  other (`PlannerScreen.stackLabel`: below, else above, on screen). A
+  other (`PlannerScreen.stackLabel`: below, else above, on screen; one moved stays moved until 8 px clear). World
+  labels (readout, end badges) over a panel are left out. A
   click on a segment shorter than its need (`PieceLayout.need`; `LineSnap.canDrop`) is refused with a hint.
 - Snapping (radius `LineSnap.radius`: 2.5 blocks, growing with the camera's height to 10). Start: a segment's end
   within the radius, or anywhere over an open end's piece and a cell round it (`LineSnap.endUnder`; the whole end face,
@@ -1077,7 +1078,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   snapped (`LineView.snappedTo`, which also covers a free end that moves, `join_moved`: solid green face and brackets, chevrons hidden, the
   badge) or blocked (an arm already runs that way, or the set has no piece for the joint: amber face and brackets, an X on the face and the
   reason in the badge).
-- Badge (`PlannerScreen.endBadges`, billboarded, sized to its text, ellipsis past 150 px, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
+- Badge (`PlannerScreen.endBadges`, billboarded, sized to its text, wrapped onto at most two 180 px rows, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
   `EndMark.joint`) and the verdict from the live layout's `jointMatch` / `jointGapAir` (`EndMark.verdict`: gap -> problem, amber; below
   90% -> minor, grey; else fits, green). Dev bridge: `endmarks`.
 
@@ -1085,7 +1086,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 
 - The road panel's Route toggle (SHAPE row: Flip | Fill gaps | Route; icons only when the panel is narrow). Clicks then
   go to `RouteView`: a start, then an end (`pickCell`: a click inside a building's or plan entry's box is pulled out
-  first (below), before any road end in snap reach; else a planned road's end, else onto a road's body = a T, else the
+  first (below), before any road end in snap reach outside that box (one inside it is still snapped to); else a planned road's end, else onto a road's body = a T, else the
   clicked cell; on or within the road's half width of a building's or plan entry's box it moves out, `Route.pullOut`:
   first the cell in front of the hut's door (`Blueprints.front`: the rotated blueprint's lower door half nearest the
   box's edge, lowest first), then each side nearest the click, each sliding up to `Route.SLIDE` cells along the side,
@@ -1113,8 +1114,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   before 3 per cell (Try another; the same route again reads "no other route"). Obstacles and water are widened by
   the road's half width; ROAD cells are free only near the two ends (a route never runs along another road), and the
   first / last segment never leave / arrive along an arm already there (`Plan.arms`). Refused: ends farther apart than
-  `routeMaxLength` (Manhattan), ends whose road squares overlap (`touching`: a pulled door cell on the street it is
-  beside; no piece fits between them, so the only route was a loop round the hut), an end on an obstacle, no way within the length.
+  `routeMaxLength` (Manhattan), ends whose road squares overlap with no straight between them (`touching`, `Route.touching`: off line,
+  or in line but shorter than the offsets plus the shortest straight; a pulled door cell on the street it is beside,
+  whose only route was a loop round the hut), an end on an obstacle, no way within the length.
 - Preview: the route's segments (`LineView.next`, the panel's options) laid out with the plan, its ends split as the
   drop will, as the live ghosts (`LineView.showPreview`, so the roads it joins are drawn from the same layout), a cyan
   centreline, the label "Route: N blocks · M turns" and a floating Accept / Try another / Cancel bar under its end.

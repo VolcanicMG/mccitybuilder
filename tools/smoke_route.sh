@@ -129,6 +129,14 @@ route_hut_street() {
   local tin=1; if [ -n "$tc" ]; then set -- $tc; { [ $1 -lt $x0 ] || [ $1 -gt $x1 ] || [ $2 -lt $z0 ] || [ $2 -gt $z1 ]; } && tin=0; fi
   [[ "$ans" != ignored* ]] && [ -n "$tc" ] && [ $tin = 0 ] && step "route: an end clicked inside a hut moves out of it ($tc)" ok \
     || step "route: an end clicked inside a hut moves out of it" fail "$ans"
+  # A road end inside a box (a plan entry over the street's end, as a single piece or a hut's yard would be): a click
+  # there still snaps to the road end, not out to the box's side.
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B planentry "- Colonial smoke/marker.blueprint 0 ${near%,*} $(B ground "${near%,*} ${near#*,}") ${near#*,}" >/dev/null; sleep 1
+  ans=$(B route "at ${near%,*} ${near#*,}")
+  [[ "$ans" == *"from=$near"* ]] && step "route: a road end inside a box is still snapped to ($near)" ok \
+    || step "route: a road end inside a box is still snapped to" fail "end $near: $ans"
+  B planentry pop >/dev/null; sleep 1
   B route cancel >/dev/null; B route cancel >/dev/null
   B route undo >/dev/null; sleep 1
 }

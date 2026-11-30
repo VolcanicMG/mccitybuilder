@@ -82,24 +82,41 @@ final class PlannerScreen extends Screen {
     // Labels by the cursor this frame {x, y, w, h} (the length readout first): each new one stacks clear of them.
     private final List<int[]> labelBoxes = new ArrayList<>();
 
+    // Labels moved aside last frame (by key): they stay moved until clear by a margin, so a label doesn't hop back and forth.
+    private static final java.util.Set<String> movedLabels = new java.util.HashSet<>();
+
     /**
      * Places a cursor-side label so it covers none placed this frame: moved below (else above) each one it would
-     * overlap, 2 px apart, kept on screen; the box is recorded.
+     * overlap, 2 px apart, kept on screen; the box is recorded. A label moved last frame keeps moving until it is 8 px
+     * clear (hysteresis), so one just touching another doesn't flicker between the two places.
      *
+     * @param key the label's name (its hysteresis state)
      * @return the label's y
      */
-    private int stackLabel(int x, int y, int w, int h) {
+    private int stackLabel(String key, int x, int y, int w, int h) {
+        int gap = movedLabels.contains(key) ? 8 : 2;
+        boolean moved = false;
         for (int pass = 0; pass <= labelBoxes.size(); pass++) {
             int[] hit = null;
             for (int[] b : labelBoxes)
-                if (x < b[0] + b[2] && b[0] < x + w && y < b[1] + b[3] + 2 && b[1] < y + h + 2) hit = b;
+                if (x < b[0] + b[2] && b[0] < x + w && y < b[1] + b[3] + gap && b[1] < y + h + gap) hit = b;
             if (hit == null) break;
+            moved = true;
             int below = hit[1] + hit[3] + 2;
             y = below + h <= height - 4 ? below : hit[1] - 2 - h;
+            gap = 2;
         }
+        if (moved) movedLabels.add(key);
+        else movedLabels.remove(key);
         y = Math.max(4, Math.min(y, height - 4 - h));
         labelBoxes.add(new int[]{x, y, w, h});
         return y;
+    }
+
+    /** @return true when the box overlaps a panel drawn this frame (a world label there is left out, not drawn over it) */
+    private boolean onPanel(int x, int y, int w, int h) {
+        for (int[] r : panels) if (x < r[0] + r[2] && r[0] < x + w && y < r[1] + r[3] && r[1] < y + h) return true;
+        return false;
     }
     // Queue drag: the row index pressed and the row it is over now.
     private int dragFrom = -1, dragOver = -1;
@@ -1931,12 +1948,14 @@ final class PlannerScreen extends Screen {
                 String ts = fit(t.getString(), sx - tw / 2, sy - 5, tw);
                 tw = font.width(ts);
                 // Over the panels like the cursor labels, stacked clear of the end badges.
-                int ty = stackLabel(sx - tw / 2 - 3, sy - 6, tw + 6, 12);
+                int ty = onPanel(sx - tw / 2 - 3, sy - 6, tw + 6, 12) ? Integer.MIN_VALUE : stackLabel("readout", sx - tw / 2 - 3, sy - 6, tw + 6, 12);
+                if (ty != Integer.MIN_VALUE && !onPanel(sx - tw / 2 - 3, ty, tw + 6, 12)) {
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 300);
                 g.fill(sx - tw / 2 - 3, ty, sx + tw / 2 + 3, ty + 12, 0xC0202020);
                 g.drawString(font, ts, sx - tw / 2, ty + 2, fits ? 0xFFFFFFFF : 0xFFFF8080, false);
                 g.pose().popPose();
+                }
             }
             if (!fits) {
                 warn = t.getString();
@@ -2003,7 +2022,7 @@ final class PlannerScreen extends Screen {
         if (lx + w + 6 > limit) lx = mx - 16 - w;
         // Always fully on screen.
         lx = Math.max(4, Math.min(lx, width - 4 - w - 6));
-        int ly = stackLabel(lx, my + 10 + bh > height - 4 ? my - 10 - bh : my + 10, w + 6, bh);
+        int ly = stackLabel("warn", lx, my + 10 + bh > height - 4 ? my - 10 - bh : my + 10, w + 6, bh);
         g.fill(lx, ly, lx + w + 6, ly + bh, 0xC0202020);
         int ink = LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour;
         for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), lx + 3, ly + 3 + 10 * k, ink, false);
@@ -2034,7 +2053,7 @@ final class PlannerScreen extends Screen {
         int lx = mx + 12, limit = linePanelBox != null && my + 12 + bh > linePanelBox[1] ? linePanelBox[0] : width - 4;
         if (lx + bw > limit) lx = mx - 14 - bw;
         lx = Math.max(4, Math.min(lx, width - 4 - bw));
-        int ly = stackLabel(lx, my + 12 + bh > height - 4 ? my - 12 - bh : my + 12, bw, bh);
+        int ly = stackLabel("badge", lx, my + 12 + bh > height - 4 ? my - 12 - bh : my + 12, bw, bh);
         long age = System.currentTimeMillis() - badgeSince;
         // A new target: the border glows brighter, easing back over 400 ms.
         float glow = age < 400 ? 1f - age / 400f : 0f;
@@ -2055,7 +2074,7 @@ final class PlannerScreen extends Screen {
     /**
      * Over a snapped end (and an end that can't take the segment): a small badge above it, billboarded, naming the joint
      * the new segment makes and the joint check's verdict ("L \u00b7 fits": green fits, grey minor, amber a real problem), or
-     * why it can't join. The box is sized to its text, which is cut with an ellipsis past a maximum width.
+     * why it can't join. The box is sized to its text, wrapped onto at most two rows.
      */
     private void endBadges(GuiGraphics g) {
         if (LineView.edit || RouteView.on || LineView.start == null) return;
@@ -2080,18 +2099,23 @@ final class PlannerScreen extends Screen {
             double[] p = Planner.project(m.x() + 0.5, LineView.groundY(m.x(), m.z()) + 3, m.z() + 0.5);
             if (p == null || Math.abs(p[0]) > 1 || Math.abs(p[1]) > 1) continue;
             int sx = (int) Math.round((p[0] + 1) / 2 * width), sy = (int) Math.round((1 - p[1]) / 2 * height);
-            String shown = com.volcanicmg.mccitybuilder.planner.EndMark.fit(text, 150, font::width);
-            int bw = font.width(shown) + 22, bx = sx - 9, by = Math.max(2, sy - 16);
+            // Up to two rows of 180 px (the longest reason fits), the box growing with them.
+            List<String> rows = twoRows(text, Math.min(180, width - 26));
+            int tw = 0;
+            for (String r : rows) tw = Math.max(tw, font.width(r));
+            int bh = 4 + 10 * rows.size(), bw = tw + 22, bx = sx - 9, by = Math.max(2, sy - 2 - bh);
             // Would run off the right edge: it flips to the other side of the end.
             if (bx + bw > width - 2) bx = sx + 9 - bw;
             bx = Math.max(2, Math.min(bx, width - 2 - bw));
-            by = stackLabel(bx - 1, by - 1, bw + 2, 16) + 1;
+            if (onPanel(bx - 1, by - 1, bw + 2, bh + 2)) continue;
+            by = stackLabel("end" + m.x() + "," + m.z(), bx - 1, by - 1, bw + 2, bh + 2) + 1;
+            if (onPanel(bx - 1, by - 1, bw + 2, bh + 2)) continue;
             g.pose().pushPose();
             g.pose().translate(0, 0, 300);
-            g.fill(bx - 1, by - 1, bx + bw + 1, by + 15, ink);
-            g.fill(bx, by, bx + bw, by + 14, 0xFF100010);
-            PanelIcons.draw(g, ok ? "okb" : "warnb", bx + 3, by + 3, 1, false);
-            g.drawString(font, shown, bx + 16, by + 3, ink, false);
+            g.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, ink);
+            g.fill(bx, by, bx + bw, by + bh, 0xFF100010);
+            PanelIcons.draw(g, ok ? "okb" : "warnb", bx + 3, by + (bh - 8) / 2, 1, false);
+            for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), bx + 16, by + 3 + 10 * k, ink, false);
             g.pose().popPose();
         }
     }
@@ -2398,7 +2422,7 @@ final class PlannerScreen extends Screen {
         int w = 0;
         for (String r : rows) w = Math.max(w, font.width(r));
         w += 8;
-        int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = stackLabel(x, my + 22 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 22, w, bh);
+        int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = stackLabel("step", x, my + 22 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 22, w, bh);
         g.pose().pushPose();
         g.pose().translate(0, 0, 300);
         g.fill(x, y, x + w, y + bh, 0xC0101020);
@@ -2425,7 +2449,7 @@ final class PlannerScreen extends Screen {
             int w = 0;
             for (String r : rows) w = Math.max(w, font.width(r));
             w += 8;
-            int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = stackLabel(x, my + 10 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 10, w, bh);
+            int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = stackLabel("single", x, my + 10 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 10, w, bh);
             g.pose().pushPose();
             g.pose().translate(0, 0, 300);
             g.fill(x, y, x + w, y + bh, 0xE0101020);

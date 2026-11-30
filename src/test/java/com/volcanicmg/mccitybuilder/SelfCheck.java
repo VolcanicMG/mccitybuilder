@@ -3912,6 +3912,14 @@ public final class SelfCheck {
                 List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(2), true, false, true, false);
         Route.Result r = Route.find(g, p, () -> false);
         check("touching".equals(r.fail()), "route hut->street: a door cell on the street's surface is refused as touching (" + r.fail() + ", " + r.length() + " blocks)");
+        // Within a road's width but in line and long enough for a straight: a spur, not "touching"; off line: touching.
+        Route.Params spur = new Route.Params(new int[]{10, 15}, new int[]{13, 15}, 2, new int[]{4}, 0, 0, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0,
+                Route.BRIDGE, List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true);
+        Route.Result sr = Route.find(routeGrid(), spur, () -> false);
+        check(sr.fail() == null && sr.points().size() == 2, "route: an in-line 4-cell spur within a road's width is routed (" + sr.fail() + ")");
+        Route.Params off = new Route.Params(new int[]{10, 15}, new int[]{12, 17}, 2, new int[]{4}, 0, 0, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0,
+                Route.BRIDGE, List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true);
+        check("touching".equals(Route.find(routeGrid(), off, () -> false).fail()), "route: an offset pair within a road's width is refused as touching");
         // A street end 14 out and 12 aside (its arm east): a direct route, at most twice the Manhattan distance, clear of the hut.
         int[] end = {33, -52};
         Route.Grid g2 = new Route.Grid(x0, z0, w, h, gr, new byte[w * h]);

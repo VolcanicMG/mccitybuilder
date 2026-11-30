@@ -477,15 +477,17 @@ final class RouteView {
         // Inside a building or plan entry: out to its door, before any road end the snap radius reaches (a street end
         // beside a hut took the click, and as the route's other end it was ignored).
         List<int[]> boxes = obstacles();
+        List<int[][]> segs = new ArrayList<>();
+        for (Plan.Line l : PlanView.lines) if (l.tool().equals("road")) segs.add(l.ends());
+        int[] e = LineSnap.nearEndpoint(cx, cz, segs, r);
         for (int[] b : boxes)
             if (c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]) {
+                // A road end in this same box (a hut's yard, under a single piece) is still snapped to.
+                if (e != null && e[0] >= b[0] && e[0] <= b[2] && e[1] >= b[1] && e[1] <= b[3]) return e.clone();
                 int[] out = Route.pullOut(c, boxes, half(c), (x, z) -> ColonyGeometry.footprintClaimed(x, z, x, z, claimed));
                 pulled = out != null;
                 return out == null ? c : out;
             }
-        List<int[][]> segs = new ArrayList<>();
-        for (Plan.Line l : PlanView.lines) if (l.tool().equals("road")) segs.add(l.ends());
-        int[] e = LineSnap.nearEndpoint(cx, cz, segs, r);
         if (e != null) return e.clone();
         int[] best = null;
         double bd = r * r;
