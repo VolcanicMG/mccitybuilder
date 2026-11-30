@@ -37,7 +37,8 @@ bb_probe() { bb_holes "$tops0" "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy 
 
 echo "== Built T in Builders mode (orders, no hole)"
 B pack "Minecolonies Original" >/dev/null; sleep 2
-B cmd "gamemode creative" >/dev/null; B materials "mode BUILDERS" >/dev/null; sleep 1
+# BB_MODE=INSTANT runs the same steps in Instant (no orders: tells a site problem from a mode one).
+B cmd "gamemode creative" >/dev/null; B materials "mode ${BB_MODE:-BUILDERS}" >/dev/null; sleep 1
 B tool off >/dev/null; B tool road >/dev/null; sleep 1
 pos=$(B state | sed -n 's/.*player=\(-\?[0-9]*\), \(-\?[0-9]*\), \(-\?[0-9]*\).*/\1 \2 \3/p')
 if [ -z "$pos" ] || [ "$(B rolepanel off)" = "rolepanel=off family=null" ]; then step "builder T: no player or road set (skipped)" ok
@@ -90,6 +91,8 @@ else
         [ "$built" -gt 0 ] && [ "$worst" = 0 ] && step "builder T: $built orders built one by one, no hole after any" ok || step "builder T: no hole between orders" fail "built $built, worst $worst holes"
         sleep 3
         [ -z "$(bb_orders $box "replaces_road")" ] && step "builder T: no replacement order left (none ordered again once built)" ok || step "builder T: no replacement order left" fail "$(bb_orders $box)"
+        # The branch's own straights (plain orders) too.
+        for id in $(bb_orders $box | cut -d' ' -f1); do B orderrun "$id full" >/dev/null; done; sleep 1
         k=$(bb_index road "$cx,$((cz + 14))" "$cx,$cz")
         [[ "$(bb_field "$k" joints)" == *TEE* ]] && [ "$(bb_probe)" = 0 ] && [ "$(B overlaps | cut -d' ' -f1)" = "$ov0" ] \
           && step "builder T: the T stands, deck continuous, no duplicated pieces" ok || step "builder T: the T stands, deck continuous" fail "holes $(bb_probe), overlaps $(B overlaps) vs $ov0; $(B lineinfo)"

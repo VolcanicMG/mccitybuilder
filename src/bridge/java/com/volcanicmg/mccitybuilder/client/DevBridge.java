@@ -993,6 +993,12 @@ public final class DevBridge {
                         int[] b = p.box();
                         if (x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked piece " + b[0] + "," + b[1];
                     }
+                // Built road / wall pieces outside the plan (other players', or the world's own records): a new segment clashes there.
+                for (var d : Planner.otherPieces()) {
+                    var p = Planner.placed(d);
+                    int[] b = p == null ? null : p.box();
+                    if (b != null && x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked record " + b[0] + "," + b[1];
+                }
                 return "open";
             });
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on
