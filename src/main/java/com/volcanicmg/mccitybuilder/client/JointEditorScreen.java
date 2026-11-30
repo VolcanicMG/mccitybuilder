@@ -4,6 +4,7 @@ import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.volcanicmg.mccitybuilder.planner.JointCount;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -515,7 +516,7 @@ final class JointEditorScreen extends Screen {
                 continue;
             }
             List<List<PieceLayout.Fit>> arms = new ArrayList<>();
-            for (Run r : l.runs) arms.add(PieceLayout.ranked(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, Math.max(3, l.width), 40));
+            for (Run r : l.runs) arms.add(PieceLayoutJoints.ranked(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, Math.max(3, l.width), 40));
             perTurn.add(arms);
         }
         int[] fix = com.volcanicmg.mccitybuilder.planner.JointHelp.autoFix(perTurn);
@@ -654,7 +655,7 @@ final class JointEditorScreen extends Screen {
                 for (int q = 0; q < outs.length; q++) {
                     PieceLayout.Grid sg = PieceCatalog.gridFor(pack, sp.path(), sturn(sp, outs, q, flipped));
                     if (sg == null) return null;
-                    sc += PieceLayout.faceScore(c, outs[q], PieceLayout.centred(c, jg.sx(), jg.sz()), jg, sg, width, run);
+                    sc += PieceLayoutJoints.faceScore(c, outs[q], PieceLayout.centred(c, jg.sx(), jg.sz()), jg, sg, width, run);
                 }
                 if (sc > bs + 1e-9) {
                     bs = sc;
@@ -779,7 +780,7 @@ final class JointEditorScreen extends Screen {
 
     /** Steps the selected run to the next candidate of the search's ranking (the automatic pick, then the next best, ...), wrapping. */
     private void nextBest(Layout lay, Run r) {
-        List<PieceLayout.Fit> rk = PieceLayout.ranked(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, Math.max(3, lay.width), 40);
+        List<PieceLayout.Fit> rk = PieceLayoutJoints.ranked(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, Math.max(3, lay.width), 40);
         int at = -1;
         for (int i = 0; i < rk.size(); i++) if (rk.get(i).shift() == r.fit().shift() && rk.get(i).depth() == r.fit().depth()) at = i;
         if (rk.isEmpty()) {
@@ -1098,7 +1099,7 @@ final class JointEditorScreen extends Screen {
             for (Run r : l.runs) {
                 PieceLayout.Fit pick = null;
                 int lat = r.out() % 2 == 0 ? 1 : 0;
-                for (PieceLayout.Fit f : PieceLayout.ranked(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, Math.max(3, l.width), 1000)) {
+                for (PieceLayout.Fit f : PieceLayoutJoints.ranked(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run, Math.max(3, l.width), 1000)) {
                     int[] b = PieceLayout.boxes(new int[]{0, 0}, r.out(), f.off(), List.of(l.run, l.run), l.width, f.shift()).get(0);
                     if (f.depth() >= 0 && f.match() >= minMatch && Math.abs(b[lat] + b[lat + 2] - l.jb[lat] - l.jb[lat + 2]) <= 2) {
                         pick = f;

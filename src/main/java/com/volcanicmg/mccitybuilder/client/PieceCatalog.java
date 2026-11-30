@@ -7,6 +7,7 @@ import com.ldtteam.structurize.storage.StructurePacks;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
@@ -69,7 +70,7 @@ final class PieceCatalog {
         covers.clear();
         gridOf.clear();
         groundOffsets.clear();
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         failed.clear();
         PieceView.clear();
         overrides.clear();
@@ -289,7 +290,7 @@ final class PieceCatalog {
         });
         saveOverrides(pack);
         families.remove(pack);
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         PlanView.linesChanged();
     }
 
@@ -405,7 +406,7 @@ final class PieceCatalog {
         if (shiftDepth == null) m.remove(key);
         else m.put(key, shiftDepth[0] + "," + shiftDepth[1]);
         saveOverrides(pack);
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         PlanView.linesChanged();
     }
 
@@ -415,7 +416,7 @@ final class PieceCatalog {
         if (value == null) m.remove(key);
         else m.put(key, value);
         saveOverrides(pack);
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         PlanView.linesChanged();
     }
 
@@ -425,7 +426,7 @@ final class PieceCatalog {
         Map<String, String> dr = drafts.get(pack);
         if (dr != null) dr.keySet().removeAll(keys);
         saveOverrides(pack);
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         PlanView.linesChanged();
     }
 
@@ -438,7 +439,7 @@ final class PieceCatalog {
         Map<String, String> m = drafts.computeIfAbsent(pack, k -> new HashMap<>());
         if (shiftDepth == null) m.remove(key);
         else m.put(key, shiftDepth[0] + "," + shiftDepth[1]);
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         PlanView.linesChanged();
     }
 
@@ -446,7 +447,7 @@ final class PieceCatalog {
     static void clearDrafts() {
         if (drafts.isEmpty()) return;
         drafts.clear();
-        PieceLayout.clearCache();
+        PieceLayoutJoints.clearCache();
         PlanView.linesChanged();
     }
 
@@ -784,11 +785,11 @@ final class PieceCatalog {
                                 ok &= failed(l.pack(), cg == null ? cap.path() : primary.path());
                                 continue;
                             }
-                            double sc = PieceLayout.faceScore(c, d, cb, cg, sg, width, primary.run());
+                            double sc = PieceLayoutJoints.faceScore(c, d, cb, cg, sg, width, primary.run());
                             if (sc > bestScore + 1e-9) {
                                 bestScore = sc;
                                 turns = k2;
-                                int[] att = PieceLayout.attach(c, d, cb, cg, sg, width, primary.run(), Math.max(3, width));
+                                int[] att = PieceLayoutJoints.attach(c, d, cb, cg, sg, width, primary.run(), Math.max(3, width));
                                 off[end] = att[0];
                                 rel = att[1];
                             }
@@ -866,7 +867,7 @@ final class PieceCatalog {
                         PieceLayout.Grid og = grid(o.pack(), op.path(), sturn(op, od, o.flip())), sg = grid(l.pack(), primary.path(), sturn(primary, dir, l.flip()));
                         if (og != null && sg != null) {
                             int[] ob = PieceLayout.boxes(c, oout, PieceLayout.offset(c, oout, bt, true), List.of(op.run()), op.across(), 0).get(0);
-                            int[] att = PieceLayout.attach(c, d, ob, og, sg, width, primary.run(), Math.max(3, width));
+                            int[] att = PieceLayoutJoints.attach(c, d, ob, og, sg, width, primary.run(), Math.max(3, width));
                             off[end] = att[0];
                             if (end == 0 || !aligned) {
                                 shift = att[1];
@@ -1490,7 +1491,7 @@ final class PieceCatalog {
         PieceLayout.Grid jg = grid(l.pack(), gs.get(0).pickAs(st, l.level(), 0).path(), 0), sg = grid(l.pack(), st.path(), sturn(st, 0, l.flip()));
         if (jg == null || sg == null) return 0;
         int[] c = {0, 0};
-        return PieceLayout.attach(c, 0, PieceLayout.centred(c, jg.sx(), jg.sz()), jg, sg, st.across(), st.run(), Math.max(3, st.across()))[0];
+        return PieceLayoutJoints.attach(c, 0, PieceLayout.centred(c, jg.sx(), jg.sz()), jg, sg, st.across(), st.run(), Math.max(3, st.across()))[0];
     }
 
     /** @return the run lengths of the line's straights of its main width (what length snapping tiles with) */
@@ -1868,7 +1869,7 @@ final class PieceCatalog {
                             return null;
                         }
                         // By shape and material: a road corner's faces can share a shape, its open sides share the road's blocks.
-                        score += PieceLayout.faceScore(c, ocf.get(o), jb, jg, sg, st.across(), st.run());
+                        score += PieceLayoutJoints.faceScore(c, ocf.get(o), jb, jg, sg, st.across(), st.run());
                         // The floor judges wall corners only, by their weakest run (towers, T's, crosses and roads keep their contact order).
                         if (outs.size() == 2 && l.isWall() && (roles.get(q) == PieceSets.Role.CORNER || roles.get(q) == PieceSets.Role.INNER)) bestMatch[k] = Math.min(bestMatch[k], PieceLayout.fit(c, ocf.get(o), jb, jg, sg, st.across(), st.run(), Math.max(3, st.across())).match());
                         if (roadCorner) weakest[k] = Math.min(weakest[k], PieceLayout.fit(c, ocf.get(o), jb, jg, sg, st.across(), st.run(), Math.max(3, st.across())).match());
@@ -1878,14 +1879,14 @@ final class PieceCatalog {
                     PieceSets.Piece st0 = primary(l, 0);
                     PieceLayout.Grid sg0 = st0 == null ? null : grid(l.pack(), st0.path(), 0);
                     if (sg0 != null) {
-                        double[] ac = PieceLayout.armClosed(jg, ocf, sg0, l.flip());
+                        double[] ac = PieceLayoutJoints.armClosed(jg, ocf, sg0, l.flip());
                         shape[k] = ac[0] - ac[1];
-                        closedRun[k] = roadCorner && PieceLayout.closedTowardRun(jg, ocf, sg0, l.flip());
+                        closedRun[k] = roadCorner && PieceLayoutJoints.closedTowardRun(jg, ocf, sg0, l.flip());
                     }
                 }
-                int pick = PieceLayout.pickTurn(contact, bestMatch, shape);
+                int pick = PieceLayoutJoints.pickTurn(contact, bestMatch, shape);
                 // Only a road corner whose pick turns a closed side toward a run changes (corners already right never do).
-                int alt = roadCorner && closedRun[pick] ? PieceLayout.pickRoadCorner(contact, bestMatch, shape, closedRun, weakest) : pick;
+                int alt = roadCorner && closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, bestMatch, shape, closedRun, weakest) : pick;
                 boolean fixTurn = alt != pick;
                 pick = alt;
                 PieceLayout.Grid jp = grid(l.pack(), p.path(), pick);
@@ -2000,10 +2001,10 @@ final class PieceCatalog {
             }
             int dC = Math.floorMod(o2[o] - rot, 4);
             PieceLayout.Fit fc = PieceLayout.fit(c, dC, jbc, jc, sg, st.across(), st.run(), Math.max(3, st.across()));
-            fc = PieceLayout.outerFit(c, dC, Math.floorMod(o2[1 - o] - rot, 4), jbc, jc, sg, st.across(), st.run(), Math.max(3, st.across()), fc);
+            fc = PieceLayoutJoints.outerFit(c, dC, Math.floorMod(o2[1 - o] - rot, 4), jbc, jc, sg, st.across(), st.run(), Math.max(3, st.across()), fc);
             fw[o] = PieceLayout.fitBack(c, dC, fc, st.across(), st.run(), rot);
         }
-        return PieceLayout.jointMove(o2, fw);
+        return PieceLayoutJoints.jointMove(o2, fw);
     }
 
     /** @return a moved road corner's run kept to the corner's outer edge ({@link PieceLayout#outerFit}), as its move assumed; else {@code f} */
@@ -2011,7 +2012,7 @@ final class PieceCatalog {
         int[] o = jointOuts.get(Plan.cell(c[0], c[1]));
         if (o == null) return f;
         int other = o[0] == d ? o[1] : o[0];
-        return PieceLayout.outerFit(c, dC, Math.floorMod(other - rot, 4), jbC, jgC, sgC, width, run, Math.max(3, width), f);
+        return PieceLayoutJoints.outerFit(c, dC, Math.floorMod(other - rot, 4), jbC, jgC, sgC, width, run, Math.max(3, width), f);
     }
 
     /** @return the quarter turns from a joint configuration's candidate frames to the world ({@link PieceLayout#frameRots}) */
@@ -2041,7 +2042,7 @@ final class PieceCatalog {
         int[] x = a.box(), y = b.box();
         if (x[0] > y[2] || y[0] > x[2] || x[1] > y[3] || y[1] > x[3] || a.y0() + a.h() <= b.y0() || b.y0() + b.h() <= a.y0()) return false;
         PieceLayout.Grid ga = grid(packA, a.path(), a.turns()), gb = grid(packB, b.path(), b.turns());
-        return ga != null && gb != null && PieceLayout.destructive(ga, x[0], a.y0(), x[1], gb, y[0], b.y0(), y[1]);
+        return ga != null && gb != null && PieceLayoutJoints.destructive(ga, x[0], a.y0(), x[1], gb, y[0], b.y0(), y[1]);
     }
 
     /**

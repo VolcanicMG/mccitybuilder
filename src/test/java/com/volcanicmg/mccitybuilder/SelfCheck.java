@@ -5,6 +5,7 @@ import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.Materials;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.QueueIcons;
 import com.volcanicmg.mccitybuilder.planner.DroneCamera;
@@ -1479,14 +1480,14 @@ public final class SelfCheck {
                 for (int runDir : new int[]{d, (d + 2) % 4}) {
                     PieceLayout.Grid sg = seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), runDir));
                     int width = Math.min(seg.sx(), seg.sz()), run = Math.max(seg.sx(), seg.sz());
-                    int[] at = PieceLayout.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
+                    int[] at = PieceLayoutJoints.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
                     String what = "tower turn " + k + " face " + d + " run " + runDir;
                     int ti = t.inset(d), si = sg.inset((d + 2) % 4);
                     check(ti == 1 && si == 0, what + ": insets " + ti + "," + si + " (tower ring is overhang)");
                     // The run never clears or replaces a block of the tower (either build order), and stops at the
                     // body face when that is safe, else at the box edge.
                     int[] rb = PieceLayout.boxes(c, d, at[0], List.of(run), width, at[1]).get(0);
-                    check(!PieceLayout.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]), what + ": destructive overlap");
+                    check(!PieceLayoutJoints.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]), what + ": destructive overlap");
                     int bodyFace = PieceLayout.reach(c, d, jb) - 1 - ti, runFirst = at[0] + si;
                     check(runFirst == bodyFace + 1 || at[0] == PieceLayout.reach(c, d, jb), what + ": run starts at " + runFirst + ", body face at " + bodyFace);
                     gaps.add(runFirst - bodyFace - 1);
@@ -1544,11 +1545,11 @@ public final class SelfCheck {
                                 for (int k = 0; k < 4; k++) {
                                     PieceLayout.Grid t = jg.turned(k);
                                     int[] jb = PieceLayout.centred(c, t.sx(), t.sz());
-                                    int[] at = PieceLayout.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
+                                    int[] at = PieceLayoutJoints.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
                                     int[] rb = PieceLayout.boxes(c, d, at[0], List.of(run), width, at[1]).get(0);
-                                    check(!PieceLayout.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]),
+                                    check(!PieceLayoutJoints.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]),
                                             en.getKey() + " " + fam.key() + " " + grp.base() + " turn " + k + " face " + d + ": destructive overlap");
-                                    double sc = PieceLayout.faceScore(c, d, jb, t, sg, width, run);
+                                    double sc = PieceLayoutJoints.faceScore(c, d, jb, t, sg, width, run);
                                     if (sc > bestScore + 1e-9) {
                                         bestScore = sc;
                                         best = k;
@@ -1557,7 +1558,7 @@ public final class SelfCheck {
                                 }
                                 PieceLayout.Grid t = jg.turned(best);
                                 int[] jb = PieceLayout.centred(c, t.sx(), t.sz());
-                                int[] at = PieceLayout.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
+                                int[] at = PieceLayoutJoints.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
                                 int gap = at[0] + sg.inset((d + 2) % 4) - (PieceLayout.reach(c, d, jb) - t.inset(d));
                                 if (gap > worst) {
                                     worst = gap;
@@ -1580,7 +1581,7 @@ public final class SelfCheck {
                             int pcs = 0, lft = 0;
                             for (int o : outs) {
                                 PieceLayout.Grid sg = sgrid.turned(PieceLayout.turns(sgrid.sx(), sgrid.sz(), o));
-                                int off = PieceLayout.attach(c0, o, PieceLayout.centred(c0, bt.sx(), bt.sz()), bt, sg, width, run, Math.max(3, width))[0];
+                                int off = PieceLayoutJoints.attach(c0, o, PieceLayout.centred(c0, bt.sx(), bt.sz()), bt, sg, width, run, Math.max(3, width))[0];
                                 int[] f = PieceLayout.runFit(cells - off, lensAll);
                                 pcs += f[0];
                                 lft += f[1];
@@ -1787,7 +1788,7 @@ public final class SelfCheck {
             int pieces = 0, left = 0;
             for (int o : teeOuts) {
                 PieceLayout.Grid sg = seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), o));
-                int off = PieceLayout.attach(c, o, PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
+                int off = PieceLayoutJoints.attach(c, o, PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
                 int[] f = PieceLayout.runFit(cells - off, new int[]{run});
                 pieces += f[0];
                 left += f[1];
@@ -1813,7 +1814,7 @@ public final class SelfCheck {
         PieceLayout.Grid best = bestTurn(j, seg, outs, run, width);
         int[] c = {0, 0};
         PieceLayout.Grid sg = seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), outs[0]));
-        return PieceLayout.attach(c, outs[0], PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
+        return PieceLayoutJoints.attach(c, outs[0], PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
     }
 
     private static PieceLayout.Grid bestTurn(PieceLayout.Grid j, PieceLayout.Grid seg, int[] outs, int run, int width) {
@@ -1823,7 +1824,7 @@ public final class SelfCheck {
         for (int k = 0; k < 4; k++) {
             PieceLayout.Grid t = j.turned(k);
             double sc = 0;
-            for (int o : outs) sc += PieceLayout.faceScore(c, o, PieceLayout.centred(c, t.sx(), t.sz()), t, seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), o)), width, run);
+            for (int o : outs) sc += PieceLayoutJoints.faceScore(c, o, PieceLayout.centred(c, t.sx(), t.sz()), t, seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), o)), width, run);
             if (sc > bs + 1e-9) {
                 bs = sc;
                 best = t;
@@ -2079,8 +2080,8 @@ public final class SelfCheck {
     private static void jointChecks() throws Exception {
         if (!new java.io.File(PackPieces.JAR).isFile()) return;
         if (System.getProperty("contactFloor") != null) {
-            PieceLayout.contactFloor = Double.parseDouble(System.getProperty("contactFloor"));
-            PieceLayout.clearCache();
+            PieceLayoutJoints.contactFloor = Double.parseDouble(System.getProperty("contactFloor"));
+            PieceLayoutJoints.clearCache();
         }
         List<JointCases.Case> all = JointCases.allLevels();
         roadCornerChecks(all);
@@ -2121,7 +2122,7 @@ public final class SelfCheck {
                 if (!(t1.sx() == j.sx() && java.util.Arrays.equals(t1.ids(), j.ids()))) {
                     List<Integer> outs = new java.util.ArrayList<>();
                     for (var r : cs.runs()) outs.add(r.out());
-                    double[] ac = PieceLayout.armClosed(j, outs, cs.runs().get(0).straight(), false);
+                    double[] ac = PieceLayoutJoints.armClosed(j, outs, cs.runs().get(0).straight(), false);
                     double best = 0, worst = 1;
                     boolean contact = false;
                     for (var r : cs.runs()) {
@@ -2205,7 +2206,7 @@ public final class SelfCheck {
             Map<String, Integer> fixed = new java.util.TreeMap<>(), added = new java.util.TreeMap<>();
             for (String k : was) if (!now.contains(k)) fixed.merge(k.substring(0, k.indexOf(' ')), 1, Integer::sum);
             for (String k : now) if (!was.contains(k)) added.merge(k.substring(0, k.indexOf(' ')), 1, Integer::sum);
-            System.out.println("CityBuilder joint report: floor " + PieceLayout.contactFloor + " fixed " + fixed + " new " + added + " review " + review.size());
+            System.out.println("CityBuilder joint report: floor " + PieceLayoutJoints.contactFloor + " fixed " + fixed + " new " + added + " review " + review.size());
             for (String k : was) if (!now.contains(k)) System.out.println("  fixed " + k);
             for (String k : now) if (!was.contains(k)) System.out.println("  new " + k);
             return;
@@ -2283,9 +2284,9 @@ public final class SelfCheck {
             int[] c0 = {0, 0}, c1 = {37, -12};
             int[] jb0 = PieceLayout.centred(c0, tw.sx(), tw.sz()), jb1 = PieceLayout.centred(c1, tw.sx(), tw.sz());
             var cached = PieceLayout.fit(c0, d, jb0, tw, st, 6, 9, 6);
-            check(cached.equals(PieceLayout.fitNow(c0, d, jb0, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c0, d, jb0, tw, st, 6, 9, 6))
-                    && cached.equals(PieceLayout.fitNow(c1, d, jb1, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c1, d, jb1, tw, st, 6, 9, 6)), "cached fit = fresh fit, anywhere");
-            check(PieceLayout.faceScore(c1, d, jb1, tw, st, 6, 9) == PieceLayout.faceScoreNow(c0, d, jb0, tw, st, 6, 9), "cached face score = fresh");
+            check(cached.equals(PieceLayoutJoints.fitNow(c0, d, jb0, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c0, d, jb0, tw, st, 6, 9, 6))
+                    && cached.equals(PieceLayoutJoints.fitNow(c1, d, jb1, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c1, d, jb1, tw, st, 6, 9, 6)), "cached fit = fresh fit, anywhere");
+            check(PieceLayoutJoints.faceScore(c1, d, jb1, tw, st, 6, 9) == PieceLayoutJoints.faceScoreNow(c0, d, jb0, tw, st, 6, 9), "cached face score = fresh");
         }
         List<String> ok = new java.util.ArrayList<>(), bad = new java.util.ArrayList<>();
         for (var cs : JointCases.all()) {
@@ -2306,7 +2307,7 @@ public final class SelfCheck {
                     check(JointCases.measure(cs, r, 3, 6) >= 1 - 1e-9, "medievaloak " + cs.name() + " run " + "ESWN".charAt(r.out()) + " body continues: " + JointCases.report(cs).reason());
         // Towers with joints pasted first (creative): a run may fill the ring's air, so it reaches the body.
         List<String> closed = new java.util.ArrayList<>(), still = new java.util.ArrayList<>();
-        PieceLayout.jointFirst = true;
+        PieceLayoutJoints.jointFirst = true;
         try {
             for (var cs : JointCases.all()) {
                 if (!cs.name().contains("tower")) continue;
@@ -2317,7 +2318,7 @@ public final class SelfCheck {
                 (gap ? still : closed).add(cs.family() + " " + cs.name() + String.format(" %.2f", rep.match()));
             }
         } finally {
-            PieceLayout.jointFirst = false;
+            PieceLayoutJoints.jointFirst = false;
         }
         System.out.println("CityBuilder self-check: tower runs reaching the body with joints pasted first (" + closed.size() + "): " + closed);
         System.out.println("CityBuilder self-check: tower runs still stopping at the box (" + still.size() + "): " + still);
@@ -2681,7 +2682,7 @@ public final class SelfCheck {
             java.util.Arrays.fill(sids, 1);
             PieceLayout.Grid jt = new PieceLayout.Grid(5, 3, 5, ids, 0), st = new PieceLayout.Grid(9, 3, 3, sids, 0);
             int[] c0 = {0, 0}, jb0 = PieceLayout.centred(c0, 5, 5);
-            var rk = PieceLayout.ranked(c0, 0, jb0, jt, st, 3, 9, 3, 50);
+            var rk = PieceLayoutJoints.ranked(c0, 0, jb0, jt, st, 3, 9, 3, 50);
             boolean sorted = true, safeAll = true, distinct = true;
             for (int i = 0; i < rk.size(); i++) {
                 var f = rk.get(i);
@@ -2689,7 +2690,7 @@ public final class SelfCheck {
                 for (int j = 0; j < i; j++) distinct &= !(rk.get(j).shift() == f.shift() && rk.get(j).depth() == f.depth());
                 if (i > 1) sorted &= rk.get(i - 1).match() >= f.match() - 1e-9;
             }
-            var au = PieceLayout.fitNow(c0, 0, jb0, jt, st, 3, 9, 3);
+            var au = PieceLayoutJoints.fitNow(c0, 0, jb0, jt, st, 3, 9, 3);
             boolean autoFirst = PieceLayout.destructiveAt(c0, 0, jb0, jt, st, 3, 9, au.shift(), au.depth()) || !rk.isEmpty() && rk.get(0).equals(au);
             check(autoFirst && sorted && safeAll && distinct, "ranked candidates: auto first when safe, all safe, distinct, best first (" + rk.size() + ")");
         }
@@ -2698,7 +2699,7 @@ public final class SelfCheck {
         int d = 0;
         PieceLayout.Grid sg = sg0.turned(PieceLayout.turns(sg0.sx(), sg0.sz(), d));
         int[] c = {0, 0}, jb = PieceLayout.centred(c, tw.sx(), tw.sz());
-        var auto = PieceLayout.fitNow(c, d, jb, tw, sg, 6, 9, 6);
+        var auto = PieceLayoutJoints.fitNow(c, d, jb, tw, sg, 6, 9, 6);
         // A safe and a destructive hand setting.
         int[] safe = null, bad = null;
         for (int dp = 0; dp < 4; dp++)
@@ -2713,7 +2714,7 @@ public final class SelfCheck {
         var f = PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6);
         int si = sg.inset(2), edge = PieceLayout.reach(c, d, jb);
         check(f.shift() == safe[0] && f.depth() == safe[1] && f.off() == (safe[1] < 0 ? edge : edge - safe[1] - si), "override used exactly as set: " + f);
-        check(java.util.Arrays.equals(PieceLayout.attach(c, d, jb, tw, sg, 6, 9, 6), new int[]{f.off(), f.shift()}), "attach follows the override");
+        check(java.util.Arrays.equals(PieceLayoutJoints.attach(c, d, jb, tw, sg, 6, 9, 6), new int[]{f.off(), f.shift()}), "attach follows the override");
         // A legacy world shift lands where the player saw it on the world's joint, whatever frame the joint is laid out in.
         for (int w = 0; w < 4; w++) {
             PieceLayout.Grid twW = tw.turned(w), sgW = sg0.turned(PieceLayout.turns(sg0.sx(), sg0.sz(), w));

@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.HutCatalog;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.server.InstantBuild;
 import java.nio.file.Files;
@@ -849,7 +850,7 @@ final class PlanView {
         PieceCatalog.pieceDy = pieceDy;
         // Off: the paste order can't be guaranteed end to end (a dropped batch, Build selected, a joint next to a
         // built run), and a joint pasted after a run would clear the run's blocks where its ring is air. See DESIGN.
-        com.volcanicmg.mccitybuilder.planner.PieceLayout.jointFirst = false;
+        com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.jointFirst = false;
         PieceCatalog.Layout lay = PieceCatalog.layout(lines, LineView.previewTypes());
         layoutVersion++;
         linePieces = lay.lines();
