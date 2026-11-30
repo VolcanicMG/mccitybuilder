@@ -1818,7 +1818,7 @@ final class PlannerScreen extends Screen {
         PieceSets.Family f = PieceCatalog.familyOf(pk, famKey);
         if (f == null) return;
         String fam = f.tool() + ":" + f.key();
-        if (!(fam + "|" + tool).equals(roleFor) || !PieceSets.slots(tool).contains(roleOpen)) {
+        if (!(fam + "|" + tool).equals(roleFor) || !java.util.Arrays.asList(EDIT_ROLES).contains(roleOpen)) {
             roleOpen = null;
             return;
         }
