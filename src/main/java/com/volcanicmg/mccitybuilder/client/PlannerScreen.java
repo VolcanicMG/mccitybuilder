@@ -1984,9 +1984,9 @@ final class PlannerScreen extends Screen {
                     : Component.translatable("mccitybuilder.line.snap.connect").getString() + " · " + warn;
         // Snapped with a problem (a gap, a clash): the same badge, amber / red, saying what's wrong.
         if (icon == null && LineView.snap != null && warn != null && !"connect".equals(LineView.snap)) icon = LineView.snapIcon();
-        if (LineView.stepText() != null && LineView.start == null) {
+        if (LineWheel.stepText() != null && LineView.start == null) {
             icon = null;
-            warn = LineView.stepText();
+            warn = LineWheel.stepText();
             warnColour = 0xFFFFC040;
         }
         if (RouteView.on) {
@@ -3925,7 +3925,7 @@ final class PlannerScreen extends Screen {
             LineView.singleWheel(LineView.hoverSingle >= 0 ? LineView.hoverSingle : PlanView.selected, sy);
             return true;
         }
-        if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineView.scrollStep(sy, hasShiftDown())) return true;
+        if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
         if (Planner.isPlacing() && hasShiftDown()) Planner.raise((int) Math.signum(sy));
         else Planner.zoom(sy, mx / width, my / height);

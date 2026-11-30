@@ -862,7 +862,7 @@ public final class DevBridge {
             });
             // whole|piece delta: Shift / Ctrl + wheel on the hovered planned segment (move the mouse over it first), as the wheel does; the answer is the state after.
             case "/step" -> client(() -> {
-                boolean used = LineView.scrollStep(Double.parseDouble(a[1]), a[0].equals("whole"));
+                boolean used = LineWheel.scrollStep(Double.parseDouble(a[1]), a[0].equals("whole"));
                 return "used=" + used + " " + stepState();
             });
             case "/stepstate" -> client(DevBridge::stepState);
@@ -1513,7 +1513,7 @@ public final class DevBridge {
         var p = LineView.hoverPiece;
         return "hoverLine=" + i + " dy=" + (i >= 0 && i < PlanView.lines.size() ? PlanView.lines.get(i).dy() : "-") + " lines=" + PlanView.lines.size()
                 + " piece=" + (p == null ? "-" : p.box()[0] + "," + p.box()[1] + " level=" + p.level() + " y0=" + p.y0() + " joint=" + p.joint())
-                + " pieceDy=" + PlanView.pieceDy + " joints=" + PlanView.jointTypes + " text=" + LineView.stepText();
+                + " pieceDy=" + PlanView.pieceDy + " joints=" + PlanView.jointTypes + " text=" + LineWheel.stepText();
     }
 
     private static String shot(String name) throws IOException {
