@@ -434,10 +434,6 @@ final class PlannerScreen extends Screen {
         return picker(g, x + 42, y, w - 42, value, mx, my, step, tip);
     }
 
-    // ---- the Single piece picker ----
-
-    // ---- the part picker (a row of the Pieces panel) ----
-
     /** @return where cell (x, z) at {@code up} blocks over its ground appears on screen (GUI pixels), or null */
     double[] screen(int x, int z, double up) {
         Integer gy = Planner.groundAt(x, z);
@@ -826,10 +822,6 @@ final class PlannerScreen extends Screen {
             }, Component.translatable(off ? why[i] : "mccitybuilder." + keys[i] + ".tip")));
         }
     }
-
-    // ---- coach tips ----
-
-    // ---- controls guide ----
 
     void keyCap(GuiGraphics g, int x, int y, int w, String label) {
         g.fill(x, y, x + w, y + Hints.CAP_H, VanillaUi.SLOT_DARK);
