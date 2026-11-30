@@ -45,6 +45,7 @@ import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
 import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
 import static com.volcanicmg.mccitybuilder.client.RolePicker.*;
 import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
+import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 
 /**
  * The Materials panel: the plan's material list with what is missing, and the panel's sizing.

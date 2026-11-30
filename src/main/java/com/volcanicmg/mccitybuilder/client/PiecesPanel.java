@@ -48,6 +48,7 @@ import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
 import static com.volcanicmg.mccitybuilder.client.MaterialsPanel.*;
 import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
 import static com.volcanicmg.mccitybuilder.client.RolePicker.*;
+import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 
 /**
  * The Pieces panel of the line tool: the role rows and tiles, the preview card and its 3D tooltip.
@@ -137,7 +138,7 @@ final class PiecesPanel {
                 click();
                 browseIndex += d;
             }, browse ? null : Component.translatable("mccitybuilder.line.card.browse")));
-            if (browse && over && !ui.covered(mx, my, false)) {
+            if (browse && over && !ui.linePanel.covered(mx, my, false)) {
                 int n = Math.floorMod(browseIndex + d, list.size());
                 tip3d = new Tip3d(Component.translatable(d > 0 ? "mccitybuilder.line.tip_next" : "mccitybuilder.line.tip_prev", roleName(previewRole).toLowerCase(java.util.Locale.ROOT), n + 1, list.size()).getString(),
                         null, Component.translatable("mccitybuilder.line.card.browse").getString(), pk, list.get(n).path(), new int[]{near, my});
@@ -161,10 +162,10 @@ final class PiecesPanel {
         g.drawString(ui.font(), right, x + w - 4 - rw, y + ch - 11, 0xFFE0E0E0, true);
         g.pose().popPose();
         if (bigPreview && bp != null) {
-            int[] r = ui.bigRect();
+            int[] r = ui.linePanel.bigRect();
             int bw = r[2], bh = r[3], bx = r[0], by = r[1];
             ui.panels.add(new int[]{bx, by, bw, bh});
-            ui.bigDrawn = r.clone();
+            ui.linePanel.bigDrawn = r.clone();
             VanillaUi.panel(g, bx, by, bw, bh);
             g.drawString(ui.font(), ui.font().plainSubstrByWidth(head + " · " + size, bw - 30), bx + PAD + 1, by + PAD, VanillaUi.LABEL, false);
             int cx = bx + bw - PAD - 12;
@@ -172,8 +173,8 @@ final class PiecesPanel {
             VanillaUi.button(g, cx, by + PAD - 2, 12, 12, false, false, overX);
             g.drawString(ui.font(), "x", cx + 3, by + PAD, 0xFFFFFFFF, true);
             // The close button first, then a blocker so clicks and tooltips don't reach what is under the window.
-            ui.bigBlock = new Hit(bx, by, bw, bh, BLOCK, null);
-            ui.hits.add(0, ui.bigBlock);
+            ui.linePanel.bigBlock = new Hit(bx, by, bw, bh, BLOCK, null);
+            ui.hits.add(0, ui.linePanel.bigBlock);
             anchor("big_close", cx, by + PAD - 2, 12, 12);
             ui.hits.add(0, new Hit(cx, by + PAD - 2, 12, 12, () -> {
                 click();
@@ -213,7 +214,7 @@ final class PiecesPanel {
                     browseIndex = 0;
                 }
             }, has ? null : Component.translatable("mccitybuilder.line.tile_missing", roleName(r))));
-            if (has && over && !ui.covered(mx, my, false)) {
+            if (has && over && !ui.linePanel.covered(mx, my, false)) {
                 String nm = first.path().substring(first.path().lastIndexOf('/') + 1).replace(".blueprint", "");
                 tip3d = new Tip3d(roleName(r) + ": " + nm, null, null, pk, first.path(), new int[]{near, my});
             }
@@ -335,7 +336,7 @@ final class PiecesPanel {
                     PlanView.linesChanged();
                     click();
                 }, null));
-                if (over && !ui.covered(mx, my, true)) {
+                if (over && !ui.linePanel.covered(mx, my, true)) {
                     // What the pick would resolve to: auto = the built-in set-up, none = nothing, else that group.
                     var gs = "-".equals(target) ? List.<PieceSets.Group>of()
                             : PieceCatalog.groups(pk, f, role, target == null ? PieceSets.builtIn(pk).get(fam + "|" + role.name()) : target);
@@ -350,10 +351,10 @@ final class PiecesPanel {
             iy += rs;
         }
         // FIX THE SET: the set-up screen for this family's folder and the joint alignment editor.
-        int savedTier = ui.tier;
-        ui.tier = 0;
+        int savedTier = ui.linePanel.tier;
+        ui.linePanel.tier = 0;
         iy = ui.caption(g, ix, iy + 6, iw, Component.translatable("mccitybuilder.line.fix_set").getString());
-        ui.tier = savedTier;
+        ui.linePanel.tier = savedTier;
         int hw = (iw - 2) / 2;
         String setFolder = all.isEmpty() ? fam.substring(fam.indexOf(':') + 1) : PieceSets.folder(all.get(0).first().path());
         ui.iconButton(g, ix, iy, hw, 20, "pieces", Component.translatable("mccitybuilder.sets.open").getString(), false, false, mx >= ix && mx < ix + hw && my >= iy && my < iy + 20, 0);

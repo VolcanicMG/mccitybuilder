@@ -46,6 +46,7 @@ import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
 import static com.volcanicmg.mccitybuilder.client.MaterialsPanel.*;
 import static com.volcanicmg.mccitybuilder.client.RolePicker.*;
 import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
+import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 
 /**
  * The Single piece picker: the tile grid of whole pieces to place one by one.
@@ -153,10 +154,10 @@ final class SinglePicker {
             int rh = row instanceof String ? 12 : t + SINGLE_GAP;
             if (iy + rh > bottom + SINGLE_GAP) break;
             if (row instanceof String key) {
-                int savedTier = ui.tier;
-                ui.tier = 0;
+                int savedTier = ui.linePanel.tier;
+                ui.linePanel.tier = 0;
                 ui.caption(g, ix, iy, iw, Component.translatable("mccitybuilder.single.group." + key).getString());
-                ui.tier = savedTier;
+                ui.linePanel.tier = savedTier;
             } else {
                 @SuppressWarnings("unchecked") List<PieceSets.Piece> ps = (List<PieceSets.Piece>) row;
                 for (int c = 0; c < ps.size(); c++) singleTileAt(g, ix + c * (t + SINGLE_GAP), iy, t, pk, ps.get(c), mx, my);

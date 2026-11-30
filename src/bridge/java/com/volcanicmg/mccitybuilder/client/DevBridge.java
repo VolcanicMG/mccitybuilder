@@ -1352,7 +1352,7 @@ public final class DevBridge {
                 return String.valueOf(PieceView.dragging);
             case "layout":
                 // x y w h queueBottom previewHeight tier, and the GUI size
-                var d = PlannerScreen.layoutDbg;
+                var d = LinePanel.layoutDbg;
                 var w = Minecraft.getInstance().getWindow();
                 return d[0] + " " + d[1] + " " + d[2] + " " + d[3] + " " + d[4] + " " + d[5] + " " + d[6] + " gui=" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight();
             case "preview": {
