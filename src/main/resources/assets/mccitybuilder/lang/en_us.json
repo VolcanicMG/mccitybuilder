@@ -87,7 +87,7 @@
   "mccitybuilder.help.button": "How roads and walls work",
   "mccitybuilder.help.title": "How roads and walls work",
   "mccitybuilder.tip.start": "Click to start a segment, then click again to drop it. Each click starts the next one from there.",
-  "mccitybuilder.tip.snap": "The end snaps to whole pieces; the label at the cursor says what it snapped to. Hold Shift for any length.",
+  "mccitybuilder.tip.snap": "The end snaps to whole pieces; the cursor label says what it snapped to. Shift: any length, and a start that snaps to nothing.",
   "mccitybuilder.tip.corner": "To turn, aim the next segment sideways and click: a corner piece goes in and the last segment grows to stay whole.",
   "mccitybuilder.tip.close": "To close a shape, point right at an open end: it connects with an L (R: the other way). Right-click or Esc finishes.",
   "mccitybuilder.tip.edit": "Edit mode (X) moves ends, joints and segments, and sets joint types. The ? button here explains it all.",

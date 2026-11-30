@@ -355,6 +355,10 @@ final class LineView {
         boolean complete;
         liveY = Integer.MIN_VALUE;
         if (start == null && !probe) {
+            // A held snap just left: the segments it drew from its layout go back to the plan's own ghosts.
+            liveA = liveB = null;
+            liveCross = List.of();
+            relayoutIfTouchedChanged();
             PieceCatalog.Placed p = PieceCatalog.preview(nl);
             live = p == null ? List.of() : List.of(p);
             liveGap = null;
@@ -1041,6 +1045,8 @@ final class LineView {
      * seam grid.
      */
     private static int[] snapStart(double cx, double cz, List<int[][]> segs, double r) {
+        // Shift: no snapping, the clicked cell (a road started beside another on purpose).
+        if (net.minecraft.client.gui.screens.Screen.hasShiftDown()) return new int[]{(int) Math.floor(cx), (int) Math.floor(cz)};
         int[] e = LineSnap.nearEndpoint(cx, cz, segs, r);
         int[] under = e == null ? endUnder(cx, cz) : null;
         if (under != null) e = PlanView.lines.get(under[0]).ends()[under[1]];
@@ -1108,9 +1114,11 @@ final class LineView {
                 }
             }
         }
-        // Anywhere over an open end's piece, across its whole width: that end.
+        // Anywhere over an open end's piece, across its whole width: that end, but only for a join that leaves it in
+        // place (a T aimed into a road's last piece must not move its end to the cursor and shorten it).
         int[] under = bestI < 0 ? endUnder(cx, cz) : null;
-        if (under != null && !java.util.Arrays.equals(PlanView.lines.get(under[0]).ends()[under[1]], start)) {
+        boolean viaUnder = under != null && !java.util.Arrays.equals(PlanView.lines.get(under[0]).ends()[under[1]], start);
+        if (viaUnder) {
             bestI = under[0];
             bestK = under[1];
         }
@@ -1130,6 +1138,7 @@ final class LineView {
                 boolean concave = !a.built() && com.volcanicmg.mccitybuilder.planner.PieceLayout.concave(List.of(a, live), List.of(bestK == 0 ? ad : (ad + 2) % 4, (ld + 2) % 4));
                 if (!LineSnap.joinKeeps(cells, other, PieceCatalog.expectedReach(a, jointDefault, concave), PieceCatalog.runLengths(a))) j = null;
             }
+            if (viaUnder && j != null && (j[2] != e[0] || j[3] != e[1])) j = null;
             if (j != null) {
                 if (j[2] != e[0] || j[3] != e[1]) adjust = new int[]{bestI, bestK, j[2], j[3]};
                 snap = adjust != null ? "join_moved" : "joint";

@@ -461,6 +461,15 @@ public final class DevBridge {
                         int x = Integer.parseInt(a[1]), z = Integer.parseInt(a[2]);
                         return String.valueOf(com.volcanicmg.mccitybuilder.planner.ColonyGeometry.footprintClaimed(x, z, x, z, Planner.claimed()));
                     }
+                    // covered <x> <z>: whether a planned road piece covers that cell or one next to it
+                    case "covered" -> {
+                        int x = Integer.parseInt(a[1]), z = Integer.parseInt(a[2]);
+                        for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++)
+                            if (PlanView.lines.get(i).tool().equals("road"))
+                                for (var p : PlanView.linePieces.get(i))
+                                    if (x >= p.box()[0] - 1 && x <= p.box()[2] + 1 && z >= p.box()[1] - 1 && z <= p.box()[3] + 1) return "true";
+                        return "false";
+                    }
                     case "flag" -> {
                         return String.valueOf(RouteView.flagAt(Integer.parseInt(a[1]), Integer.parseInt(a[2])));
                     }

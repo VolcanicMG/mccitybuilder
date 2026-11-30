@@ -64,6 +64,16 @@ route_hut() {
   fi
   [[ "$rs" == preview* ]] && [ $front = 1 ] && [ $inside = 0 ] && step "route: from a hut's front step, starts at its door ($best: $first)" ok \
     || step "route: from a hut's front step" fail "hut $best, step $sx,$sz: $rs (front=$front inside=$inside)"
+  # The road reaches the door: its first point is the door cell the start was moved to (not trimmed away), no gap, and
+  # once accepted a planned road piece covers it (or the cell next to it).
+  local dc; dc=$(sed -n 's/.* from=\(-\?[0-9]*,-\?[0-9]*\).*/\1/p' <<< "$rs")
+  if [[ "$rs" == preview* ]]; then
+    B route accept >/dev/null; sleep 2
+    local cov; cov=$(B route "covered ${dc%,*} ${dc#*,}")
+    [ "$first" = "$dc" ] && [[ "$rs" == *gaps=0* ]] && [ "$cov" = true ] && step "route: the road reaches the door cell ($dc), planned over it" ok \
+      || step "route: the road reaches the door cell" fail "door $dc, first $first, covered=$cov: $rs"
+    B route undo >/dev/null; sleep 1
+  fi
   B route cancel >/dev/null; B route cancel >/dev/null
 }
 

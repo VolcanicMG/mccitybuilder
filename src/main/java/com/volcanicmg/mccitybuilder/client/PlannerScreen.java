@@ -1869,7 +1869,9 @@ final class PlannerScreen extends Screen {
         }
         int room = Math.max(40, Math.min(220, width - 14 - 24));
         List<String> rows = LineHelp.wrap(text, room, font::width);
-        if (rows.size() > 2) rows = List.of(rows.get(0), com.volcanicmg.mccitybuilder.planner.EndMark.fit(String.join(" ", rows.subList(1, rows.size())), room, font::width));
+        if (rows.size() > 2) rows = List.of(rows.get(0), String.join(" ", rows.subList(1, rows.size())));
+        // Each row fits (a single word wider than the room is cut too).
+        rows = rows.stream().map(r -> com.volcanicmg.mccitybuilder.planner.EndMark.fit(r, room, font::width)).toList();
         int tw = 0;
         for (String r : rows) tw = Math.max(tw, font.width(r));
         int bw = 4 + 16 + 4 + tw + 5, bh = Math.max(20, 6 + 10 * rows.size());

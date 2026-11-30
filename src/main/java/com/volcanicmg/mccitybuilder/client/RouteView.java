@@ -45,6 +45,8 @@ final class RouteView {
     static boolean on;
     static Phase phase = Phase.START;
     static int[] from, to, hover;
+    // An end moved out of a building (pickCell) is kept: the road meets the door, its leftover goes elsewhere or is filled.
+    private static boolean pulled, pulledFrom, pulledTo;
     /** The route shown (start .. end) and its numbers; why there is none (lang key suffix). */
     static List<int[]> points = List.of();
     static String fail;
@@ -126,6 +128,7 @@ final class RouteView {
         if (phase == Phase.START || phase == Phase.FAILED) {
             restart();
             from = pickCell(hit);
+            pulledFrom = pulled;
             phase = Phase.END;
             return true;
         }
@@ -133,6 +136,7 @@ final class RouteView {
             int[] c = pickCell(hit);
             if (c[0] == from[0] && c[1] == from[1]) return false;
             to = c;
+            pulledTo = pulled;
             restarts = 0;
             begin();
             return true;
@@ -171,6 +175,22 @@ final class RouteView {
             layPreview();
             return false;
         }
+        // A door end's segment fills its leftover, as previewed.
+        List<Plan.Line> ls = new ArrayList<>(PlanView.lines);
+        boolean changed = false;
+        for (int k = 0; k + 1 < pts.size(); k++)
+            if (fills(k, pts.size() - 1))
+                for (int i = 0; i < ls.size(); i++) {
+                    Plan.Line l = ls.get(i);
+                    int[][] e = l.ends();
+                    boolean same = java.util.Arrays.equals(e[0], pts.get(k)) && java.util.Arrays.equals(e[1], pts.get(k + 1))
+                            || java.util.Arrays.equals(e[1], pts.get(k)) && java.util.Arrays.equals(e[0], pts.get(k + 1));
+                    if (same && !l.fill()) {
+                        ls.set(i, l.withFill(true));
+                        changed = true;
+                    }
+                }
+        if (changed) PlanView.setLines(ls);
         restart();
         return true;
     }
@@ -284,7 +304,8 @@ final class RouteView {
         int offFrom = armsFrom.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineView.jointDefault);
         int offTo = armsTo.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineView.jointDefault);
         return new Route.Params(from, to, st.across() / 2, lens, offFrom, offTo, corner, Config.ROUTE_MAX_LENGTH.get(), Config.ROUTE_TURN_COST.get(),
-                Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(), Route.AVOID, armsFrom, banEnd, armsFrom.isEmpty(), armsTo.isEmpty());
+                Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(), Route.AVOID, armsFrom, banEnd, armsFrom.isEmpty(), armsTo.isEmpty(),
+                pulledFrom, pulledTo);
     }
 
     private static void search() {
@@ -292,7 +313,7 @@ final class RouteView {
         Route.Grid g = new Route.Grid(box[0], box[1], box[2], box[3], ground, flags);
         Route.Params p = new Route.Params(params.start(), params.end(), params.half(), params.lens(), params.offStart(), params.offEnd(), params.corner(),
                 params.maxLen(), params.turnCost(), params.slopeCost(), params.steepCost(), params.bridges(), params.bridgeMax(), params.bridgeCost(),
-                List.copyOf(tried), params.avoidCost(), params.banStart(), params.banEnd(), params.freeStart(), params.freeEnd());
+                List.copyOf(tried), params.avoidCost(), params.banStart(), params.banEnd(), params.freeStart(), params.freeEnd(), params.keepStart(), params.keepEnd());
         AtomicBoolean c = cancel;
         job = WORKER.submit(() -> Route.find(g, p, c::get));
         phase = Phase.ROUTING;
@@ -344,7 +365,7 @@ final class RouteView {
             if (!lay.complete()) return pts;
             boolean moved = false;
             // The end first (a lone segment with both ends free keeps its start), then the start.
-            for (int[] e : new int[][]{{n - 1, n, n - 1, params.freeEnd() ? 1 : 0}, {0, 0, 1, params.freeStart() && !(n == 1 && params.freeEnd()) ? 1 : 0}}) {
+            for (int[] e : new int[][]{{n - 1, n, n - 1, Route.trimsEnd(params) ? 1 : 0}, {0, 0, 1, Route.trimsStart(params) && !(n == 1 && Route.trimsEnd(params)) ? 1 : 0}}) {
                 int seg = e[0], k = e[1], toward = e[2], u = lay.shortened().get(first + seg);
                 if (e[3] == 0 || u <= 0) continue;
                 int cells = LineSnap.length(pts.get(seg), pts.get(seg + 1)) + 1;
@@ -361,6 +382,7 @@ final class RouteView {
 
     private static void failed(String why) {
         fail = why;
+        failCache = null;
         points = List.of();
         phase = Phase.FAILED;
         LineView.clearLive();
@@ -410,7 +432,7 @@ final class RouteView {
         Plan.split(all, pts.get(0), PlanView::locked);
         Plan.split(all, pts.get(pts.size() - 1), PlanView::locked);
         int first = all.size();
-        for (int k = 0; k + 1 < pts.size(); k++) all.add(LineView.next(pts.get(k), pts.get(k + 1)));
+        for (int k = 0; k + 1 < pts.size(); k++) all.add(fills(k, pts.size() - 1) ? LineView.next(pts.get(k), pts.get(k + 1)).withFill(true) : LineView.next(pts.get(k), pts.get(k + 1)));
         PieceCatalog.Layout lay = PieceCatalog.layout(all, PlanView.jointTypes);
         base = Plan.NO_BASE;
         if (LineView.heightMode != Plan.CHAIN) return new Laid(all, first, lay);
@@ -421,6 +443,11 @@ final class RouteView {
         if (base == Plan.NO_BASE) return new Laid(all, first, lay);
         for (int k = first; k < all.size(); k++) all.set(k, all.get(k).withHeight(Plan.CHAIN, all.get(k).dy(), base));
         return new Laid(all, first, PieceCatalog.layout(all, PlanView.jointTypes));
+    }
+
+    /** @return true when route segment {@code k} of {@code n} ends at a kept (door) end: its leftover is filled (Fill gaps) */
+    private static boolean fills(int k, int n) {
+        return params != null && (k == 0 && params.keepStart() || k == n - 1 && params.keepEnd());
     }
 
     /** @return true when piece box {x0, z0, x1, z1} holds cell c or a cell next to it */
@@ -439,6 +466,7 @@ final class RouteView {
      * open is near (the search refuses it and says why)
      */
     static int[] pickCell(BlockHitResult hit) {
+        pulled = false;
         double cx = hit.getLocation().x, cz = hit.getLocation().z, r = LineView.radius(hit);
         List<int[][]> segs = new ArrayList<>();
         for (Plan.Line l : PlanView.lines) if (l.tool().equals("road")) segs.add(l.ends());
@@ -458,6 +486,7 @@ final class RouteView {
         int[] c = {(int) Math.floor(cx), (int) Math.floor(cz)};
         var claimed = Planner.claimed();
         int[] out = Route.pullOut(c, obstacles(), half(c), (x, z) -> ColonyGeometry.footprintClaimed(x, z, x, z, claimed));
+        pulled = out != null && out != c;
         return out == null ? c : out;
     }
 
@@ -555,8 +584,16 @@ final class RouteView {
         };
     }
 
+    // The failure's text, worked out once per failure (failed() clears it).
+    private static net.minecraft.network.chat.Component failCache;
+
     // A blocked end says which and why; other failures their own line.
     private static net.minecraft.network.chat.Component failText() {
+        if (failCache == null) failCache = failWhy();
+        return failCache;
+    }
+
+    private static net.minecraft.network.chat.Component failWhy() {
         if ("blocked".equals(fail))
             for (int k = 0; k < 2; k++) {
                 int[] c = k == 0 ? from : to;

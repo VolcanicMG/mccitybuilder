@@ -118,6 +118,15 @@ else
       && step "snap: over the end's piece ($off off its centre) starts on the end and continues in line, no clash (why=$why)" ok || step "snap: over the end's piece ($off off its centre)" fail "hover: $sc / drag: $sc2 / $li"
     B key escape >/dev/null; sleep 0.6
   done
+  # A T aimed into the middle of the road's last piece: a T there, never the end moved to the cursor (the road keeps its length).
+  s=$(tat $bx $py $bz $((rx - bx - 3)) $((rz - bz - 12))); B mouse "click $s" >/dev/null; sleep 0.8
+  s=$(tat $bx $py $bz $((rx - bx - 3)) $((rz - bz))); sleep 1.2; sc=$(B snapcell)
+  B mouse "click $s" >/dev/null; sleep 0.8; B key escape >/dev/null; sleep 1
+  # The old road's cells on its row still reach its right end (split by the T or not).
+  far=-999999; for l in $(B route lines); do a=${l%>*}; b=${l#*>}; [ "${a#*,}" = "$rz" ] && [ "${b#*,}" = "$rz" ] && { [ ${a%,*} -gt $far ] && far=${a%,*}; [ ${b%,*} -gt $far ] && far=${b%,*}; }; done
+  [ "$(tfield snap "$sc")" != join_moved ] && [ "$far" = "$rx" ] && step "snap: a T into the road's last piece stays a T, the road keeps its length (snap=$(tfield snap "$sc"))" ok \
+    || step "snap: a T into the road's last piece" fail "$sc / right end now $far, was $rx; $(B route lines)"
+  B route undo >/dev/null; sleep 1
   # A real overlap still shows red: a run alongside the segment, 3 off its centreline.
   s=$(tat $bx $py $bz $((rx - bx + 16)) $((rz - bz + 3))); B mouse "click $s" >/dev/null; sleep 0.8
   tat $bx $py $bz $((lx - bx + 4)) $((rz - bz + 3)) >/dev/null; sleep 1.5; sc=$(B snapcell); li=$(B lineinfo | head -1)

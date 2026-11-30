@@ -3875,6 +3875,21 @@ public final class SelfCheck {
         for (int z = 0; z < 30; z++) for (int x = 40; x < 60; x++) g.flags()[g.at(x, z)] |= Route.BLOCKED;
         check("blocked".equals(Route.find(g, routeParams(new int[]{4, 15}, new int[]{50, 15}, 256, false, List.of(), java.util.Set.of()), () -> false).fail()),
                 "route end outside the border: refused (blocked)");
+        // A kept (door) end never moves: a one-segment route trims the other end; straights of 4 with caps of 1: 32 cells leave 2 over.
+        int[] door = {4, 15}, far = {35, 15};
+        for (boolean keepS : new boolean[]{true, false})
+            for (boolean keepE : new boolean[]{true, false}) {
+                Route.Params kp = new Route.Params(door, far, 1, new int[]{4}, 1, 1, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(),
+                        Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true, keepS, keepE);
+                Route.Result kr = Route.find(routeGrid(), kp, () -> false);
+                List<int[]> kpts = kr.points();
+                boolean ok = kr.fail() == null && (!keepS || java.util.Arrays.equals(kpts.get(0), door)) && (!keepE || java.util.Arrays.equals(kpts.get(kpts.size() - 1), far));
+                check(ok, "route kept ends (start " + keepS + ", end " + keepE + "): a kept end stays put (" + (kr.fail() == null ? Route.cells(kpts).size() : kr.fail()) + ")");
+            }
+        Route.Params trimmed = new Route.Params(door, far, 1, new int[]{4}, 1, 1, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(),
+                Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true, true, false);
+        List<int[]> tp = Route.find(routeGrid(), trimmed, () -> false).points();
+        check(tp.size() == 2 && tp.get(1)[0] < far[0], "route kept start: the leftover is trimmed off the far end (" + tp.get(1)[0] + ")");
     }
 
     private static Route.Grid routeGrid() {

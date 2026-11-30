@@ -556,7 +556,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   click on a segment shorter than its need (`PieceLayout.need`; `LineSnap.canDrop`) is refused with a hint.
 - Snapping (radius `LineSnap.radius`: 2.5 blocks, growing with the camera's height to 10). Start: a segment's end
   within the radius, or anywhere over an open end's piece and a cell round it (`LineSnap.endUnder`; the whole end face,
-  so an axis snap never starts a parallel road beside an end), else onto a segment anywhere across its width at the
+  so an axis snap never starts a parallel road beside an end; while drawing, that wider face only joins in place, never
+  moves the end to the cursor, so a T aimed into a road's last piece stays a T; Shift skips start snapping, to start a
+  road beside another on purpose), else onto a segment anywhere across its width at the
   middle of its nearest piece (the branch splits it there: a T away from seams), else onto the segments' axes and their seam
   grid (start + whole straights), with a guide line. End: a segment's end in line with the start, else a
   perpendicular segment the run crosses (`LineSnap.crossing`; previewed split, split on the click: a T), else the
@@ -1068,7 +1070,12 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   clicked cell; on or within the road's half width of a building's or plan entry's box it moves out, `Route.pullOut`:
   first the cell in front of the hut's door (`Blueprints.front`: the rotated blueprint's lower door half nearest the
   box's edge, lowest first), then each side nearest the click, each sliding up to `Route.SLIDE` cells along the side,
-  until the road's square is clear of every box and claimed; none clear = the clicked cell, refused). A refused end says
+  until the road's square is clear of every box and claimed; every box the click is on or beside is tried, so a click
+  between two huts can leave by the other's side; none clear = the clicked cell, refused). A pulled end is kept
+  (`Params.keepStart` / `keepEnd`): the search treats it as free, but it never moves in by the leftover: a one-segment
+  route trims its other end, else the door segment is laid with Fill gaps on (`fill`), so the road reaches the door.
+  (Making it a joined end instead forced its first segment to tile exactly from the door, which cost detours and
+  turns.) A refused end says
   which and why (`RouteView.failText`: inside a named building / plan, outside the border or unloaded, on a planned
   wall), wrapped on two lines in the panel's info slot like the too-steep hint. Esc / right-click back out (a search or preview is cancelled, the plan untouched;
   at the start the mode ends); Enter accepts. Turning on edit mode, another tool or leaving the planner ends it.
