@@ -12,6 +12,7 @@ import com.minecolonies.api.util.LoadOnlyStructureHandler;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.HutCatalog;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -334,7 +335,7 @@ final class Blueprints {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return null;
         Blueprint bp;
-        if (com.volcanicmg.mccitybuilder.planner.PieceLayout.cropOf(path) != null) {
+        if (com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.cropOf(path) != null) {
             bp = PieceCatalog.rotated(pack, path, 0);
             if (bp == null && !PieceCatalog.failed(pack, path)) return null;
         } else {

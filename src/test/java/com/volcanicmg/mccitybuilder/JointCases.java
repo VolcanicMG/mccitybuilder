@@ -2,6 +2,8 @@ package com.volcanicmg.mccitybuilder;
 
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import java.util.ArrayList;
@@ -294,7 +296,7 @@ final class JointCases {
         PieceLayout.Grid s2 = sg.turned(2);
         boolean[] sym = new boolean[outs.length];
         java.util.Arrays.fill(sym, s2.sx() == sg.sx() && java.util.Arrays.equals(s2.ids(), sg.ids()));
-        int[] frames = role == PieceSets.Role.END ? new int[]{0} : PieceLayout.frameRots(outs, kinds(outs, sts), PieceLayout.jointKey(jp.path(), outs, sps, sts, sym).rot());
+        int[] frames = role == PieceSets.Role.END ? new int[]{0} : PieceLayout.frameRots(outs, kinds(outs, sts), PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym).rot());
         int rot = frames[0], best = 0;
         int[] oc = new int[outs.length], dc = new int[outs.length];
         double bestScore = -1;
@@ -324,21 +326,21 @@ final class JointCases {
                 double sc = 0, bm = 1;
                 for (int q = 0; q < outs.length; q++) {
                     int[] tb = box(c, ocf[0], t, role, jp);
-                    sc += PieceLayout.faceScore(c, ocf[q], tb, t, straight(sg, st.nativeDir(), dcf[q], flip), width, run);
+                    sc += PieceLayoutJoints.faceScore(c, ocf[q], tb, t, straight(sg, st.nativeDir(), dcf[q], flip), width, run);
                     bm = Math.min(bm, PieceLayout.fit(c, ocf[q], tb, t, straight(sg, st.nativeDir(), dcf[q], flip), width, run, Math.max(3, width)).match());
                 }
                 // The floor judges wall corners only (towers, T's, crosses and roads keep their contact order).
                 bestMatch[ks.size()] = outs.length == 2 && famKey.startsWith("wall:") && (role == PieceSets.Role.CORNER || role == PieceSets.Role.INNER) ? bm : 1;
-                double[] ac = PieceLayout.armClosed(t, outList, sg, flip);
+                double[] ac = PieceLayoutJoints.armClosed(t, outList, sg, flip);
                 weakest[ks.size()] = bm;
-                closedRun[ks.size()] = roadCorner && PieceLayout.closedTowardRun(t, outList, sg, flip);
+                closedRun[ks.size()] = roadCorner && PieceLayoutJoints.closedTowardRun(t, outList, sg, flip);
                 contact[ks.size()] = sc;
                 shape[ks.size()] = ac[0] - ac[1];
                 ks.add(k);
             }
-            int pick = PieceLayout.pickTurn(contact, bestMatch, shape);
+            int pick = PieceLayoutJoints.pickTurn(contact, bestMatch, shape);
             // Only a road corner whose pick turns a closed side toward a run changes, as in the planner.
-            int alt = ROAD_FIX && closedRun[pick] ? PieceLayout.pickRoadCorner(contact, bestMatch, shape, closedRun, weakest) : pick;
+            int alt = ROAD_FIX && closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, bestMatch, shape, closedRun, weakest) : pick;
             boolean fixTurn = alt != pick;
             pick = alt;
             // Of the frames, the one whose weakest run meets the joint best, then the most contact.
@@ -365,10 +367,10 @@ final class JointCases {
                 dc = dcf;
             }
         }
-        PieceLayout.JointFix fix = null;
+        PieceLayoutAlign.JointFix fix = null;
         if (role != PieceSets.Role.END) {
             // The mod's built-in setting for this configuration, as the planner reads it.
-            fix = PieceLayout.jointFix(PieceSets.builtIn(PackPieces.packName(pack))::get, k -> false, jp.path(), outs, sps, sts, sym);
+            fix = PieceLayoutAlign.jointFix(PieceSets.builtIn(PackPieces.packName(pack))::get, k -> false, jp.path(), outs, sps, sts, sym);
             if (fix != null) best = PieceLayout.orient(fix.turn(), -rot);
         }
         PieceLayout.Grid tc = jg.oriented(best);
@@ -380,21 +382,21 @@ final class JointCases {
         for (int q = 0; q < outs.length; q++) {
             // The built-in alignment of this run (align| keys), read as the game does after the player's (none here).
             String av = PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of(), PieceSets.builtIn(PackPieces.packName(pack)),
-                    PieceLayout.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
-            int[] al = av == null ? null : PieceLayout.parseAlign(av);
-            PieceLayout.Fit fc = PieceLayout.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), al != null && al.length > 2 ? null : al,
+                    PieceLayoutAlign.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
+            int[] al = av == null ? null : PieceLayoutAlign.parseAlign(av);
+            PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), al != null && al.length > 2 ? null : al,
                     fix == null ? null : fix.runs()[q]);
-            if (move) fc = PieceLayout.outerFit(c, oc[q], oc[1 - q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), fc);
+            if (move) fc = PieceLayoutJoints.outerFit(c, oc[q], oc[1 - q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), fc);
             fw[q] = PieceLayout.fitBack(c, oc[q], fc, width, run, rot);
         }
         // A road corner turned off its pick moves so both its runs sit on their lines, as in the planner.
-        int[] mv = move ? PieceLayout.jointMove(outs, fw) : new int[]{0, 0};
+        int[] mv = move ? PieceLayoutJoints.jointMove(outs, fw) : new int[]{0, 0};
         jb = new int[]{jb[0] + mv[0], jb[1] + mv[1], jb[2] + mv[0], jb[3] + mv[1]};
         List<Run> runs = new ArrayList<>();
         for (int q = 0; q < outs.length; q++) {
             int o = outs[q];
             PieceLayout.Grid s = straight(sg, st.nativeDir(), dirs[q], flip);
-            PieceLayout.Fit f = move ? PieceLayout.moved(c, o, fw[q], width, run, mv) : fw[q];
+            PieceLayout.Fit f = move ? PieceLayoutJoints.moved(c, o, fw[q], width, run, mv) : fw[q];
             runs.add(new Run(o, s, f, PieceLayout.boxes(c, o, f.off(), List.of(run), width, f.shift()).get(0)));
         }
         best = PieceLayout.orient(best, rot);
@@ -405,8 +407,8 @@ final class JointCases {
             List<Integer> ol = new ArrayList<>();
             for (int o : outs) ol.add(o);
             boolean open = false;
-            for (int k = 0; k < 4; k++) open |= !PieceLayout.closedTowardRun(jg.turned(k), ol, sg, flip);
-            if (open && PieceLayout.closedTowardRun(t, ol, sg, flip)) CLOSED.add(cs);
+            for (int k = 0; k < 4; k++) open |= !PieceLayoutJoints.closedTowardRun(jg.turned(k), ol, sg, flip);
+            if (open && PieceLayoutJoints.closedTowardRun(t, ol, sg, flip)) CLOSED.add(cs);
         }
         out.add(cs);
     }
@@ -425,11 +427,11 @@ final class JointCases {
             sps[q] = st.path();
             sym[q] = s2.sx() == sg.sx() && java.util.Arrays.equals(s2.ids(), sg.ids());
         }
-        var k = PieceLayout.jointKey(jointPath, outs, sps, sts, sym);
+        var k = PieceLayoutAlign.jointKey(jointPath, outs, sps, sts, sym);
         StringBuilder v = new StringBuilder("" + Math.floorMod(turn - k.rot(), 4));
         for (int q = 0; q < n; q++)
             v.append(' ').append(Math.floorMod(outs[q] - k.rot(), 4)).append(':')
-                    .append(PieceLayout.alignShift(new int[]{0, 0}, outs[q], jb, st.across(), runs.get(q).fit().shift())).append(',').append(runs.get(q).fit().depth());
+                    .append(PieceLayoutAlign.alignShift(new int[]{0, 0}, outs[q], jb, st.across(), runs.get(q).fit().shift())).append(',').append(runs.get(q).fit().depth());
         return PackPieces.packName(pack) + "\t" + k.key() + "\t" + v;
     }
 
@@ -561,7 +563,7 @@ final class JointCases {
                     for (int v : section(t, jb[0], jb[1], d, cell)) if (a.contains(v)) hit++;
                     if (hit * 2 < a.size()) continue;
                     int[] bi = PieceLayout.boxes(c, d, edge - i - si, List.of(run), width, s).get(0);
-                    if (i + si == 0 || !PieceLayout.destructive(t, jb[0], -t.ground(), jb[1], r.straight(), bi[0], -r.straight().ground(), bi[1])) q = new Run(d, r.straight(), null, bi);
+                    if (i + si == 0 || !PieceLayoutJoints.destructive(t, jb[0], -t.ground(), jb[1], r.straight(), bi[0], -r.straight().ground(), bi[1])) q = new Run(d, r.straight(), null, bi);
                     break;
                 }
                 bm = Math.max(bm, measure(new Case(cs.family(), cs.name(), cs.jointPath(), t, jb, List.of(q), cs.butt()), q));

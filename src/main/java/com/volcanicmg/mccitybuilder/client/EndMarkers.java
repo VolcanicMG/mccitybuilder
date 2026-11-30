@@ -64,7 +64,7 @@ final class EndMarkers {
 
     /** @return where the joint forms: the end's cell, or the cell the end moves to when the cursor snapped onto a moving free end */
     private static int[] cellOf(Marker m) {
-        return LineView.end != null && LineView.snappedTo(m.x(), m.z()) ? LineView.end : new int[]{m.x(), m.z()};
+        return LineView.end != null && LineSnapView.snappedTo(m.x(), m.z()) ? LineView.end : new int[]{m.x(), m.z()};
     }
 
     /** @return the roles the joint there would use, for the arms it would have (empty for a plain continuation) */
@@ -96,15 +96,15 @@ final class EndMarkers {
     }
 
     private static boolean snappedHere(Marker m) {
-        if (!LineView.snappedTo(m.x(), m.z())) return false;
-        String s = LineView.snap;
-        return "joint".equals(s) || "end".equals(s) || "join_moved".equals(s) || "tower".equals(s) || "connect".equals(s) && LineView.connectingTo(m.x(), m.z());
+        if (!LineSnapView.snappedTo(m.x(), m.z())) return false;
+        String s = LineSnapView.snap;
+        return "joint".equals(s) || "end".equals(s) || "join_moved".equals(s) || "tower".equals(s) || "connect".equals(s) && LineSnapView.connectingTo(m.x(), m.z());
     }
 
     /** @return the marker's state this frame */
     static EndMark.State state(Marker m) {
         if (LineView.start == null) return EndMark.State.FAINT;
-        boolean near = LineView.cursor != null && EndMark.near(LineView.cursor[0], LineView.cursor[1], m.x(), m.z(), LineView.captureR, EndMark.NEAR_RADII);
+        boolean near = LineSnapView.cursor != null && EndMark.near(LineSnapView.cursor[0], LineSnapView.cursor[1], m.x(), m.z(), LineView.captureR, EndMark.NEAR_RADII);
         if (snappedHere(m)) return blocked(m) != null ? EndMark.State.BLOCKED : EndMark.State.SNAPPED;
         if (!near) return EndMark.State.FAINT;
         // Shift: any length, no magnet: the ends stay marked but nothing pulls.
@@ -183,13 +183,13 @@ final class EndMarkers {
     }
 
     private static double scale() {
-        double above = Planner.drone == null ? 20 : Planner.drone.altitude - LineView.groundY((int) Math.floor(Planner.drone.x), (int) Math.floor(Planner.drone.z));
+        double above = PlannerCamera.drone == null ? 20 : PlannerCamera.drone.altitude - LineView.groundY((int) Math.floor(PlannerCamera.drone.x), (int) Math.floor(PlannerCamera.drone.z));
         return EndMark.scale(above);
     }
 
     /** The brackets (L-shaped line pairs at the face's four corners), the X of a blocked end and the dashed pull line, in the lines buffer. */
     static void render(PoseStack pose, VertexConsumer out) {
-        if (!LineView.active() || LineView.edit || RouteView.on) return;
+        if (!LineView.active() || LineEdit.edit || RouteView.on) return;
         double sc = scale(), leg = 0.45 * sc;
         float pulse = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 220.0);
         for (Marker m : all()) {
@@ -212,10 +212,10 @@ final class EndMarkers {
                 seg(pose, out, mx - ux * k, my - k, mz - uz * k, mx + ux * k, my + k, mz + uz * k, c, 1f);
                 seg(pose, out, mx - ux * k, my + k, mz - uz * k, mx + ux * k, my - k, mz + uz * k, c, 1f);
             }
-            if (st == EndMark.State.NEAR && LineView.cursor != null) {
+            if (st == EndMark.State.NEAR && LineSnapView.cursor != null) {
                 // A thin dashed pull line from the cursor to the face centre.
                 double cx = (f.x0() + f.x1()) / 2, cz = (f.z0() + f.z1()) / 2, cy = f.yLo() + 0.6;
-                double gx = LineView.cursor[0], gz = LineView.cursor[1], gy = LineView.groundY((int) Math.floor(gx), (int) Math.floor(gz)) + 0.6;
+                double gx = LineSnapView.cursor[0], gz = LineSnapView.cursor[1], gy = LineView.groundY((int) Math.floor(gx), (int) Math.floor(gz)) + 0.6;
                 int dashes = 14;
                 for (int i = 0; i < dashes; i += 2) {
                     double t0 = i / (double) dashes, t1 = (i + 1) / (double) dashes;
@@ -227,7 +227,7 @@ final class EndMarkers {
 
     /** The glowing face and the solid chevrons (quads; a translucent pass of their own, called after the lines batch is flushed). */
     static void renderQuads(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers) {
-        if (!LineView.active() || LineView.edit || RouteView.on) return;
+        if (!LineView.active() || LineEdit.edit || RouteView.on) return;
         List<Marker> ms = all();
         if (ms.isEmpty()) return;
         VertexConsumer q = buffers.getBuffer(QUADS);
@@ -284,8 +284,8 @@ final class EndMarkers {
             if (why != null) sb.append(" why=").append(why);
             sb.append('\n');
         }
-        sb.append("snap=").append(LineView.snap).append(" end=").append(java.util.Arrays.toString(LineView.end)).append(" start=").append(java.util.Arrays.toString(LineView.start))
-                .append(" cursor=").append(java.util.Arrays.toString(LineView.cursor)).append(" r=").append(LineView.captureR);
+        sb.append("snap=").append(LineSnapView.snap).append(" end=").append(java.util.Arrays.toString(LineView.end)).append(" start=").append(java.util.Arrays.toString(LineView.start))
+                .append(" cursor=").append(java.util.Arrays.toString(LineSnapView.cursor)).append(" r=").append(LineView.captureR);
         return sb.toString();
     }
 }

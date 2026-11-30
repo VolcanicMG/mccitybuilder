@@ -7,6 +7,7 @@ import com.volcanicmg.mccitybuilder.Config;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.planner.Roads;
@@ -76,7 +77,7 @@ final class RouteView {
         on = !was;
         if (on) {
             LineView.endChain();
-            if (LineView.edit) LineView.toggleEdit();
+            if (LineEdit.edit) LineEdit.toggleEdit();
             if (!Config.ROUTE_TIP_SEEN.get()) PlannerScreen.routeTip = true;
         }
     }
@@ -214,7 +215,7 @@ final class RouteView {
      * built / sending state, which a Build changes), the entries, the joint types at the route's ends, the road options
      */
     private static int stamp() {
-        int h = java.util.Objects.hash(PlanView.entries, PlannerScreen.pack(), LineView.family(), LineView.level, LineView.variant, LineView.jointDefault,
+        int h = java.util.Objects.hash(PlanView.entries, PlannerScreen.pack(), LineView.family(), LineView.level, LineView.variant, LineJointMenu.jointDefault,
                 LineView.heightMode, LineView.dy);
         for (Plan.Line l : PlanView.lines) h = 31 * h + java.util.Objects.hash(l.tool(), l.x0(), l.z0(), l.x1(), l.z1(), l.pack(), l.family(), l.level(), l.variant());
         for (int[] c : new int[][]{from, to}) if (c != null) h = 31 * h + java.util.Objects.hashCode(PlanView.jointTypes.get(Plan.cell(c[0], c[1])));
@@ -304,9 +305,9 @@ final class RouteView {
         Plan.split(split, to, PlanView::locked);
         java.util.Set<Integer> armsFrom = Plan.arms(split, from), armsTo = Plan.arms(split, to), banEnd = new java.util.HashSet<>();
         for (int a : armsTo) banEnd.add((a + 2) % 4);
-        int corner = PieceCatalog.expectedReach(probe, LineView.jointDefault), cap = PieceCatalog.reachOf(probe, PieceSets.Role.END);
-        int offFrom = armsFrom.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineView.jointDefault);
-        int offTo = armsTo.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineView.jointDefault);
+        int corner = PieceCatalog.expectedReach(probe, LineJointMenu.jointDefault), cap = PieceCatalog.reachOf(probe, PieceSets.Role.END);
+        int offFrom = armsFrom.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
+        int offTo = armsTo.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
         return new Route.Params(from, to, st.across() / 2, lens, offFrom, offTo, corner, Config.ROUTE_MAX_LENGTH.get(), Config.ROUTE_TURN_COST.get(),
                 Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(), Route.AVOID, armsFrom, banEnd, armsFrom.isEmpty(), armsTo.isEmpty(),
                 pulledFrom, pulledTo);
@@ -442,7 +443,7 @@ final class RouteView {
         if (LineView.heightMode != Plan.CHAIN) return new Laid(all, first, lay);
         for (int k = first; k < all.size(); k++) {
             int m = lay.heights().get(k)[1];
-            if (m != Integer.MIN_VALUE) base = PieceLayout.chainBase(base, m);
+            if (m != Integer.MIN_VALUE) base = PieceLayoutHeights.chainBase(base, m);
         }
         if (base == Plan.NO_BASE) return new Laid(all, first, lay);
         for (int k = first; k < all.size(); k++) all.set(k, all.get(k).withHeight(Plan.CHAIN, all.get(k).dy(), base));
@@ -578,7 +579,7 @@ final class RouteView {
     static void renderWorld(PoseStack pose, VertexConsumer lines) {
         for (int k = 0; k + 1 < points.size(); k++) {
             int[] a = points.get(k), b = points.get(k + 1);
-            LineView.segment(pose, lines, a[0] + 0.5f, a[1] + 0.5f, b[0] + 0.5f, b[1] + 0.5f, LineView.groundY(a[0], a[1]) + 1.2f, 0.9f);
+            LineRender.segment(pose, lines, a[0] + 0.5f, a[1] + 0.5f, b[0] + 0.5f, b[1] + 0.5f, LineView.groundY(a[0], a[1]) + 1.2f, 0.9f);
         }
         for (int[] c : new int[][]{from, to, hover}) {
             if (c == null) continue;

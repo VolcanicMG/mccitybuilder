@@ -153,11 +153,11 @@ final class Others {
     private static PlanShare.Ghost ownGhost() {
         var c = Planner.colony();
         if (c == null) return null;
-        BlockPos at = Planner.anchor();
-        if (Planner.placingHut != null && at != null) {
-            int kind = Planner.moving != null || Planner.movingDeco != null ? PlanShare.MOVE : Planner.deco != null ? PlanShare.DECO : PlanShare.HUT;
-            return PlanShare.Ghost.of(c.getID(), kind, Planner.placingHut.pack(), Planner.placingHut.path(), Planner.deco != null ? 0 : Planner.placingLevel, at,
-                    Planner.rotation.ordinal(), BlockPos.ZERO);
+        BlockPos at = PlannerPlacing.anchor();
+        if (PlannerPlacing.placingHut != null && at != null) {
+            int kind = Planner.moving != null || Planner.movingDeco != null ? PlanShare.MOVE : PlannerPlacing.deco != null ? PlanShare.DECO : PlanShare.HUT;
+            return PlanShare.Ghost.of(c.getID(), kind, PlannerPlacing.placingHut.pack(), PlannerPlacing.placingHut.path(), PlannerPlacing.deco != null ? 0 : PlannerPlacing.placingLevel, at,
+                    PlannerPlacing.rotation.ordinal(), BlockPos.ZERO);
         }
         if (LineView.active() && LineView.start != null && LineView.end != null) {
             Integer gy = LineView.liveY != Integer.MIN_VALUE ? Integer.valueOf(LineView.liveY) : Planner.groundAt(LineView.start[0], LineView.start[1]);
@@ -308,7 +308,7 @@ final class Others {
     }
 
     private static void label(GuiGraphics g, Font font, int width, int height, List<int[]> drawn, int[] b, Component t, int colour) {
-        double[] ndc = Planner.project((b[0] + b[3] + 1) / 2.0, b[4] + 1.5, (b[2] + b[5] + 1) / 2.0);
+        double[] ndc = PlannerCamera.project((b[0] + b[3] + 1) / 2.0, b[4] + 1.5, (b[2] + b[5] + 1) / 2.0);
         if (ndc == null || Math.abs(ndc[0]) > 1 || Math.abs(ndc[1]) > 1) return;
         int sx = (int) Math.round((ndc[0] + 1) / 2 * width), sy = (int) Math.round((1 - ndc[1]) / 2 * height), tw = font.width(t);
         int[] r = {sx - tw / 2 - 3, sy - 6, sx + tw / 2 + 3, sy + 6};

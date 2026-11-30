@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.HutCatalog;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.server.InstantBuild;
 import java.nio.file.Files;
@@ -150,7 +151,7 @@ final class PlanView {
         PieceCatalog.builtPieces = builtPieces;
         PieceCatalog.pieceDy = pieceDy;
         builtVersion++;
-        LineView.resetUndo();
+        LineUndo.resetUndo();
         builtEntries.clear();
         removalLine.clear();
         selected = -1;
@@ -214,7 +215,7 @@ final class PlanView {
 
     /** Logout: nothing of this server's plan stays loaded. */
     static void unload() {
-        LineView.restoreLifted();
+        LineSingle.restoreLifted();
         flushSave();
         file = null;
         colonyId = -1;
@@ -281,7 +282,7 @@ final class PlanView {
 
     /** @param undoStep false for a single moved by a drag (its lift was the undo step) */
     static void addSingle(Blueprints.Hut bp, BlockPos at, RotationMirror rot, boolean undoStep) {
-        if (undoStep) LineView.checkpoint(true);
+        if (undoStep) LineUndo.checkpoint(true);
         int[] r = boundsOf(bp.blueprint());
         entries.add(new Plan.Entry(null, bp.pack(), bp.path(), 0, at.getX(), at.getY(), at.getZ(), rot.ordinal(),
                 at.getX() + r[0], at.getY() + r[1], at.getZ() + r[2], at.getX() + r[3], at.getY() + r[4], at.getZ() + r[5], true));
@@ -316,7 +317,7 @@ final class PlanView {
 
     /** @return true when a planned single piece is selected with the road / wall tool's Edit on (it edits like a plan entry) */
     static boolean singleSelected() {
-        return selected >= 0 && selected < entries.size() && entries.get(selected).single() && LineView.active() && LineView.edit;
+        return selected >= 0 && selected < entries.size() && entries.get(selected).single() && LineView.active() && LineEdit.edit;
     }
 
     /** @return the planned single piece whose footprint holds the block's column (the smallest), or -1 */
@@ -347,7 +348,7 @@ final class PlanView {
             LineView.flashUntil = System.currentTimeMillis() + 2000;
             return true;
         }
-        LineView.checkpoint(true);
+        LineUndo.checkpoint(true);
         return false;
     }
 
@@ -410,7 +411,7 @@ final class PlanView {
     }
 
     static void clear() {
-        LineView.checkpoint(true);
+        LineUndo.checkpoint(true);
         entries.clear();
         selected = -1;
         // Built segments and ones on their way to the server stay: Clear only drops what is still a plan.
@@ -516,8 +517,8 @@ final class PlanView {
         if (on || LineView.active())
             for (int i = 0; i < linePieces.size() && i < PlanView.lines.size(); i++) {
                 List<Boolean> bs = i < pieceBad.size() ? pieceBad.get(i) : List.of();
-                boolean hover = LineView.edit ? LineView.hoverPreview(net.minecraft.client.gui.screens.Screen.hasAltDown()).contains(i) : i == LineView.hoverLine;
-                if (LineView.selected(i)) {
+                boolean hover = LineEdit.edit ? LineEdit.hoverPreview(net.minecraft.client.gui.screens.Screen.hasAltDown()).contains(i) : i == LineView.hoverLine;
+                if (LineEdit.selected(i)) {
                     outline(pose, lines, linePieces.get(i), List.of(), false, 0.25f, 0.9f, 1f, 1f);
                     continue;
                 }
@@ -542,7 +543,7 @@ final class PlanView {
             AABB box = new AABB(e.minX(), e.minY(), e.minZ(), e.maxX() + 1, e.maxY() + 1, e.maxZ() + 1).inflate(0.04);
             if (i == selected && (on || singleSelected())) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);
             // Edit: the single under the cursor, as a hovered segment shows.
-            else if (LineView.edit && i == LineView.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
+            else if (LineEdit.edit && i == LineSingle.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
             else LevelRenderer.renderLineBox(pose, lines, box, bad ? 1f : 0.3f, bad ? 0.25f : 1f, bad ? 0.25f : 0.3f, 0.9f);
         }
     }
@@ -589,7 +590,7 @@ final class PlanView {
 
     static void hide() {
         PieceCatalog.clearDrafts();
-        LineView.closeJointMenu(false);
+        LineJointMenu.closeJointMenu(false);
         RouteView.reset();
         LineView.clearLive();
         for (int i = 0; i < linePreviews; i++) RenderingCache.removeBlueprint(Planner.PREVIEW_KEY + "_piece_" + i);
@@ -610,7 +611,7 @@ final class PlanView {
      * @return a message for the player
      */
     static Component commit(boolean selectedOnly) {
-        LineView.closeJointMenu(false);
+        LineJointMenu.closeJointMenu(false);
         Minecraft mc = Minecraft.getInstance();
         // Creative builder modes go the survival way, without needing hut items.
         boolean instant = Planner.instant(), noItems = Planner.creative(), server = Planner.serverInstant();
@@ -666,7 +667,7 @@ final class PlanView {
                     RotationMirror.values()[e.rot()]).sendToServer();
             funds.add(at);
             Planner.expectBuilding(at);
-            if (e.level() > 1) BuildUp.set(at, e.level(), Planner.builder());
+            if (e.level() > 1) BuildUp.set(at, e.level(), PlannerBuilders.builder());
         }
         // One mark message per 16 huts (the server takes 20 a second); their build requests go in later ticks.
         Planner.fund(funds, false);
@@ -713,7 +714,7 @@ final class PlanView {
                 batchReplaced.put(id, new ArrayList<>(sw.old()));
                 batchRefills.put(id, new java.util.IdentityHashMap<>(sw.arms()));
                 queue.add(instant ? new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE, rb)
-                        : new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE_ORDER, rb, Planner.builder()));
+                        : new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE_ORDER, rb, PlannerBuilders.builder()));
                 n++;
                 java.util.Set<PieceCatalog.Placed> fresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 fresh.addAll(sw.fresh());
@@ -781,7 +782,7 @@ final class PlanView {
             int mode = e.isHut() ? InstantBuild.PLACE : Planner.instant() ? InstantBuild.DECO : InstantBuild.DECO_ORDER;
             if (mode == InstantBuild.DECO_ORDER) Planner.fund(at);
             PacketDistributor.sendToServer(new InstantBuild.Request(mode, at, e.isHut() ? e.level() : 0, e.pack(), e.path(), RotationMirror.values()[e.rot()], id,
-                    BlockPos.ZERO, RotationMirror.NONE, null, Planner.instant() ? BlockPos.ZERO : Planner.builder()));
+                    BlockPos.ZERO, RotationMirror.NONE, null, Planner.instant() ? BlockPos.ZERO : PlannerBuilders.builder()));
             return;
         }
         if (!entryRun || !entryQueue.idle()) return;
@@ -854,8 +855,8 @@ final class PlanView {
         PieceCatalog.pieceDy = pieceDy;
         // Off: the paste order can't be guaranteed end to end (a dropped batch, Build selected, a joint next to a
         // built run), and a joint pasted after a run would clear the run's blocks where its ring is air. See DESIGN.
-        com.volcanicmg.mccitybuilder.planner.PieceLayout.jointFirst = false;
-        PieceCatalog.Layout lay = PieceCatalog.layout(lines, LineView.previewTypes());
+        com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.jointFirst = false;
+        PieceCatalog.Layout lay = PieceCatalog.layout(lines, LineJointMenu.previewTypes());
         layoutVersion++;
         linePieces = lay.lines();
         // Older plans: a built segment without stored pieces is laid out this once and frozen.
@@ -905,7 +906,7 @@ final class PlanView {
                 }
         // Other players' built pieces: fixed like built records, so a planned piece (a Fill gaps crop too) breaking into one is red.
         // Made again only for a new list of them, or while some still load.
-        List<Planner.Deco> os = Planner.otherPieces();
+        List<Planner.Deco> os = PlannerDecos.otherPieces();
         boolean othersLoading = otherFor != os;
         if (othersLoading) {
             otherPlaced = new ArrayList<>();
@@ -914,8 +915,8 @@ final class PlanView {
             otherByChunk = new HashMap<>();
             othersLoading = false;
             for (Planner.Deco d : os) {
-                PieceCatalog.Placed p = Planner.placed(d);
-                if (p == null) othersLoading |= Planner.turns(d.rot()) >= 0;
+                PieceCatalog.Placed p = PlannerDecos.placed(d);
+                if (p == null) othersLoading |= PlannerDecos.turns(d.rot()) >= 0;
                 else {
                     int[] b = p.box();
                     for (int cx = b[0] >> 4; cx <= b[2] >> 4; cx++)
@@ -923,7 +924,7 @@ final class PlanView {
                             otherByChunk.computeIfAbsent(net.minecraft.world.level.ChunkPos.asLong(cx, cz), c -> new ArrayList<>()).add(otherPlaced.size());
                     otherPlaced.add(p);
                     otherPacks.add(d.pack());
-                    if (!Planner.own(d)) greyPlaced.add(p);
+                    if (!PlannerDecos.own(d)) greyPlaced.add(p);
                 }
             }
             otherFor = othersLoading ? null : os;
@@ -943,7 +944,7 @@ final class PlanView {
         java.util.Set<Plan.Entry> sb = new java.util.HashSet<>();
         for (Plan.Entry e : entries) {
             if (!e.single()) continue;
-            PieceCatalog.Placed sp = Planner.placed(new Planner.Deco(e.pack(), e.path(), new BlockPos(e.x(), e.y(), e.z()), e.rot()));
+            PieceCatalog.Placed sp = PlannerDecos.placed(new Planner.Deco(e.pack(), e.path(), new BlockPos(e.x(), e.y(), e.z()), e.rot()));
             if (sp == null) continue;
             boolean bad = false;
             for (int i = 0; i < linePieces.size() && i < lines.size() && !bad; i++)
@@ -1393,7 +1394,7 @@ final class PlanView {
         batchSent.put(id, new ArrayList<>(sent));
         // Every piece order of the Build goes to the picked builder; Any leaves them unclaimed for whichever builder is free.
         queue.add(new InstantBuild.PieceBatch(id, l.pack(), Planner.instant() ? InstantBuild.DECO : InstantBuild.DECO_ORDER, pieces,
-                Planner.instant() ? BlockPos.ZERO : Planner.builder()));
+                Planner.instant() ? BlockPos.ZERO : PlannerBuilders.builder()));
     }
 
     /**
@@ -1456,7 +1457,7 @@ final class PlanView {
         }
         // A built segment's removal: taken down once the server accepted any of its batches.
         Plan.Line rm = removalLine.remove(r.id());
-        if (rm != null && r.accepted()) LineView.tookDown(rm);
+        if (rm != null && r.accepted()) LineUndo.tookDown(rm);
         if (l == null) return;
         if (r.accepted()) {
             if (sentNow != null) acceptedPieces.computeIfAbsent(l, k -> new ArrayList<>()).addAll(sentNow);
@@ -1474,7 +1475,7 @@ final class PlanView {
                         builtVersion++;
                     }
                     lines.set(at, l.asBuilt());
-                    LineView.builtAgain(l.asBuilt());
+                    LineUndo.builtAgain(l.asBuilt());
                 }
                 if (selectedLine >= lines.size()) selectedLine = -1;
                 save();

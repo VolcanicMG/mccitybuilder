@@ -1,6 +1,7 @@
 package com.volcanicmg.mccitybuilder;
 
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -24,7 +25,7 @@ public final class WallJoints {
     }
 
     public static void main(String[] args) throws Exception {
-        if (System.getProperty("contactFloor") != null) PieceLayout.contactFloor = Double.parseDouble(System.getProperty("contactFloor"));
+        if (System.getProperty("contactFloor") != null) PieceLayoutJoints.contactFloor = Double.parseDouble(System.getProperty("contactFloor"));
         File dir = new File(args.length > 0 ? args[0] : "build/wall-joints");
         dir.mkdirs();
         int n = 0;

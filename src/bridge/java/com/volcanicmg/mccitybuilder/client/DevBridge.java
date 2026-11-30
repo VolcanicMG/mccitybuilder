@@ -3,6 +3,7 @@ package com.volcanicmg.mccitybuilder.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -94,7 +95,7 @@ public final class DevBridge {
             case "/camera" -> client(() -> camera(a));
             // x y z dist yaw pitch: puts the drone so the world point is at screen centre from that distance / yaw / pitch, lifting the colony-box and loaded-circle clamps for the pose.
             case "/lookat" -> client(() -> {
-                var d = Planner.drone;
+                var d = PlannerCamera.drone;
                 if (!Planner.active() || d == null) return "planner is off";
                 double tx = Double.parseDouble(a[0]), ty = Double.parseDouble(a[1]), tz = Double.parseDouble(a[2]), dist = Double.parseDouble(a[3]);
                 float yaw = Float.parseFloat(a[4]), pitch = Float.parseFloat(a[5]);
@@ -117,13 +118,13 @@ public final class DevBridge {
                 return "ok";
             });
             case "/project" -> client(() -> {
-                double[] n = Planner.project(Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]));
+                double[] n = PlannerCamera.project(Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]));
                 var w = Minecraft.getInstance().getWindow();
                 return n == null ? "behind camera" : String.format("%.1f %.1f", (n[0] + 1) / 2 * w.getGuiScaledWidth(), (1 - n[1]) / 2 * w.getGuiScaledHeight());
             });
             case "/pick" -> client(() -> {
                 var w = Minecraft.getInstance().getWindow();
-                var hit = Planner.pick(Double.parseDouble(a[0]) / w.getGuiScaledWidth(), Double.parseDouble(a[1]) / w.getGuiScaledHeight());
+                var hit = PlannerCamera.pick(Double.parseDouble(a[0]) / w.getGuiScaledWidth(), Double.parseDouble(a[1]) / w.getGuiScaledHeight());
                 return hit == null ? "miss" : hit.getBlockPos().toShortString() + " " + hit.getDirection();
             });
             case "/pack" -> client(() -> {
@@ -160,7 +161,7 @@ public final class DevBridge {
                 setPlanner("category", null);
                 setPlanner("search", "");
                 setPlanner("decoScroll", 0);
-                if (Planner.placing != null || Planner.deco != null) Planner.stopPlacing();
+                if (PlannerPlacing.placing != null || PlannerPlacing.deco != null) PlannerPlacing.stopPlacing();
                 return palette();
             });
             // text: the palette search field's text (empty clears it); answers the palette.
@@ -170,7 +171,7 @@ public final class DevBridge {
             });
             // The Decor tab's decorations (after "tab deco", optional "search <text>"): "path WxHxD" per line, for /deco.
             case "/decolist" -> client(() -> {
-                var m = PlannerScreen.class.getDeclaredMethod("decos");
+                var m = PalettePanel.class.getDeclaredMethod("decos");
                 m.setAccessible(true);
                 StringBuilder sb = new StringBuilder();
                 for (Object o : (java.util.List<?>) m.invoke(null)) {
@@ -209,8 +210,8 @@ public final class DevBridge {
                 var f = PieceCatalog.familyOf(pk, LineView.family());
                 if (f == null) return "no family";
                 String key = f.tool() + ":" + f.key();
-                var ref = JointEditorScreen.reference(pk, key, LineView.level);
-                var pr = new JointEditorScreen.Probe(pk, key, LineView.level);
+                var ref = JointTuning.reference(pk, key, LineView.level);
+                var pr = new JointTuning.Probe(pk, key, LineView.level);
                 com.volcanicmg.mccitybuilder.planner.JointCount.Result r = null;
                 for (int i = 0; i < 200 && !pr.finished(); i++) r = pr.step();
                 if (r == null) r = pr.step();
@@ -227,12 +228,12 @@ public final class DevBridge {
                 if (PieceCatalog.families(pk) == null) return "loading";
                 if (p[0].equals("count")) {
                     // The strict count (real + minor problems) first: the ratchet keeps tuning from regressing on either; then the split.
-                    var r = JointEditorScreen.reference(pk, p[1], Integer.parseInt(p[2]));
-                    return (r.bad() + r.minor()) + "/" + r.total() + (r.done() ? "" : "+" + r.pending()) + " real=" + r.bad() + " minor=" + r.minor() + " oldreal=" + JointEditorScreen.legacyReal(pk, p[1], Integer.parseInt(p[2])) + " " + r.failing() + r.minorNames();
+                    var r = JointTuning.reference(pk, p[1], Integer.parseInt(p[2]));
+                    return (r.bad() + r.minor()) + "/" + r.total() + (r.done() ? "" : "+" + r.pending()) + " real=" + r.bad() + " minor=" + r.minor() + " oldreal=" + JointTuning.legacyReal(pk, p[1], Integer.parseInt(p[2])) + " " + r.failing() + r.minorNames();
                 }
-                if (p[0].equals("issues")) return JointEditorScreen.issuesDump(pk, p[1], Integer.parseInt(p[2]));
-                if (p[0].equals("open")) return JointEditorScreen.openOn(pk, p[1], Integer.parseInt(p[2]), p[3]) ? "ok" : "no such case";
-                if (p[0].equals("tune")) return String.join("\n", JointEditorScreen.tune(pk, p[1], Integer.parseInt(p[2]), p.length > 3 ? Double.parseDouble(p[3]) : 0.6));
+                if (p[0].equals("issues")) return JointTuning.issuesDump(pk, p[1], Integer.parseInt(p[2]));
+                if (p[0].equals("open")) return JointTuning.openOn(pk, p[1], Integer.parseInt(p[2]), p[3]) ? "ok" : "no such case";
+                if (p[0].equals("tune")) return String.join("\n", JointTuning.tune(pk, p[1], Integer.parseInt(p[2]), p.length > 3 ? Double.parseDouble(p[3]) : 0.6));
                 StringBuilder sb = new StringBuilder();
                 for (String t : new String[]{"road", "wall"})
                     for (String key : PieceCatalog.familyKeys(pk, t)) {
@@ -260,7 +261,7 @@ public final class DevBridge {
                 if (a.length < 1) return "usage: jointmenu open <x> <z>|type|set <t>";
                 switch (a[0]) {
                     case "open": {
-                        if (a.length < 3 || !LineView.edit) return "needs edit mode and <x> <z>";
+                        if (a.length < 3 || !LineEdit.edit) return "needs edit mode and <x> <z>";
                         int[] c = null;
                         int best = 5;
                         for (var l : PlanView.lines)
@@ -272,26 +273,26 @@ public final class DevBridge {
                                 }
                             }
                         if (c == null) return "no joint near";
-                        LineView.selectedJoint = c;
-                        LineView.openJointMenu();
+                        LineEdit.selectedJoint = c;
+                        LineJointMenu.openJointMenu();
                         int[] ed = PlannerScreen.anchors.get("edit");
-                        PlannerScreen.menuAt = ed == null ? null : new int[]{ed[0] + 4, ed[1] + 24};
-                        return "ok options=" + LineView.jointOptions.size();
+                        MarkerOverlay.menuAt = ed == null ? null : new int[]{ed[0] + 4, ed[1] + 24};
+                        return "ok options=" + LineJointMenu.jointOptions.size();
                     }
                     case "type":
-                        return LineView.selectedJoint == null ? "none" : String.valueOf(com.volcanicmg.mccitybuilder.planner.Plan.jointType(
-                                PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineView.selectedJoint[0], LineView.selectedJoint[1]))));
+                        return LineEdit.selectedJoint == null ? "none" : String.valueOf(com.volcanicmg.mccitybuilder.planner.Plan.jointType(
+                                PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1]))));
                     case "set":
                         if (a.length < 2) return "usage: jointmenu set <t>";
-                        PlannerScreen.menuAt = null;
-                        LineView.pickJoint(Integer.parseInt(a[1]));
+                        MarkerOverlay.menuAt = null;
+                        LineJointMenu.pickJoint(Integer.parseInt(a[1]));
                         return "ok";
                     default:
                         return "unknown";
                 }
             });
             // The 3D hover tooltip drawn last frame ("title | size"), "" when none.
-            case "/tip" -> client(() -> PlannerScreen.tip3dText);
+            case "/tip" -> client(() -> PiecesPanel.tip3dText);
             // The set-up screen's last frame: "tool=.. tiles=ROLE:ok|missing,.. rows=index:ROLE,.." (rows in path order); setupstep <row> <+1|-1> steps a row's role picker.
             case "/setupstate" -> client(() -> Minecraft.getInstance().screen instanceof PieceSetScreen s ? s.dump() : "not the set-up screen");
             case "/setupstep" -> client(() -> {
@@ -404,9 +405,9 @@ public final class DevBridge {
                             c = e.clone();
                         }
                     }
-                LineView.selectedJoint = c;
-                boolean ok = a[0].equals("show") || LineView.orientSelectedJoint(a[0].equals("mirror")) == null;
-                var p = LineView.jointPieceAt(c);
+                LineEdit.selectedJoint = c;
+                boolean ok = a[0].equals("show") || LineJointMenu.orientSelectedJoint(a[0].equals("mirror")) == null;
+                var p = LineJointMenu.jointPieceAt(c);
                 return (ok ? "ok" : "none") + " at=" + c[0] + "," + c[1] + " orient=" + ord(com.volcanicmg.mccitybuilder.planner.Plan.jointOrient(PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(c[0], c[1]))))
                         + " piece=" + (p == null ? "none" : ord(p.turns()));
             });
@@ -443,7 +444,7 @@ public final class DevBridge {
                     }
                     case "another" -> RouteView.another();
                     case "cancel" -> RouteView.back();
-                    case "undo" -> LineView.undo();
+                    case "undo" -> LineUndo.undo();
                     case "height" -> LineView.heightMode = Integer.parseInt(a[1]);
                     // The preview's pieces (ys) or the planned roads' pieces (planys) as sorted "x,y,z" anchors.
                     case "ys", "planys" -> {
@@ -570,8 +571,8 @@ public final class DevBridge {
             });
             // The tool's Clear (armed, then confirmed); answers the planned segment count.
             case "/clearlines" -> client(() -> {
-                LineView.clearTool();
-                LineView.clearTool();
+                LineActions.clearTool();
+                LineActions.clearTool();
                 return "lines=" + PlanView.lines.size();
             });
             case "/screenshot" -> client(() -> shot(a.length > 0 ? a[0] : "shot"));
@@ -839,7 +840,7 @@ public final class DevBridge {
                     sb.append("B ").append(b.getPosition().toShortString()).append(' ').append(b.getBuildingType().getRegistryName()).append(" lv").append(b.getBuildingLevel()).append('\n');
                 for (var o : c.getWorkOrders())
                     sb.append("O ").append(o.getID()).append(' ').append(o.getWorkOrderType()).append(' ').append(o.getLocation().toShortString()).append(' ').append(o.getStructurePath()).append('\n');
-                for (var d : Planner.decos()) sb.append(d.piece() ? "P " : "D ").append(d.pack()).append(' ').append(d.path()).append(' ').append(d.pos().toShortString()).append(" rot=").append(d.rot()).append('\n');
+                for (var d : PlannerDecos.decos()) sb.append(d.piece() ? "P " : "D ").append(d.pack()).append(' ').append(d.path()).append(' ').append(d.pos().toShortString()).append(" rot=").append(d.rot()).append('\n');
                 sb.append("otherPlaced=").append(PlanView.otherPlaced.size()).append(" lines=").append(PlanView.lines.size()).append('\n');
                 return sb.toString();
             });
@@ -914,7 +915,7 @@ public final class DevBridge {
             });
             // whole|piece delta: Shift / Ctrl + wheel on the hovered planned segment (move the mouse over it first), as the wheel does; the answer is the state after.
             case "/step" -> client(() -> {
-                boolean used = LineView.scrollStep(Double.parseDouble(a[1]), a[0].equals("whole"));
+                boolean used = LineWheel.scrollStep(Double.parseDouble(a[1]), a[0].equals("whole"));
                 return "used=" + used + " " + stepState();
             });
             case "/stepstate" -> client(DevBridge::stepState);
@@ -931,7 +932,7 @@ public final class DevBridge {
                             for (int[] e : l1.ends())
                                 for (int[] f : l2.ends())
                                     if (e[0] == f[0] && e[1] == f[1]) {
-                                        LineView.checkpoint();
+                                        LineUndo.checkpoint();
                                         PlanView.setJointType(e[0], e[1], Integer.parseInt(a[0]));
                                         return stepState();
                                     }
@@ -948,9 +949,9 @@ public final class DevBridge {
             case "/snapcell" -> client(() -> "box=" + (LineView.drawnBox == null ? "-" : LineView.drawnBox[0] + "," + LineView.drawnBox[1])
                     + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
                     + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
-                    + " snap=" + LineView.snap + " probe=" + LineView.probe + " why=" + LineView.probeWhy + " live=" + LineView.live.size()
-                    + " red=" + LineView.liveBad.contains(true) + " refused=" + LineView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
-                    + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineView.growNow());
+                    + " snap=" + LineSnapView.snap + " probe=" + LineSnapView.probe + " why=" + LineSnapView.probeWhy + " live=" + LineView.live.size()
+                    + " red=" + LineView.liveBad.contains(true) + " refused=" + LineSnapView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
+                    + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineSnapView.growNow());
             // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
             // Pairs of laid-out pieces (any segments) whose boxes overlap: "0" for a road with no duplicated pieces.
             case "/overlaps" -> client(() -> {
@@ -999,8 +1000,8 @@ public final class DevBridge {
                         if (x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked piece " + b[0] + "," + b[1];
                     }
                 // Built road / wall pieces outside the plan (other players', or the world's own records): a new segment clashes there.
-                for (var d : Planner.otherPieces()) {
-                    var p = Planner.placed(d);
+                for (var d : PlannerDecos.otherPieces()) {
+                    var p = PlannerDecos.placed(d);
                     int[] b = p == null ? null : p.box();
                     if (b != null && x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked record " + b[0] + "," + b[1];
                 }
@@ -1013,7 +1014,7 @@ public final class DevBridge {
             case "/slopes" -> client(() -> {
                 // family <key>: the line tool's set, as the Set picker cycles to it (up to 20 steps).
                 if (a[0].equals("family")) {
-                    for (int i = 0; i < 20 && !a[1].equals(LineView.family()); i++) LineView.cycleFamily(1);
+                    for (int i = 0; i < 20 && !a[1].equals(LineView.family()); i++) LineOptions.cycleFamily(1);
                     PlanView.linesChanged();
                     return "family=" + LineView.family();
                 }
@@ -1021,8 +1022,8 @@ public final class DevBridge {
                 if (a[0].equals("on") || a[0].equals("off")) {
                     if (a[0].equals("on") && why != null) return "refused " + why;
                     LineView.heightMode = com.volcanicmg.mccitybuilder.planner.Plan.FOLLOW;
-                    LineView.slopes = a[0].equals("on");
-                    return "slopes=" + LineView.slopes;
+                    LineOptions.slopes = a[0].equals("on");
+                    return "slopes=" + LineOptions.slopes;
                 }
                 StringBuilder sb = new StringBuilder("usable=" + (why == null ? "ok" : why) + " family=" + LineView.family() + "\n");
                 var fam = LineView.family() == null ? null : PieceCatalog.familyOf(PlannerScreen.pack(), LineView.family());
@@ -1038,11 +1039,11 @@ public final class DevBridge {
                             var g = PieceCatalog.gridFor(PlannerScreen.pack(), p.path(), 0);
                             if (g == null || sg == null) continue;
                             for (int ax = 0; ax < 2; ax++) {
-                            var s = com.volcanicmg.mccitybuilder.planner.PieceLayout.analyse(g, ax);
-                            var t = com.volcanicmg.mccitybuilder.planner.PieceLayout.analyse(sg, st.get(0).first().axis());
+                            var s = com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.analyse(g, ax);
+                            var t = com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.analyse(sg, st.get(0).first().axis());
                             sb.append("  ").append(p.path()).append(" axis=").append(ax).append(" len=").append(s.length()).append(" across=").append(s.across()).append('/').append(t.across())
                                     .append(" w=").append(s.width()).append('/').append(t.width()).append(" rise=").append(s.rise()).append(" deck=").append(s.lowDeck()).append("..").append(s.highDeck())
-                                    .append(" straight=").append(t.lowDeck()).append(" mono=").append(s.monotonic()).append(" fit=").append(com.volcanicmg.mccitybuilder.planner.PieceLayout.autoFit(s, t)).append('\n');
+                                    .append(" straight=").append(t.lowDeck()).append(" mono=").append(s.monotonic()).append(" fit=").append(com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.autoFit(s, t)).append('\n');
                             }
                         }
                 }
@@ -1063,11 +1064,11 @@ public final class DevBridge {
             // pick <path>: that piece's ghost; off: put it away; info: the picked piece, the ghost's anchor, flush or free, and the planned singles.
             case "/single" -> client(() -> switch (a[0]) {
                 case "open", "close" -> {
-                    PlannerScreen.singleOpen = a[0].equals("open");
-                    yield "single=" + PlannerScreen.singleOpen;
+                    SinglePicker.singleOpen = a[0].equals("open");
+                    yield "single=" + SinglePicker.singleOpen;
                 }
                 case "list" -> {
-                    var gs = PlannerScreen.singlePieces(PlannerScreen.pack(), LineView.family());
+                    var gs = SinglePicker.singlePieces(PlannerScreen.pack(), LineView.family());
                     StringBuilder sb = new StringBuilder();
                     String[] names = {"straights", "joints", "slopes", "more"};
                     for (int i = 0; i < gs.size(); i++) {
@@ -1078,17 +1079,17 @@ public final class DevBridge {
                     yield sb.toString();
                 }
                 case "pick" -> {
-                    Planner.startPlacingSingle(PlannerScreen.pack(), a[1]);
+                    PlannerPlacing.startPlacingSingle(PlannerScreen.pack(), a[1]);
                     yield "picked " + a[1];
                 }
                 case "off" -> {
-                    Planner.stopPlacing();
+                    PlannerPlacing.stopPlacing();
                     yield "off";
                 }
                 default -> {
-                    var at = Planner.anchor();
-                    StringBuilder sb = new StringBuilder("picked=" + (Planner.single == null ? "-" : Planner.single[1]) + " loaded=" + (Planner.placingHut != null)
-                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (Planner.singleFace != null) + "\n");
+                    var at = PlannerPlacing.anchor();
+                    StringBuilder sb = new StringBuilder("picked=" + (PlannerPlacing.single == null ? "-" : PlannerPlacing.single[1]) + " loaded=" + (PlannerPlacing.placingHut != null)
+                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (PlannerPlacing.singleFace != null) + "\n");
                     for (int i = 0; i < PlanView.entries.size(); i++) {
                         var e = PlanView.entries.get(i);
                         // " sel": the single selected in Edit; " bad": drawn red (a clash).
@@ -1100,11 +1101,11 @@ public final class DevBridge {
             });
             // hutId x y z: a hut ghost dropped at that anchor (as if placed and clicked once), shared with mates.
             case "/ghost" -> client(() -> {
-                if (a[0].equals("off")) Planner.stopPlacing();
+                if (a[0].equals("off")) PlannerPlacing.stopPlacing();
                 else {
-                    Planner.startPlacing(BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(a[0])));
-                    Planner.place.follow(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
-                    Planner.place.drop();
+                    PlannerPlacing.startPlacing(BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(a[0])));
+                    PlannerPlacing.place.follow(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                    PlannerPlacing.place.drop();
                 }
                 return "ok";
             });
@@ -1188,7 +1189,7 @@ public final class DevBridge {
                             com.volcanicmg.mccitybuilder.server.DecoSync.Decos.CODEC.encode(buf, d);
                             recvBytes.addAndGet(buf.readableBytes());
                             recvPages.incrementAndGet();
-                            Planner.onDecos(d);
+                            PlannerDecos.onDecos(d);
                         });
                         recvBytes.set(0);
                         recvPages.set(0);
@@ -1344,13 +1345,11 @@ public final class DevBridge {
                 var s = Minecraft.getInstance().screen;
                 for (var m : OverlayView.markers)
                     if (m.citizen() != null && m.citizen().getId() == Integer.parseInt(a[0])) {
-                        double[] ndc = Planner.project(m.pos().x, m.pos().y, m.pos().z);
+                        double[] ndc = PlannerCamera.project(m.pos().x, m.pos().y, m.pos().z);
                         if (ndc == null) return "behind camera";
                         long sx = Math.round((ndc[0] + 1) / 2 * s.width), sy = Math.round((1 - ndc[1]) / 2 * s.height);
                         // Snap to the nearest marker as last drawn (the projection here can be off by a frame's movement).
-                        var f = s.getClass().getDeclaredField("drawnMarkers");
-                        f.setAccessible(true);
-                        @SuppressWarnings("unchecked") java.util.List<int[]> drawn = (java.util.List<int[]>) f.get(s);
+                        java.util.List<int[]> drawn = ((PlannerScreen) s).markerOverlay.drawnMarkers;
                         long best = Long.MAX_VALUE, bx = sx, by = sy;
                         for (int[] d : drawn) {
                             long dd = (d[1] - sx) * (d[1] - sx) + (d[2] - sy) * (d[2] - sy);
@@ -1410,11 +1409,11 @@ public final class DevBridge {
                 return String.valueOf(PieceView.dragging);
             case "layout":
                 // x y w h queueBottom previewHeight tier, and the GUI size
-                var d = PlannerScreen.layoutDbg;
+                var d = LinePanel.layoutDbg;
                 var w = Minecraft.getInstance().getWindow();
                 return d[0] + " " + d[1] + " " + d[2] + " " + d[3] + " " + d[4] + " " + d[5] + " " + d[6] + " gui=" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight();
             case "preview": {
-                var pf = PlannerScreen.class.getDeclaredField("previewRole");
+                var pf = PiecesPanel.class.getDeclaredField("previewRole");
                 pf.setAccessible(true);
                 return String.valueOf(pf.get(null));
             }
@@ -1439,21 +1438,29 @@ public final class DevBridge {
 
     /** Sets a private static of the planner screen (its palette / panel state). */
     private static void setPlanner(String name, Object v) throws ReflectiveOperationException {
-        var f = PlannerScreen.class.getDeclaredField(name);
+        java.lang.reflect.Field f = null;
+        for (Class<?> c : new Class<?>[]{PlannerScreen.class, PalettePanel.class, MarkerOverlay.class, PiecesPanel.class}) {
+            try {
+                f = c.getDeclaredField(name);
+                break;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        if (f == null) throw new NoSuchFieldException(name);
         f.setAccessible(true);
         f.set(null, v);
     }
 
     /** @return the palette's tab, search, item count and first names, read from the screen's own lists */
     private static String palette() throws ReflectiveOperationException {
-        var df = PlannerScreen.class.getDeclaredMethod("decoFolder");
+        var df = PalettePanel.class.getDeclaredMethod("decoFolder");
         df.setAccessible(true);
         boolean deco = df.invoke(null) != null;
-        var lm = PlannerScreen.class.getDeclaredMethod(deco ? "decos" : "huts");
+        var lm = PalettePanel.class.getDeclaredMethod(deco ? "decos" : "huts");
         lm.setAccessible(true);
-        var sf = PlannerScreen.class.getDeclaredField("search");
+        var sf = PalettePanel.class.getDeclaredField("search");
         sf.setAccessible(true);
-        var of = PlannerScreen.class.getDeclaredField("otherTab");
+        var of = PalettePanel.class.getDeclaredField("otherTab");
         of.setAccessible(true);
         java.util.List<String> names = new java.util.ArrayList<>();
         for (Object o : (java.util.List<?>) lm.invoke(null))
@@ -1470,11 +1477,11 @@ public final class DevBridge {
         if (mc.player != null) sb.append(" player=").append(mc.player.blockPosition().toShortString());
         sb.append(" planner=").append(Planner.active());
         if (Planner.active()) sb.append(" pack=").append(PlannerScreen.pack()).append(" family=").append(LineView.family());
-        if (Planner.active() && Planner.drone != null) {
-            var d = Planner.drone;
+        if (Planner.active() && PlannerCamera.drone != null) {
+            var d = PlannerCamera.drone;
             sb.append(String.format(" camera=%.1f %.1f %.1f yaw=%.0f pitch=%.0f", d.x, d.altitude, d.z, d.yaw, d.pitch));
         }
-        if (Planner.isPlacing()) sb.append(" placing=").append(Planner.placingName()).append(" anchor=").append(Planner.anchor());
+        if (PlannerPlacing.isPlacing()) sb.append(" placing=").append(PlannerPlacing.placingName()).append(" anchor=").append(PlannerPlacing.anchor());
         sb.append(" bar=").append(actionBar());
         return sb.toString();
     }
@@ -1497,7 +1504,7 @@ public final class DevBridge {
     }
 
     private static String camera(String[] a) {
-        var d = Planner.drone;
+        var d = PlannerCamera.drone;
         if (!Planner.active() || d == null) return "planner is off";
         d.x = Double.parseDouble(a[0]);
         d.z = Double.parseDouble(a[1]);
@@ -1571,7 +1578,7 @@ public final class DevBridge {
         var p = LineView.hoverPiece;
         return "hoverLine=" + i + " dy=" + (i >= 0 && i < PlanView.lines.size() ? PlanView.lines.get(i).dy() : "-") + " lines=" + PlanView.lines.size()
                 + " piece=" + (p == null ? "-" : p.box()[0] + "," + p.box()[1] + " level=" + p.level() + " y0=" + p.y0() + " joint=" + p.joint())
-                + " pieceDy=" + PlanView.pieceDy + " joints=" + PlanView.jointTypes + " text=" + LineView.stepText();
+                + " pieceDy=" + PlanView.pieceDy + " joints=" + PlanView.jointTypes + " text=" + LineWheel.stepText();
     }
 
     private static String shot(String name) throws IOException {

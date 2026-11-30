@@ -21,6 +21,7 @@ import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.HutCatalog;
 import com.volcanicmg.mccitybuilder.planner.PasteRules;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -335,7 +336,7 @@ public final class InstantBuild {
          *             window doesn't parse is sent as it is, and the server refuses it (not a blueprint path)
          */
         public Piece(String path, BlockPos pos, int rot) {
-            this(PieceLayout.cropOf(path) == null ? path : PieceLayout.cropBase(path), pos, rot, PieceLayout.cropOf(path));
+            this(PieceLayoutCrops.cropOf(path) == null ? path : PieceLayoutCrops.cropBase(path), pos, rot, PieceLayoutCrops.cropOf(path));
         }
     }
 

@@ -4,6 +4,12 @@ import com.volcanicmg.mccitybuilder.planner.CameraMath;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.Materials;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutGround;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.QueueIcons;
 import com.volcanicmg.mccitybuilder.planner.DroneCamera;
 import com.volcanicmg.mccitybuilder.planner.PlacementState;
@@ -1006,10 +1012,10 @@ public final class SelfCheck {
 
     /** Fill gaps: a straight cropped to the gap (path, window turns, window choice), the payload, the flag round-trips. */
     private static void fillGaps() {
-        String cp = PieceLayout.cropPath("walls/colonial/straight.blueprint", 1, 2, 3);
-        check(PieceLayout.cropBase(cp).equals("walls/colonial/straight.blueprint") && java.util.Arrays.equals(PieceLayout.cropOf(cp), new int[]{1, 2, 3}), "crop path round-trips");
-        check(PieceLayout.cropOf("walls/a.blueprint") == null && PieceLayout.cropOf("walls/a.blueprint#crop:y:1:2") == null
-                && PieceLayout.cropOf("walls/a.blueprint#crop:x:1") == null && PieceLayout.cropOf("walls/a.blueprint#crop:x:-1:2") == null, "whole or malformed: no crop");
+        String cp = PieceLayoutCrops.cropPath("walls/colonial/straight.blueprint", 1, 2, 3);
+        check(PieceLayoutCrops.cropBase(cp).equals("walls/colonial/straight.blueprint") && java.util.Arrays.equals(PieceLayoutCrops.cropOf(cp), new int[]{1, 2, 3}), "crop path round-trips");
+        check(PieceLayoutCrops.cropOf("walls/a.blueprint") == null && PieceLayoutCrops.cropOf("walls/a.blueprint#crop:y:1:2") == null
+                && PieceLayoutCrops.cropOf("walls/a.blueprint#crop:x:1") == null && PieceLayoutCrops.cropOf("walls/a.blueprint#crop:x:-1:2") == null, "whole or malformed: no crop");
         check(PieceSets.tool(cp) != null, "a crop still reads as a wall piece");
         // A window of the piece as placed (turned) is the same cells as its unturned window, cropped, then turned.
         int[] ids = new int[5 * 2 * 3];
@@ -1021,7 +1027,7 @@ public final class SelfCheck {
                 int len = alongX ? tg.sx() : tg.sz();
                 for (int r = 1; r < len; r++)
                     for (int w = 0; w + r <= len; w++) {
-                        int[] u = PieceLayout.unturnedWindow(t, alongX, w, r, 5, 3);
+                        int[] u = PieceLayoutCrops.unturnedWindow(t, alongX, w, r, 5, 3);
                         check(sameGrid(cropGrid(tg, alongX ? 0 : 1, w, r), cropGrid(g, u[0], u[1], r).turned(t)), "turned window " + t + " " + alongX + " " + w + "+" + r);
                     }
             }
@@ -1029,12 +1035,12 @@ public final class SelfCheck {
         // The window choice: its edges continue the neighbours (what follows lo = hi's first cell, what precedes hi = lo's last).
         int A = 2, B = 3, D = 4;
         PieceLayout.Grid s = columns(D, A, B, D, D, D), lo = columns(D, D, D, D, D, B), hi = columns(A, D, D, D, D, D);
-        double[] w = PieceLayout.cropWindow(s, 2, true, lo, hi, null);
+        double[] w = PieceLayoutCrops.cropWindow(s, 2, true, lo, hi, null);
         check(w != null && w[0] == 1 && w[1] == 2, "the window whose edges continue both neighbours: " + java.util.Arrays.toString(w));
         PieceLayout.Grid flat = columns(D, D, D, D, D, D);
-        check(PieceLayout.cropWindow(flat, 2, true, null, null, null)[0] == 2, "all alike: the piece's middle");
-        check(PieceLayout.cropWindow(flat, 2, true, null, null, x -> x == 2 ? 1 : 0)[0] != 2, "ties: the window cutting no decoration");
-        check(PieceLayout.cropWindow(flat, 6, true, null, null, null) == null && PieceLayout.cropWindow(flat, 0, true, null, null, null) == null, "no window as long as the piece");
+        check(PieceLayoutCrops.cropWindow(flat, 2, true, null, null, null)[0] == 2, "all alike: the piece's middle");
+        check(PieceLayoutCrops.cropWindow(flat, 2, true, null, null, x -> x == 2 ? 1 : 0)[0] != 2, "ties: the window cutting no decoration");
+        check(PieceLayoutCrops.cropWindow(flat, 6, true, null, null, null) == null && PieceLayoutCrops.cropWindow(flat, 0, true, null, null, null) == null, "no window as long as the piece");
         // The payload: a cropped piece keeps its window; a whole one has none.
         var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY,
                 net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
@@ -1047,10 +1053,10 @@ public final class SelfCheck {
                 && java.util.Arrays.equals(got.pieces().get(0).crop(), new int[]{1, 2, 3}) && got.pieces().get(0).pos().equals(new net.minecraft.core.BlockPos(1, 64, -3))
                 && got.pieces().get(0).rot() == 2 && got.pieces().get(1).crop() == null && got.pieces().get(1).rot() == 1 && buf.readableBytes() == 0, "piece batch round-trips its crop window");
         // A crop record goes to planners as its source pack and the path they send (Crops.packPath's file name).
-        String[] src = PieceLayout.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> h.equals("0a1b2c3d") ? "Colonial" : null);
-        check(src != null && src[0].equals("Colonial") && src[1].equals(PieceLayout.cropPath("walls/colonial/straight.blueprint", 1, 2, 3)), "crop record → source pack and crop path");
-        check(PieceLayout.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> null) == null
-                && PieceLayout.cropSource("walls/colonial/straight.blueprint", h -> "Colonial") == null, "unknown pack or not a crop: none");
+        String[] src = PieceLayoutCrops.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> h.equals("0a1b2c3d") ? "Colonial" : null);
+        check(src != null && src[0].equals("Colonial") && src[1].equals(PieceLayoutCrops.cropPath("walls/colonial/straight.blueprint", 1, 2, 3)), "crop record → source pack and crop path");
+        check(PieceLayoutCrops.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> null) == null
+                && PieceLayoutCrops.cropSource("walls/colonial/straight.blueprint", h -> "Colonial") == null, "unknown pack or not a crop: none");
         java.util.UUID ow = new java.util.UUID(1, 2);
         var decos = new com.volcanicmg.mccitybuilder.server.DecoSync.Decos(4, 2, List.of(new com.volcanicmg.mccitybuilder.planner.PasteRules.Rec(0, "Colonial", src[1], 5, 70, -9, 3),
                 new com.volcanicmg.mccitybuilder.planner.PasteRules.Rec(0, "Colonial", "walls/short2.blueprint", 6, 70, -9, 0)), java.util.Arrays.asList(ow, null));
@@ -1477,14 +1483,14 @@ public final class SelfCheck {
                 for (int runDir : new int[]{d, (d + 2) % 4}) {
                     PieceLayout.Grid sg = seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), runDir));
                     int width = Math.min(seg.sx(), seg.sz()), run = Math.max(seg.sx(), seg.sz());
-                    int[] at = PieceLayout.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
+                    int[] at = PieceLayoutJoints.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
                     String what = "tower turn " + k + " face " + d + " run " + runDir;
                     int ti = t.inset(d), si = sg.inset((d + 2) % 4);
                     check(ti == 1 && si == 0, what + ": insets " + ti + "," + si + " (tower ring is overhang)");
                     // The run never clears or replaces a block of the tower (either build order), and stops at the
                     // body face when that is safe, else at the box edge.
                     int[] rb = PieceLayout.boxes(c, d, at[0], List.of(run), width, at[1]).get(0);
-                    check(!PieceLayout.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]), what + ": destructive overlap");
+                    check(!PieceLayoutJoints.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]), what + ": destructive overlap");
                     int bodyFace = PieceLayout.reach(c, d, jb) - 1 - ti, runFirst = at[0] + si;
                     check(runFirst == bodyFace + 1 || at[0] == PieceLayout.reach(c, d, jb), what + ": run starts at " + runFirst + ", body face at " + bodyFace);
                     gaps.add(runFirst - bodyFace - 1);
@@ -1542,11 +1548,11 @@ public final class SelfCheck {
                                 for (int k = 0; k < 4; k++) {
                                     PieceLayout.Grid t = jg.turned(k);
                                     int[] jb = PieceLayout.centred(c, t.sx(), t.sz());
-                                    int[] at = PieceLayout.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
+                                    int[] at = PieceLayoutJoints.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
                                     int[] rb = PieceLayout.boxes(c, d, at[0], List.of(run), width, at[1]).get(0);
-                                    check(!PieceLayout.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]),
+                                    check(!PieceLayoutJoints.destructive(t, jb[0], -t.ground(), jb[1], sg, rb[0], -sg.ground(), rb[1]),
                                             en.getKey() + " " + fam.key() + " " + grp.base() + " turn " + k + " face " + d + ": destructive overlap");
-                                    double sc = PieceLayout.faceScore(c, d, jb, t, sg, width, run);
+                                    double sc = PieceLayoutJoints.faceScore(c, d, jb, t, sg, width, run);
                                     if (sc > bestScore + 1e-9) {
                                         bestScore = sc;
                                         best = k;
@@ -1555,7 +1561,7 @@ public final class SelfCheck {
                                 }
                                 PieceLayout.Grid t = jg.turned(best);
                                 int[] jb = PieceLayout.centred(c, t.sx(), t.sz());
-                                int[] at = PieceLayout.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
+                                int[] at = PieceLayoutJoints.attach(c, d, jb, t, sg, width, run, Math.max(3, width));
                                 int gap = at[0] + sg.inset((d + 2) % 4) - (PieceLayout.reach(c, d, jb) - t.inset(d));
                                 if (gap > worst) {
                                     worst = gap;
@@ -1578,7 +1584,7 @@ public final class SelfCheck {
                             int pcs = 0, lft = 0;
                             for (int o : outs) {
                                 PieceLayout.Grid sg = sgrid.turned(PieceLayout.turns(sgrid.sx(), sgrid.sz(), o));
-                                int off = PieceLayout.attach(c0, o, PieceLayout.centred(c0, bt.sx(), bt.sz()), bt, sg, width, run, Math.max(3, width))[0];
+                                int off = PieceLayoutJoints.attach(c0, o, PieceLayout.centred(c0, bt.sx(), bt.sz()), bt, sg, width, run, Math.max(3, width))[0];
                                 int[] f = PieceLayout.runFit(cells - off, lensAll);
                                 pcs += f[0];
                                 lft += f[1];
@@ -1604,24 +1610,24 @@ public final class SelfCheck {
     /** Heights (flat = highest ground, chain = one level, joints = highest neighbour) and the plan file keeping them. */
     private static void heightsAndRecords() {
         int[] own = {64, 66, 63, 70}, high = {65, 67, 64, 71};
-        int[] flat = PieceLayout.levels(Plan.FLAT, own, high, 2, Plan.NO_BASE);
+        int[] flat = PieceLayoutHeights.levels(Plan.FLAT, own, high, 2, Plan.NO_BASE);
         check(java.util.Arrays.stream(flat).allMatch(v -> v == 73), "flat segment = highest ground + dy: " + java.util.Arrays.toString(flat));
-        check(java.util.Arrays.equals(PieceLayout.levels(Plan.FOLLOW, own, high, -1, Plan.NO_BASE), new int[]{63, 65, 62, 69}), "follow + dy");
-        int[] sm = PieceLayout.levels(Plan.SMOOTH, own, high, 0, Plan.NO_BASE);
+        check(java.util.Arrays.equals(PieceLayoutHeights.levels(Plan.FOLLOW, own, high, -1, Plan.NO_BASE), new int[]{63, 65, 62, 69}), "follow + dy");
+        int[] sm = PieceLayoutHeights.levels(Plan.SMOOTH, own, high, 0, Plan.NO_BASE);
         boolean steps = true;
         for (int i = 0; i < sm.length; i++) steps &= sm[i] >= own[i] && (i == 0 || Math.abs(sm[i] - sm[i - 1]) <= 1);
         check(steps, "smooth: steps of 1, never buried: " + java.util.Arrays.toString(sm));
         // Chain: the first segment fixes the level, a higher one lifts it for all, a lower one keeps it.
-        int base = PieceLayout.chainBase(Plan.NO_BASE, 70);
-        base = PieceLayout.chainBase(base, 74);
-        base = PieceLayout.chainBase(base, 66);
-        int[] s1 = PieceLayout.levels(Plan.CHAIN, new int[]{60, 61}, new int[]{62, 63}, 1, base), s2 = PieceLayout.levels(Plan.CHAIN, new int[]{70}, new int[]{71}, 1, base);
+        int base = PieceLayoutHeights.chainBase(Plan.NO_BASE, 70);
+        base = PieceLayoutHeights.chainBase(base, 74);
+        base = PieceLayoutHeights.chainBase(base, 66);
+        int[] s1 = PieceLayoutHeights.levels(Plan.CHAIN, new int[]{60, 61}, new int[]{62, 63}, 1, base), s2 = PieceLayoutHeights.levels(Plan.CHAIN, new int[]{70}, new int[]{71}, 1, base);
         check(base == 74 && s1[0] == 75 && s1[1] == 75 && s2[0] == 75, "chain-flat shares one level: " + base);
-        check(PieceLayout.jointLevel(64, new int[]{66, 70}) == 70 && PieceLayout.jointLevel(64, new int[]{}) == 64 && PieceLayout.jointLevel(72, new int[]{66, 70}) == 72,
+        check(PieceLayoutHeights.jointLevel(64, new int[]{66, 70}) == 70 && PieceLayoutHeights.jointLevel(64, new int[]{}) == 64 && PieceLayoutHeights.jointLevel(72, new int[]{66, 70}) == 72,
                 "joint = highest of its ground and its neighbours (one Y at the seam)");
         // A smoothed run whose first piece rose to its joint: the rest rises outward by at most 1 per piece, never down.
-        check(java.util.Arrays.equals(PieceLayout.raiseSmooth(new int[]{64, 64, 65, 66}, 0, 68), new int[]{68, 67, 66, 66})
-                && java.util.Arrays.equals(PieceLayout.raiseSmooth(new int[]{70, 64, 64}, 1, 66), new int[]{70, 66, 65}), "re-smoothed outward after a raise");
+        check(java.util.Arrays.equals(PieceLayoutHeights.raiseSmooth(new int[]{64, 64, 65, 66}, 0, 68), new int[]{68, 67, 66, 66})
+                && java.util.Arrays.equals(PieceLayoutHeights.raiseSmooth(new int[]{70, 64, 64}, 1, 66), new int[]{70, 66, 65}), "re-smoothed outward after a raise");
         // Deleting a decoration / a retired building: only the blueprint's own blocks, never a hut, storage with
         // contents or an entity's support; an emptied container (a moved building's) goes.
         check(com.volcanicmg.mccitybuilder.planner.PasteRules.remove(true, false, true, false, false) && !com.volcanicmg.mccitybuilder.planner.PasteRules.remove(false, false, true, false, false)
@@ -1644,8 +1650,8 @@ public final class SelfCheck {
         Plan.pruneBuilt(pruned, List.of());
         check(pruned.isEmpty(), "built pieces go with their segment");
         // Sloped ground under a run with a cap at its start: the cap and the first straight meet at one level.
-        check(java.util.Arrays.equals(PieceLayout.shareSeams(new int[]{64, 66, 67, 69}, new boolean[]{true, false, false, false}), new int[]{66, 66, 67, 69})
-                && java.util.Arrays.equals(PieceLayout.shareSeams(new int[]{64, 66, 70, 67}, new boolean[]{false, false, true, false}), new int[]{64, 70, 70, 70}),
+        check(java.util.Arrays.equals(PieceLayoutHeights.shareSeams(new int[]{64, 66, 67, 69}, new boolean[]{true, false, false, false}), new int[]{66, 66, 67, 69})
+                && java.util.Arrays.equals(PieceLayoutHeights.shareSeams(new int[]{64, 66, 70, 67}, new boolean[]{false, false, true, false}), new int[]{64, 70, 70, 70}),
                 "a cap / gate and its neighbours share a level");
         var l = new Plan.Line("wall", 0, 0, 20, 0, "medievaloak", "wall:walls/segment", 5, -1, true, false, true, Plan.CHAIN, -3, 74, true);
         String text = Plan.write(List.of(), List.of(l, new Plan.Line("road", 0, 0, 0, 9, "birch", "road:x", 1, -1, false, false)));
@@ -1785,7 +1791,7 @@ public final class SelfCheck {
             int pieces = 0, left = 0;
             for (int o : teeOuts) {
                 PieceLayout.Grid sg = seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), o));
-                int off = PieceLayout.attach(c, o, PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
+                int off = PieceLayoutJoints.attach(c, o, PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
                 int[] f = PieceLayout.runFit(cells - off, new int[]{run});
                 pieces += f[0];
                 left += f[1];
@@ -1811,7 +1817,7 @@ public final class SelfCheck {
         PieceLayout.Grid best = bestTurn(j, seg, outs, run, width);
         int[] c = {0, 0};
         PieceLayout.Grid sg = seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), outs[0]));
-        return PieceLayout.attach(c, outs[0], PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
+        return PieceLayoutJoints.attach(c, outs[0], PieceLayout.centred(c, best.sx(), best.sz()), best, sg, width, run, Math.max(3, width))[0];
     }
 
     private static PieceLayout.Grid bestTurn(PieceLayout.Grid j, PieceLayout.Grid seg, int[] outs, int run, int width) {
@@ -1821,7 +1827,7 @@ public final class SelfCheck {
         for (int k = 0; k < 4; k++) {
             PieceLayout.Grid t = j.turned(k);
             double sc = 0;
-            for (int o : outs) sc += PieceLayout.faceScore(c, o, PieceLayout.centred(c, t.sx(), t.sz()), t, seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), o)), width, run);
+            for (int o : outs) sc += PieceLayoutJoints.faceScore(c, o, PieceLayout.centred(c, t.sx(), t.sz()), t, seg.turned(PieceLayout.turns(seg.sx(), seg.sz(), o)), width, run);
             if (sc > bs + 1e-9) {
                 bs = sc;
                 best = t;
@@ -2077,8 +2083,8 @@ public final class SelfCheck {
     private static void jointChecks() throws Exception {
         if (!new java.io.File(PackPieces.JAR).isFile()) return;
         if (System.getProperty("contactFloor") != null) {
-            PieceLayout.contactFloor = Double.parseDouble(System.getProperty("contactFloor"));
-            PieceLayout.clearCache();
+            PieceLayoutJoints.contactFloor = Double.parseDouble(System.getProperty("contactFloor"));
+            PieceLayoutJoints.clearCache();
         }
         List<JointCases.Case> all = JointCases.allLevels();
         roadCornerChecks(all);
@@ -2119,7 +2125,7 @@ public final class SelfCheck {
                 if (!(t1.sx() == j.sx() && java.util.Arrays.equals(t1.ids(), j.ids()))) {
                     List<Integer> outs = new java.util.ArrayList<>();
                     for (var r : cs.runs()) outs.add(r.out());
-                    double[] ac = PieceLayout.armClosed(j, outs, cs.runs().get(0).straight(), false);
+                    double[] ac = PieceLayoutJoints.armClosed(j, outs, cs.runs().get(0).straight(), false);
                     double best = 0, worst = 1;
                     boolean contact = false;
                     for (var r : cs.runs()) {
@@ -2203,7 +2209,7 @@ public final class SelfCheck {
             Map<String, Integer> fixed = new java.util.TreeMap<>(), added = new java.util.TreeMap<>();
             for (String k : was) if (!now.contains(k)) fixed.merge(k.substring(0, k.indexOf(' ')), 1, Integer::sum);
             for (String k : now) if (!was.contains(k)) added.merge(k.substring(0, k.indexOf(' ')), 1, Integer::sum);
-            System.out.println("CityBuilder joint report: floor " + PieceLayout.contactFloor + " fixed " + fixed + " new " + added + " review " + review.size());
+            System.out.println("CityBuilder joint report: floor " + PieceLayoutJoints.contactFloor + " fixed " + fixed + " new " + added + " review " + review.size());
             for (String k : was) if (!now.contains(k)) System.out.println("  fixed " + k);
             for (String k : now) if (!was.contains(k)) System.out.println("  new " + k);
             return;
@@ -2281,9 +2287,9 @@ public final class SelfCheck {
             int[] c0 = {0, 0}, c1 = {37, -12};
             int[] jb0 = PieceLayout.centred(c0, tw.sx(), tw.sz()), jb1 = PieceLayout.centred(c1, tw.sx(), tw.sz());
             var cached = PieceLayout.fit(c0, d, jb0, tw, st, 6, 9, 6);
-            check(cached.equals(PieceLayout.fitNow(c0, d, jb0, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c0, d, jb0, tw, st, 6, 9, 6))
-                    && cached.equals(PieceLayout.fitNow(c1, d, jb1, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c1, d, jb1, tw, st, 6, 9, 6)), "cached fit = fresh fit, anywhere");
-            check(PieceLayout.faceScore(c1, d, jb1, tw, st, 6, 9) == PieceLayout.faceScoreNow(c0, d, jb0, tw, st, 6, 9), "cached face score = fresh");
+            check(cached.equals(PieceLayoutJoints.fitNow(c0, d, jb0, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c0, d, jb0, tw, st, 6, 9, 6))
+                    && cached.equals(PieceLayoutJoints.fitNow(c1, d, jb1, tw, st, 6, 9, 6)) && cached.equals(PieceLayout.fit(c1, d, jb1, tw, st, 6, 9, 6)), "cached fit = fresh fit, anywhere");
+            check(PieceLayoutJoints.faceScore(c1, d, jb1, tw, st, 6, 9) == PieceLayoutJoints.faceScoreNow(c0, d, jb0, tw, st, 6, 9), "cached face score = fresh");
         }
         List<String> ok = new java.util.ArrayList<>(), bad = new java.util.ArrayList<>();
         for (var cs : JointCases.all()) {
@@ -2304,7 +2310,7 @@ public final class SelfCheck {
                     check(JointCases.measure(cs, r, 3, 6) >= 1 - 1e-9, "medievaloak " + cs.name() + " run " + "ESWN".charAt(r.out()) + " body continues: " + JointCases.report(cs).reason());
         // Towers with joints pasted first (creative): a run may fill the ring's air, so it reaches the body.
         List<String> closed = new java.util.ArrayList<>(), still = new java.util.ArrayList<>();
-        PieceLayout.jointFirst = true;
+        PieceLayoutJoints.jointFirst = true;
         try {
             for (var cs : JointCases.all()) {
                 if (!cs.name().contains("tower")) continue;
@@ -2315,7 +2321,7 @@ public final class SelfCheck {
                 (gap ? still : closed).add(cs.family() + " " + cs.name() + String.format(" %.2f", rep.match()));
             }
         } finally {
-            PieceLayout.jointFirst = false;
+            PieceLayoutJoints.jointFirst = false;
         }
         System.out.println("CityBuilder self-check: tower runs reaching the body with joints pasted first (" + closed.size() + "): " + closed);
         System.out.println("CityBuilder self-check: tower runs still stopping at the box (" + still.size() + "): " + still);
@@ -2631,12 +2637,12 @@ public final class SelfCheck {
     private static void alignments() throws Exception {
         var m = new java.util.LinkedHashMap<String, String>();
         m.put("wall:walls|CORNER", "corner");
-        String key = PieceLayout.alignKey("walls/tower/tower5.blueprint", 3, "walls/segment/segment5.blueprint", 1, 2);
+        String key = PieceLayoutAlign.alignKey("walls/tower/tower5.blueprint", 3, "walls/segment/segment5.blueprint", 1, 2);
         m.put(key, "1,2");
         var back = com.volcanicmg.mccitybuilder.planner.PieceSets.loadOverrides(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(m) + "junk\n");
-        check(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(m).startsWith("#v2\n") && back.equals(m) && java.util.Arrays.equals(PieceLayout.parseAlign(back.get(key)), new int[]{1, 2}) && PieceLayout.parseAlign("x,1") == null
-                && PieceLayout.parseAlign("99,1") == null, "alignment overrides round trip");
-        check(key.equals(PieceLayout.alignKey("walls/tower/tower5.blueprint", 0, "walls/segment/segment5.blueprint", 2, 3)), "key relative to the run's direction");
+        check(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(m).startsWith("#v2\n") && back.equals(m) && java.util.Arrays.equals(PieceLayoutAlign.parseAlign(back.get(key)), new int[]{1, 2}) && PieceLayoutAlign.parseAlign("x,1") == null
+                && PieceLayoutAlign.parseAlign("99,1") == null, "alignment overrides round trip");
+        check(key.equals(PieceLayoutAlign.alignKey("walls/tower/tower5.blueprint", 0, "walls/segment/segment5.blueprint", 2, 3)), "key relative to the run's direction");
         // Drafts: read before the saved value, never part of what is written; Save skips drafts that would break blocks.
         var saved = new java.util.LinkedHashMap<>(m);
         var drafts = java.util.Map.of(key, "3,1", "align|x|0|y|0", "0,0");
@@ -2647,26 +2653,26 @@ public final class SelfCheck {
         // A joint configuration's setting holds however the shape is turned (the whole shape a quarter turn on: same
         // key, turn + 1, each run's setting following its line); a mirrored shape is another key.
         String[] sp = {"walls/s.blueprint", "walls/s.blueprint"};
-        var jk = PieceLayout.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        var jk = PieceLayoutAlign.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
         java.util.function.Predicate<String> none = k -> false;
         java.util.function.Function<String, String> one = k -> k.equals(jk.key())
                 ? Math.floorMod(3 - jk.rot(), 4) + " " + Math.floorMod(2 - jk.rot(), 4) + ":1,0 " + Math.floorMod(1 - jk.rot(), 4) + ":-2,1" : null;
-        var f0 = PieceLayout.jointFix(one, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
-        var f1 = PieceLayout.jointFix(one, none, "walls/c.blueprint", new int[]{3, 2}, sp, new int[]{1, 2}, null);
+        var f0 = PieceLayoutAlign.jointFix(one, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        var f1 = PieceLayoutAlign.jointFix(one, none, "walls/c.blueprint", new int[]{3, 2}, sp, new int[]{1, 2}, null);
         check(f0 != null && f0.turn() == 3 && java.util.Arrays.equals(f0.runs()[0], new int[]{1, 0}) && java.util.Arrays.equals(f0.runs()[1], new int[]{-2, 1})
                 && f1 != null && f1.turn() == 0 && java.util.Arrays.equals(f1.runs()[0], new int[]{1, 0}) && java.util.Arrays.equals(f1.runs()[1], new int[]{-2, 1})
-                && PieceLayout.jointFix(one, none, "walls/c.blueprint", new int[]{2, 3}, sp, new int[]{0, 1}, null) == null, "joint setting relative to the shape");
+                && PieceLayoutAlign.jointFix(one, none, "walls/c.blueprint", new int[]{2, 3}, sp, new int[]{0, 1}, null) == null, "joint setting relative to the shape");
         // A player's run alignment under turn 1 keeps turn 1 and drops the setting's runs.
-        String mine = PieceLayout.alignKey("walls/c.blueprint", 1, sp[1], 1, 1);
-        var fp = PieceLayout.jointFix(one, mine::equals, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        String mine = PieceLayoutAlign.alignKey("walls/c.blueprint", 1, sp[1], 1, 1);
+        var fp = PieceLayoutAlign.jointFix(one, mine::equals, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
         check(fp != null && fp.turn() == 1 && fp.runs()[0] == null && fp.runs()[1] == null, "player alignments keep their turn over a built-in");
         // A straight that is the same turned 180°: both its turns give one key.
-        check(PieceLayout.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, new boolean[]{true, true}).key()
-                .equals(PieceLayout.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{2, 3}, new boolean[]{true, true}).key()), "symmetric straights share a key");
+        check(PieceLayoutAlign.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, new boolean[]{true, true}).key()
+                .equals(PieceLayoutAlign.jointKey("walls/c.blueprint", new int[]{2, 1}, sp, new int[]{2, 3}, new boolean[]{true, true}).key()), "symmetric straights share a key");
         mirrorChecks(jk, sp, none);
         // A file saved before the version line holds world shifts: marked and used as saved; re-saved, the mark stays until the editor writes it.
         var legacy = com.volcanicmg.mccitybuilder.planner.PieceSets.loadOverrides("wall:walls|CORNER\tcorner\n" + key + "\t1,2\n");
-        check("1,2,w".equals(legacy.get(key)) && "corner".equals(legacy.get("wall:walls|CORNER")) && java.util.Arrays.equals(PieceLayout.parseAlign("1,2,w"), new int[]{1, 2, 1})
+        check("1,2,w".equals(legacy.get(key)) && "corner".equals(legacy.get("wall:walls|CORNER")) && java.util.Arrays.equals(PieceLayoutAlign.parseAlign("1,2,w"), new int[]{1, 2, 1})
                 && "1,2,w".equals(com.volcanicmg.mccitybuilder.planner.PieceSets.loadOverrides(com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(legacy)).get(key)) && "1,2".equals(back.get(key)), "legacy alignments load as world shifts");
         String file = com.volcanicmg.mccitybuilder.planner.PieceSets.writeOverrides(saved);
         check(!file.contains("3,1") && !file.contains("align|x|0|y|0"), "drafts are never written");
@@ -2679,16 +2685,16 @@ public final class SelfCheck {
             java.util.Arrays.fill(sids, 1);
             PieceLayout.Grid jt = new PieceLayout.Grid(5, 3, 5, ids, 0), st = new PieceLayout.Grid(9, 3, 3, sids, 0);
             int[] c0 = {0, 0}, jb0 = PieceLayout.centred(c0, 5, 5);
-            var rk = PieceLayout.ranked(c0, 0, jb0, jt, st, 3, 9, 3, 50);
+            var rk = PieceLayoutJoints.ranked(c0, 0, jb0, jt, st, 3, 9, 3, 50);
             boolean sorted = true, safeAll = true, distinct = true;
             for (int i = 0; i < rk.size(); i++) {
                 var f = rk.get(i);
-                safeAll &= !PieceLayout.destructiveAt(c0, 0, jb0, jt, st, 3, 9, f.shift(), f.depth());
+                safeAll &= !PieceLayoutAlign.destructiveAt(c0, 0, jb0, jt, st, 3, 9, f.shift(), f.depth());
                 for (int j = 0; j < i; j++) distinct &= !(rk.get(j).shift() == f.shift() && rk.get(j).depth() == f.depth());
                 if (i > 1) sorted &= rk.get(i - 1).match() >= f.match() - 1e-9;
             }
-            var au = PieceLayout.fitNow(c0, 0, jb0, jt, st, 3, 9, 3);
-            boolean autoFirst = PieceLayout.destructiveAt(c0, 0, jb0, jt, st, 3, 9, au.shift(), au.depth()) || !rk.isEmpty() && rk.get(0).equals(au);
+            var au = PieceLayoutJoints.fitNow(c0, 0, jb0, jt, st, 3, 9, 3);
+            boolean autoFirst = PieceLayoutAlign.destructiveAt(c0, 0, jb0, jt, st, 3, 9, au.shift(), au.depth()) || !rk.isEmpty() && rk.get(0).equals(au);
             check(autoFirst && sorted && safeAll && distinct, "ranked candidates: auto first when safe, all safe, distinct, best first (" + rk.size() + ")");
         }
         if (!new java.io.File(PackPieces.JAR).isFile()) return;
@@ -2696,50 +2702,50 @@ public final class SelfCheck {
         int d = 0;
         PieceLayout.Grid sg = sg0.turned(PieceLayout.turns(sg0.sx(), sg0.sz(), d));
         int[] c = {0, 0}, jb = PieceLayout.centred(c, tw.sx(), tw.sz());
-        var auto = PieceLayout.fitNow(c, d, jb, tw, sg, 6, 9, 6);
+        var auto = PieceLayoutJoints.fitNow(c, d, jb, tw, sg, 6, 9, 6);
         // A safe and a destructive hand setting.
         int[] safe = null, bad = null;
         for (int dp = 0; dp < 4; dp++)
             for (int sh = -3; sh <= 3; sh++) {
-                boolean de = PieceLayout.destructiveAt(c, d, jb, tw, sg, 6, 9, sh, dp);
+                boolean de = PieceLayoutAlign.destructiveAt(c, d, jb, tw, sg, 6, 9, sh, dp);
                 if (!de && safe == null && (sh != auto.shift() || dp != auto.depth())) safe = new int[]{sh, dp};
                 if (de && bad == null) bad = new int[]{sh, dp};
             }
         if (safe == null) safe = new int[]{2, -1};
-        int[][] set = {{PieceLayout.alignShift(c, d, jb, 6, safe[0]), safe[1]}};
-        PieceLayout.setAlign((j, s2, dd) -> j == tw && s2 == sg && dd == 0 ? set[0] : null);
+        int[][] set = {{PieceLayoutAlign.alignShift(c, d, jb, 6, safe[0]), safe[1]}};
+        PieceLayoutAlign.setAlign((j, s2, dd) -> j == tw && s2 == sg && dd == 0 ? set[0] : null);
         var f = PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6);
         int si = sg.inset(2), edge = PieceLayout.reach(c, d, jb);
         check(f.shift() == safe[0] && f.depth() == safe[1] && f.off() == (safe[1] < 0 ? edge : edge - safe[1] - si), "override used exactly as set: " + f);
-        check(java.util.Arrays.equals(PieceLayout.attach(c, d, jb, tw, sg, 6, 9, 6), new int[]{f.off(), f.shift()}), "attach follows the override");
+        check(java.util.Arrays.equals(PieceLayoutJoints.attach(c, d, jb, tw, sg, 6, 9, 6), new int[]{f.off(), f.shift()}), "attach follows the override");
         // A legacy world shift lands where the player saw it on the world's joint, whatever frame the joint is laid out in.
         for (int w = 0; w < 4; w++) {
             PieceLayout.Grid twW = tw.turned(w), sgW = sg0.turned(PieceLayout.turns(sg0.sx(), sg0.sz(), w));
             int[] jbW = PieceLayout.centred(c, twW.sx(), twW.sz());
-            var seen = PieceLayout.fitAt(c, w, jbW, twW, sgW, 6, 9, safe[0], safe[1]);
+            var seen = PieceLayoutAlign.fitAt(c, w, jbW, twW, sgW, 6, 9, safe[0], safe[1]);
             for (int r = 0; r < 4; r++) {
                 int dC = Math.floorMod(w - r, 4);
-                var got = PieceLayout.fitBack(c, dC, PieceLayout.fitWith(c, dC, PieceLayout.rotBox(c, jbW, -r), twW.turned(-r), sgW.turned(-r), 6, 9, 6,
-                        PieceLayout.relAlign(new int[]{safe[0], safe[1], 1}, c, w, jbW, 6), null), 6, 9, r);
+                var got = PieceLayout.fitBack(c, dC, PieceLayoutAlign.fitWith(c, dC, PieceLayout.rotBox(c, jbW, -r), twW.turned(-r), sgW.turned(-r), 6, 9, 6,
+                        PieceLayoutAlign.relAlign(new int[]{safe[0], safe[1], 1}, c, w, jbW, 6), null), 6, 9, r);
                 check(got.off() == seen.off() && got.shift() == seen.shift(), "legacy world shift as seen, run " + w + " frame " + r + ": " + got + " vs " + seen);
             }
         }
         set[0] = new int[]{safe[0], safe[1], 1};
         check(PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6).equals(auto), "a legacy value isn't applied without its world geometry");
-        set[0] = new int[]{PieceLayout.alignShift(c, d, jb, 6, safe[0]), safe[1]};
+        set[0] = new int[]{PieceLayoutAlign.alignShift(c, d, jb, 6, safe[0]), safe[1]};
         if (bad != null) {
-            set[0] = new int[]{PieceLayout.alignShift(c, d, jb, 6, bad[0]), bad[1]};
+            set[0] = new int[]{PieceLayoutAlign.alignShift(c, d, jb, 6, bad[0]), bad[1]};
             check(PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6).equals(auto), "a destructive override is refused (auto is used)");
         }
-        PieceLayout.setAlign(null);
+        PieceLayoutAlign.setAlign(null);
         check(PieceLayout.fit(c, d, jb, tw, sg, 6, 9, 6).equals(auto), "reset restores auto");
         // A stored shift places the run the same against the joint box however the shape is turned (an uneven box).
         int[] b0 = null, j0 = null;
         for (int dd = 0; dd < 4; dd++) {
             int[] jbd = PieceLayout.centred(c, dd % 2 == 0 ? 6 : 7, dd % 2 == 0 ? 7 : 6);
-            int ws = PieceLayout.worldShift(c, dd, jbd, 4, 1);
+            int ws = PieceLayoutAlign.worldShift(c, dd, jbd, 4, 1);
             int[] bd = PieceLayout.boxes(c, dd, PieceLayout.reach(c, dd, jbd), List.of(9), 4, ws).get(0);
-            check(PieceLayout.alignShift(c, dd, jbd, 4, ws) == 1, "stored shift round trip");
+            check(PieceLayoutAlign.alignShift(c, dd, jbd, 4, ws) == 1, "stored shift round trip");
             if (dd == 0) {
                 b0 = bd;
                 j0 = jbd;
@@ -2844,33 +2850,33 @@ public final class SelfCheck {
 
     private static void groundOffsets() throws Exception {
         // A joint next to built segments takes their level (built one lower by an older rule), not the highest...
-        int F = PieceLayout.FOLLOWS, FL = PieceLayout.FLAT, B = PieceLayout.BUILT;
-        check(PieceLayout.jointLevel(65, new int[]{64, 65, 66}, new int[]{B, F, F}) == 64, "joint at the built neighbour's level");
-        check(PieceLayout.jointLevel(65, new int[]{64, 66}, new int[]{F, F}) == 66, "no built neighbour: the highest");
+        int F = PieceLayoutHeights.FOLLOWS, FL = PieceLayoutHeights.FLAT, B = PieceLayoutHeights.BUILT;
+        check(PieceLayoutHeights.jointLevel(65, new int[]{64, 65, 66}, new int[]{B, F, F}) == 64, "joint at the built neighbour's level");
+        check(PieceLayoutHeights.jointLevel(65, new int[]{64, 66}, new int[]{F, F}) == 66, "no built neighbour: the highest");
         // ...unless a flat run (which doesn't move) is higher: then the joint meets it.
-        check(PieceLayout.jointLevel(65, new int[]{64, 67}, new int[]{B, FL}) == 67 && PieceLayout.jointLevel(65, new int[]{64, 63}, new int[]{B, FL}) == 64,
+        check(PieceLayoutHeights.jointLevel(65, new int[]{64, 67}, new int[]{B, FL}) == 67 && PieceLayoutHeights.jointLevel(65, new int[]{64, 63}, new int[]{B, FL}) == 64,
                 "a higher flat run wins over the built level");
         // A smoothed run set down to a built joint follows one block per piece both ways; a follow run isn't smoothed.
-        check(java.util.Arrays.equals(PieceLayout.setSmooth(new int[]{70, 70, 69, 66}, 1, 66), new int[]{67, 66, 67, 66}), "smooth run set down: "
-                + java.util.Arrays.toString(PieceLayout.setSmooth(new int[]{70, 70, 69, 66}, 1, 66)));
+        check(java.util.Arrays.equals(PieceLayoutHeights.setSmooth(new int[]{70, 70, 69, 66}, 1, 66), new int[]{67, 66, 67, 66}), "smooth run set down: "
+                + java.util.Arrays.toString(PieceLayoutHeights.setSmooth(new int[]{70, 70, 69, 66}, 1, 66)));
         // A built segment's run piece nearest each end feeds the joint there.
         List<int[]> rb = List.of(new int[]{0, 0, 3, 2}, new int[]{4, 0, 7, 2}, new int[]{8, 0, 11, 2});
-        check(PieceLayout.nearest(rb, new int[]{13, 1}) == 2 && PieceLayout.nearest(rb, new int[]{-2, 1}) == 0 && PieceLayout.nearest(List.of(), new int[]{0, 0}) == -1,
+        check(PieceLayoutHeights.nearest(rb, new int[]{13, 1}) == 2 && PieceLayoutHeights.nearest(rb, new int[]{-2, 1}) == 0 && PieceLayoutHeights.nearest(List.of(), new int[]{0, 0}) == -1,
                 "nearest run piece to a segment end");
         int A = PieceLayout.Grid.AIR;
         // A road: substitution layer, then its surface, then a lamp cell: the surface replaces the terrain's top block.
         int[] road = {0, 0, 0, 5, 5, 5, A, 7, A};
-        check(PieceLayout.groundVote(3, 3, 1, road, 0, null, true) == 0, "road surface flush: anchor 1 below the default");
-        check(PieceLayout.groundVote(3, 3, 1, road, 2, null, true) == 2, "road anchored on its lamp: offset 2");
-        check(PieceLayout.groundVote(3, 3, 1, road, 0, 1, true) == 2, "a road's tagged layer is its surface");
-        check(PieceLayout.groundVote(3, 2, 1, new int[]{A, 5, A, A, A, A}, 0, null, true) == null, "no full layer: no vote");
+        check(PieceLayoutGround.groundVote(3, 3, 1, road, 0, null, true) == 0, "road surface flush: anchor 1 below the default");
+        check(PieceLayoutGround.groundVote(3, 3, 1, road, 2, null, true) == 2, "road anchored on its lamp: offset 2");
+        check(PieceLayoutGround.groundVote(3, 3, 1, road, 0, 1, true) == 2, "a road's tagged layer is its surface");
+        check(PieceLayoutGround.groundVote(3, 2, 1, new int[]{A, 5, A, A, A, A}, 0, null, true) == null, "no full layer: no vote");
         // A wall: four full foundation layers, anchored at its top (py 6): stands on them; anchored low, the default.
         int[] wall = new int[3 * 8];
         java.util.Arrays.fill(wall, A);
         for (int i = 0; i < 12; i++) wall[i] = i % 2;
         for (int y = 4; y < 8; y++) wall[y * 3 + 1] = 5;
-        check(PieceLayout.groundVote(3, 8, 1, wall, 6, null, false) == 3, "buried wall: foundation top just under the terrain");
-        check(PieceLayout.groundVote(3, 8, 1, wall, 5, null, false) == 1, "two layers deep: the pack's own foundation, default");
+        check(PieceLayoutGround.groundVote(3, 8, 1, wall, 6, null, false) == 3, "buried wall: foundation top just under the terrain");
+        check(PieceLayoutGround.groundVote(3, 8, 1, wall, 5, null, false) == 1, "two layers deep: the pack's own foundation, default");
         // Groups: road pieces sit by their own vote; walls and slopes move by their group's shift, ties to the smaller.
         Map<String, Integer[]> votes = new java.util.HashMap<>(Map.of(
                 "p/walls/long1.blueprint", new Integer[]{1, 5}, "p/walls/corner1.blueprint", new Integer[]{1, 5}, "p/walls/gate1.blueprint", new Integer[]{1, 1},
@@ -2878,8 +2884,8 @@ public final class SelfCheck {
                 "p/infrastructure/roads/straight1.blueprint", new Integer[]{1, 3}, "p/infrastructure/roads/corner1.blueprint", new Integer[]{1, 2},
                 "p/infrastructure/roads/stairs1.blueprint", new Integer[]{1, 9}));
         java.util.Set<String> own = new java.util.HashSet<>();
-        for (String k : votes.keySet()) if (PieceLayout.ownGround(k)) own.add(k);
-        Map<String, Integer> o = PieceLayout.groundOffsets(votes, own);
+        for (String k : votes.keySet()) if (PieceLayoutGround.ownGround(k)) own.add(k);
+        Map<String, Integer> o = PieceLayoutGround.groundOffsets(votes, own);
         check(o.get("p/walls/gate1.blueprint") == 5 && o.get("p/walls/slope1.blueprint") == 5 && o.get("p/walls/long2.blueprint") == 2, "walls move by their group: " + o);
         check(o.get("p/infrastructure/roads/straight1.blueprint") == 3 && o.get("p/infrastructure/roads/corner1.blueprint") == 2
                 && o.get("p/infrastructure/roads/stairs1.blueprint") == 2, "roads by their own vote, stairs by the group (tie: smaller): " + o);
@@ -2890,7 +2896,7 @@ public final class SelfCheck {
             String in = full.substring(full.indexOf('/') + 1);
             PieceLayout.Grid g = PackPieces.grid(full);
             if (full.startsWith("medievaloak/walls/")) check(g.ground() == 6, "medieval oak wall ground: " + full + " " + g.ground());
-            if (!PieceLayout.ownGround(in)) continue;
+            if (!PieceLayoutGround.ownGround(in)) continue;
             int area = g.sx() * g.sz(), top = -1;
             for (int y = 0; y < g.sy(); y++) {
                 int filled = 0, solid = 0;
@@ -2905,7 +2911,7 @@ public final class SelfCheck {
             roads++;
         }
         check(roads > 300, "flat road pieces checked: " + roads);
-        check(!PieceLayout.ownGround("infrastructure/roads/nice/nice_bridge_segment.blueprint") && PieceLayout.ownGround("infrastructure/roads/nice/nice_straight.blueprint"),
+        check(!PieceLayoutGround.ownGround("infrastructure/roads/nice/nice_bridge_segment.blueprint") && PieceLayoutGround.ownGround("infrastructure/roads/nice/nice_straight.blueprint"),
                 "a bridge's deck isn't its road surface");
     }
 
@@ -3322,20 +3328,20 @@ public final class SelfCheck {
             int[] outs = {2, 1};
             String[] sps = {"walls/s.blueprint", "walls/s.blueprint"};
             int[] sts = {0, 1};
-            var jk = PieceLayout.jointKey("walls/t.blueprint", outs, sps, sts, null);
+            var jk = PieceLayoutAlign.jointKey("walls/t.blueprint", outs, sps, sts, null);
             for (int t = 0; t < 4; t++) {
-                String v = PieceLayout.jointValue(t, jk.rot());
-                var fx2 = PieceLayout.jointFix(k -> k.equals(jk.key()) ? v : null, k -> false, "walls/t.blueprint", outs, sps, sts, null);
+                String v = PieceLayoutAlign.jointValue(t, jk.rot());
+                var fx2 = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? v : null, k -> false, "walls/t.blueprint", outs, sps, sts, null);
                 check(fx2 != null && fx2.turn() == t, "joint turn round trip " + t + ": " + (fx2 == null ? null : fx2.turn()));
             }
             // A saved turn wins over alignments the player has under other turns (saved turn 2, alignments at 1 and 2).
-            String v2 = PieceLayout.jointValue(2, jk.rot());
-            java.util.Set<String> aligned = java.util.Set.of(PieceLayout.alignKey("walls/t.blueprint", 1, sps[0], sts[0], outs[0]),
-                    PieceLayout.alignKey("walls/t.blueprint", 2, sps[0], sts[0], outs[0]));
-            var fx3 = PieceLayout.jointFix(k -> k.equals(jk.key()) ? v2 : null, aligned::contains, "walls/t.blueprint", outs, sps, sts, null);
+            String v2 = PieceLayoutAlign.jointValue(2, jk.rot());
+            java.util.Set<String> aligned = java.util.Set.of(PieceLayoutAlign.alignKey("walls/t.blueprint", 1, sps[0], sts[0], outs[0]),
+                    PieceLayoutAlign.alignKey("walls/t.blueprint", 2, sps[0], sts[0], outs[0]));
+            var fx3 = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? v2 : null, aligned::contains, "walls/t.blueprint", outs, sps, sts, null);
             check(fx3 != null && fx3.turn() == 2, "a saved joint turn beats alignments under other turns: " + (fx3 == null ? null : fx3.turn()));
             // L-left and L-right share the first arm's keys: clearing one case spares what the other uses at its turn.
-            String shared = PieceLayout.alignKey("walls/t.blueprint", 1, sps[0], sts[0], 2), own = PieceLayout.alignKey("walls/t.blueprint", 3, sps[0], sts[0], 2);
+            String shared = PieceLayoutAlign.alignKey("walls/t.blueprint", 1, sps[0], sts[0], 2), own = PieceLayoutAlign.alignKey("walls/t.blueprint", 3, sps[0], sts[0], 2);
             check(com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(List.of(shared, own), java.util.Set.of(shared)).equals(List.of(own)), "mirrored case keys are spared");
         }
         // A line's family after a rename: itself, else the one family of its folder and tool (never the other tool), else none.
@@ -3413,7 +3419,7 @@ public final class SelfCheck {
      * joint settings ("1m") and alignment keys next to the old plain ones, and per-joint orientations in the plan's
      * joint rows (old rows load unchanged).
      */
-    private static void mirrorChecks(PieceLayout.JointKey jk, String[] sp, java.util.function.Predicate<String> none) {
+    private static void mirrorChecks(PieceLayoutAlign.JointKey jk, String[] sp, java.util.function.Predicate<String> none) {
         // An asymmetric 3 x 2 x 2 piece: ids 1..12 by position.
         int[] ids = new int[12];
         for (int i = 0; i < 12; i++) ids[i] = i + 1;
@@ -3451,17 +3457,17 @@ public final class SelfCheck {
         boolean values = true;
         for (int o : PieceLayout.ORIENTS) {
             for (int r = 0; r < 4; r++) {
-                String v = PieceLayout.jointValue(o, r);
+                String v = PieceLayoutAlign.jointValue(o, r);
                 values &= v.endsWith("m") == PieceLayout.mirrorOf(o) && (PieceLayout.mirrorOf(o) || v.equals(String.valueOf(Math.floorMod(o - r, 4))));
             }
-            String v = PieceLayout.jointValue(o, jk.rot());
-            var fx = PieceLayout.jointFix(k -> k.equals(jk.key()) ? v : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+            String v = PieceLayoutAlign.jointValue(o, jk.rot());
+            var fx = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? v : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
             values &= fx != null && fx.turn() == o;
         }
-        var fm = PieceLayout.jointFix(k -> k.equals(jk.key()) ? Math.floorMod(1 - jk.rot(), 4) + "m " + Math.floorMod(2 - jk.rot(), 4) + ":0,0" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
+        var fm = PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? Math.floorMod(1 - jk.rot(), 4) + "m " + Math.floorMod(2 - jk.rot(), 4) + ":0,0" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null);
         check(values && fm != null && fm.turn() == (PieceLayout.MIRROR | 1) && fm.runs()[0] != null
-                && PieceLayout.jointFix(k -> k.equals(jk.key()) ? "5" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null) == null, "mirrored joint settings");
-        check(PieceLayout.alignKey("j", 1, "s", 0, 2).equals("align|j|3|s|2") && PieceLayout.alignKey("j", PieceLayout.MIRROR | 1, "s", 0, 2).equals("align|j|3m|s|2"),
+                && PieceLayoutAlign.jointFix(k -> k.equals(jk.key()) ? "5" : null, none, "walls/c.blueprint", new int[]{2, 1}, sp, new int[]{0, 1}, null) == null, "mirrored joint settings");
+        check(PieceLayoutAlign.alignKey("j", 1, "s", 0, 2).equals("align|j|3|s|2") && PieceLayoutAlign.alignKey("j", PieceLayout.MIRROR | 1, "s", 0, 2).equals("align|j|3m|s|2"),
                 "a mirrored joint's alignments have their own keys, plain ones unchanged");
         // Per joint in the plan: the type and an orientation in one value; old rows load as they were.
         long c = Plan.cell(4, -7);
@@ -3516,16 +3522,16 @@ public final class SelfCheck {
                 "joint count: broken blocks and a hole through the wall are real, a bare gap, a tower gap and off-centre are minor");
         // Through-openings: a whole empty slice between the joint and the run is real; a gap that leaves blocks in every slice is minor.
         PieceLayout.Grid wJoint = block(4, 4, 2, 1, 1, 3, 0, 1), wRun = block(4, 4, 2, 1, 1, 3, 0, 1);
-        check(PieceLayout.opening(wJoint, 0, 0, wRun, 5, 0, 0, false) && !PieceLayout.opening(wJoint, 0, 0, wRun, 4, 0, 0, false) && !PieceLayout.opening(wJoint, 0, 0, wRun, 3, 0, 0, false),
+        check(PieceLayoutAlign.opening(wJoint, 0, 0, wRun, 5, 0, 0, false) && !PieceLayoutAlign.opening(wJoint, 0, 0, wRun, 4, 0, 0, false) && !PieceLayoutAlign.opening(wJoint, 0, 0, wRun, 3, 0, 0, false),
                 "through-opening: a full-height wall hole (an empty slice) is real, touching or overlapping runs have none");
         // A berm (low earth) missing at the seam while the wall body continues: every slice still has blocks.
         PieceLayout.Grid bJoint = blocks(6, 4, 3, new int[][]{{0, 1, 0, 3, 3, 1}, {0, 1, 2, 3, 1, 2}}, 1), bRun = blocks(6, 4, 3, new int[][]{{0, 1, 0, 3, 3, 1}}, 1);
-        check(!PieceLayout.opening(bJoint, 0, 0, bRun, 4, 0, 0, false), "through-opening: a gap in the berm only (the body is continuous) is minor");
+        check(!PieceLayoutAlign.opening(bJoint, 0, 0, bRun, 4, 0, 0, false), "through-opening: a gap in the berm only (the body is continuous) is minor");
         // A road: the surface (ground -1) missing across the whole width at the seam is a break; a missing kerb at the edges only is not.
         PieceLayout.Grid rJoint = blocks(6, 3, 5, new int[][]{{0, 0, 0, 3, 1, 4}}, 1), rRun = blocks(6, 3, 5, new int[][]{{0, 0, 0, 3, 1, 4}}, 1), rKerb = blocks(6, 3, 5, new int[][]{{0, 0, 1, 3, 1, 3}}, 1);
-        check(PieceLayout.opening(rJoint, 0, 0, rRun, 5, 0, 0, true) && !PieceLayout.opening(rJoint, 0, 0, rRun, 4, 0, 0, true) && !PieceLayout.opening(rJoint, 0, 0, rKerb, 4, 0, 0, true),
+        check(PieceLayoutAlign.opening(rJoint, 0, 0, rRun, 5, 0, 0, true) && !PieceLayoutAlign.opening(rJoint, 0, 0, rRun, 4, 0, 0, true) && !PieceLayoutAlign.opening(rJoint, 0, 0, rKerb, 4, 0, 0, true),
                 "through-opening: a break in the road's surface across its width is real, a missing kerb only is minor");
-        check(PieceLayout.opening(wJoint, 5, 0, wRun, 0, 0, 2, false) && !PieceLayout.opening(wJoint, 5, 0, wRun, 3, 0, 2, false), "through-opening: runs going west work the same");
+        check(PieceLayoutAlign.opening(wJoint, 5, 0, wRun, 0, 0, 2, false) && !PieceLayoutAlign.opening(wJoint, 5, 0, wRun, 3, 0, 2, false), "through-opening: runs going west work the same");
         check(JointCount.stateOf(List.of("opening", "nofit")) == JointCount.BAD && JointCount.stateOf(List.of("nofit")) == JointCount.MINOR && JointCount.stateOf(List.of("nofit", "offcentre")) == JointCount.MINOR
                         && JointCount.stateOf(List.of("overlap")) == JointCount.BAD, "joint count: only overlap and opening are real; a bare gap (nofit) and off-centre are minor");
         int[] many = new int[120];
@@ -3559,8 +3565,8 @@ public final class SelfCheck {
         check(PieceLayout.snapFlush(new int[]{12, 1, 14, 3}, boxes, 2) == null, "singles: nothing near, free");
         // A single met against a slope's high end stands at its deck there, not at the slope's (low) level.
         PieceLayout.Grid up = deck(3, 0, 0, 1, 1);
-        check(PieceLayout.faceRise(up, 0) == 1 && PieceLayout.faceRise(up, 2) == 0 && PieceLayout.faceRise(up.turned(1), 1) == 1 && PieceLayout.faceRise(up.turned(1), 3) == 0
-                && PieceLayout.faceRise(deck(3, 0, 0, 0, 0), 0) == 0, "singles: a slope's high face is its rise above its level");
+        check(PieceLayoutSlopes.faceRise(up, 0) == 1 && PieceLayoutSlopes.faceRise(up, 2) == 0 && PieceLayoutSlopes.faceRise(up.turned(1), 1) == 1 && PieceLayoutSlopes.faceRise(up.turned(1), 3) == 0
+                && PieceLayoutSlopes.faceRise(deck(3, 0, 0, 0, 0), 0) == 0, "singles: a slope's high face is its rise above its level");
         check(PieceLayout.snapFlush(new int[]{1, 0, 3, 2}, boxes, 2) == null, "singles: deep inside a piece, no snap");
         int[] two = PieceLayout.snapFlush(new int[]{6, 1, 8, 3}, List.of(new int[]{0, 0, 4, 2}, new int[]{9, 1, 12, 3}), 2);
         check(two != null && two[2] == 1 && two[0] == 0, "singles: the nearer face wins (already touching)");
@@ -3569,122 +3575,122 @@ public final class SelfCheck {
     /** Smart slopes: a slope's shape from its blocks, which ones may be swapped in, and where the swaps go. */
     private static void slopes() {
         PieceLayout.Grid straight = deck(3, 0, 0, 0, 0);
-        PieceLayout.SlopeShape s = PieceLayout.analyse(deck(3, 0, 0, 1, 1), 0);
+        PieceLayoutSlopes.SlopeShape s = PieceLayoutSlopes.analyse(deck(3, 0, 0, 1, 1), 0);
         check(s.length() == 4 && s.width() == 3 && s.rise() == 1 && s.monotonic() && s.lowAtStart() && s.lowDeck() == 2 && s.highDeck() == 4, "slope: rise 1 over 4 " + s);
-        check(PieceLayout.autoEligible(s, straight, 0) && PieceLayout.autoEligible(s, PieceLayout.analyse(straight, 0)), "slope: rise 1 over 4 continues the straight at both ends");
-        PieceLayout.SlopeShape stairs = PieceLayout.analyse(deck(3, 0, 1, 2, 3), 0);
-        check(stairs.rise() == 3 && stairs.monotonic() && PieceLayout.autoEligible(stairs, straight, 0), "slope: 1:1 stairs rise 3");
-        PieceLayout.SlopeShape down = PieceLayout.analyse(deck(3, 1, 1, 0, 0), 0);
+        check(PieceLayoutSlopes.autoEligible(s, straight, 0) && PieceLayoutSlopes.autoEligible(s, PieceLayoutSlopes.analyse(straight, 0)), "slope: rise 1 over 4 continues the straight at both ends");
+        PieceLayoutSlopes.SlopeShape stairs = PieceLayoutSlopes.analyse(deck(3, 0, 1, 2, 3), 0);
+        check(stairs.rise() == 3 && stairs.monotonic() && PieceLayoutSlopes.autoEligible(stairs, straight, 0), "slope: 1:1 stairs rise 3");
+        PieceLayoutSlopes.SlopeShape down = PieceLayoutSlopes.analyse(deck(3, 1, 1, 0, 0), 0);
         check(!down.lowAtStart() && down.turns() == 2 && down.rise() == 1 && down.lowFace().equals(s.lowFace()) && down.highFace().equals(s.highFace()), "slope: low end at the far side is turned to the same shape");
         // Along z (turned once: x becomes z, the low end still at local 0).
-        PieceLayout.SlopeShape alongZ = PieceLayout.analyse(deck(3, 0, 0, 1, 1).turned(1), 1);
-        check(alongZ.lowAtStart() && alongZ.turns() == 3 && alongZ.rise() == 1 && alongZ.width() == 3 && PieceLayout.autoEligible(alongZ, straight.turned(1), 1), "slope: a run along z measures the same");
+        PieceLayoutSlopes.SlopeShape alongZ = PieceLayoutSlopes.analyse(deck(3, 0, 0, 1, 1).turned(1), 1);
+        check(alongZ.lowAtStart() && alongZ.turns() == 3 && alongZ.rise() == 1 && alongZ.width() == 3 && PieceLayoutSlopes.autoEligible(alongZ, straight.turned(1), 1), "slope: a run along z measures the same");
         // A lamp on the deck's edge mid-run fools neither the deck nor the width.
         PieceLayout.Grid lamp = blocks(4, 8, 3, new int[][]{{0, 0, 0, 0, 0, 2}, {1, 0, 0, 1, 0, 2}, {2, 0, 0, 2, 1, 2}, {3, 0, 0, 3, 1, 2}, {1, 1, 0, 1, 5, 0}}, 0);
-        PieceLayout.SlopeShape lit = PieceLayout.analyse(lamp, 0);
-        check(lit.rise() == 1 && lit.width() == 3 && lit.monotonic() && PieceLayout.autoEligible(lit, straight, 0), "slope: a lamp is ignored " + lit);
+        PieceLayoutSlopes.SlopeShape lit = PieceLayoutSlopes.analyse(lamp, 0);
+        check(lit.rise() == 1 && lit.width() == 3 && lit.monotonic() && PieceLayoutSlopes.autoEligible(lit, straight, 0), "slope: a lamp is ignored " + lit);
         // A 3-wide deck with rails one above it on both edges: the deck is the walkway between them.
         PieceLayout.Grid railed = blocks(4, 6, 3, new int[][]{{0, 0, 0, 1, 0, 2}, {2, 0, 0, 3, 1, 2}, {0, 1, 0, 1, 1, 0}, {0, 1, 2, 1, 1, 2}, {2, 2, 0, 3, 2, 0}, {2, 2, 2, 3, 2, 2}}, 0);
-        check(PieceLayout.analyse(railed, 0).rise() == 1 && PieceLayout.analyse(railed, 0).width() == 3, "slope: rails don't raise the deck");
-        PieceLayout.SlopeShape bump = PieceLayout.analyse(deck(3, 0, 1, 2, 1), 0);
-        check(!bump.monotonic() && !PieceLayout.autoEligible(bump, straight, 0), "slope: up then down is rejected");
-        check(!PieceLayout.autoEligible(PieceLayout.analyse(deck(4, 0, 0, 1, 1), 0), straight, 0), "slope: wider than the straight is rejected");
-        check(!PieceLayout.autoEligible(PieceLayout.analyse(deck(3, 0, 0, 0, 0), 0), straight, 0), "slope: no rise is rejected");
+        check(PieceLayoutSlopes.analyse(railed, 0).rise() == 1 && PieceLayoutSlopes.analyse(railed, 0).width() == 3, "slope: rails don't raise the deck");
+        PieceLayoutSlopes.SlopeShape bump = PieceLayoutSlopes.analyse(deck(3, 0, 1, 2, 1), 0);
+        check(!bump.monotonic() && !PieceLayoutSlopes.autoEligible(bump, straight, 0), "slope: up then down is rejected");
+        check(!PieceLayoutSlopes.autoEligible(PieceLayoutSlopes.analyse(deck(4, 0, 0, 1, 1), 0), straight, 0), "slope: wider than the straight is rejected");
+        check(!PieceLayoutSlopes.autoEligible(PieceLayoutSlopes.analyse(deck(3, 0, 0, 0, 0), 0), straight, 0), "slope: no rise is rejected");
         // A cliff spiral staircase (SLOPE by name) winds up and down across the run: picker only.
         check(PieceSets.role("Cliff spiral staircase【Bottom】") == PieceSets.Role.SLOPE
-                && !PieceLayout.autoEligible(PieceLayout.analyse(deck(5, 0, 3, 1, 4, 2), 0), deck(5, 0, 0, 0, 0, 0), 0), "slope: the cliff staircase fails the shape check");
+                && !PieceLayoutSlopes.autoEligible(PieceLayoutSlopes.analyse(deck(5, 0, 3, 1, 4, 2), 0), deck(5, 0, 0, 0, 0, 0), 0), "slope: the cliff staircase fails the shape check");
         // Slab lips (Shogun / Nile halfinclinetwo): slab, block, slab, block reads as rise 1 by blocks, but its low end is
         // half a block below a full-block straight.
         PieceLayout.Grid lip = slabs(deck(3, 0, 0, 1, 1), new int[][]{{0, 0}, {2, 1}});
-        PieceLayout.SlopeShape lipped = PieceLayout.analyse(lip, 0);
-        check(lipped.lowDeck() == 1 && lipped.highDeck() == 4 && !PieceLayout.autoEligible(lipped, straight, 0), "slope: a slab-ended slope is rejected " + lipped);
+        PieceLayoutSlopes.SlopeShape lipped = PieceLayoutSlopes.analyse(lip, 0);
+        check(lipped.lowDeck() == 1 && lipped.highDeck() == 4 && !PieceLayoutSlopes.autoEligible(lipped, straight, 0), "slope: a slab-ended slope is rejected " + lipped);
         // A slab road's straight with a slope that starts and ends on slabs: the surfaces truly meet.
         PieceLayout.Grid slabStraight = slabs(deck(3, 0, 0, 0, 0), new int[][]{{0, 0}, {1, 0}, {2, 0}, {3, 0}});
         PieceLayout.Grid slabSlope = slabs(deck(3, 0, 0, 1, 1), new int[][]{{0, 0}, {1, 0}, {2, 1}, {3, 1}});
-        check(PieceLayout.autoEligible(PieceLayout.analyse(slabSlope, 0), slabStraight, 0), "slope: slab straight and slab slope meet");
-        check(!PieceLayout.autoEligible(PieceLayout.analyse(slabs(deck(3, 0, 0, 0, 1), new int[][]{{3, 1}}), 0), straight, 0), "slope: half a block of rise is no whole step");
+        check(PieceLayoutSlopes.autoEligible(PieceLayoutSlopes.analyse(slabSlope, 0), slabStraight, 0), "slope: slab straight and slab slope meet");
+        check(!PieceLayoutSlopes.autoEligible(PieceLayoutSlopes.analyse(slabs(deck(3, 0, 0, 0, 1), new int[][]{{3, 1}}), 0), straight, 0), "slope: half a block of rise is no whole step");
         // Asymmetric (a rail on one side only): the far-end-low copy is turned, not mirrored, so the rail stays on its side.
         PieceLayout.Grid asym = blocks(4, 6, 3, new int[][]{{0, 0, 0, 1, 0, 2}, {2, 0, 0, 3, 1, 2}, {0, 1, 0, 1, 1, 0}, {2, 2, 0, 3, 2, 0}}, 0);
-        PieceLayout.SlopeShape a0 = PieceLayout.analyse(asym, 0), a2 = PieceLayout.analyse(asym.turned(2), 0), am = PieceLayout.analyse(asym.mirrored(), 0);
+        PieceLayoutSlopes.SlopeShape a0 = PieceLayoutSlopes.analyse(asym, 0), a2 = PieceLayoutSlopes.analyse(asym.turned(2), 0), am = PieceLayoutSlopes.analyse(asym.mirrored(), 0);
         check(a2.turns() == 2 && a2.lowFace().equals(a0.lowFace()) && a2.highFace().equals(a0.highFace()) && !am.lowFace().equals(a0.lowFace()), "slope: a reversed asymmetric slope is measured turned");
         PieceLayout.Grid asymStraight = blocks(4, 6, 3, new int[][]{{0, 0, 0, 3, 0, 2}, {0, 1, 0, 3, 1, 0}}, 0);
         // Going down turned half round its rail would cross over: it goes down mirrored instead.
-        PieceLayout.SlopeShape asymT = PieceLayout.analyse(asymStraight, 0);
-        check(PieceLayout.autoFit(a0, asymT) == PieceLayout.DOWN_MIRRORED && PieceLayout.autoEligible(a0, asymStraight, 0), "slope: an asymmetric slope goes down mirrored");
-        check(PieceLayout.autoFit(s, PieceLayout.analyse(straight, 0)) == PieceLayout.DOWN_TURNED, "slope: a symmetric one goes down turned");
-        int om = PieceLayout.slopeOrient(a0, 0, false, 0, PieceLayout.DOWN_MIRRORED);
+        PieceLayoutSlopes.SlopeShape asymT = PieceLayoutSlopes.analyse(asymStraight, 0);
+        check(PieceLayoutSlopes.autoFit(a0, asymT) == PieceLayoutSlopes.DOWN_MIRRORED && PieceLayoutSlopes.autoEligible(a0, asymStraight, 0), "slope: an asymmetric slope goes down mirrored");
+        check(PieceLayoutSlopes.autoFit(s, PieceLayoutSlopes.analyse(straight, 0)) == PieceLayoutSlopes.DOWN_TURNED, "slope: a symmetric one goes down turned");
+        int om = PieceLayoutSlopes.slopeOrient(a0, 0, false, 0, PieceLayoutSlopes.DOWN_MIRRORED);
         PieceLayout.Grid down0 = asym.oriented(om);
-        check(om == PieceLayout.MIRROR && down0.id(3, 1, 0) > 0 && down0.id(3, 1, 2) <= 0 && !PieceLayout.analyse(down0, 0).lowAtStart(),
+        check(om == PieceLayout.MIRROR && down0.id(3, 1, 0) > 0 && down0.id(3, 1, 2) <= 0 && !PieceLayoutSlopes.analyse(down0, 0).lowAtStart(),
                 "slope: mirrored going down east, low end east, rail still on its side " + om);
         // Going up it is placed as measured; a flipped run's straights point the other way: going down in their frame.
-        check(PieceLayout.slopeOrient(a0, 0, true, 0, PieceLayout.DOWN_MIRRORED) == 0 && PieceLayout.slopeOrient(a0, 0, true, 2, PieceLayout.DOWN_MIRRORED) == (PieceLayout.MIRROR | 2)
-                && PieceLayout.slopeOrient(s, 0, false, 0, PieceLayout.DOWN_TURNED) == 2, "slope: slopeOrient up / down / flipped run");
+        check(PieceLayoutSlopes.slopeOrient(a0, 0, true, 0, PieceLayoutSlopes.DOWN_MIRRORED) == 0 && PieceLayoutSlopes.slopeOrient(a0, 0, true, 2, PieceLayoutSlopes.DOWN_MIRRORED) == (PieceLayout.MIRROR | 2)
+                && PieceLayoutSlopes.slopeOrient(s, 0, false, 0, PieceLayoutSlopes.DOWN_TURNED) == 2, "slope: slopeOrient up / down / flipped run");
         PieceLayout.Grid otherSide = blocks(4, 6, 3, new int[][]{{0, 0, 0, 3, 0, 2}, {0, 1, 2, 3, 1, 2}}, 0);
-        check(PieceLayout.autoFit(a0, PieceLayout.analyse(otherSide, 0)) == PieceLayout.NO_FIT, "slope: matching neither way stays rejected");
+        check(PieceLayoutSlopes.autoFit(a0, PieceLayoutSlopes.analyse(otherSide, 0)) == PieceLayoutSlopes.NO_FIT, "slope: matching neither way stays rejected");
         // slopeOrient: the measured transform then the run's direction; placing with it climbs the right way.
         PieceLayout.Grid nativeZ = deck(3, 0, 0, 1, 1).turned(1);
-        check(PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 0, true)), 0).lowAtStart()
-                && !PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 0, false)), 0).lowAtStart()
-                && PieceLayout.analyse(nativeZ.turned(PieceLayout.slopeOrient(alongZ, 1, true)), 1).lowAtStart()
-                && !PieceLayout.analyse(deck(3, 1, 1, 0, 0).turned(PieceLayout.slopeOrient(down, 2, true)), 0).lowAtStart(), "slope: slopeOrient places the low end where asked");
+        check(PieceLayoutSlopes.analyse(nativeZ.turned(PieceLayoutSlopes.slopeOrient(alongZ, 0, true)), 0).lowAtStart()
+                && !PieceLayoutSlopes.analyse(nativeZ.turned(PieceLayoutSlopes.slopeOrient(alongZ, 0, false)), 0).lowAtStart()
+                && PieceLayoutSlopes.analyse(nativeZ.turned(PieceLayoutSlopes.slopeOrient(alongZ, 1, true)), 1).lowAtStart()
+                && !PieceLayoutSlopes.analyse(deck(3, 1, 1, 0, 0).turned(PieceLayoutSlopes.slopeOrient(down, 2, true)), 0).lowAtStart(), "slope: slopeOrient places the low end where asked");
 
-        PieceLayout.SlopeShape r1 = s, r2 = PieceLayout.analyse(deck(3, 0, 1, 1, 2), 0);
-        List<PieceLayout.SlopeShape> set = List.of(r1, r2);
+        PieceLayoutSlopes.SlopeShape r1 = s, r2 = PieceLayoutSlopes.analyse(deck(3, 0, 1, 1, 2), 0);
+        List<PieceLayoutSlopes.SlopeShape> set = List.of(r1, r2);
         int[] lens = {4, 4, 4, 4, 4, 4};
         boolean[] free = new boolean[6];
         // Δ == R: the low-side tile is swapped, low end toward the low neighbour; levels unchanged.
-        var up = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, lens, free, free, set);
+        var up = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, lens, free, free, set);
         check(java.util.Arrays.equals(up.slope(), new int[]{-1, -1, 0, -1, -1, -1}) && up.lowFirst()[2] && java.util.Arrays.equals(up.lv(), new int[]{0, 0, 0, 1, 1, 1}), "swaps: a 1-step takes a rise-1 slope on its low side");
-        var dn = PieceLayout.slopeSwaps(new int[]{1, 1, 1, 0, 0, 0}, lens, free, free, set);
+        var dn = PieceLayoutSlopes.slopeSwaps(new int[]{1, 1, 1, 0, 0, 0}, lens, free, free, set);
         check(java.util.Arrays.equals(dn.slope(), new int[]{-1, -1, -1, 0, -1, -1}) && !dn.lowFirst()[3], "swaps: going down, the slope's low end faces the far end");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, new int[]{4, 4, 5, 4, 4, 4}, free, free, set).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: a slope only replaces a tile of its length");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 1, 1, 1}, new int[]{4, 4, 5, 4, 4, 4}, free, free, set).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: a slope only replaces a tile of its length");
         // Δ = 2: two rise-1 slopes (gentler) beat one rise-2 slope; the stack climbs.
-        var two = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
+        var two = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
         check(java.util.Arrays.equals(two.slope(), new int[]{-1, 0, 0, -1, -1, -1}) && java.util.Arrays.equals(two.lv(), new int[]{0, 0, 1, 2, 2, 2}), "swaps: Δ 2 stacks two gentle slopes " + java.util.Arrays.toString(two.slope()));
         // With room for one tile only, the single steeper slope.
-        var one = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, new boolean[]{false, true, false, false, false, false}, free, set);
+        var one = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, new boolean[]{false, true, false, false, false, false}, free, set);
         check(java.util.Arrays.equals(one.slope(), new int[]{-1, -1, 1, -1, -1, -1}), "swaps: a locked tile caps the stack; the single steeper slope fills in");
-        var three = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 0, 3, 3}, lens, free, free, List.of(r1));
+        var three = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 0, 3, 3}, lens, free, free, List.of(r1));
         check(java.util.Arrays.equals(three.slope(), new int[]{-1, 0, 0, 0, -1, -1}) && java.util.Arrays.equals(three.lv(), new int[]{0, 0, 1, 2, 3, 3}), "swaps: a stack of 3");
         boolean[] free7 = new boolean[7];
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 0, 0, 4, 4}, new int[]{4, 4, 4, 4, 4, 4, 4}, free7, free7, List.of(r1)).slope(), new int[]{-1, -1, -1, -1, -1, -1, -1}), "swaps: 4 slopes are never stacked");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 0, 3, 3, 3}, lens, free, free, List.of(r2)).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: Δ ≠ any sum of rises keeps the step");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 0, 0, 4, 4}, new int[]{4, 4, 4, 4, 4, 4, 4}, free7, free7, List.of(r1)).slope(), new int[]{-1, -1, -1, -1, -1, -1, -1}), "swaps: 4 slopes are never stacked");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 3, 3, 3}, lens, free, free, List.of(r2)).slope(), new int[]{-1, -1, -1, -1, -1, -1}), "swaps: Δ ≠ any sum of rises keeps the step");
         // Locked (a hand step, built, a cap): the step stays.
         boolean[] free3 = new boolean[3];
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 1, 1}, new int[]{4, 4, 4}, new boolean[]{true, false, false}, free3, set).slope(), new int[]{-1, -1, -1}), "swaps: a locked tile is never swapped");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 1, 1}, new int[]{4, 4, 4}, new boolean[]{true, false, false}, free3, set).slope(), new int[]{-1, -1, -1}), "swaps: a locked tile is never swapped");
         // A joint re-levels its neighbours afterwards: no slope may end against one (high tile or the tile past the low end).
         boolean[] free4 = new boolean[4];
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1}, new int[]{4, 4, 4}, free3, new boolean[]{false, false, true}, set).slope(), new int[]{-1, -1, -1}), "swaps: no slope up to a joint's seam tile");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, new boolean[]{true, false, false, false}, set).slope(), new int[]{-1, -1, -1, -1}), "swaps: no slope down onto a joint's seam tile");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, new boolean[]{false, false, false, true}, set).slope(), new int[]{-1, 0, -1, -1}), "swaps: a joint further on doesn't matter");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1}, new int[]{4, 4, 4}, free3, new boolean[]{false, false, true}, set).slope(), new int[]{-1, -1, -1}), "swaps: no slope up to a joint's seam tile");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, new boolean[]{true, false, false, false}, set).slope(), new int[]{-1, -1, -1, -1}), "swaps: no slope down onto a joint's seam tile");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, new boolean[]{false, false, false, true}, set).slope(), new int[]{-1, 0, -1, -1}), "swaps: a joint further on doesn't matter");
         // A one-tile bump keeps both steps; a two-tile plateau takes a slope each side.
         boolean[] free5 = new boolean[5];
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 0, 0}, new int[]{4, 4, 4, 4, 4}, free5, free5, set).slope(), new int[]{-1, -1, -1, -1, -1}), "swaps: an up-then-down bump keeps its steps");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1, 0, 0}, lens, free, free, set).slope(), new int[]{-1, 0, -1, -1, 0, -1}), "swaps: a plateau of two takes a slope each side");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 0, 0}, new int[]{4, 4, 4, 4, 4}, free5, free5, set).slope(), new int[]{-1, -1, -1, -1, -1}), "swaps: an up-then-down bump keeps its steps");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1, 0, 0}, lens, free, free, set).slope(), new int[]{-1, 0, -1, -1, 0, -1}), "swaps: a plateau of two takes a slope each side");
         // A steady grade is one continuous climb, either way.
         int[] four = {4, 4, 4, 4, 4};
-        var stair = PieceLayout.slopeSwaps(new int[]{0, 1, 2, 3, 4}, four, free5, free5, List.of(r1));
+        var stair = PieceLayoutSlopes.slopeSwaps(new int[]{0, 1, 2, 3, 4}, four, free5, free5, List.of(r1));
         check(java.util.Arrays.equals(stair.slope(), new int[]{0, 0, 0, 0, -1}) && stair.lowFirst()[0] && stair.lowFirst()[3], "swaps: a steady grade climbs without a break " + java.util.Arrays.toString(stair.slope()));
-        var stairDown = PieceLayout.slopeSwaps(new int[]{4, 3, 2, 1, 0}, four, free5, free5, List.of(r1));
+        var stairDown = PieceLayoutSlopes.slopeSwaps(new int[]{4, 3, 2, 1, 0}, four, free5, free5, List.of(r1));
         check(java.util.Arrays.equals(stairDown.slope(), new int[]{-1, 0, 0, 0, 0}) && !stairDown.lowFirst()[1] && !stairDown.lowFirst()[4], "swaps: and descends the same way");
         // A valley: slopes going opposite ways need a plain tile between them, else neither (symmetric).
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{1, 0, 0, 1}, new int[]{4, 4, 4, 4}, free4, free4, set).slope(), new int[]{-1, -1, -1, -1}), "swaps: a two-tile valley keeps both steps");
-        var valley = PieceLayout.slopeSwaps(new int[]{1, 0, 0, 0, 1}, four, free5, free5, set);
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{1, 0, 0, 1}, new int[]{4, 4, 4, 4}, free4, free4, set).slope(), new int[]{-1, -1, -1, -1}), "swaps: a two-tile valley keeps both steps");
+        var valley = PieceLayoutSlopes.slopeSwaps(new int[]{1, 0, 0, 0, 1}, four, free5, free5, set);
         check(java.util.Arrays.equals(valley.slope(), new int[]{-1, 0, -1, 0, -1}) && !valley.lowFirst()[1] && valley.lowFirst()[3], "swaps: a three-tile valley takes a slope each side");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, free4, List.of()).slope(), new int[]{-1, -1, -1, -1}), "swaps: a set without slopes is unchanged");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{4, 4, 4, 4}, free4, free4, List.of()).slope(), new int[]{-1, -1, -1, -1}), "swaps: a set without slopes is unchanged");
         // Stage 2: a shorter slope plus a straight of the rest fills a longer tile (only with such a straight).
         int[] eights = {8, 8, 8, 8};
-        var split = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1), new int[]{4, 8});
+        var split = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1), new int[]{4, 8});
         check(java.util.Arrays.equals(split.slope(), new int[]{-1, 0, -1, -1}) && split.filler()[1] == 4 && split.filler()[0] == 0, "swaps: a 4-long slope and a 4-long straight share an 8 tile");
-        check(java.util.Arrays.equals(PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1), new int[]{8}).slope(), new int[]{-1, -1, -1, -1}), "swaps: no straight of the rest, no split");
+        check(java.util.Arrays.equals(PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1), new int[]{8}).slope(), new int[]{-1, -1, -1, -1}), "swaps: no straight of the rest, no split");
         // The longer slope is gentler: a 6-long one (filler 2) beats a 4-long one (filler 4).
-        PieceLayout.SlopeShape r1long = PieceLayout.analyse(deck(3, 0, 0, 0, 1, 1, 1), 0);
-        var longer = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1, r1long), new int[]{2, 4});
+        PieceLayoutSlopes.SlopeShape r1long = PieceLayoutSlopes.analyse(deck(3, 0, 0, 0, 1, 1, 1), 0);
+        var longer = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, eights, free4, free4, List.of(r1, r1long), new int[]{2, 4});
         check(longer.slope()[1] == 1 && longer.filler()[1] == 2, "swaps: the longest slope that fits wins " + java.util.Arrays.toString(longer.slope()));
-        var again = PieceLayout.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
+        var again = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 0, 2, 2, 2}, lens, free, free, set);
         check(java.util.Arrays.equals(again.slope(), two.slope()) && java.util.Arrays.equals(again.lv(), two.lv()), "swaps: deterministic");
         // A cap's seam tile (cap locked, its neighbour free) takes a slope whose low end meets the cap's deck.
-        var capped = PieceLayout.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{3, 4, 4, 4}, new boolean[]{true, false, false, false}, free4, set);
+        var capped = PieceLayoutSlopes.slopeSwaps(new int[]{0, 0, 1, 1}, new int[]{3, 4, 4, 4}, new boolean[]{true, false, false, false}, free4, set);
         check(java.util.Arrays.equals(capped.slope(), new int[]{-1, 0, -1, -1}) && capped.lowFirst()[1] && capped.lv()[1] == capped.lv()[0],
                 "swaps: the tile next to a cap slopes from the cap's level " + java.util.Arrays.toString(capped.slope()));
         check(clampOk(clamp(capped.lv(), new int[]{0, 1, 0}, new boolean[]{true, false, false, false}).lv(), new int[]{0, 1, 0})
@@ -3741,34 +3747,34 @@ public final class SelfCheck {
         var over = clamp(new int[]{65, 68, 72, 72, 72}, new int[4], new boolean[5]);
         check(over.steep() == 0 && clampOk(over.lv(), new int[4]), "climb: 7 over 5 with no slopes is flagged at a free end, its seams still walkable " + java.util.Arrays.toString(over.lv()));
         boolean[] none = new boolean[5], ends = {true, false, false, false, true};
-        PieceLayout.SlopeShape rise2 = PieceLayout.analyse(deck(3, 0, 1, 1, 2), 0);
-        int[] shaped = PieceLayout.clampClimb(hill, new int[4], none, hill, ends, neg(any(5)), any(5), rise2.rise()).lv();
-        var sw = PieceLayout.slopeSwaps(shaped, new int[]{4, 4, 4, 4, 4}, none, none, List.of(rise2));
+        PieceLayoutSlopes.SlopeShape rise2 = PieceLayoutSlopes.analyse(deck(3, 0, 1, 1, 2), 0);
+        int[] shaped = PieceLayoutHeights.clampClimb(hill, new int[4], none, hill, ends, neg(any(5)), any(5), rise2.rise()).lv();
+        var sw = PieceLayoutSlopes.slopeSwaps(shaped, new int[]{4, 4, 4, 4, 4}, none, none, List.of(rise2));
         int[] seam = new int[4];
         for (int q = 0; q < 5; q++)
             if (sw.slope()[q] >= 0 && sw.lowFirst()[q] && q < 4) seam[q] = rise2.rise();
             else if (sw.slope()[q] >= 0 && q > 0) seam[q - 1] = -rise2.rise();
-        var fitted = PieceLayout.clampClimb(sw.lv(), seam, none, hill, ends, neg(any(5)), any(5), 1);
+        var fitted = PieceLayoutHeights.clampClimb(sw.lv(), seam, none, hill, ends, neg(any(5)), any(5), 1);
         check(fitted.steep() < 0 && fitted.lv()[0] == 65 && fitted.lv()[4] == 71 && clampOk(fitted.lv(), seam)
                         && java.util.Arrays.equals(sw.slope(), new int[]{0, 0, 0, -1, -1}),
                 "climb: swap, clamp, swap fits 6 over 5 with rise-2 slopes " + java.util.Arrays.toString(shaped) + " " + java.util.Arrays.toString(sw.slope()) + " " + java.util.Arrays.toString(fitted.lv()));
         int[] cliff = {0, 9};
-        int[] cliffShaped = PieceLayout.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), rise2.rise()).lv();
-        check(PieceLayout.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), 1).steep() >= 0, "climb: too steep even with slopes is flagged");
+        int[] cliffShaped = PieceLayoutHeights.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), rise2.rise()).lv();
+        check(PieceLayoutHeights.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), 1).steep() >= 0, "climb: too steep even with slopes is flagged");
     }
 
     /** {@link PieceLayout#clampClimb} at a walking step, each end not pinned free on its own level as ground. */
-    private static PieceLayout.Clamp clamp(int[] lv, int[] seam, boolean[] fixed) {
+    private static PieceLayoutHeights.Clamp clamp(int[] lv, int[] seam, boolean[] fixed) {
         boolean[] free = new boolean[lv.length];
         free[0] = !fixed[0];
         free[lv.length - 1] = !fixed[lv.length - 1];
-        return PieceLayout.clampClimb(lv, seam, fixed, lv, free, neg(any(lv.length)), any(lv.length), 1);
+        return PieceLayoutHeights.clampClimb(lv, seam, fixed, lv, free, neg(any(lv.length)), any(lv.length), 1);
     }
 
     /** @return n tiles with no cut / raise limit */
     private static int[] any(int n) {
         int[] a = new int[n];
-        java.util.Arrays.fill(a, PieceLayout.ANY);
+        java.util.Arrays.fill(a, PieceLayoutHeights.ANY);
         return a;
     }
 
@@ -3790,28 +3796,28 @@ public final class SelfCheck {
         // One layer (a deck at the ground layer): rests on the land raised 1, can't cut (no air above it).
         int[] one = new int[4 * 3];
         java.util.Arrays.fill(one, 1);
-        check(java.util.Arrays.equals(PieceLayout.cover(new PieceLayout.Grid(4, 1, 3, one, 0)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
+        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 1, 3, one, 0)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
         // Solid layers 0-2, the deck at the ground layer 2, two layers of pasted air above: raise 3, cut 2.
         int[] deep = new int[4 * 5 * 3];
         for (int i = 0; i < deep.length; i++) deep[i] = i < 4 * 3 * 3 ? 1 : PieceLayout.Grid.AIR;
-        check(java.util.Arrays.equals(PieceLayout.cover(new PieceLayout.Grid(4, 5, 3, deep, 2)), new int[]{2, 3}), "cover: a foundation and air above");
+        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, deep, 2)), new int[]{2, 3}), "cover: a foundation and air above");
         // Air substituted (0) above: nothing clears the hill.
         int[] sub = deep.clone();
         for (int i = 4 * 3 * 3; i < sub.length; i++) sub[i] = 0;
-        check(PieceLayout.cover(new PieceLayout.Grid(4, 5, 3, sub, 2))[0] == 0, "cover: substitution above never cuts");
+        check(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, sub, 2))[0] == 0, "cover: substitution above never cuts");
         // A terrace of 3 under one-layer pieces: never beyond their cover; with no way within it, flagged.
         int[] hill = {0, 0, 0, 0, 3, 3, 3, 3};
         boolean[] none = new boolean[8], ends = {true, false, false, false, false, false, false, true};
-        var thin = PieceLayout.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 1), 1);
+        var thin = PieceLayoutHeights.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 1), 1);
         check(thin.steep() >= 0, "cover: one-layer pieces can't climb 3 walkably: flagged " + java.util.Arrays.toString(thin.lv()));
-        var footed = PieceLayout.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 2), 1);
+        var footed = PieceLayoutHeights.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 2), 1);
         boolean inside = footed.steep() < 0;
         for (int i = 0; i < 8; i++) inside &= footed.lv()[i] >= hill[i] && footed.lv()[i] <= hill[i] + 2;
         check(inside && clampOk(footed.lv(), new int[7]), "cover: a 1-layer foundation is raised at most 2, never cut " + java.util.Arrays.toString(footed.lv()));
         // A gentle grade under one-layer pieces (bounds from each piece's own Follow level): left as it is, not flagged.
         int[] gentle = {0, 1, 1, 2, 3, 3, 4};
         boolean[] ends7 = {true, false, false, false, false, false, true};
-        var easy = PieceLayout.clampClimb(gentle, new int[6], new boolean[7], gentle, ends7, gentle, plus(gentle, 1), 1);
+        var easy = PieceLayoutHeights.clampClimb(gentle, new int[6], new boolean[7], gentle, ends7, gentle, plus(gentle, 1), 1);
         check(easy.steep() < 0 && java.util.Arrays.equals(easy.lv(), gentle), "cover: a gentle grade of thin pieces is left alone, unflagged " + java.util.Arrays.toString(easy.lv()));
     }
 

@@ -29,7 +29,7 @@ public final class PlannerClient {
 
     public static void init(IEventBus modBus, ModContainer container) {
         com.volcanicmg.mccitybuilder.server.BatchResults.handler(PlanView::onBatchResult);
-        com.volcanicmg.mccitybuilder.server.DecoSync.handler(Planner::onDecos);
+        com.volcanicmg.mccitybuilder.server.DecoSync.handler(PlannerDecos::onDecos);
         com.volcanicmg.mccitybuilder.server.WarehouseStock.handler(MaterialsView::onStock, MaterialsView::onStock2);
         com.volcanicmg.mccitybuilder.server.PlanShare.handlers(Others::onGhost, Others::onShared);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
@@ -44,7 +44,7 @@ public final class PlannerClient {
             Planner.guard(HeldPlayer::tick);
             Planner.guard(BuildUp::tick);
         });
-        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> Planner.guard(() -> Planner.updateCamera(e.getPartialTick().getGameTimeDeltaPartialTick(true))));
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> Planner.guard(() -> PlannerCamera.updateCamera(e.getPartialTick().getGameTimeDeltaPartialTick(true))));
         // In planner view the player's hand and HUD are hidden; our screen draws the UI.
         NeoForge.EVENT_BUS.addListener(RenderHandEvent.class, e -> {
             if (Planner.active()) e.setCanceled(true);
@@ -54,7 +54,7 @@ public final class PlannerClient {
         });
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, e -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && Planner.active())
-                Planner.guard(() -> Planner.renderWorld(e.getPoseStack(), e.getCamera()));
+                Planner.guard(() -> PlannerBorder.renderWorld(e.getPoseStack(), e.getCamera()));
             // The border last, after every pass and composite, so nothing drawn later can cover it.
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && Planner.active())
                 Planner.guard(() -> {
@@ -63,7 +63,7 @@ public final class PlannerClient {
                     mv.mul(e.getModelViewMatrix());
                     com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
                     try {
-                        Planner.renderBorder(e.getPoseStack(), e.getCamera());
+                        PlannerBorder.renderBorder(e.getPoseStack(), e.getCamera());
                     } finally {
                         mv.popMatrix();
                         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
@@ -73,20 +73,20 @@ public final class PlannerClient {
         // Terrain fog measures max(horizontal, vertical) distance, so from high up it hid the ground: push it out by the height.
         NeoForge.EVENT_BUS.addListener(ViewportEvent.RenderFog.class, e -> {
             if (!Planner.active() || e.getMode() != net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) return;
-            float extra = (float) Planner.heightAboveGround();
+            float extra = (float) PlannerCamera.heightAboveGround();
             e.setNearPlaneDistance(e.getNearPlaneDistance() + extra);
             e.setFarPlaneDistance(e.getFarPlaneDistance() + extra);
             e.setCanceled(true);
             // The border is drawn after the level with a shader that has no fog: it fogs itself with these.
             float[] c = com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();
-            Planner.fog = new float[]{e.getNearPlaneDistance(), e.getFarPlaneDistance(), c[0], c[1], c[2], c[3]};
+            PlannerBorder.fog = new float[]{e.getNearPlaneDistance(), e.getFarPlaneDistance(), c[0], c[1], c[2], c[3]};
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
             Planner.guard(() -> Planner.exit(null));
             Blueprints.clear();
             PieceCatalog.clear();
-            Planner.clearDecos();
-            Planner.clearBuilders();
+            PlannerDecos.clearDecos();
+            PlannerBuilders.clearBuilders();
             Planner.guard(Others::flush);
             Others.clear();
             FarBuildings.clear();

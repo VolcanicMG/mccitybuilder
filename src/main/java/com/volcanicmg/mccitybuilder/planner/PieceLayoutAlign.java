@@ -1,0 +1,261 @@
+package com.volcanicmg.mccitybuilder.planner;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayout.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutGround.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.*;
+
+/**
+ * Player and built-in joint alignments: the alignment source, hand-placed runs, override keys and the joint settings parsed from them. Pure.
+ */
+public final class PieceLayoutAlign {
+    private PieceLayoutAlign() {
+    }
+
+    /** @return the player's alignment for a joint and a straight as placed in the world (a legacy one marked), or null */
+    public static int[] alignAt(Grid joint, Grid straight, int d) {
+        return align.get(joint, straight, d);
+    }
+
+    /**
+     * @param jb the joint's box in the world (where a legacy world shift was seen)
+     * @return the alignment with a legacy world shift turned into a shift against the joint box ({@link #alignShift}),
+     * so it lands where the player saw it in whatever frame the joint is laid out
+     */
+    public static int[] relAlign(int[] o, int[] c, int d, int[] jb, int width) {
+        return o == null || o.length < 3 ? o : new int[]{alignShift(c, d, jb, width, o[0]), o[1]};
+    }
+
+    /** {@link #fit} with the player's alignment given ({shift, depth} against the joint box, or null) instead of looked up. */
+    public static Fit fitWith(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int maxShift, int[] player, int[] builtIn) {
+        for (int[] o : new int[][]{player, builtIn}) {
+            if (o == null) continue;
+            int os = worldShift(c, d, jb, width, o[0]);
+            if (!destructiveAt(c, d, jb, joint, straight, width, run, os, o[1])) return fitAt(c, d, jb, joint, straight, width, run, os, o[1]);
+        }
+        // The result depends only on the pieces and the joint box relative to the joint cell, never on where it is.
+        FitKey k = new FitKey(joint, straight, d, width, run, maxShift, jb[0] - c[0], jb[1] - c[1], jb[2] - c[0], jb[3] - c[1]);
+        Fit f = FITS.get(k);
+        if (f == null) {
+            if (FITS.size() > 50_000) FITS.clear();
+            f = fitNow(c, d, jb, joint, straight, width, run, maxShift);
+            FITS.put(k, f);
+        }
+        return f;
+    }
+
+    /**
+     * @return a run's world shift from an alignment's: the run box's right-hand edge (looking along {@code d}) less the
+     * joint box's, so a setting holds however the shape is turned (the boxes' centring isn't symmetric)
+     */
+    public static int worldShift(int[] c, int d, int[] jb, int width, int rel) {
+        int lat = d % 2 == 0 ? 1 : 0, cl = c[lat];
+        return d == 0 || d == 3 ? rel - cl - width / 2 + jb[lat + 2] : jb[lat] - cl + (width - 1) / 2 - rel;
+    }
+
+    /** @return an alignment's shift for a run's world shift (the inverse of {@link #worldShift}) */
+    public static int alignShift(int[] c, int d, int[] jb, int width, int shift) {
+        int lat = d % 2 == 0 ? 1 : 0, cl = c[lat];
+        return d == 0 || d == 3 ? shift + cl + width / 2 - jb[lat + 2] : jb[lat] - cl + (width - 1) / 2 - shift;
+    }
+
+    /** Player-set alignments (the joint alignment editor): for a joint and a straight as placed and the run's direction. */
+    public interface AlignSource {
+        /** @return {shift ({@link #worldShift}), depth}, {world shift, depth, 1} for a legacy one ({@link #parseAlign}), or null */
+        int[] get(Grid joint, Grid straight, int d);
+    }
+
+    static AlignSource align = (j, s, d) -> null;
+
+    /** Sets where player alignments come from (the client's per-pack overrides). */
+    public static void setAlign(AlignSource a) {
+        align = a == null ? (j, s, d) -> null : a;
+    }
+
+    /**
+     * A run placed by hand: sideways by {@code shift}, butting on the joint's layer {@code depth} from its face
+     * inward (-1 = at the joint's box), with the match of the two visible cross-sections there (0 when under half the
+     * run's cells meet a block).
+     */
+    public static Fit fitAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth) {
+        int si = straight.inset((d + 2) % 4), edge = reach(c, d, jb), ref = d % 2 == 0 ? c[1] : c[0];
+        if (depth < 0) return new Fit(edge, shift, 0, -1);
+        int[] sbox0 = boxes(c, d, edge, List.of(run), width, 0).get(0);
+        int ja = (d % 2 == 0 ? jb[1] : jb[0]) - ref, sa = (d % 2 == 0 ? sbox0[1] : sbox0[0]) - ref;
+        Set<Long> S = visible(straight.profile((d + 2) % 4, si, sa, false), straight);
+        int layers = d % 2 == 0 ? joint.sx() : joint.sz();
+        Set<Long> J = depth < layers ? visible(joint.profile(d, depth, ja, false), joint) : Set.of();
+        int hit = 0;
+        for (long v : S) if (J.contains(v + shift)) hit++;
+        // Under half the run's cells meeting a block isn't a joint (as in the search).
+        double m = hit * 2 < S.size() ? 0 : jaccard(J, S, shift);
+        return new Fit(edge - depth - si, shift, m, depth);
+    }
+
+    /**
+     * Whether a run placed by hand ({@link #fitAt}) leaves a through-opening between itself and the joint piece: a whole
+     * slice across the run's axis with no block at all, between where the joint ends and the run begins. For a wall
+     * that is air from the base to the top across its whole thickness (a hole you could see or walk through); for a
+     * road a break in the walkable surface across its whole width. A gap in trim, a berm, a kerb or a parapet only
+     * leaves blocks in every slice, so it is no opening.
+     */
+    public static boolean openingAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth, boolean road) {
+        Fit f = fitAt(c, d, jb, joint, straight, width, run, shift, depth);
+        int[] bx = boxes(c, d, f.off(), List.of(run), width, shift).get(0);
+        return opening(joint, jb[0], jb[1], straight, bx[0], bx[1], d, road);
+    }
+
+    /**
+     * @param jx the joint grid's world x, @param jz its z (its ground layer at world y 0); @param sx @param sz the same for the straight
+     * @param d  the run's direction from the joint (0 east, 1 south, 2 west, 3 north)
+     * @param road the band that counts is the road surface (y -2..1 around the ground) instead of everything above the ground
+     * @return whether at least one whole slice across the axis lies between the joint's last block toward the run and the run's first, empty
+     */
+    public static boolean opening(Grid joint, int jx, int jz, Grid straight, int sx, int sz, int d, boolean road) {
+        boolean alongX = d % 2 == 0, plus = d == 0 || d == 1;
+        int[] j = bandExtent(joint, alongX ? jx : jz, alongX, road), s = bandExtent(straight, alongX ? sx : sz, alongX, road);
+        if (j == null || s == null) return false;
+        return plus ? s[0] - j[1] > 1 : j[0] - s[1] > 1;
+    }
+
+    /** @return {min, max} along the axis of the blocks in the counted band (world y from the ground: all above it, or the road surface's), or null for none */
+    static int[] bandExtent(Grid g, int origin, boolean alongX, boolean road) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int y = 0; y < g.sy(); y++) {
+            int wy = y - g.ground();
+            if (road ? wy < -2 || wy > 1 : wy < 0) continue;
+            for (int z = 0; z < g.sz(); z++)
+                for (int x = 0; x < g.sx(); x++)
+                    if (g.id(x, y, z) > 0) {
+                        int p = origin + (alongX ? x : z);
+                        lo = Math.min(lo, p);
+                        hi = Math.max(hi, p);
+                    }
+        }
+        return lo > hi ? null : new int[]{lo, hi};
+    }
+
+    /** @return true when a run placed by hand ({@link #fitAt}) would clear or replace a block of the joint in either build order */
+    public static boolean destructiveAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth) {
+        Fit f = fitAt(c, d, jb, joint, straight, width, run, shift, depth);
+        int[] bx = boxes(c, d, f.off(), List.of(run), width, shift).get(0);
+        return destructive(joint, jb[0], -joint.ground(), jb[1], straight, bx[0], -straight.ground(), bx[1]);
+    }
+
+    /**
+     * @return the override key of an alignment: the joint piece and its turn relative to the run's direction, the
+     * straight and its turn relative to it (which side faces out), so the same setting holds wherever and however the
+     * shape is turned
+     */
+    public static String alignKey(String jointPath, int jointTurns, String straightPath, int straightTurns, int d) {
+        int o = normOrient(jointTurns);
+        return "align|" + jointPath + "|" + Math.floorMod((o & 3) - d, 4) + (mirrorOf(o) ? "m" : "") + "|" + straightPath + "|" + Math.floorMod(straightTurns - d, 4);
+    }
+
+    /** A joint configuration's override key and the quarter turns taking the shape to the key's (least) rotation. */
+    public record JointKey(String key, int rot) {
+    }
+
+    /**
+     * @param outs each line's direction out of the joint; @param straightTurns each line's straight as placed
+     * @param symmetric per line, its straight is the same turned 180° (its turns then count modulo 2), or null
+     * @return the override key of a joint configuration: the joint piece and every line's out and straight (path,
+     * turns), relative to the rotation whose key sorts first, so it holds however the shape is turned
+     */
+    public static JointKey jointKey(String jointPath, int[] outs, String[] straightPaths, int[] straightTurns, boolean[] symmetric) {
+        String best = null;
+        int rot = 0;
+        for (int r = 0; r < 4; r++) {
+            List<String> e = new java.util.ArrayList<>();
+            for (int q = 0; q < outs.length; q++)
+                e.add(Math.floorMod(outs[q] - r, 4) + ":" + straightPaths[q] + ":" + Math.floorMod(straightTurns[q] - r, 4) % (symmetric != null && symmetric[q] ? 2 : 4));
+            e.sort(null);
+            String k = "joint|" + jointPath + "|" + String.join(",", e);
+            if (best == null || k.compareTo(best) < 0) {
+                best = k;
+                rot = r;
+            }
+        }
+        return new JointKey(best, rot);
+    }
+
+    /** A joint set by hand for one configuration: its orientation (turn, {@link #MIRROR} when mirrored), and per line (as given) {shift, depth} ({@link #fit}) or null. */
+    public record JointFix(int turn, int[][] runs) {
+    }
+
+    /**
+     * Only the exact configuration is affected (the per-run settings never reach other joints or the turn search).
+     * Value: the turn in the key's rotation, then per run "out:shift,depth" with the out in that rotation. A player's
+     * run alignment ({@link #alignKey}) for this configuration under some turn keeps that turn (it was set for it) and
+     * the setting's runs step aside.
+     *
+     * @param playerAligned whether the player has an alignment saved (or drafted) under a key
+     * @return the joint's setting ({@code lookup} by {@link #jointKey}), or null
+     */
+    public static JointFix jointFix(java.util.function.Function<String, String> lookup, java.util.function.Predicate<String> playerAligned, String jointPath,
+                                    int[] outs, String[] straightPaths, int[] straightTurns, boolean[] symmetric) {
+        JointKey k = jointKey(jointPath, outs, straightPaths, straightTurns, symmetric);
+        String v = lookup.apply(k.key());
+        if (v == null) return null;
+        // A turn alone (what the joint editor saves): that turn, the player's alignments for it apply.
+        String[] only = v.trim().split("\\s+");
+        if (only.length == 1)
+            try {
+                return new JointFix(orient(parseTurn(only[0]), k.rot()), new int[outs.length][]);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        for (int t : ORIENTS)
+            for (int q = 0; q < outs.length; q++)
+                if (playerAligned.test(alignKey(jointPath, t, straightPaths[q], straightTurns[q], outs[q]))) return new JointFix(t, new int[outs.length][]);
+        try {
+            String[] f = v.trim().split("\\s+");
+            int[][] runs = new int[outs.length][];
+            for (int i = 1; i < f.length; i++) {
+                int o = Math.floorMod(Integer.parseInt(f[i].substring(0, f[i].indexOf(':'))) + k.rot(), 4);
+                for (int q = 0; q < outs.length; q++) if (outs[q] == o) runs[q] = parseAlign(f[i].substring(f[i].indexOf(':') + 1));
+            }
+            return new JointFix(orient(parseTurn(f[0]), k.rot()), runs);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * @param turn an orientation chosen by hand (quarter turns, {@link #MIRROR} when mirrored)
+     * @return a joint setting's value for it: the turn in the key's rotation, "m" after it when mirrored ({@link #jointFix} reads it back)
+     */
+    public static String jointValue(int turn, int keyRot) {
+        int o = orient(normOrient(turn), -keyRot);
+        return (o & 3) + (mirrorOf(o) ? "m" : "");
+    }
+
+    /** @return a joint setting's turn ("2", or "2m" mirrored) as an orientation; NumberFormatException when damaged */
+    static int parseTurn(String v) {
+        boolean m = v.endsWith("m");
+        int t = Integer.parseInt(m ? v.substring(0, v.length() - 1) : v);
+        if (t < 0 || t > 3) throw new NumberFormatException(v);
+        return t | (m ? MIRROR : 0);
+    }
+
+    /**
+     * @return {shift, depth} from an override value "shift,depth", {shift, depth, 1} from "shift,depth,w" (a world shift
+     * saved before shifts were stored relative to the joint box, {@link PieceSets#loadOverrides}), or null when damaged
+     */
+    public static int[] parseAlign(String v) {
+        try {
+            String[] f = v.split(",");
+            int s = Integer.parseInt(f[0].trim()), dp = Integer.parseInt(f[1].trim());
+            if (Math.abs(s) > 16 || dp < -1 || dp > 32) return null;
+            if (f.length == 3 && f[2].trim().equals("w")) return new int[]{s, dp, 1};
+            return f.length == 2 ? new int[]{s, dp} : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+}

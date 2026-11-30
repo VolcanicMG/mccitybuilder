@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.permissions.Action;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PasteRules;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -205,7 +206,7 @@ public final class DecoSync {
                 for (var m : com.ldtteam.structurize.storage.StructurePacks.getPackMetas())
                     packs.put(Crops.hash(m.getName().getBytes(java.nio.charset.StandardCharsets.UTF_8)), m.getName());
             }
-            String[] src = com.volcanicmg.mccitybuilder.planner.PieceLayout.cropSource(r.path(), packs::get);
+            String[] src = com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.cropSource(r.path(), packs::get);
             if (src != null) {
                 recs.add(new PasteRules.Rec(r.colony(), src[0], src[1], r.x(), r.y(), r.z(), r.rot()));
                 owners.add(owner);
