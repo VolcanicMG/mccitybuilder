@@ -50,6 +50,7 @@ import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
 import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerInput.*;
 
 /**
  * The planner's screen: no background (the world shows through from the overhead camera), the hut palette on the
@@ -175,6 +176,8 @@ final class PlannerScreen extends Screen {
 
     final GuideCoach guideCoach = new GuideCoach(this);
 
+    final PlannerInput plannerInput = new PlannerInput(this);
+
     PlannerScreen() {
         super(Component.translatable("mccitybuilder.title"));
     }
@@ -235,27 +238,27 @@ final class PlannerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        return Planner.guard(() -> clickedImpl(mx, my, button));
+        return Planner.guard(() -> plannerInput.clickedImpl(mx, my, button));
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        return Planner.guard(() -> draggedImpl(mx, my, dx, dy));
+        return Planner.guard(() -> plannerInput.draggedImpl(mx, my, dx, dy));
     }
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
-        return Planner.guard(() -> releasedImpl(mx, my, button));
+        return Planner.guard(() -> plannerInput.releasedImpl(mx, my, button));
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-        return Planner.guard(() -> scrolledImpl(mx, my, sy));
+        return Planner.guard(() -> plannerInput.scrolledImpl(mx, my, sy));
     }
 
     @Override
     public boolean keyPressed(int key, int scancode, int mods) {
-        return Planner.guard(() -> keyImpl(key, scancode));
+        return Planner.guard(() -> plannerInput.keyImpl(key, scancode));
     }
 
     // ---- per-frame ----
@@ -861,234 +864,6 @@ final class PlannerScreen extends Screen {
 
     // ---- input ----
 
-    boolean clickedImpl(double mx, double my, int button) {
-        searchFocused = false;
-        // A click outside the part picker closes it (a Pieces row's own click toggles or switches it).
-        if (roleOpen != null && (rolePicker.roleBox == null || mx < rolePicker.roleBox[0] || mx >= rolePicker.roleBox[0] + rolePicker.roleBox[2] || my < rolePicker.roleBox[1] || my >= rolePicker.roleBox[1] + rolePicker.roleBox[3])) {
-            boolean onRow = false;
-            for (Hit h : hits) onRow |= h.in(mx, my) && h.tip() == ROLE_PICK_TIP;
-            if (!onRow) roleOpen = null;
-        }
-        // Right-click on a decoration (or folder) in the palette: set its folder up as a road / wall set.
-        if (button == 1 && !blockedAt(mx, my))
-            for (Hit h : palettePanel.setupHits)
-                if (h.in(mx, my)) {
-                    click();
-                    h.action().run();
-                    return true;
-                }
-        Hit top = null;
-        if (button == 0)
-            for (Hit h : hits)
-                if (h.in(mx, my)) {
-                    if (h.action() == BLOCK) {
-                        top = h;
-                        break;
-                    }
-                    h.action().run();
-                    return true;
-                }
-        // Dragging in the piece preview turns it (unless a panel drawn above it covers that spot).
-        if (button == 0 && piecesPanel.cardBox != null && mx >= piecesPanel.cardBox[0] && mx < piecesPanel.cardBox[0] + piecesPanel.cardBox[2] && my >= piecesPanel.cardBox[1] && my < piecesPanel.cardBox[1] + piecesPanel.cardBox[3]
-                && (top == null || top == linePanel.bigBlock || top == linePanel.lineBlock && !piecesPanel.bigPreview)) {
-            piecesPanel.cardDrag = PieceView.dragging = true;
-            return true;
-        }
-        // A blocking panel (the line, Pieces or large preview panel) takes the click: nothing under it gets it.
-        if (top != null) return true;
-        if (button == 0 && queuePanel.queueRowAt(mx, my) >= 0) {
-            queuePanel.dragFrom = queuePanel.dragOver = queuePanel.queueRowAt(mx, my);
-            return true;
-        }
-        if (overPanel(mx, my)) return true;
-        int[] mk = button == 0 ? markerOverlay.markerAt(mx, my) : null;
-        if (mk != null && mk[0] < OverlayView.markers.size()) {
-            // Builder badge: select its hut. Worker marker: MineColonies' citizen window (client side).
-            OverlayView.Marker m = OverlayView.markers.get(mk[0]);
-            click();
-            if (m.site() != null) Planner.select(m.site().builder());
-            else if (m.citizen() != null && !Planner.remoteOpenOff()) new com.minecolonies.core.client.gui.citizen.MainWindowCitizen(m.citizen()).open();
-            return true;
-        }
-        if (button == 1) {
-            rightDown = true;
-            rightDragged = false;
-            rightX = mx;
-            rightY = my;
-            return true;
-        }
-        if (button != 0) return false;
-        if (Planner.single != null) {
-            // Single piece: each click plans one where the ghost is; the piece stays picked.
-            if (Planner.placeSingle()) click();
-            return true;
-        }
-        if (Planner.isPlacing()) {
-            // Follow: the first click drops the ghost for fine adjustment. Adjust: a press starts dragging it.
-            if (Planner.adjusting()) Planner.startGhostDrag(Planner.pick(mx / width, my / height));
-            else if (Planner.drop()) click();
-            return true;
-        }
-        BlockHitResult hit = Planner.pick(mx / width, my / height);
-        // Road / wall tool: clicks start a chain or drop the live segment.
-        if (LineView.active()) {
-            if (RouteView.on) {
-                if (RouteView.click(hit)) click();
-                return true;
-            }
-            if (hit != null) {
-                if (LineEdit.edit) LineEdit.press(hit, hasAltDown());
-                else LineView.click(hit);
-                click();
-            }
-            return true;
-        }
-        // Plan mode: a click on a planned segment or inside a planned footprint selects it first.
-        int pl = PlanView.on && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
-        PlanView.selectedLine = pl;
-        int pe = PlanView.on && hit != null && pl < 0 ? PlanView.entryAt(hit.getBlockPos()) : -1;
-        PlanView.selected = pe;
-        if (pl >= 0) {
-            Planner.select(null);
-            return true;
-        }
-        Object picked = pe >= 0 ? null : Planner.pickUnder(mx / width, my / height, hit);
-        if (picked instanceof Planner.Deco d) Planner.selectDeco(d);
-        else Planner.select((IBuildingView) picked);
-        return true;
-    }
-
-    boolean draggedImpl(double mx, double my, double dx, double dy) {
-        if (LineSingle.singleHeld()) {
-            LineSingle.singleDrag(Planner.pick(mx / width, my / height));
-            return true;
-        }
-        if (LineEdit.dragging()) {
-            LineEdit.dragTo(Planner.pick(mx / width, my / height), hasShiftDown());
-            return true;
-        }
-        if (piecesPanel.cardDrag) {
-            PieceView.yaw += (float) dx * 1.5f;
-            PieceView.pitch = Math.max(-10, Math.min(89, PieceView.pitch + (float) dy * 1.5f));
-            return true;
-        }
-        if (Planner.adjusting()) Planner.ghostDrag(Planner.pick(mx / width, my / height));
-        if (rightDown) {
-            if (!rightDragged && Math.hypot(mx - rightX, my - rightY) >= DRAG_PX) {
-                rightDragged = true;
-                Planner.startDragTurn();
-            }
-            if (rightDragged) Planner.dragTurn((float) dx * 0.5f, (float) dy * 0.3f);
-            return true;
-        }
-        if (queuePanel.dragFrom >= 0) {
-            int r = queuePanel.queueRowAt(mx, my);
-            if (r >= 0) queuePanel.dragOver = r;
-            return true;
-        }
-        return false;
-    }
-
-    boolean releasedImpl(double mx, double my, int button) {
-        if (button == 0 && piecesPanel.cardDrag) {
-            piecesPanel.cardDrag = PieceView.dragging = false;
-            return true;
-        }
-        if (button == 0 && LineEdit.dragging()) {
-            LineEdit.release();
-            return true;
-        }
-        if (button == 0 && LineSingle.singleHeld()) {
-            LineSingle.singleRelease();
-            return true;
-        }
-        if (button == 1 && rightDown) {
-            rightDown = false;
-            if (rightDragged) Planner.endDragTurn();
-            else {
-                // A plain right-click backs out one step: adjust -> follow -> not placing; ends a road / wall chain; deselect too.
-                if (LineView.active()) {
-                    if (RouteView.on) {
-                        if (!RouteView.back()) RouteView.reset();
-                    } else if (LineView.start != null) LineView.finishChain();
-                    // On a planned segment: remove it (Undo brings it back); a built one only by Del / Remove; elsewhere: leave the tool.
-                    else if (LineActions.hoverBuilt()) {
-                        LineView.flash = "mccitybuilder.line.built_right_click";
-                        LineView.flashUntil = System.currentTimeMillis() + 2500;
-                    } else if (LineView.hoverLine >= 0 && LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
-                    else useTool(LineView.tool);
-                    rightDown = false;
-                    return true;
-                }
-                if (Planner.isPlacing()) Planner.back();
-                Planner.select(null);
-                PlanView.selected = -1;
-            }
-            return true;
-        }
-        if (button == 0) Planner.endGhostDrag();
-        if (button == 0 && queuePanel.dragFrom >= 0) {
-            if (queuePanel.dragOver >= 0 && queuePanel.dragOver != queuePanel.dragFrom && Planner.colony() != null) queuePanel.reorder(Planner.colony(), queuePanel.dragFrom, queuePanel.dragOver);
-            // A click without a drag opens the assigned builder's hut.
-            else if (queuePanel.dragOver == queuePanel.dragFrom && Planner.colony() != null && queuePanel.dragFrom < queuePanel.shownOrders.size() && queuePanel.shownOrders.get(queuePanel.dragFrom).isClaimed()) {
-                IBuildingView b = Planner.colony().getClientBuildingManager().getBuilding(queuePanel.shownOrders.get(queuePanel.dragFrom).getClaimedBy());
-                if (b != null && !Planner.remoteOpenOff()) {
-                    click();
-                    b.openGui(false);
-                }
-            }
-            queuePanel.dragFrom = queuePanel.dragOver = -1;
-            return true;
-        }
-        return false;
-    }
-
-    boolean scrolledImpl(double mx, double my, double sy) {
-        // The part picker scrolls its rows.
-        if (rolePicker.roleBox != null && mx >= rolePicker.roleBox[0] && mx < rolePicker.roleBox[0] + rolePicker.roleBox[2] && my >= rolePicker.roleBox[1] && my < rolePicker.roleBox[1] + rolePicker.roleBox[3]) {
-            roleScroll = Math.max(0, roleScroll - (int) Math.signum(sy));
-            return true;
-        }
-        // The Single piece picker scrolls its rows.
-        if (singlePicker.singleBox != null && mx >= singlePicker.singleBox[0] && mx < singlePicker.singleBox[0] + singlePicker.singleBox[2] && my >= singlePicker.singleBox[1] && my < singlePicker.singleBox[1] + singlePicker.singleBox[3]) {
-            singleScroll = Math.max(0, singleScroll - (int) Math.signum(sy));
-            return true;
-        }
-        // A panel over the preview (the Pieces panel, the joint menu, a tip) takes the wheel.
-        Hit blocker = blockerAt(mx, my);
-        if (blocker != null && blocker != linePanel.lineBlock && blocker != linePanel.bigBlock && blocker != materialsPanel.matBlock) return true;
-        if (materialsPanel.matListBox != null && mx >= materialsPanel.matListBox[0] && mx < materialsPanel.matListBox[0] + materialsPanel.matListBox[2] && my >= materialsPanel.matListBox[1] && my < materialsPanel.matListBox[1] + materialsPanel.matListBox[3]) {
-            MaterialsView.scroll = Math.max(0, MaterialsView.scroll - (int) Math.signum(sy));
-            return true;
-        }
-        if (piecesPanel.cardBox != null && mx >= piecesPanel.cardBox[0] && mx < piecesPanel.cardBox[0] + piecesPanel.cardBox[2] && my >= piecesPanel.cardBox[1] && my < piecesPanel.cardBox[1] + piecesPanel.cardBox[3]) {
-            PieceView.zoom = (float) Math.max(0.5, Math.min(4, PieceView.zoom * (sy > 0 ? 1.15 : 1 / 1.15)));
-            return true;
-        }
-        if (mx >= width - 4 - QUEUE_W && my < height / 2.0 && overPanel(mx, my)) {
-            queueScroll = Math.max(0, queueScroll - (int) Math.signum(sy));
-            return true;
-        }
-        if (decoFolder() != null && mx >= palettePanel.paletteRect[0] && mx < palettePanel.paletteRect[0] + palettePanel.paletteRect[2] && my >= palettePanel.paletteRect[1] && my < palettePanel.paletteRect[1] + palettePanel.paletteRect[3]) {
-            decoScroll = Math.max(0, decoScroll - (int) Math.signum(sy));
-            return true;
-        }
-        if (overPanel(mx, my)) return true;
-        // Shift+wheel on a hovered planned segment raises / lowers it, Ctrl+wheel just the hovered piece (a hut ghost keeps Shift).
-        // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
-        // selected single takes Shift + wheel with nothing under the cursor.
-        if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineEdit.edit && !Planner.isPlacing()
-                && (LineSingle.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
-            LineSingle.singleWheel(LineSingle.hoverSingle >= 0 ? LineSingle.hoverSingle : PlanView.selected, sy);
-            return true;
-        }
-        if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
-        // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
-        if (Planner.isPlacing() && hasShiftDown()) Planner.raise((int) Math.signum(sy));
-        else Planner.zoom(sy, mx / width, my / height);
-        return true;
-    }
-
     @Override
     public boolean charTyped(char c, int mods) {
         return Planner.guard(() -> {
@@ -1098,161 +873,4 @@ final class PlannerScreen extends Screen {
         });
     }
 
-    boolean keyImpl(int key, int scancode) {
-        if (PlannerClient.TOGGLE.matches(key, scancode)) {
-            Planner.exit(null);
-            return true;
-        }
-        if (searchFocused || !search.isEmpty() && key == GLFW.GLFW_KEY_ESCAPE) {
-            // The search field first: Esc clears it, Backspace edits; nothing else while it has the keyboard.
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                search = "";
-                searchFocused = false;
-            } else if (key == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) search = search.substring(0, search.length() - 1);
-            else if (key == GLFW.GLFW_KEY_ENTER) searchFocused = false;
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_ESCAPE && LineEdit.dragging()) {
-            LineEdit.cancelDrag();
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_ESCAPE && LineJointMenu.jointMenu) {
-            LineJointMenu.closeJointMenu(false);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_TAB && LineView.active() && LineEdit.edit) {
-            LineEdit.wholeMode = !LineEdit.wholeMode;
-            return true;
-        }
-        if (LineView.active() && RouteView.on) {
-            // Route mode: Esc backs out (a search or preview is cancelled; at the start the mode ends), Enter accepts.
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                if (!RouteView.back()) RouteView.reset();
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                if (RouteView.accept()) toast(Component.translatable("mccitybuilder.route.accepted"));
-                return true;
-            }
-        }
-        // A single held by the mouse (pressed or lifted): only Esc counts (an Undo or edit key now would duplicate or lose it).
-        if (LineSingle.singleHeld() && key != GLFW.GLFW_KEY_ESCAPE) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
-            if (LineSingle.cancelSingleDrag()) return true;
-            if (roleOpen != null) {
-                roleOpen = null;
-                return true;
-            }
-            if (Planner.isPlacing()) Planner.back();
-            else if (LineView.active() && LineEdit.edit) {
-                if (!LineEdit.deselect()) LineEdit.toggleEdit();
-            } else if (LineView.active() && LineView.start != null) LineView.finishChain();
-            else if (LineView.active()) useTool(LineView.tool);
-            else if (PlanView.selectedLine() != null) PlanView.selectedLine = -1;
-            else if (PlanView.hasSelection()) PlanView.selected = -1;
-            else if (Planner.selected != null || Planner.selectedDeco != null) Planner.select(null);
-            else Planner.exit(null);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_V) {
-            Planner.togglePitch();
-            return true;
-        }
-        if (Planner.isPlacing()) {
-            switch (key) {
-                case GLFW.GLFW_KEY_R -> Planner.rotatePlacing();
-                case GLFW.GLFW_KEY_M -> Planner.mirrorPlacing();
-                case GLFW.GLFW_KEY_PAGE_UP -> Planner.raise(1);
-                case GLFW.GLFW_KEY_PAGE_DOWN -> Planner.raise(-1);
-                case GLFW.GLFW_KEY_G -> Planner.snapToGround();
-                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
-                    if (Planner.adjusting()) place();
-                }
-                case GLFW.GLFW_KEY_UP -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD, hasShiftDown());
-                case GLFW.GLFW_KEY_DOWN -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK, hasShiftDown());
-                case GLFW.GLFW_KEY_LEFT -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT, hasShiftDown());
-                case GLFW.GLFW_KEY_RIGHT -> Planner.nudge(com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT, hasShiftDown());
-                default -> {
-                }
-            }
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_K) {
-            togglePlan();
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_N || key == GLFW.GLFW_KEY_B) {
-            useTool(key == GLFW.GLFW_KEY_N ? "road" : "wall");
-            return true;
-        }
-        // Edit: a selected single piece takes the entry keys (move, raise / lower, turn, mirror, delete); the rest go on.
-        if (PlanView.singleSelected() && !Planner.isPlacing() && entryKeys(key)) return true;
-        if ((LineView.active() || PlanView.selectedLine() != null) && !Planner.isPlacing()) {
-            switch (key) {
-                case GLFW.GLFW_KEY_BACKSPACE -> LineUndo.undo();
-                case GLFW.GLFW_KEY_DELETE -> {
-                    if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
-                }
-                case GLFW.GLFW_KEY_R -> {
-                    if (!LineSnapView.flipElbow()) LineOptions.toggleFlip();
-                }
-                case GLFW.GLFW_KEY_H -> LineOptions.cycleHeight(1);
-                case GLFW.GLFW_KEY_PAGE_UP -> LineActions.raise(1);
-                case GLFW.GLFW_KEY_PAGE_DOWN -> LineActions.raise(-1);
-                case GLFW.GLFW_KEY_LEFT_BRACKET -> {
-                    int[] li = LineView.levelInfo();
-                    LineOptions.cycleLevel(-1, li[0], li[1] == 1);
-                }
-                case GLFW.GLFW_KEY_RIGHT_BRACKET -> {
-                    int[] li = LineView.levelInfo();
-                    LineOptions.cycleLevel(1, li[0], li[1] == 1);
-                }
-                case GLFW.GLFW_KEY_MINUS -> LineOptions.cycleFamily(-1);
-                case GLFW.GLFW_KEY_EQUAL -> LineOptions.cycleFamily(1);
-                case GLFW.GLFW_KEY_T, GLFW.GLFW_KEY_C -> LineJointMenu.cycleJoint(1);
-                case GLFW.GLFW_KEY_X -> {
-                    if (LineView.active()) LineEdit.toggleEdit();
-                }
-                case GLFW.GLFW_KEY_G -> LineActions.toggleGate();
-                case GLFW.GLFW_KEY_F -> LineActions.fillGaps();
-                default -> {
-                    return false;
-                }
-            }
-            return true;
-        }
-        if (PlanView.hasSelection()) {
-            entryKeys(key);
-            return true;
-        }
-        IBuildingView b = Planner.selected;
-        if (b != null) {
-            switch (key) {
-                case GLFW.GLFW_KEY_DELETE -> {
-                    if (removeOff(b) == null) {
-                        click();
-                        selectionPanel.remove(b);
-                    }
-                }
-                case GLFW.GLFW_KEY_U -> {
-                    if (!b.isBuildingMaxLevel() && (!b.hasWorkOrder() || Planner.instant() && Planner.serverInstant())) {
-                        click();
-                        selectionPanel.upgrade(b);
-                    }
-                }
-                case GLFW.GLFW_KEY_P -> {
-                    if (b.getBuildingLevel() > 0 && (!b.hasWorkOrder() || Planner.instant() && Planner.serverInstant())) {
-                        click();
-                        selectionPanel.repair(b);
-                    }
-                }
-                case GLFW.GLFW_KEY_O -> {
-                    if (!Planner.remoteOpenOff()) b.openGui(false);
-                }
-                default -> {
-                }
-            }
-        }
-        return true;
-    }
 }

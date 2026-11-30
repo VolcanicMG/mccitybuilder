@@ -60,6 +60,7 @@ import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerInput.*;
 
 /**
  * The controls guide, coach tips and the edit-mode / single-piece key bars.

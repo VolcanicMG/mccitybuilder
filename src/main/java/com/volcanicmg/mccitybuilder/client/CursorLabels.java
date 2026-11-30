@@ -56,6 +56,7 @@ import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
 import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerInput.*;
 
 /**
  * Labels and badges by the cursor and over segment ends: the length readout, warnings, the snap badge, end badges and the edit-mode overlay.

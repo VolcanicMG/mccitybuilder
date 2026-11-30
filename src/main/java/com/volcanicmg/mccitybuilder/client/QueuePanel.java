@@ -58,6 +58,7 @@ import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
 import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerInput.*;
 
 /**
  * The builder queue panel: work orders per builder, drag to reorder, assign and cancel.
