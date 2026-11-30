@@ -955,7 +955,7 @@ public final class DevBridge {
             case "/slopes" -> client(() -> {
                 // family <key>: the line tool's set, as the Set picker cycles to it (up to 20 steps).
                 if (a[0].equals("family")) {
-                    for (int i = 0; i < 20 && !a[1].equals(LineView.family()); i++) LineView.cycleFamily(1);
+                    for (int i = 0; i < 20 && !a[1].equals(LineView.family()); i++) LineOptions.cycleFamily(1);
                     PlanView.linesChanged();
                     return "family=" + LineView.family();
                 }
@@ -963,8 +963,8 @@ public final class DevBridge {
                 if (a[0].equals("on") || a[0].equals("off")) {
                     if (a[0].equals("on") && why != null) return "refused " + why;
                     LineView.heightMode = com.volcanicmg.mccitybuilder.planner.Plan.FOLLOW;
-                    LineView.slopes = a[0].equals("on");
-                    return "slopes=" + LineView.slopes;
+                    LineOptions.slopes = a[0].equals("on");
+                    return "slopes=" + LineOptions.slopes;
                 }
                 StringBuilder sb = new StringBuilder("usable=" + (why == null ? "ok" : why) + " family=" + LineView.family() + "\n");
                 var fam = LineView.family() == null ? null : PieceCatalog.familyOf(PlannerScreen.pack(), LineView.family());

@@ -760,7 +760,7 @@ final class PlannerScreen extends Screen {
         if (sel != null) steep = PlanView.selectedLine < PlanView.lineSteep.size() && PlanView.lineSteep.get(PlanView.selectedLine) != null;
         else steep = !LineView.edit && LineView.hoverLine < 0 && LineView.start != null && LineView.liveSteep != null;
         if (!steep) return null;
-        return Component.translatable((sel != null ? sel.followSlopes() : LineView.slopes) ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
+        return Component.translatable((sel != null ? sel.followSlopes() : LineOptions.slopes) ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
     }
 
     /** The line panel's layout, decided once per frame: its tier of chrome, preview height (0 = none) and panel height. */
@@ -1002,7 +1002,7 @@ final class PlannerScreen extends Screen {
         iy = picker(g, ix, iy, sw, Component.translatable(famMissing ? "mccitybuilder.line.family.missing" : "mccitybuilder.line.family",
                         fam == null ? "-" : fam.substring(fam.indexOf(':') + 1)).getString(),
                 mx, my, d -> {
-                    LineView.cycleFamily(d);
+                    LineOptions.cycleFamily(d);
                     click();
                 }, Component.translatable("mccitybuilder.line.family.tip"));
         if (lvl) {
@@ -1010,7 +1010,7 @@ final class PlannerScreen extends Screen {
             String lvText = li[1] == 1 ? Component.translatable("mccitybuilder.line.level", Math.min(lv, li[0]), li[0]).getString()
                     : va < 0 ? Component.translatable("mccitybuilder.line.variant_random", li[0]).getString() : Component.translatable("mccitybuilder.line.variant", va + 1, li[0]).getString();
             iy = picker(g, tier >= 4 ? ix + sw + 2 : ix, tier >= 4 ? rowY : iy, tier >= 4 ? iw - sw - 2 : iw, lvText, mx, my, d -> {
-                LineView.cycleLevel(d, li[0], li[1] == 1);
+                LineOptions.cycleLevel(d, li[0], li[1] == 1);
                 click();
             }, Component.translatable("mccitybuilder.line.level.tip"));
         }
@@ -1053,14 +1053,14 @@ final class PlannerScreen extends Screen {
         int mode = sel != null ? sel.height() : LineView.heightMode, hdy = sel != null ? sel.dy() : LineView.dy;
         int flatY = sel != null ? selectedFlatY() : LineView.liveY;
         // Follow ground (slopes): greyed, its tooltip saying why, when the set's slopes can't be used.
-        boolean slopesOn = (sel != null ? sel.slopes() : LineView.slopes) && mode == Plan.FOLLOW;
+        boolean slopesOn = (sel != null ? sel.slopes() : LineOptions.slopes) && mode == Plan.FOLLOW;
         String slopesWhy = slopesOn ? PieceCatalog.slopesMissing(pk, fam) : null;
         Component hTip = Component.translatable(slopesWhy != null ? slopesWhy : slopesOn ? "mccitybuilder.line.height.slopes.tip" : "mccitybuilder.line.height.tip");
         String hText = (slopesWhy != null ? "§7" : "") + Component.translatable(slopesOn ? "mccitybuilder.line.height_s.slopes" : "mccitybuilder.line.height_s." + mode).getString()
                 + (flatY != Integer.MIN_VALUE ? "  " + Component.translatable("mccitybuilder.line.height.y", flatY, (hdy >= 0 ? "+" : "") + hdy).getString()
                 : hdy != 0 ? "  " + (hdy > 0 ? "+" : "") + hdy : "");
         java.util.function.IntConsumer stepH = d -> {
-            LineView.cycleHeight(d);
+            LineOptions.cycleHeight(d);
             click();
         }, stepJ = d -> {
             LineView.cycleJoint(d);
@@ -1098,7 +1098,7 @@ final class PlannerScreen extends Screen {
             hits.add(new Hit(bx, iy, bwid, 20, () -> {
                 if (off) return;
                 click();
-                if (fi == 0) LineView.toggleFlip();
+                if (fi == 0) LineOptions.toggleFlip();
                 else if (fi == 1) LineActions.fillGaps();
                 else RouteView.toggle();
             }, Component.translatable(bTip[i])));
@@ -4037,21 +4037,21 @@ final class PlannerScreen extends Screen {
                     if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
                 }
                 case GLFW.GLFW_KEY_R -> {
-                    if (!LineView.flipElbow()) LineView.toggleFlip();
+                    if (!LineView.flipElbow()) LineOptions.toggleFlip();
                 }
-                case GLFW.GLFW_KEY_H -> LineView.cycleHeight(1);
+                case GLFW.GLFW_KEY_H -> LineOptions.cycleHeight(1);
                 case GLFW.GLFW_KEY_PAGE_UP -> LineActions.raise(1);
                 case GLFW.GLFW_KEY_PAGE_DOWN -> LineActions.raise(-1);
                 case GLFW.GLFW_KEY_LEFT_BRACKET -> {
                     int[] li = LineView.levelInfo();
-                    LineView.cycleLevel(-1, li[0], li[1] == 1);
+                    LineOptions.cycleLevel(-1, li[0], li[1] == 1);
                 }
                 case GLFW.GLFW_KEY_RIGHT_BRACKET -> {
                     int[] li = LineView.levelInfo();
-                    LineView.cycleLevel(1, li[0], li[1] == 1);
+                    LineOptions.cycleLevel(1, li[0], li[1] == 1);
                 }
-                case GLFW.GLFW_KEY_MINUS -> LineView.cycleFamily(-1);
-                case GLFW.GLFW_KEY_EQUAL -> LineView.cycleFamily(1);
+                case GLFW.GLFW_KEY_MINUS -> LineOptions.cycleFamily(-1);
+                case GLFW.GLFW_KEY_EQUAL -> LineOptions.cycleFamily(1);
                 case GLFW.GLFW_KEY_T, GLFW.GLFW_KEY_C -> LineView.cycleJoint(1);
                 case GLFW.GLFW_KEY_X -> {
                     if (LineView.active()) LineView.toggleEdit();
