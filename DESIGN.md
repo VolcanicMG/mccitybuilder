@@ -604,12 +604,18 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
     frozen pieces, so the new arm places the cross; it goes back if the cross doesn't qualify. Anything else keeps its
     overlap (red): a straight across a built road (refused on the drop as before), a joint over a built joint that isn't
     T to cross, another tool (no split: a wall T onto a road clashes), another level.
-  - Build: any mode. Refused (`Plan.decideReplace`: `REPLACE_PENDING`; on the drop the hint "The road there still has
-    an open builder order: replace it once that is built", `PlanView.replacePending` / `Plan.pendingUnder`; by the
-    server as `replace_pending`) while a replaced piece still has its own open work order at its anchor: that order
-    could run after the new pieces and lay the old piece back over them. `REPLACE_TOO_BIG` over one batch. The new joint
-    and refill go in one piece batch with the old pieces (rotation | `REMOVE_FLAG`), before the segment's other batches:
-    `DECO_REPLACE` in Instant, `DECO_REPLACE_ORDER` in builder modes and survival.
+  - Build: any mode (`Plan.decideReplace`: only `REPLACE_TOO_BIG` over one batch). The new joint and refill go in one
+    piece batch with the old pieces (rotation | `REMOVE_FLAG`), before the segment's other batches: `DECO_REPLACE` in
+    Instant, `DECO_REPLACE_ORDER` in builder modes and survival.
+  - A road placed but not built yet (a replaced piece's own build order still open at its anchor; the server judges,
+    `QueueOrder.oldOrder`): a decoration BUILD order no builder has begun (`InstantBuild.started`: the order isn't
+    cleared and its claiming builder hut has no progress on it) is removed in `handleBatch` before anything is queued
+    (as the queue's cancel does; the batch's MANAGE_HUTS in that colony), so a new piece may take its anchor; the
+    replacement is then ordered (or pasted) in its place and the old record leaves as usual. Should the old piece be kept
+    after all (a new piece refused), its order is made again (`orderAgain`, any builder). A begun order, or any other
+    order there, refuses the batch (`replace_building`: "That road is being built right now: add the branch once it is
+    done"); the segment stays in the plan. Not queued behind it: a refusal the player sees beats a T laid later over a
+    road still changing.
   - Builder modes (`InstantBuild.DECO_REPLACE_ORDER`, `server/ReplaceOrders`): MineColonies' builder runs a decoration
     order's CLEAR stage first (every non-air block in the box that differs from the blueprint, placeholders left; verified
     in 1.1.1420 `AbstractEntityAIStructure.skipClearing` + Structurize's iterator), then builds. So a new piece's own

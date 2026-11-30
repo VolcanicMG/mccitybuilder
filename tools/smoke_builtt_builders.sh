@@ -109,7 +109,7 @@ else
           other=$(echo "$rep" | grep -v 'Crossroads' | head -1)
           if [ -n "$other" ]; then
             set -- $other; B orderrun "$1 cancel" >/dev/null; sleep 5
-            [ -z "$(bb_orders $box | awk -v x="$2" -v z="$3" '$2 == x && $3 == z')" ] && [ "$(bb_probe)" = 0 ] \
+            [ -z "$(bb_orders $box | awk -v x="$2" -v z="$3" -v n="$4" '$2 == x && $3 == z && $4 == n')" ] && [ "$(bb_probe)" = 0 ] \
               && step "builder T: an order cancelled before it started isn't ordered again, no hole" ok || step "builder T: an untouched cancel" fail "$(bb_orders $box)"
           else echo "SKIP  builder T: the cross had no refill order to cancel ($rep)"; fi
           worst=0
