@@ -25,6 +25,7 @@ import org.lwjgl.glfw.GLFW;
 import static com.volcanicmg.mccitybuilder.client.PonderDraw.*;
 import static com.volcanicmg.mccitybuilder.client.PonderScreen.*;
 import static com.volcanicmg.mccitybuilder.client.PonderDraw.*;
+import static com.volcanicmg.mccitybuilder.client.PonderStage.*;
 
 /**
  * The ponder screen's 2D layer: captions, the key hints, the timeline and its controls, hover tips.
