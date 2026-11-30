@@ -7,6 +7,7 @@ import com.ldtteam.structurize.storage.StructurePacks;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutGround;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
@@ -89,9 +90,9 @@ final class PieceCatalog {
         Blueprint done = rotated.get(key);
         if (done != null || mc.level == null) return done;
         // A cropped straight (Fill gaps): its straight, cropped the way the server crops it.
-        int[] crop = PieceLayout.cropOf(path);
+        int[] crop = PieceLayoutCrops.cropOf(path);
         CompletableFuture<Blueprint> f = loads.computeIfAbsent(key, k -> crop == null ? StructurePacks.getBlueprintFuture(pack, path, true, mc.level.registryAccess())
-                : StructurePacks.getBlueprintFuture(pack, PieceLayout.cropBase(path), true, mc.level.registryAccess()).thenApply(b -> b == null ? null : Crops.crop(b, crop)));
+                : StructurePacks.getBlueprintFuture(pack, PieceLayoutCrops.cropBase(path), true, mc.level.registryAccess()).thenApply(b -> b == null ? null : Crops.crop(b, crop)));
         if (!f.isDone()) return null;
         Blueprint bp = f.isCompletedExceptionally() ? null : f.getNow(null);
         if (bp == null) {
@@ -470,7 +471,7 @@ final class PieceCatalog {
         int[] ids = ids(bp);
         // Ground: the local y at ground level, as the anchor math in place() puts it.
         // A crop may have lost its anchor's tags: its straight's.
-        Blueprint tagged = PieceLayout.cropOf(path) == null ? bp : rotated(pack, PieceLayout.cropBase(path), turns);
+        Blueprint tagged = PieceLayoutCrops.cropOf(path) == null ? bp : rotated(pack, PieceLayoutCrops.cropBase(path), turns);
         if (tagged == null) return null;
         PieceLayout.Grid g = new PieceLayout.Grid(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids, bp.getPrimaryBlockOffset().getY() - gao,
                 gao - BlueprintTagUtils.getGroundAnchorOffset(tagged, 1), halves(bp));
@@ -512,7 +513,7 @@ final class PieceCatalog {
     /** @return the piece's ground anchor offset, or null while the pack's pieces load */
     static Integer groundOffset(String pack, String path) {
         // A crop keeps its straight's primary offset height, so its ground offset too.
-        path = PieceLayout.cropBase(path);
+        path = PieceLayoutCrops.cropBase(path);
         Map<String, Integer> m = groundOffsets.get(pack);
         if (m == null && families(pack) != null) m = groundOffsets.get(pack);
         if (m == null) return null;
@@ -997,18 +998,18 @@ final class PieceCatalog {
                             continue;
                         }
                         int r = left;
-                        double[] w = PieceLayout.cropWindow(gs, r, alongX, up ? gp : gn, up ? gn : gp, x -> {
-                            int[] u = PieceLayout.unturnedWindow(st, alongX, x, r, bp0.getSizeX(), bp0.getSizeZ());
+                        double[] w = PieceLayoutCrops.cropWindow(gs, r, alongX, up ? gp : gn, up ? gn : gp, x -> {
+                            int[] u = PieceLayoutCrops.unturnedWindow(st, alongX, x, r, bp0.getSizeX(), bp0.getSizeZ());
                             return Crops.cut(bp0, new int[]{u[0], u[1], r}).size();
                         });
                         if (w == null) continue;
                         // Ties: the run's middle.
                         double score = w[1] * 1000 - w[2] * 10 - Math.abs(2 * k0 - m) * 0.01;
                         if (best != null && score <= best[0]) continue;
-                        int[] u = PieceLayout.unturnedWindow(st, alongX, (int) w[0], r, bp0.getSizeX(), bp0.getSizeZ());
+                        int[] u = PieceLayoutCrops.unturnedWindow(st, alongX, (int) w[0], r, bp0.getSizeX(), bp0.getSizeZ());
                         best = new double[]{score};
                         fillAt = k0;
-                        fillPath = PieceLayout.cropPath(src.path(), u[0], u[1], r);
+                        fillPath = PieceLayoutCrops.cropPath(src.path(), u[0], u[1], r);
                         fillSrc = src;
                     }
                 }
@@ -1052,7 +1053,7 @@ final class PieceCatalog {
                 lv = PieceLayoutHeights.shareSeams(lv, special);
                 // A filler (Fill gaps) stands with the higher of its neighbours: one more cell of that piece, not a dent.
                 for (int q = 0; q < run.size() && fillAt >= 0; q++)
-                    if (PieceLayout.cropOf(placed.get(run.get(q)).path()) != null && run.size() > 1)
+                    if (PieceLayoutCrops.cropOf(placed.get(run.get(q)).path()) != null && run.size() > 1)
                         lv[q] = Math.max(q > 0 ? lv[q - 1] : Integer.MIN_VALUE, q + 1 < run.size() ? lv[q + 1] : Integer.MIN_VALUE);
             }
             int[] seam = new int[Math.max(0, run.size() - 1)], fill = new int[run.size()];
@@ -1293,13 +1294,13 @@ final class PieceCatalog {
                         turns = src == null ? 0 : sturn(src, ld, b.flip());
                         PieceLayout.Grid gs = src == null ? null : grid(b.pack(), src.path(), turns);
                         Blueprint bp0 = src == null ? null : rotated(b.pack(), src.path(), 0);
-                        double[] w = gs == null ? null : PieceLayout.cropWindow(gs, len, d % 2 == 0, null, null, null);
+                        double[] w = gs == null ? null : PieceLayoutCrops.cropWindow(gs, len, d % 2 == 0, null, null, null);
                         if (w == null || bp0 == null) {
                             ok = false;
                             break;
                         }
-                        int[] uw = PieceLayout.unturnedWindow(turns, d % 2 == 0, (int) w[0], len, bp0.getSizeX(), bp0.getSizeZ());
-                        path = PieceLayout.cropPath(src.path(), uw[0], uw[1], len);
+                        int[] uw = PieceLayoutCrops.unturnedWindow(turns, d % 2 == 0, (int) w[0], len, bp0.getSizeX(), bp0.getSizeZ());
+                        path = PieceLayoutCrops.cropPath(src.path(), uw[0], uw[1], len);
                     }
                     int a0 = pos, a1 = pos + len - 1;
                     pos += len;
@@ -1575,7 +1576,7 @@ final class PieceCatalog {
             int[] bx = p.box();
             lens[q] = dir % 2 == 0 ? bx[2] - bx[0] + 1 : bx[3] - bx[1] + 1;
             boolean special = p.role() != PieceSets.Role.STRAIGHT;
-            locked[q] |= special || PieceLayout.cropOf(p.path()) != null || pieceDy.getOrDefault(Plan.pieceKey(l, bx[0], bx[1]), 0) != 0;
+            locked[q] |= special || PieceLayoutCrops.cropOf(p.path()) != null || pieceDy.getOrDefault(Plan.pieceKey(l, bx[0], bx[1]), 0) != 0;
             // A gate's seam neighbours share its level; a cap's may slope away from it (shareSeams left them level with it).
             if (p.role() == PieceSets.Role.GATE) {
                 if (q > 0) locked[q - 1] = true;

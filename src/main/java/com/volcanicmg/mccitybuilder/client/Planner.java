@@ -17,6 +17,7 @@ import com.volcanicmg.mccitybuilder.planner.CameraMath;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.DroneCamera;
 import com.volcanicmg.mccitybuilder.planner.HutCatalog;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.PlacementState;
 import com.volcanicmg.mccitybuilder.planner.CameraRig;
@@ -121,7 +122,7 @@ public final class Planner {
      */
     record Deco(String pack, String path, BlockPos pos, int rot) {
         String name() {
-            String b = com.volcanicmg.mccitybuilder.planner.PieceLayout.cropBase(path);
+            String b = com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.cropBase(path);
             return b.substring(b.lastIndexOf('/') + 1).replace(".blueprint", "");
         }
 
@@ -142,7 +143,7 @@ public final class Planner {
      * such a folder stays a decoration (removed, moved and lifted as one).
      */
     static boolean linePiece(String pack, String path, BlockPos pos) {
-        String base = com.volcanicmg.mccitybuilder.planner.PieceLayout.cropBase(path);
+        String base = com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.cropBase(path);
         if (com.volcanicmg.mccitybuilder.planner.PieceSets.mineColoniesTool(base) != null) return true;
         if (PieceCatalog.toolOf(pack, base) == null) return false;
         if (linePiecesFor != PlanView.builtVersion * 31 + PieceCatalog.setupVersion) {

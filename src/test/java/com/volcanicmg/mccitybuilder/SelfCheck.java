@@ -5,6 +5,7 @@ import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.Materials;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutGround;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
@@ -1011,10 +1012,10 @@ public final class SelfCheck {
 
     /** Fill gaps: a straight cropped to the gap (path, window turns, window choice), the payload, the flag round-trips. */
     private static void fillGaps() {
-        String cp = PieceLayout.cropPath("walls/colonial/straight.blueprint", 1, 2, 3);
-        check(PieceLayout.cropBase(cp).equals("walls/colonial/straight.blueprint") && java.util.Arrays.equals(PieceLayout.cropOf(cp), new int[]{1, 2, 3}), "crop path round-trips");
-        check(PieceLayout.cropOf("walls/a.blueprint") == null && PieceLayout.cropOf("walls/a.blueprint#crop:y:1:2") == null
-                && PieceLayout.cropOf("walls/a.blueprint#crop:x:1") == null && PieceLayout.cropOf("walls/a.blueprint#crop:x:-1:2") == null, "whole or malformed: no crop");
+        String cp = PieceLayoutCrops.cropPath("walls/colonial/straight.blueprint", 1, 2, 3);
+        check(PieceLayoutCrops.cropBase(cp).equals("walls/colonial/straight.blueprint") && java.util.Arrays.equals(PieceLayoutCrops.cropOf(cp), new int[]{1, 2, 3}), "crop path round-trips");
+        check(PieceLayoutCrops.cropOf("walls/a.blueprint") == null && PieceLayoutCrops.cropOf("walls/a.blueprint#crop:y:1:2") == null
+                && PieceLayoutCrops.cropOf("walls/a.blueprint#crop:x:1") == null && PieceLayoutCrops.cropOf("walls/a.blueprint#crop:x:-1:2") == null, "whole or malformed: no crop");
         check(PieceSets.tool(cp) != null, "a crop still reads as a wall piece");
         // A window of the piece as placed (turned) is the same cells as its unturned window, cropped, then turned.
         int[] ids = new int[5 * 2 * 3];
@@ -1026,7 +1027,7 @@ public final class SelfCheck {
                 int len = alongX ? tg.sx() : tg.sz();
                 for (int r = 1; r < len; r++)
                     for (int w = 0; w + r <= len; w++) {
-                        int[] u = PieceLayout.unturnedWindow(t, alongX, w, r, 5, 3);
+                        int[] u = PieceLayoutCrops.unturnedWindow(t, alongX, w, r, 5, 3);
                         check(sameGrid(cropGrid(tg, alongX ? 0 : 1, w, r), cropGrid(g, u[0], u[1], r).turned(t)), "turned window " + t + " " + alongX + " " + w + "+" + r);
                     }
             }
@@ -1034,12 +1035,12 @@ public final class SelfCheck {
         // The window choice: its edges continue the neighbours (what follows lo = hi's first cell, what precedes hi = lo's last).
         int A = 2, B = 3, D = 4;
         PieceLayout.Grid s = columns(D, A, B, D, D, D), lo = columns(D, D, D, D, D, B), hi = columns(A, D, D, D, D, D);
-        double[] w = PieceLayout.cropWindow(s, 2, true, lo, hi, null);
+        double[] w = PieceLayoutCrops.cropWindow(s, 2, true, lo, hi, null);
         check(w != null && w[0] == 1 && w[1] == 2, "the window whose edges continue both neighbours: " + java.util.Arrays.toString(w));
         PieceLayout.Grid flat = columns(D, D, D, D, D, D);
-        check(PieceLayout.cropWindow(flat, 2, true, null, null, null)[0] == 2, "all alike: the piece's middle");
-        check(PieceLayout.cropWindow(flat, 2, true, null, null, x -> x == 2 ? 1 : 0)[0] != 2, "ties: the window cutting no decoration");
-        check(PieceLayout.cropWindow(flat, 6, true, null, null, null) == null && PieceLayout.cropWindow(flat, 0, true, null, null, null) == null, "no window as long as the piece");
+        check(PieceLayoutCrops.cropWindow(flat, 2, true, null, null, null)[0] == 2, "all alike: the piece's middle");
+        check(PieceLayoutCrops.cropWindow(flat, 2, true, null, null, x -> x == 2 ? 1 : 0)[0] != 2, "ties: the window cutting no decoration");
+        check(PieceLayoutCrops.cropWindow(flat, 6, true, null, null, null) == null && PieceLayoutCrops.cropWindow(flat, 0, true, null, null, null) == null, "no window as long as the piece");
         // The payload: a cropped piece keeps its window; a whole one has none.
         var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY,
                 net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
@@ -1052,10 +1053,10 @@ public final class SelfCheck {
                 && java.util.Arrays.equals(got.pieces().get(0).crop(), new int[]{1, 2, 3}) && got.pieces().get(0).pos().equals(new net.minecraft.core.BlockPos(1, 64, -3))
                 && got.pieces().get(0).rot() == 2 && got.pieces().get(1).crop() == null && got.pieces().get(1).rot() == 1 && buf.readableBytes() == 0, "piece batch round-trips its crop window");
         // A crop record goes to planners as its source pack and the path they send (Crops.packPath's file name).
-        String[] src = PieceLayout.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> h.equals("0a1b2c3d") ? "Colonial" : null);
-        check(src != null && src[0].equals("Colonial") && src[1].equals(PieceLayout.cropPath("walls/colonial/straight.blueprint", 1, 2, 3)), "crop record → source pack and crop path");
-        check(PieceLayout.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> null) == null
-                && PieceLayout.cropSource("walls/colonial/straight.blueprint", h -> "Colonial") == null, "unknown pack or not a crop: none");
+        String[] src = PieceLayoutCrops.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> h.equals("0a1b2c3d") ? "Colonial" : null);
+        check(src != null && src[0].equals("Colonial") && src[1].equals(PieceLayoutCrops.cropPath("walls/colonial/straight.blueprint", 1, 2, 3)), "crop record → source pack and crop path");
+        check(PieceLayoutCrops.cropSource("walls/colonial/straight_crop_0a1b2c3d_deadbeef_z2_3.blueprint", h -> null) == null
+                && PieceLayoutCrops.cropSource("walls/colonial/straight.blueprint", h -> "Colonial") == null, "unknown pack or not a crop: none");
         java.util.UUID ow = new java.util.UUID(1, 2);
         var decos = new com.volcanicmg.mccitybuilder.server.DecoSync.Decos(4, 2, List.of(new com.volcanicmg.mccitybuilder.planner.PasteRules.Rec(0, "Colonial", src[1], 5, 70, -9, 3),
                 new com.volcanicmg.mccitybuilder.planner.PasteRules.Rec(0, "Colonial", "walls/short2.blueprint", 6, 70, -9, 0)), java.util.Arrays.asList(ow, null));

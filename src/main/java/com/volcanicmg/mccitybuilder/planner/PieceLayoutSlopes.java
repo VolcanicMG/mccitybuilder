@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayout.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutGround.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.*;
 
 /**
  * Slope pieces of a run: measuring a slope from its blocks, matching it to the straights, and choosing which tiles swap for slopes where the ground rises. Pure.

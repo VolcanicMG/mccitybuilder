@@ -12,6 +12,7 @@ import static com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.*;
 
 /**
  * Where a road / wall piece sits relative to the terrain: each piece's own ground-anchor vote and the set offsets. Pure.
