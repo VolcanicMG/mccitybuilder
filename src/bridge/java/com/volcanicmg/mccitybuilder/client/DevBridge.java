@@ -896,9 +896,9 @@ public final class DevBridge {
             case "/snapcell" -> client(() -> "box=" + (LineView.drawnBox == null ? "-" : LineView.drawnBox[0] + "," + LineView.drawnBox[1])
                     + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
                     + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
-                    + " snap=" + LineView.snap + " probe=" + LineView.probe + " why=" + LineView.probeWhy + " live=" + LineView.live.size()
-                    + " red=" + LineView.liveBad.contains(true) + " refused=" + LineView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
-                    + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineView.growNow());
+                    + " snap=" + LineSnapView.snap + " probe=" + LineSnapView.probe + " why=" + LineSnapView.probeWhy + " live=" + LineView.live.size()
+                    + " red=" + LineView.liveBad.contains(true) + " refused=" + LineSnapView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
+                    + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineSnapView.growNow());
             // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
             // Pairs of laid-out pieces (any segments) whose boxes overlap: "0" for a road with no duplicated pieces.
             case "/overlaps" -> client(() -> {

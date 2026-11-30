@@ -1968,22 +1968,22 @@ final class PlannerScreen extends Screen {
         // What snapped, under the hint: a badge with the joint's piece icon, in the state's colour (cyan snapped, green
         // its result shown or fitting, red when it can't be built there, saying why).
         String icon = null;
-        if (LineView.snap != null && warn == null) {
-            icon = LineView.snapIcon();
-            warn = Component.translatable("mccitybuilder.line.snap." + LineView.snap, LineView.snapPieces).getString();
-            warnColour = LineView.probe || LineView.start != null ? 0xFF80FF80 : 0xFF80E0FF;
-            if (LineView.probeWhy != null) {
-                warn = Component.translatable("mccitybuilder.line." + LineView.probeWhy).getString();
+        if (LineSnapView.snap != null && warn == null) {
+            icon = LineSnapView.snapIcon();
+            warn = Component.translatable("mccitybuilder.line.snap." + LineSnapView.snap, LineSnapView.snapPieces).getString();
+            warnColour = LineSnapView.probe || LineView.start != null ? 0xFF80FF80 : 0xFF80E0FF;
+            if (LineSnapView.probeWhy != null) {
+                warn = Component.translatable("mccitybuilder.line." + LineSnapView.probeWhy).getString();
                 warnColour = 0xFFFF8080;
             }
         }
         // A connect says so even over a warning (it shares the line).
         // A connect says so even over a warning, kept short (the panel's status line says why and how to fix it).
-        else if ("connect".equals(LineView.snap))
+        else if ("connect".equals(LineSnapView.snap))
             warn = LineView.liveShort > 0 ? Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.connect_gap_one" : "mccitybuilder.line.connect_gap", LineView.liveShort).getString()
                     : Component.translatable("mccitybuilder.line.snap.connect").getString() + " · " + warn;
         // Snapped with a problem (a gap, a clash): the same badge, amber / red, saying what's wrong.
-        if (icon == null && LineView.snap != null && warn != null && !"connect".equals(LineView.snap)) icon = LineView.snapIcon();
+        if (icon == null && LineSnapView.snap != null && warn != null && !"connect".equals(LineSnapView.snap)) icon = LineSnapView.snapIcon();
         if (LineWheel.stepText() != null && LineView.start == null) {
             icon = null;
             warn = LineWheel.stepText();
@@ -2024,7 +2024,7 @@ final class PlannerScreen extends Screen {
         lx = Math.max(4, Math.min(lx, width - 4 - w - 6));
         int ly = stackLabel("warn", lx, my + 10 + bh > height - 4 ? my - 10 - bh : my + 10, w + 6, bh);
         g.fill(lx, ly, lx + w + 6, ly + bh, 0xC0202020);
-        int ink = LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour;
+        int ink = LineSnapView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour;
         for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), lx + 3, ly + 3 + 10 * k, ink, false);
     }
 
@@ -2091,7 +2091,7 @@ final class PlannerScreen extends Screen {
                 String joint = EndMarkers.joint(m);
                 if (joint == null || joint.equals("straight") || joint.equals("end")) continue;
                 var v = EndMarkers.verdict(m);
-                String word = "connect".equals(LineView.snap) ? Component.translatable("mccitybuilder.line.snap.connect").getString() : Component.translatable("mccitybuilder.endpoint.word." + joint).getString();
+                String word = "connect".equals(LineSnapView.snap) ? Component.translatable("mccitybuilder.line.snap.connect").getString() : Component.translatable("mccitybuilder.endpoint.word." + joint).getString();
                 text = v == null ? word : Component.translatable("mccitybuilder.endpoint.badge", word, Component.translatable("mccitybuilder.endpoint.verdict." + v.name().toLowerCase(java.util.Locale.ROOT)).getString()).getString();
                 ink = v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.PROBLEM ? 0xFFFFB347 : v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.MINOR ? 0xFF9AA3AD : 0xFF5FE36A;
             }
@@ -2417,7 +2417,7 @@ final class PlannerScreen extends Screen {
             stepHover = h;
             stepHoverSince = now;
         }
-        if (h < 0 || LineView.snap != null || now - stepHoverSince < 700 || overPanel(mx, my)) return;
+        if (h < 0 || LineSnapView.snap != null || now - stepHoverSince < 700 || overPanel(mx, my)) return;
         List<String> rows = twoRows(Component.translatable("mccitybuilder.line.step_keys").getString(), Math.min(200, width - 16));
         int w = 0;
         for (String r : rows) w = Math.max(w, font.width(r));
@@ -3658,7 +3658,7 @@ final class PlannerScreen extends Screen {
                 if (sl != null) return PlanView.locked(sl) ? "line_edit_built" : "line_edit_segment";
                 return "line_edit";
             }
-            if (LineView.start != null) return "connect".equals(LineView.snap) ? "line_connect" : "line_draw";
+            if (LineView.start != null) return "connect".equals(LineSnapView.snap) ? "line_connect" : "line_draw";
             return "line_idle";
         }
         if (PlanView.hasSelection()) return PlanView.entries.get(PlanView.selected).isHut() ? "planned" : "planned_deco";
@@ -4037,7 +4037,7 @@ final class PlannerScreen extends Screen {
                     if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
                 }
                 case GLFW.GLFW_KEY_R -> {
-                    if (!LineView.flipElbow()) LineOptions.toggleFlip();
+                    if (!LineSnapView.flipElbow()) LineOptions.toggleFlip();
                 }
                 case GLFW.GLFW_KEY_H -> LineOptions.cycleHeight(1);
                 case GLFW.GLFW_KEY_PAGE_UP -> LineActions.raise(1);
