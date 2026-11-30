@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import static com.volcanicmg.mccitybuilder.client.JointEditorScreen.*;
+import static com.volcanicmg.mccitybuilder.client.JointEditorDraw.*;
 
 /**
  * The joint check's engine: probing a joint case with the planner's own layout, tuning its alignment, and listing the issues a case has.
