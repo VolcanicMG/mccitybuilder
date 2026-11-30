@@ -1926,6 +1926,8 @@ final class PlannerScreen extends Screen {
             if (ndc != null && Math.abs(ndc[0]) <= 1 && Math.abs(ndc[1]) <= 1) {
                 int tw = Math.min(font.width(t), width - 14), sx = Math.max(7 + tw / 2, Math.min((int) Math.round((ndc[0] + 1) / 2 * width), width - 7 - tw / 2)),
                         sy = (int) Math.round((1 - ndc[1]) / 2 * height);
+                // Clear of the line panel (it would cover the readout's end).
+                if (linePanelBox != null && sy + 6 > linePanelBox[1] && sx + tw / 2 + 5 > linePanelBox[0]) sx = Math.max(7 + tw / 2, linePanelBox[0] - 5 - tw / 2);
                 String ts = fit(t.getString(), sx - tw / 2, sy - 5, tw);
                 tw = font.width(ts);
                 g.fill(sx - tw / 2 - 3, sy - 6, sx + tw / 2 + 3, sy + 6, 0xC0202020);
