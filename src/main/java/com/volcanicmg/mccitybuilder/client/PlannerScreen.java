@@ -47,6 +47,7 @@ import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
 import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
+import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 
 /**
  * The planner's screen: no background (the world shows through from the overhead camera), the hut palette on the
@@ -60,8 +61,6 @@ final class PlannerScreen extends Screen {
     static final java.util.Map<Integer, String> pickedPack = new java.util.HashMap<>();
     // Colonies already told their style isn't installed (once per session).
     static final java.util.Set<Integer> missingTold = new java.util.HashSet<>();
-    static int queueScroll;
-
     /** A clickable area this frame. */
     record Hit(int x, int y, int w, int h, Runnable action, net.minecraft.network.chat.FormattedText tip) {
         boolean in(double mx, double my) {
@@ -126,10 +125,6 @@ final class PlannerScreen extends Screen {
         for (int[] r : panels) if (x < r[0] + r[2] && r[0] < x + w && y < r[1] + r[3] && r[1] < y + h) return true;
         return false;
     }
-    // Queue drag: the row index pressed and the row it is over now.
-    int dragFrom = -1, dragOver = -1;
-    List<IWorkOrderView> shownOrders = List.of();
-    int queueTop, queueBottom;
     // Right button: a drag turns the camera, a press without one (under DRAG_PX) backs out on release.
     static final double DRAG_PX = 4;
     boolean rightDown, rightDragged;
@@ -171,6 +166,8 @@ final class PlannerScreen extends Screen {
     final CursorLabels cursorLabels = new CursorLabels(this);
 
     final PalettePanel palettePanel = new PalettePanel(this);
+
+    final QueuePanel queuePanel = new QueuePanel(this);
 
     PlannerScreen() {
         super(Component.translatable("mccitybuilder.title"));
@@ -280,7 +277,7 @@ final class PlannerScreen extends Screen {
         citizenRangeHint(g);
         overlayPicker(g, mouseX, mouseY);
         palettePanel.palette(g, mouseX, mouseY);
-        queue(g, colony, mouseX, mouseY);
+        queuePanel.queue(g, colony, mouseX, mouseY);
         selection(g, mouseX, mouseY);
         // The line panel first: it sits lowest and the plan panel stacks above it (never under it, where its
         // hit boxes would take the line panel's clicks).
@@ -883,132 +880,10 @@ final class PlannerScreen extends Screen {
 
     // ---- queue ----
 
-    void queue(GuiGraphics g, IColonyView colony, int mx, int my) {
-        List<IWorkOrderView> orders = new ArrayList<>(colony.getWorkOrders());
-        List<QueueOrder.Entry> entries = new ArrayList<>();
-        for (IWorkOrderView o : orders) entries.add(new QueueOrder.Entry(o.getID(), o.getPriority()));
-        List<IWorkOrderView> sorted = new ArrayList<>();
-        for (QueueOrder.Entry e : QueueOrder.sorted(entries)) sorted.add(colony.getWorkOrder(e.id()));
-        sorted.removeIf(java.util.Objects::isNull);
-        shownOrders = sorted;
-        int x = width - 4 - QUEUE_W, y = 4, maxRows = Math.max(1, (height / 2 - 30) / ROW_H);
-        queueScroll = Math.max(0, Math.min(queueScroll, Math.max(0, sorted.size() - maxRows)));
-        int rows = Math.min(maxRows, Math.max(1, sorted.size()));
-        int h = PAD + 12 + rows * ROW_H + PAD;
-        queueBottom = y + h;
-        panels.add(new int[]{x, y, QUEUE_W, h});
-        VanillaUi.panel(g, x, y, QUEUE_W, h);
-        g.drawString(font, fit(Component.translatable("mccitybuilder.queue", sorted.size()).getString(), x + PAD + 1, y + PAD - 1, QUEUE_W - 2 * PAD - 2), x + PAD + 1, y + PAD, VanillaUi.LABEL, false);
-        queueTop = y + PAD + 12;
-        if (sorted.isEmpty()) {
-            g.drawString(font, fit(Component.translatable("mccitybuilder.queue_empty").getString(), x + PAD + 1, queueTop + 5, QUEUE_W - 2 * PAD - 2), x + PAD + 1, queueTop + 6, 0xFF606060, false);
-            return;
-        }
-        List<IBuildingView> builders = builders(colony);
-        for (int r = 0; r < rows && queueScroll + r < sorted.size(); r++) {
-            int idx = queueScroll + r;
-            IWorkOrderView o = sorted.get(idx);
-            int ry = queueTop + r * ROW_H, rx = x + PAD, rw = QUEUE_W - 2 * PAD;
-            VanillaUi.slot(g, rx, ry, rw, ROW_H - 2);
-            if (dragFrom >= 0 && idx == dragOver) g.fill(rx + 1, ry + 1, rx + rw - 1, ry + 2, 0xFFFFFFFF);
-            if (idx == dragFrom) g.fill(rx + 1, ry + 1, rx + rw - 1, ry + ROW_H - 3, 0x40FFFFFF);
-            // Clickable: opens the assigned builder's hut.
-            else if (dragFrom < 0 && o.isClaimed() && mx >= rx && mx < rx + rw - 42 && my >= ry && my < ry + ROW_H - 2) g.fill(rx + 1, ry + 1, rx + rw - 1, ry + ROW_H - 3, 0x20FFFFFF);
-            String kind = o instanceof com.minecolonies.core.colony.workorders.view.WorkOrderDecorationView ? "decoration"
-                    : o.getWorkOrderType().name().toLowerCase();
-            icon(g, kind, rx + 3, ry + 3, 0xFFFFFFFF);
-            String type = Component.translatable("mccitybuilder.wo." + kind).getString();
-            String title = type + ": " + o.getDisplayName().getString();
-            g.drawString(font, font.plainSubstrByWidth(title, rw - 58), rx + 15, ry + 3, 0xFFFFFFFF, true);
-            String builder = builderName(colony, o);
-            String detail = Component.translatable("mccitybuilder.wo.levels", o.getCurrentLevel(), o.getTargetLevel()).getString() + "  " + builder;
-            g.drawString(font, font.plainSubstrByWidth(detail, rw - 46), rx + 3, ry + 12, 0xFFE0E0E0, false);
-            // Progress: the builder's "used" share of this order's materials, at least the stage estimate (clearing uses none).
-            double frac = o.isClaimed() && o.getStage() != null ? QueueOrder.stageFraction(o.getStage().name()) : -1;
-            IBuildingView claimer = o.isClaimed() ? colony.getClientBuildingManager().getBuilding(o.getClaimedBy()) : null;
-            var res = claimer == null ? null : claimer.getModuleViewByType(com.minecolonies.core.colony.buildings.moduleviews.BuildingResourcesModuleView.class);
-            if (res != null && res.getWorkOrderId() == o.getID()) frac = Math.max(frac, Math.min(1, res.getProgress() / 100.0));
-            if (frac >= 0) {
-                g.fill(rx + 1, ry + ROW_H - 4, rx + rw - 1, ry + ROW_H - 3, 0xFF373737);
-                g.fill(rx + 1, ry + ROW_H - 4, rx + 1 + (int) ((rw - 2) * frac), ry + ROW_H - 3, 0xFF55FF55);
-            }
-            // Assign builder (cycles through the colony's builders) and cancel.
-            int bx = rx + rw - 40;
-            boolean overB = mx >= bx && mx < bx + 18 && my >= ry + 2 && my < ry + 20, overX = mx >= bx + 20 && mx < bx + 38 && my >= ry + 2 && my < ry + 20;
-            VanillaUi.button(g, bx, ry + 2, 18, 18, false, builders.isEmpty(), overB);
-            VanillaUi.button(g, bx + 20, ry + 2, 18, 18, false, false, overX);
-            g.drawString(font, "B", bx + 6, ry + 7, builders.isEmpty() ? VanillaUi.INK_DISABLED : VanillaUi.INK, false);
-            g.drawString(font, "x", bx + 26, ry + 6, VanillaUi.INK, false);
-            hits.add(new Hit(bx, ry + 2, 18, 18, () -> {
-                click();
-                assignNext(colony, o, builders);
-            }, Component.translatable("mccitybuilder.assign")));
-            hits.add(new Hit(bx + 20, ry + 2, 18, 18, () -> {
-                click();
-                cancel(colony, o);
-            }, Component.translatable("mccitybuilder.cancel_order")));
-        }
-    }
-
     /** A {@link QueueIcons} 9x9 pixel icon, 1 texel = 1 GUI pixel. */
     static void icon(GuiGraphics g, String name, int x, int y, int color) {
         for (int r = 0; r < QueueIcons.SIZE; r++)
             for (int c = 0; c < QueueIcons.SIZE; c++) if (QueueIcons.ink(name, c, r)) g.fill(x + c, y + r, x + c + 1, y + r + 1, color);
-    }
-
-    static List<IBuildingView> builders(IColonyView colony) {
-        List<IBuildingView> out = new ArrayList<>();
-        for (IBuildingView b : colony.getClientBuildingManager().getBuildings().values())
-            if (b instanceof BuildingBuilder.View) out.add(b);
-        out.sort(Comparator.comparing(b -> b.getID().asLong()));
-        return out;
-    }
-
-    static String builderName(IColonyView colony, IWorkOrderView o) {
-        if (!o.isClaimed()) return Component.translatable("mccitybuilder.unassigned").getString();
-        IBuildingView b = colony.getClientBuildingManager().getBuilding(o.getClaimedBy());
-        String stage = o.getStage() == null ? "" : " · " + o.getStage().name().toLowerCase();
-        if (b instanceof AbstractBuildingBuilderView bv) {
-            String n = bv.getWorkerName();
-            return (n == null || n.isEmpty() ? Component.translatable("mccitybuilder.builder").getString() : n) + stage;
-        }
-        return Component.translatable("mccitybuilder.builder").getString() + stage;
-    }
-
-    static IBuildingView townHall(IColonyView colony) {
-        return colony.getClientBuildingManager().getTownHall();
-    }
-
-    void assignNext(IColonyView colony, IWorkOrderView o, List<IBuildingView> builders) {
-        if (builders.isEmpty()) return;
-        int i = -1;
-        for (int k = 0; k < builders.size(); k++) if (o.isClaimed() && builders.get(k).getID().equals(o.getClaimedBy())) i = k;
-        IBuildingView next = builders.get((i + 1) % builders.size());
-        new BuilderSelectWorkOrderMessage(next, o.getID()).sendToServer();
-        toast(Component.translatable("mccitybuilder.assigned", next.getID().toShortString()));
-    }
-
-    void cancel(IColonyView colony, IWorkOrderView o) {
-        IBuildingView th = townHall(colony);
-        if (th == null) return;
-        new WorkOrderChangeMessage(th, o.getID(), true, 0).sendToServer();
-    }
-
-    /** Sends the priorities that put the dragged work order at its new place. */
-    void reorder(IColonyView colony, int from, int to) {
-        IBuildingView th = townHall(colony);
-        if (th == null || from == to) return;
-        List<QueueOrder.Entry> displayed = new ArrayList<>();
-        for (IWorkOrderView o : shownOrders) displayed.add(new QueueOrder.Entry(o.getID(), o.getPriority()));
-        for (Map.Entry<Integer, Integer> c : QueueOrder.move(displayed, from, to).entrySet())
-            new WorkOrderChangeMessage(th, c.getKey(), false, c.getValue()).sendToServer();
-    }
-
-    int queueRowAt(double mx, double my) {
-        int x = width - 4 - QUEUE_W + PAD;
-        if (mx < x || mx >= x + QUEUE_W - 2 * PAD - 42 || my < queueTop) return -1;
-        int idx = queueScroll + (int) ((my - queueTop) / ROW_H);
-        return idx < shownOrders.size() ? idx : -1;
     }
 
     // ---- selection ----
@@ -1336,7 +1211,7 @@ final class PlannerScreen extends Screen {
         List<String> ids = state.equals("browse") ? List.of(state, "view") : List.of(state);
         boolean all = Config.ALL_HINTS.get();
         Hints.Laid laid = open ? Hints.layout(ids, all, ctx, PlannerScreen::hintText, font::width) : null;
-        int room = height - 8 - queueBottom;
+        int room = height - 8 - queuePanel.queueBottom;
         // Too tall: the main controls only, then without the camera, then just the "?" button.
         if (open && all && Hints.PAD + 20 + laid.height() + Hints.PAD > room) laid = Hints.layout(ids, false, ctx, PlannerScreen::hintText, font::width);
         if (open && Hints.PAD + 20 + laid.height() + Hints.PAD > room) laid = Hints.layout(List.of(state), false, ctx, PlannerScreen::hintText, font::width);
@@ -1520,8 +1395,8 @@ final class PlannerScreen extends Screen {
         }
         // A blocking panel (the line, Pieces or large preview panel) takes the click: nothing under it gets it.
         if (top != null) return true;
-        if (button == 0 && queueRowAt(mx, my) >= 0) {
-            dragFrom = dragOver = queueRowAt(mx, my);
+        if (button == 0 && queuePanel.queueRowAt(mx, my) >= 0) {
+            queuePanel.dragFrom = queuePanel.dragOver = queuePanel.queueRowAt(mx, my);
             return true;
         }
         if (overPanel(mx, my)) return true;
@@ -1605,9 +1480,9 @@ final class PlannerScreen extends Screen {
             if (rightDragged) Planner.dragTurn((float) dx * 0.5f, (float) dy * 0.3f);
             return true;
         }
-        if (dragFrom >= 0) {
-            int r = queueRowAt(mx, my);
-            if (r >= 0) dragOver = r;
+        if (queuePanel.dragFrom >= 0) {
+            int r = queuePanel.queueRowAt(mx, my);
+            if (r >= 0) queuePanel.dragOver = r;
             return true;
         }
         return false;
@@ -1651,17 +1526,17 @@ final class PlannerScreen extends Screen {
             return true;
         }
         if (button == 0) Planner.endGhostDrag();
-        if (button == 0 && dragFrom >= 0) {
-            if (dragOver >= 0 && dragOver != dragFrom && Planner.colony() != null) reorder(Planner.colony(), dragFrom, dragOver);
+        if (button == 0 && queuePanel.dragFrom >= 0) {
+            if (queuePanel.dragOver >= 0 && queuePanel.dragOver != queuePanel.dragFrom && Planner.colony() != null) queuePanel.reorder(Planner.colony(), queuePanel.dragFrom, queuePanel.dragOver);
             // A click without a drag opens the assigned builder's hut.
-            else if (dragOver == dragFrom && Planner.colony() != null && dragFrom < shownOrders.size() && shownOrders.get(dragFrom).isClaimed()) {
-                IBuildingView b = Planner.colony().getClientBuildingManager().getBuilding(shownOrders.get(dragFrom).getClaimedBy());
+            else if (queuePanel.dragOver == queuePanel.dragFrom && Planner.colony() != null && queuePanel.dragFrom < queuePanel.shownOrders.size() && queuePanel.shownOrders.get(queuePanel.dragFrom).isClaimed()) {
+                IBuildingView b = Planner.colony().getClientBuildingManager().getBuilding(queuePanel.shownOrders.get(queuePanel.dragFrom).getClaimedBy());
                 if (b != null && !Planner.remoteOpenOff()) {
                     click();
                     b.openGui(false);
                 }
             }
-            dragFrom = dragOver = -1;
+            queuePanel.dragFrom = queuePanel.dragOver = -1;
             return true;
         }
         return false;

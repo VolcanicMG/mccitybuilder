@@ -52,6 +52,7 @@ import static com.volcanicmg.mccitybuilder.client.RolePicker.*;
 import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
+import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 
 /**
  * The road / wall tool panel: its size tiers, header, option rows and the blocks it lays out.
@@ -227,15 +228,15 @@ final class LinePanel {
         int reserve = PlanView.on ? planPanelH() + 4 : 0;
         String hint = steepHint(sel);
         infoExtra = hint != null ? 10 : 0;
-        Lay lay = layout(ui.height - 4 - (ui.queueBottom + 4) - reserve, picks, lvl, wall, pickMode, pickBuilder);
+        Lay lay = layout(ui.height - 4 - (ui.queuePanel.queueBottom + 4) - reserve, picks, lvl, wall, pickMode, pickBuilder);
         tier = lay.tier();
         int gb = tier < 2 ? 4 : 2, ph = lay.ph();
         pickGap = gb;
         int w = 230, h = status != null ? 40 : lay.h(), x = Math.max(4, Math.min(Math.max(4 + PALETTE_W + 4, ui.width - 4 - ui.guideRoom() - 4 - w), ui.width - 4 - w));
         // Under the queue panel when it fits; else bottom-anchored over it (its hits come first below), never off the screen.
-        int y = ui.height - h - 4 >= ui.queueBottom + 4 ? ui.height - h - 4 : Math.max(4, ui.height - h - 4);
+        int y = ui.height - h - 4 >= ui.queuePanel.queueBottom + 4 ? ui.height - h - 4 : Math.max(4, ui.height - h - 4);
         if (ph == 0) ui.piecesPanel.bigPreview = false;
-        if (status == null) layoutDbg = new int[]{x, y, w, h, ui.queueBottom, ph, tier};
+        if (status == null) layoutDbg = new int[]{x, y, w, h, ui.queuePanel.queueBottom, ph, tier};
         ui.stackTop = y - 4;
         ui.panels.add(new int[]{x, y, w, h});
         ui.linePanelBox = new int[]{x, y, w, h};
