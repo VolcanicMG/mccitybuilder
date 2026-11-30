@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Route: a road can start or end at a hut's door. A click on a hut's front step or inside a building, planned hut or
+  decoration moves the end just outside it, in front of the hut's door (read from its blueprint) or else at the nearest
+  open side, clear of the road's width; the cyan end box shows where the road will meet. Nothing open nearby, or an end
+  outside the colony border, is still refused, and the message now says which end and why ("Start is inside Guard
+  Tower: click just outside it", "End is outside the colony border", "End is on a planned segment"), on two lines in
+  the panel.
 - Roads never leave a step a player can't climb: in Follow ground (with or without slopes) no two neighbouring road
   pieces differ by more than 1 block where no slope covers it. A taller climb is spread over the pieces before it, half
   raised as an embankment and half cut into the hill (ties raised); joints, caps and pieces next to another segment keep

@@ -250,6 +250,62 @@ public final class Route {
             }
     }
 
+    /** How far along a box's side (each way) a pulled-out end may slide to find an open cell. */
+    public static final int SLIDE = 3;
+
+    /**
+     * Where a clicked end goes when it lands on, or within the road's half width of, a box (a building, a plan entry):
+     * the nearest open cell just outside it, clear of the road's half width. A box with a known front (a hut's door)
+     * offers the cell in front of the door first, then each side nearest the click; each candidate may slide up to
+     * {@link #SLIDE} cells along its side.
+     *
+     * @param boxes {x0, z0, x1, z1, front, door} per box: front 0 east, 1 south, 2 west, 3 north (-1 unknown), door the
+     *              column (front north / south) or row (east / west) the door is in
+     * @param open  true where a road may lie (claimed, loaded)
+     * @return the end cell ({@code c} itself when no box is that close), or null when nothing open is near
+     */
+    public static int[] pullOut(int[] c, List<int[]> boxes, int half, java.util.function.BiPredicate<Integer, Integer> open) {
+        int[] b = null;
+        for (int[] x : boxes) if (c[0] >= x[0] - half && c[0] <= x[2] + half && c[1] >= x[1] - half && c[1] <= x[3] + half && (b == null || inside(c, x))) b = x;
+        if (b == null) return c;
+        List<int[]> tries = new ArrayList<>();
+        if (b[4] >= 0) tries.add(doorCell(b, b[4], b[5], half + 1));
+        // The sides, nearest the click first.
+        Integer[] sides = {0, 1, 2, 3};
+        int[] d = {b[2] - c[0], b[3] - c[1], c[0] - b[0], c[1] - b[1]};
+        java.util.Arrays.sort(sides, (p, q) -> Integer.compare(d[p], d[q]));
+        for (int s : sides) tries.add(doorCell(b, s, s % 2 == 0 ? c[1] : c[0], half + 1));
+        for (int[] t : tries)
+            for (int k = 0; k <= 2 * SLIDE; k++) {
+                // 0, +1, -1, +2, -2 ... along the side
+                int o = (k + 1) / 2 * (k % 2 == 0 ? -1 : 1), along = t[2] % 2 == 0 ? 1 : 0;
+                int[] e = {t[0] + (along == 0 ? o : 0), t[1] + (along == 1 ? o : 0)};
+                if (clear(e, boxes, half, open)) return e;
+            }
+        return null;
+    }
+
+    /** @return {x, z, side}: the cell {@code out} cells off box b's side (0 east .. 3 north) at column / row {@code at} */
+    public static int[] doorCell(int[] b, int side, int at, int out) {
+        return switch (side) {
+            case 0 -> new int[]{b[2] + out, at, side};
+            case 1 -> new int[]{at, b[3] + out, side};
+            case 2 -> new int[]{b[0] - out, at, side};
+            default -> new int[]{at, b[1] - out, side};
+        };
+    }
+
+    private static boolean inside(int[] c, int[] b) {
+        return c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3];
+    }
+
+    // The road's square round e touches no box and lies on open ground.
+    private static boolean clear(int[] e, List<int[]> boxes, int half, java.util.function.BiPredicate<Integer, Integer> open) {
+        for (int[] b : boxes) if (e[0] + half >= b[0] && e[0] - half <= b[2] && e[1] + half >= b[1] && e[1] - half <= b[3]) return false;
+        for (int dz = -half; dz <= half; dz++) for (int dx = -half; dx <= half; dx++) if (!open.test(e[0] + dx, e[1] + dz)) return false;
+        return true;
+    }
+
     /** @return every cell along a route's points (corners once) */
     public static List<int[]> cells(List<int[]> pts) {
         List<int[]> out = new ArrayList<>();

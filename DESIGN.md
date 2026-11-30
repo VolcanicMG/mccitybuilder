@@ -1057,8 +1057,12 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 
 - The road panel's Route toggle (SHAPE row: Flip | Fill gaps | Route; icons only when the panel is narrow). Clicks then
   go to `RouteView`: a start, then an end (`pickCell`: a planned road's end, else onto a road's body = a T, else the
-  clicked cell; inside a building's box it moves out to the box's nearest side, clear of the road's half width, since
-  the hut's door side isn't known). Esc / right-click back out (a search or preview is cancelled, the plan untouched;
+  clicked cell; on or within the road's half width of a building's or plan entry's box it moves out, `Route.pullOut`:
+  first the cell in front of the hut's door (`Blueprints.front`: the rotated blueprint's lower door half nearest the
+  box's edge, lowest first), then each side nearest the click, each sliding up to `Route.SLIDE` cells along the side,
+  until the road's square is clear of every box and claimed; none clear = the clicked cell, refused). A refused end says
+  which and why (`RouteView.failText`: inside a named building / plan, outside the border or unloaded, on a planned
+  wall), wrapped on two lines in the panel's info slot like the too-steep hint. Esc / right-click back out (a search or preview is cancelled, the plan untouched;
   at the start the mode ends); Enter accepts. Turning on edit mode, another tool or leaving the planner ends it.
 - Snapshot (client thread, `COLUMNS_PER_FRAME` = 3000 columns per frame, so no frame stalls): the ends' box widened by
   `Route.margin` (what the remaining length allows, at most 48). Per column: ground (`Planner.groundAt`), water (fluid

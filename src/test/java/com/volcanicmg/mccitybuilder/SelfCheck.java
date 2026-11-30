@@ -3842,6 +3842,36 @@ public final class SelfCheck {
     }
 
     /** A flat 60 x 30 grid (ground 64) for the route cases. */
+    /** Route ends on or beside a hut: pulled out in front of its door for each facing, else to an open side, else refused. */
+    private static void routeEnds() {
+        java.util.function.BiPredicate<Integer, Integer> all = (x, z) -> true;
+        // A 5 x 9 hut over x 10..14, z 20..28, its door mid-side; half width 2, so the end sits 3 cells out.
+        int[][] doors = {{0, 24}, {1, 12}, {2, 23}, {3, 13}};
+        int[][] want = {{17, 24}, {12, 31}, {7, 23}, {13, 17}};
+        for (int f = 0; f < 4; f++) {
+            List<int[]> hut = List.<int[]>of(new int[]{10, 20, 14, 28, doors[f][0], doors[f][1]});
+            int[] e = Route.pullOut(new int[]{12, 24}, hut, 2, all);
+            check(java.util.Arrays.equals(e, want[f]), "route end inside a hut facing " + f + ": in front of its door (" + java.util.Arrays.toString(e) + ")");
+            // On its front step (beside the box, within the road's half width): the same cell.
+            int[] step = Route.doorCell(hut.get(0), f, doors[f][1], 1);
+            check(java.util.Arrays.equals(Route.pullOut(new int[]{step[0], step[1]}, hut, 2, all), want[f]), "route end on a hut's step facing " + f + ": in front of its door");
+        }
+        // No door known: the nearest side; a neighbour in front of the door: slides along the side.
+        List<int[]> plain = List.<int[]>of(new int[]{10, 20, 14, 28, -1, 0});
+        check(java.util.Arrays.equals(Route.pullOut(new int[]{11, 22}, plain, 2, all), new int[]{7, 22}), "route end in a doorless box: out of its nearest side");
+        List<int[]> two = List.of(new int[]{10, 20, 14, 28, 1, 12}, new int[]{8, 30, 12, 34, -1, 0});
+        int[] slid = Route.pullOut(new int[]{12, 24}, two, 2, all);
+        check(slid != null && slid[1] == 31 && slid[0] - 2 > 12, "route end: a neighbour in front of the door slides it along (" + java.util.Arrays.toString(slid) + ")");
+        // Away from any box: unchanged; outside the border it stays put (the search refuses it), boxed in by it: refused.
+        check(java.util.Arrays.equals(Route.pullOut(new int[]{40, 40}, plain, 2, all), new int[]{40, 40}), "route end in the open: unchanged");
+        java.util.function.BiPredicate<Integer, Integer> claim = (x, z) -> x >= 9 && x < 16 && z >= 17 && z < 32;
+        check(Route.pullOut(new int[]{12, 24}, plain, 2, claim) == null, "route end in a hut against the border: refused");
+        Route.Grid g = routeGrid();
+        for (int z = 0; z < 30; z++) for (int x = 40; x < 60; x++) g.flags()[g.at(x, z)] |= Route.BLOCKED;
+        check("blocked".equals(Route.find(g, routeParams(new int[]{4, 15}, new int[]{50, 15}, 256, false, List.of(), java.util.Set.of()), () -> false).fail()),
+                "route end outside the border: refused (blocked)");
+    }
+
     private static Route.Grid routeGrid() {
         int w = 60, h = 30;
         int[] g = new int[w * h];
@@ -3889,6 +3919,7 @@ public final class SelfCheck {
 
     /** Auto-route ({@link Route}): the pure pathfinder over terrain snapshots. */
     private static void routes() {
+        routeEnds();
         int[] s = {4, 15}, t = {50, 15};
         Route.Grid flat = routeGrid();
         Route.Result straight = route(flat, s, t);

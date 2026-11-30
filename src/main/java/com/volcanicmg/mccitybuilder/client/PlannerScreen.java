@@ -711,6 +711,8 @@ final class PlannerScreen extends Screen {
      * null; route status and build progress take the line over
      */
     private static String steepHint(Plan.Line sel) {
+        // A refused route says why on two lines, like a too-steep segment.
+        if (RouteView.on && RouteView.phase == RouteView.Phase.FAILED && PlanView.progress() == null) return RouteView.status().getString();
         if (RouteView.on || PlanView.progress() != null) return null;
         boolean steep;
         if (sel != null) steep = PlanView.selectedLine < PlanView.lineSteep.size() && PlanView.lineSteep.get(PlanView.selectedLine) != null;

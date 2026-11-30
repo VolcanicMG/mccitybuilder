@@ -433,8 +433,10 @@ final class RouteView {
     }
 
     /**
-     * @return the cell a click means: a planned road's end, else onto a road's body (a T), else the clicked cell; one
-     * inside a building's box moves out of it to the nearest side, clear of the road's half width (its door side is unknown)
+     * @return the cell a click means: a planned road's end, else onto a road's body (a T), else the clicked cell; one on
+     * or beside a building or plan entry (within the road's half width) moves just outside it, in front of a hut's door
+     * when its blueprint has one, else to the nearest open side ({@link Route#pullOut}); the clicked cell when nothing
+     * open is near (the search refuses it and says why)
      */
     static int[] pickCell(BlockHitResult hit) {
         double cx = hit.getLocation().x, cz = hit.getLocation().z, r = LineView.radius(hit);
@@ -454,21 +456,73 @@ final class RouteView {
             }
         if (best != null) return best.clone();
         int[] c = {(int) Math.floor(cx), (int) Math.floor(cz)};
+        var claimed = Planner.claimed();
+        int[] out = Route.pullOut(c, obstacles(), half(c), (x, z) -> ColonyGeometry.footprintClaimed(x, z, x, z, claimed));
+        return out == null ? c : out;
+    }
+
+    // The road's half width the tool would draw at c.
+    private static int half(int[] c) {
         PieceSets.Piece st = PieceCatalog.primary(LineView.next(c, c), 0);
-        int out = (st == null ? 2 : st.across() / 2) + 1;
-        for (int[] b : PlanView.buildingBoxes())
-            if (c[0] >= b[0] && c[0] <= b[3] && c[1] >= b[2] && c[1] <= b[5]) {
-                int[] d = {c[0] - b[0], b[3] - c[0], c[1] - b[2], b[5] - c[1]};
-                int k = 0;
-                for (int i = 1; i < 4; i++) if (d[i] < d[k]) k = i;
-                return switch (k) {
-                    case 0 -> new int[]{b[0] - out, c[1]};
-                    case 1 -> new int[]{b[3] + out, c[1]};
-                    case 2 -> new int[]{c[0], b[2] - out};
-                    default -> new int[]{c[0], b[5] + out};
-                };
+        return st == null ? 2 : st.across() / 2;
+    }
+
+    /** A building or plan entry an end can't lie on: its box {x0, z0, x1, z1, front, door} and its name. */
+    private record Obstacle(int[] box, String name) {
+    }
+
+    /** @return the colony's buildings and the plan's entries as {@link Route#pullOut} boxes */
+    static List<int[]> obstacles() {
+        List<int[]> out = new ArrayList<>();
+        for (Obstacle o : named()) out.add(o.box());
+        return out;
+    }
+
+    private static List<Obstacle> named() {
+        List<Obstacle> out = new ArrayList<>();
+        var colony = Planner.colony();
+        if (colony != null)
+            for (var b : colony.getClientBuildingManager().getBuildings().values()) {
+                String path = b.getStructurePath(), now = com.volcanicmg.mccitybuilder.planner.HutCatalog.levelPath(path, Math.max(1, b.getBuildingLevel()));
+                out.add(new Obstacle(box(Planner.box(b), Blueprints.front(b.getStructurePack(), now != null ? now : path, b.getRotationMirror()), b.getPosition().getX(),
+                        b.getPosition().getZ()), net.minecraft.network.chat.Component.translatable(b.getBuildingDisplayName()).getString()));
             }
-        return c;
+        var rms = com.ldtteam.structurize.api.RotationMirror.values();
+        for (Plan.Entry en : PlanView.entries) {
+            String name = en.isHut() ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(en.hut())).getName().getString()
+                    : en.path().substring(en.path().lastIndexOf('/') + 1).replace(".blueprint", "");
+            out.add(new Obstacle(box(en.box(), Blueprints.front(en.pack(), en.path(), rms[Math.floorMod(en.rot(), rms.length)]), en.x(), en.z()), name));
+        }
+        return out;
+    }
+
+    // A 6-int world box and a blueprint front {side, dx, dz} (null: unknown) as a pullOut box.
+    private static int[] box(int[] b, int[] front, int x, int z) {
+        int side = front == null ? -1 : front[0], at = front == null ? 0 : side % 2 == 0 ? z + front[2] : x + front[1];
+        return new int[]{b[0], b[2], b[3], b[5], side, at};
+    }
+
+    /**
+     * @return why an end the search refused as blocked can't be there: inside or beside a building / plan entry (named),
+     * outside the colony's claims (or not loaded), on a planned wall; null when none of these is found
+     */
+    private static net.minecraft.network.chat.Component blockedWhy(int[] c, boolean start) {
+        int h = params != null ? params.half() : half(c);
+        for (Obstacle o : named()) {
+            int[] b = o.box();
+            if (c[0] >= b[0] - h && c[0] <= b[2] + h && c[1] >= b[1] - h && c[1] <= b[3] + h)
+                return net.minecraft.network.chat.Component.translatable(start ? "mccitybuilder.route.fail.inside_start" : "mccitybuilder.route.fail.inside_end", o.name());
+        }
+        var claimed = Planner.claimed();
+        for (int dz = -h; dz <= h; dz++)
+            for (int dx = -h; dx <= h; dx++)
+                if (!ColonyGeometry.footprintClaimed(c[0] + dx, c[1] + dz, c[0] + dx, c[1] + dz, claimed) || Planner.groundAt(c[0] + dx, c[1] + dz) == null)
+                    return net.minecraft.network.chat.Component.translatable(start ? "mccitybuilder.route.fail.border_start" : "mccitybuilder.route.fail.border_end");
+        if (flags != null && box != null)
+            for (int dz = -h; dz <= h; dz++)
+                for (int dx = -h; dx <= h; dx++)
+                    if ((flagAt(c[0] + dx, c[1] + dz) & Route.BLOCKED) != 0) return net.minecraft.network.chat.Component.translatable(start ? "mccitybuilder.route.fail.planned_start" : "mccitybuilder.route.fail.planned_end");
+        return null;
     }
 
     /** @return the number of turns in the shown route */
@@ -497,8 +551,19 @@ final class RouteView {
             case END -> net.minecraft.network.chat.Component.translatable("mccitybuilder.route.pick_end");
             case SAMPLING, ROUTING -> net.minecraft.network.chat.Component.translatable("mccitybuilder.route.busy");
             case PREVIEW -> net.minecraft.network.chat.Component.translatable(gaps > 0 ? "mccitybuilder.route.found_gap" : "mccitybuilder.route.found", length, turns(), gaps);
-            case FAILED -> net.minecraft.network.chat.Component.translatable("mccitybuilder.route.fail." + fail, Config.ROUTE_MAX_LENGTH.get());
+            case FAILED -> failText();
         };
+    }
+
+    // A blocked end says which and why; other failures their own line.
+    private static net.minecraft.network.chat.Component failText() {
+        if ("blocked".equals(fail))
+            for (int k = 0; k < 2; k++) {
+                int[] c = k == 0 ? from : to;
+                var why = c == null ? null : blockedWhy(c, k == 0);
+                if (why != null) return why;
+            }
+        return net.minecraft.network.chat.Component.translatable("mccitybuilder.route.fail." + fail, Config.ROUTE_MAX_LENGTH.get());
     }
 
     /** @return the cell the floating Accept / Try another / Cancel bar sits under: the route's end */
@@ -509,7 +574,8 @@ final class RouteView {
     /** @return the mode's state for the dev bridge: phase, why it failed, length, turns, gaps and points "x,z x,z ..." */
     static String describe() {
         StringBuilder sb = new StringBuilder(on ? phase.name().toLowerCase() : "off");
-        if (fail != null) sb.append(" fail=").append(fail);
+        if (fail != null) sb.append(" fail=").append(fail).append(" msg=").append(failText().getString().replace(' ', '_'));
+        for (int[] c : new int[][]{from, to}) if (c != null) sb.append(c == from ? " from=" : " to=").append(c[0]).append(',').append(c[1]);
         // An end refused as blocked: the flags within the road's half width of each end, per cell "x,z:f".
         if ("blocked".equals(fail) && box != null && params != null)
             for (int[] c : new int[][]{from, to}) {

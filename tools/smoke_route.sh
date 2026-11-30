@@ -19,6 +19,68 @@ route_wait() { for _ in $(seq 60); do rs=$(B route); [[ "$rs" == preview* || "$r
 route_pts() { sed -n 's/.* pts=//p' <<< "$rs"; }
 route_count() { local l; l=$(B route lines); [ -z "$l" ] && echo 0 || wc -w <<< "$l"; }
 
+# route_hut: a route from the front step of the nearest placed hut with a known door (route huts) to open ground 24 blocks out.
+route_hut() {
+  local best="" bd=999999 x0 z0 x1 z1 f door d sx sz ex ez pts first fx fz inside=0 c
+  while read -r x0 z0 x1 z1 f door; do
+    [ "${f:--1}" -ge 0 ] 2>/dev/null || continue
+    d=$(( ( (x0 + x1) / 2 - px ) ** 2 + ( (z0 + z1) / 2 - pz ) ** 2 ))
+    [ $d -lt $bd ] && { bd=$d; best="$x0 $z0 $x1 $z1 $f $door"; }
+  done <<< "$(B route huts)"
+  if [ -z "$best" ]; then step "route: from a hut's door (no placed hut with a door: skipped)" ok; return; fi
+  set -- $best; x0=$1; z0=$2; x1=$3; z1=$4; f=$5; door=$6
+  # The step: one cell off the front side at the door; the end 24 out, 6 aside.
+  case $f in
+    0) sx=$((x1 + 1)); sz=$door; ex=$((x1 + 24)); ez=$((door + 6)) ;;
+    1) sx=$door; sz=$((z1 + 1)); ex=$((door + 6)); ez=$((z1 + 24)) ;;
+    2) sx=$((x0 - 1)); sz=$door; ex=$((x0 - 24)); ez=$((door + 6)) ;;
+    *) sx=$door; sz=$((z0 - 1)); ex=$((door + 6)); ez=$((z0 - 24)) ;;
+  esac
+  B camera "$sx $sz $((py + 50)) 0 80" >/dev/null; sleep 1
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B route "at $sx $sz" >/dev/null; B route "at $ex $ez" >/dev/null; route_wait; sleep 2
+  B screenshot route-hut-door >/dev/null
+  pts=$(route_pts); first=${pts%% *}; fx=${first%,*}; fz=${first#*,}
+  # Every centreline cell along the route, none inside the footprint.
+  set -- $pts; local prev=""
+  for c in "$@"; do
+    if [ -n "$prev" ]; then
+      local ax=${prev%,*} az=${prev#*,} bx=${c%,*} bz=${c#*,} x z
+      for x in $(seq $((ax < bx ? ax : bx)) $((ax < bx ? bx : ax))); do for z in $(seq $((az < bz ? az : bz)) $((az < bz ? bz : az))); do
+        [ $x -ge $x0 ] && [ $x -le $x1 ] && [ $z -ge $z0 ] && [ $z -le $z1 ] && inside=1
+      done; done
+    fi
+    prev=$c
+  done
+  # In front of the entrance: past the front side (within the road's width and a free end's trim), near the door's line.
+  local front=0
+  if [[ "$fx" =~ ^-?[0-9]+$ && "$fz" =~ ^-?[0-9]+$ ]]; then
+    case $f in
+      0) [ $fx -gt $x1 ] && [ $fx -le $((x1 + 12)) ] && [ $((fz - door)) -ge -4 ] && [ $((fz - door)) -le 4 ] && front=1 ;;
+      1) [ $fz -gt $z1 ] && [ $fz -le $((z1 + 12)) ] && [ $((fx - door)) -ge -4 ] && [ $((fx - door)) -le 4 ] && front=1 ;;
+      2) [ $fx -lt $x0 ] && [ $fx -ge $((x0 - 12)) ] && [ $((fz - door)) -ge -4 ] && [ $((fz - door)) -le 4 ] && front=1 ;;
+      *) [ $fz -lt $z0 ] && [ $fz -ge $((z0 - 12)) ] && [ $((fx - door)) -ge -4 ] && [ $((fx - door)) -le 4 ] && front=1 ;;
+    esac
+  fi
+  [[ "$rs" == preview* ]] && [ $front = 1 ] && [ $inside = 0 ] && step "route: from a hut's front step, starts at its door ($best: $first)" ok \
+    || step "route: from a hut's front step" fail "hut $best, step $sx,$sz: $rs (front=$front inside=$inside)"
+  B route cancel >/dev/null; B route cancel >/dev/null
+}
+
+# route_border: start inside the claims, end just past the border (east of the test spot): refused, the message names the border.
+route_border() {
+  local x=$px e="" ans
+  for _ in $(seq 40); do x=$((x + 8)); [ "$(B route "claimed $x $pz")" = false ] && { e=$x; break; }; done
+  if [ -z "$e" ]; then step "route: an end past the border (none within 320 blocks: skipped)" ok; return; fi
+  # The border itself (a chunk edge, so the 16 cells before it are claimed).
+  while [ "$(B route "claimed $((e - 1)) $pz")" = false ]; do e=$((e - 1)); done
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B route "at $((e - 10)) $pz" >/dev/null; B route "at $((e + 4)) $pz" >/dev/null; route_wait
+  [[ "$rs" == failed* && "$rs" == *msg=End_is_outside_the_colony_border* ]] && step "route: an end past the border is refused, saying so" ok \
+    || step "route: an end past the border is refused" fail "$rs"
+  B route cancel >/dev/null; B route cancel >/dev/null
+}
+
 echo "== Route (road tool)"
 B pack "Minecolonies Original" >/dev/null; sleep 2
 B tool off >/dev/null; B tool road >/dev/null; sleep 1
@@ -79,6 +141,10 @@ else
   pys=$(B route ys); B route accept >/dev/null; sleep 2; ays=$(B route planys)
   [ -n "$pys" ] && [ "$pys" = "$ays" ] && step "route: Flat chain levels as previewed ($(wc -w <<< "$ays") pieces)" ok || step "route: Flat chain levels as previewed" fail "preview $pys / accepted $ays"
   B route undo >/dev/null; B route height 0 >/dev/null; sleep 1
+  # From a placed hut's front step: the start moves in front of its door, and no road cell lies in its footprint.
+  route_hut
+  # Past the colony border: refused, and the message says the end is outside it.
+  route_border
   # Around an obstacle: a planned wall across the straight way between two points; the route goes round it.
   B route off >/dev/null
   B tool off >/dev/null; B tool wall >/dev/null; sleep 1

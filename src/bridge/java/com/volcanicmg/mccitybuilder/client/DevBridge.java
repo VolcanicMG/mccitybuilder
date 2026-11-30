@@ -449,6 +449,18 @@ public final class DevBridge {
                         }
                         return sb.toString().trim();
                     }
+                    // huts: what route ends are pulled out of, one per line "x0 z0 x1 z1 front door" (front 0 east .. 3 north, -1 unknown)
+                    case "huts" -> {
+                        StringBuilder sb = new StringBuilder();
+                        for (int[] b : RouteView.obstacles()) sb.append(b[0]).append(' ').append(b[1]).append(' ').append(b[2]).append(' ').append(b[3]).append(' ')
+                                .append(b[4]).append(' ').append(b[5]).append('\n');
+                        return sb.toString();
+                    }
+                    // claimed <x> <z>: whether that cell is inside the colony's claims
+                    case "claimed" -> {
+                        int x = Integer.parseInt(a[1]), z = Integer.parseInt(a[2]);
+                        return String.valueOf(com.volcanicmg.mccitybuilder.planner.ColonyGeometry.footprintClaimed(x, z, x, z, Planner.claimed()));
+                    }
                     case "flag" -> {
                         return String.valueOf(RouteView.flagAt(Integer.parseInt(a[1]), Integer.parseInt(a[2])));
                     }
