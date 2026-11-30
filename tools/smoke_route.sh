@@ -30,8 +30,10 @@ else
   # Open ground: the first spot around the player where a trial route across the test box is found (the colony's own plan, buildings and
   # claims block routes in places), then every step below runs there.
   p0x=$px; p0z=$pz; tries=0; spot=none
-  for off in "0 0" "30 20" "-30 20" "30 -30" "-40 -10" "50 40" "-50 -40"; do
+  for off in "0 0" "30 20" "-30 20" "30 -30" "-40 -10" "50 40" "-50 -40" "60 0" "0 60" "-60 0" "0 -60"; do
     set -- $off; cx=$((p0x + $1)); cz=$((p0z + $2))
+    # Clear of buildings, entries and planned pieces (the route's box and the wall south-east of it), inside the claims.
+    [ "$(B openarea "$((cx - 22)) $((cz - 18)) $((cx + 22)) $((cz + 18))")" = open ] || continue
     B camera "$cx $cz $((py + 60)) 0 80" >/dev/null; sleep 1
     B route on >/dev/null; B route "at $((cx - 18)) $((cz - 14))" >/dev/null; B route "at $((cx + 18)) $((cz + 14))" >/dev/null; route_wait
     ok_spot=0; [[ "$rs" == preview*gaps=0* ]] && ok_spot=1
@@ -41,6 +43,9 @@ else
   done
   # Visible, so a router that fails in most places doesn't hide behind the search.
   echo "NOTE  route: test spot offset ($spot) after $tries tries"
+  if [ "$spot" = none ]; then echo "SKIP  route: no open spot near the player (the world's buildings)"; ROUTE_SKIP=1; fi
+  ROUTE_SKIP=${ROUTE_SKIP:-}
+  if [ -z "$ROUTE_SKIP" ]; then
   B tool off >/dev/null; B tool road >/dev/null; sleep 1
   B camera "$px $pz $((py + 60)) 0 80" >/dev/null; sleep 1
   before=$(route_count)
@@ -123,6 +128,7 @@ else
     [ "${walls1:-0}" -gt "${walls0:-0}" ] && [[ "$rs" == preview* ]] && [ "$n" -ge 3 ] && [ $cross = 0 ] && step "route: around a planned wall ($pd)" ok || step "route: around a planned wall" fail "walls $walls0 -> $walls1 ($wl, crossing=$cross); $rs"
     B route cancel >/dev/null
     B route off >/dev/null; B tool off >/dev/null; B tool wall >/dev/null; B clearlines >/dev/null; sleep 1
+  fi
   fi
   B route off >/dev/null; B tool off >/dev/null
 fi

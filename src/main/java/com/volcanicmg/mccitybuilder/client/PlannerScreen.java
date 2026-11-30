@@ -1547,6 +1547,7 @@ final class PlannerScreen extends Screen {
             hits.add(new Hit(ix, iy, ax - 2 - ix, sq, () -> {
                 click();
                 roleOpen = roleOpen == role ? null : role;
+                roleFor = fam + "|" + tool;
                 roleScroll = 0;
             }, ROLE_PICK_TIP));
             g.drawString(font, font.plainSubstrByWidth(piece, ax - (ix + 26 + 50) - 2), ix + 26 + 50, iy + 6, has ? 0xFF555555 : 0xFF8A8A8A, false);
@@ -1801,6 +1802,8 @@ final class PlannerScreen extends Screen {
 
     // The part whose choices show as tiles (null: closed), the first row shown, its box this frame (the wheel scrolls it).
     static PieceSets.Role roleOpen;
+    // The family | tool the picker opened for: another one (the set or tool changed) closes it.
+    private static String roleFor;
     private static int roleScroll;
     private int[] roleBox;
     // The Pieces rows' tip, also how a click knows it landed on a row (that click toggles the picker itself).
@@ -1815,6 +1818,10 @@ final class PlannerScreen extends Screen {
         PieceSets.Family f = PieceCatalog.familyOf(pk, famKey);
         if (f == null) return;
         String fam = f.tool() + ":" + f.key();
+        if (!(fam + "|" + tool).equals(roleFor) || !PieceSets.slots(tool).contains(roleOpen)) {
+            roleOpen = null;
+            return;
+        }
         PieceSets.Role role = roleOpen;
         String cur = PieceCatalog.overrides(pk).get(fam + "|" + role.name());
         List<String> choices = new ArrayList<>(java.util.Arrays.asList(null, "-"));
@@ -2252,8 +2259,9 @@ final class PlannerScreen extends Screen {
      */
     private void editBars(GuiGraphics g, int mx, int my) {
         // Between the palette and the line panel (its last box: it is drawn after this).
-        int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = Math.max(60, right - left);
-        if (PlanView.singleSelected()) {
+        int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = right - left;
+        // Too narrow a gap between the panels: no bar (the controls guide still lists the keys).
+        if (PlanView.singleSelected() && room >= 60) {
             com.volcanicmg.mccitybuilder.planner.Plan.Entry e = PlanView.entries.get(PlanView.selected);
             String name = e.path().substring(e.path().lastIndexOf('/') + 1).replace(".blueprint", "");
             List<String> rows = twoRows(name + " · " + Component.translatable("mccitybuilder.single.edit_keys").getString(), room - 8);
@@ -2315,7 +2323,8 @@ final class PlannerScreen extends Screen {
         }
         // The keys under the top toolbar, between the palette and the queue panel (cut with "…", whole on hover).
         String keys = name + " · " + Component.translatable("mccitybuilder.single.keys").getString();
-        int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = Math.max(60, right - left);
+        int left = 4 + PALETTE_W + 4, right = Math.min(width - 4 - QUEUE_W - 4, linePanelBox == null ? width : linePanelBox[0] - 4), room = right - left;
+        if (room < 60) return;
         String t = fit(keys, left + 4, 48, room - 8);
         int w = font.width(t) + 8, cx = left + (room - w) / 2, y = 48;
         g.fill(cx, y, cx + w, y + 12, 0xC0000000);
@@ -3772,8 +3781,7 @@ final class PlannerScreen extends Screen {
         // selected single takes Shift + wheel with nothing under the cursor.
         if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineView.edit && !Planner.isPlacing()
                 && (LineView.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
-            if (LineView.hoverSingle >= 0) PlanView.selected = LineView.hoverSingle;
-            if (sy != 0) PlanView.move(0, (int) Math.signum(sy), 0);
+            LineView.singleWheel(LineView.hoverSingle >= 0 ? LineView.hoverSingle : PlanView.selected, sy);
             return true;
         }
         if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineView.scrollStep(sy, hasShiftDown())) return true;
@@ -3829,6 +3837,8 @@ final class PlannerScreen extends Screen {
                 return true;
             }
         }
+        // A single held by the mouse (pressed or lifted): only Esc counts (an Undo or edit key now would duplicate or lose it).
+        if (LineView.singleHeld() && key != GLFW.GLFW_KEY_ESCAPE) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             if (LineView.cancelSingleDrag()) return true;
             if (roleOpen != null) {

@@ -89,6 +89,17 @@ else
   [[ -n "$x1" && "$x1" != "$ax" ]] && step "single edit: a drag moves it (${p0%% *} -> ${p1%% *})" ok || step "single edit: a drag moves it" fail "$p0 / $p1 / $(B single info)"
   B route undo >/dev/null; sleep 0.5
   [[ "$(si_planned)" == "${p0%% *}"* ]] && step "single edit: Undo puts the dragged one back" ok || step "single edit: undo the drag" fail "$p0 / $(si_planned)"
+  # Mid-drag: Backspace (Undo) is ignored, so the release can't plan a second copy; the planner closing puts it back.
+  n1=$(si_count)
+  B mouse "press $at" >/dev/null; sleep 0.3; B mouse "drag $to" >/dev/null; sleep 1; B mouse "drag $to" >/dev/null; sleep 1
+  B key backspace >/dev/null; sleep 0.5; B mouse "release $to" >/dev/null; sleep 1
+  [ "$(si_count)" = "$n1" ] && step "single edit: Undo mid-drag makes no duplicate ($n1)" ok || step "single edit: Undo mid-drag makes no duplicate" fail "$n1 -> $(si_count)"
+  B route undo >/dev/null; sleep 0.5
+  at=$(si_hover $ax $az); to=$(si_hover $((ax + 8)) $az)
+  B mouse "press $at" >/dev/null; sleep 0.3; B mouse "drag $to" >/dev/null; sleep 1; B mouse "drag $to" >/dev/null; sleep 1
+  B planner off >/dev/null; sleep 1; B planner on >/dev/null; sleep 2; B mouse "release $to" >/dev/null; sleep 0.5
+  [ "$(si_count)" = "$n1" ] && [[ "$(si_planned)" == "${p0%% *}"* ]] && step "single edit: closing the planner mid-drag keeps it where it was" ok || step "single edit: planner closed mid-drag" fail "$n1 -> $(si_count); $(si_planned)"
+  B tool off >/dev/null; B tool road >/dev/null; sleep 1; B camera "-3480 -4600 110 180 89" >/dev/null; sleep 1; [ "$(B panelstate picks)" = true ] || { B key x >/dev/null; sleep 0.3; }
   # Dragged again, then the plan read back from its file (a reload also starts a fresh undo history).
   si_drag; p1=$(si_planned)
   B planreload "" >/dev/null; sleep 2

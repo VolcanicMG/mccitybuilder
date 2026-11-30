@@ -212,6 +212,7 @@ final class PlanView {
 
     /** Logout: nothing of this server's plan stays loaded. */
     static void unload() {
+        LineView.restoreLifted();
         flushSave();
         file = null;
         colonyId = -1;
@@ -348,13 +349,27 @@ final class PlanView {
         return false;
     }
 
+    /** @return true (and says so) when the selected entry is a single on its way to the server; no undo step */
+    private static boolean sendingRefused() {
+        Plan.Entry e = entries.get(selected);
+        if (!e.single() || !entryQueue.pending(e)) return false;
+        LineView.flash = "mccitybuilder.edit.single_sending";
+        LineView.flashUntil = System.currentTimeMillis() + 2000;
+        return true;
+    }
+
     /** @return true when the entry is on its way to the server (a single piece then can't be edited) */
     static boolean sending(Plan.Entry e) {
         return entryQueue.pending(e);
     }
 
     static void move(int dx, int dy, int dz) {
-        if (!hasSelection() || singleRefused()) return;
+        move(dx, dy, dz, true);
+    }
+
+    /** @param undoStep false when the caller made the undo step (a wheel gesture) */
+    static void move(int dx, int dy, int dz, boolean undoStep) {
+        if (!hasSelection() || (undoStep ? singleRefused() : sendingRefused())) return;
         entries.set(selected, entries.get(selected).moved(dx, dy, dz));
         // A single's clash with the pieces is worked out again with theirs.
         linesDirty = true;

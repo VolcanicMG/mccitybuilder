@@ -482,8 +482,19 @@ B tool off >/dev/null; B tool wall >/dev/null; sleep 1
 fam=""
 for _ in $(seq 12); do fam=$(B rolepanel off); [[ "$fam" == *walls/palisade* ]] && break; B key key.keyboard.equal >/dev/null; sleep 0.5; done
 pos=$(B state | sed -n 's/.*player=\(-\?[0-9]*\), \(-\?[0-9]*\), \(-\?[0-9]*\).*/\1 \2 \3/p')
+# An open spot for the ring (claimed, no buildings / entries / planned pieces within 4 of it), whatever was built there.
+spot=""
+if [ -n "$pos" ]; then
+  set -- $pos
+  for off in "0 0" "30 20" "-30 20" "30 -30" "-40 -10" "50 40" "-50 -40" "60 0" "0 60" "-60 0" "0 -60"; do
+    set -- $pos $off; cx=$(($1 + $4)); cz=$(($3 + $5))
+    [ "$(B openarea "$((cx - 16)) $((cz - 16)) $((cx + 16)) $((cz + 16))")" = open ] && { spot="$off"; pos="$cx $2 $cz"; break; }
+  done
+fi
 if [[ "$fam" != *walls/palisade* ]] || [ -z "$pos" ]; then step "palisade ring" fail "pack '$ans', family '$fam', player '$pos'"
+elif [ -z "$spot" ]; then echo "SKIP  palisade ring / lasso: no open spot near the player (the world's buildings)"
 else
+  echo "NOTE  palisade: ring spot offset ($spot)"
   before=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
   for way in cw ccw; do
     # East, south, west, north (clockwise seen from above, north up), or the other way round.

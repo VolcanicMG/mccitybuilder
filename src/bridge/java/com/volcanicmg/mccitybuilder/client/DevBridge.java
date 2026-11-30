@@ -871,6 +871,20 @@ public final class DevBridge {
                 }
                 return sb.toString();
             });
+            // x0 z0 x1 z1: "open" when the box is inside the claims and clear of buildings, plan entries and planned pieces
+            // (the smoke's test spots); else "blocked <what>".
+            case "/openarea" -> client(() -> {
+                int x0 = Integer.parseInt(a[0]), z0 = Integer.parseInt(a[1]), x1 = Integer.parseInt(a[2]), z1 = Integer.parseInt(a[3]);
+                if (!com.volcanicmg.mccitybuilder.planner.ColonyGeometry.footprintClaimed(x0, z0, x1, z1, Planner.claimed())) return "blocked claims";
+                for (int[] b : PlanView.buildingBoxes()) if (x0 <= b[3] && b[0] <= x1 && z0 <= b[5] && b[2] <= z1) return "blocked building " + b[0] + "," + b[2];
+                for (var e : PlanView.entries) if (x0 <= e.maxX() && e.minX() <= x1 && z0 <= e.maxZ() && e.minZ() <= z1) return "blocked entry " + e.x() + "," + e.z();
+                for (var ps : PlanView.linePieces)
+                    for (var p : ps) {
+                        int[] b = p.box();
+                        if (x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked piece " + b[0] + "," + b[1];
+                    }
+                return "open";
+            });
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on
                     + " singles=" + PlanView.entries.stream().filter(com.volcanicmg.mccitybuilder.planner.Plan.Entry::single).count());
             // on|off: Follow ground (slopes) for the next segments (refused like the picker: "refused <why>");

@@ -636,6 +636,9 @@ final class LineView {
     // Edit: the cell a press on a planned single started at (a drag lifts it), or null; the lifted entry while dragging.
     static int[] singlePress;
     private static Plan.Entry lifted;
+    // Where the lifted single stood in the entries, and whether the lift pushed an undo step (Esc pops it again).
+    private static int liftedIndex;
+    private static boolean liftPushed;
     // Edit: the planned single under the cursor this frame, or -1 (it wins the click and the wheel over a segment).
     static int hoverSingle = -1;
 
@@ -658,8 +661,11 @@ final class LineView {
             singlePress = null;
             return;
         }
+        int depth = undos.size();
         checkpoint(true);
+        liftPushed = undos.size() > depth;
         lifted = e;
+        liftedIndex = PlanView.selected;
         List<Plan.Entry> es = new ArrayList<>(PlanView.entries);
         es.remove(PlanView.selected);
         PlanView.selected = -1;
@@ -674,29 +680,62 @@ final class LineView {
         Plan.Entry e = lifted;
         lifted = null;
         // Still loading or off the ground: it goes back where it was.
-        if (!Planner.placeSingle()) PlanView.setEntries(append(PlanView.entries, e));
+        if (!Planner.placeSingle()) {
+            putBack(e);
+            return;
+        }
         Planner.stopPlacing();
         PlanView.selected = PlanView.entries.size() - 1;
         PlanView.saveEntries();
     }
 
-    /** Esc while a single is lifted: it goes back where it was. @return false when none is */
+    /** Esc while a single is lifted: it goes back where it was and the lift's undo step goes. @return false when none is */
     static boolean cancelSingleDrag() {
         if (lifted == null) return false;
         Plan.Entry e = lifted;
         lifted = null;
-        singlePress = null;
-        Planner.stopPlacing();
-        PlanView.setEntries(append(PlanView.entries, e));
-        PlanView.selected = PlanView.entries.size() - 1;
-        PlanView.saveEntries();
+        if (liftPushed && !undos.isEmpty()) undos.pop();
+        putBack(e);
         return true;
     }
 
-    private static List<Plan.Entry> append(List<Plan.Entry> es, Plan.Entry e) {
-        List<Plan.Entry> out = new ArrayList<>(es);
-        out.add(e);
-        return out;
+    /** The planner closing or the plan unloading mid-drag: the lifted single goes back where it was (before the save). */
+    static void restoreLifted() {
+        if (lifted == null) return;
+        Plan.Entry e = lifted;
+        lifted = null;
+        putBack(e);
+    }
+
+    /** A lifted single back at its index, selected, saved; the ghost put away. */
+    private static void putBack(Plan.Entry e) {
+        singlePress = null;
+        Planner.stopPlacing();
+        List<Plan.Entry> es = new ArrayList<>(PlanView.entries);
+        int at = Math.max(0, Math.min(liftedIndex, es.size()));
+        es.add(at, e);
+        PlanView.setEntries(es);
+        PlanView.selected = at;
+        PlanView.saveEntries();
+    }
+
+    /**
+     * Shift / Ctrl + wheel on a planned single (Edit): raised / lowered like a segment's hand step, a notch gathered
+     * and rate-limited by the same wheel, one undo step per gesture.
+     */
+    static void singleWheel(int index, double delta) {
+        PlanView.selected = index;
+        long now = System.currentTimeMillis();
+        String target = "single|" + index;
+        if (!target.equals(stepTarget)) {
+            wheel.reset();
+            stepTarget = target;
+        }
+        boolean fresh = wheel.newGesture(now);
+        int d = wheel.feed(delta, now);
+        if (d == 0) return;
+        if (fresh) checkpoint(true);
+        PlanView.move(0, d, 0, false);
     }
 
     private static void startDrag(int kind, List<int[]> points, int[] from) {
