@@ -954,8 +954,12 @@ public final class DevBridge {
                     var at = Planner.anchor();
                     StringBuilder sb = new StringBuilder("picked=" + (Planner.single == null ? "-" : Planner.single[1]) + " loaded=" + (Planner.placingHut != null)
                             + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (Planner.singleFace != null) + "\n");
-                    for (var e : PlanView.entries)
-                        if (e.single()) sb.append(e.path()).append(' ').append(e.x()).append(',').append(e.y()).append(',').append(e.z()).append(" rot=").append(e.rot()).append('\n');
+                    for (int i = 0; i < PlanView.entries.size(); i++) {
+                        var e = PlanView.entries.get(i);
+                        // " sel": the single selected in Edit; " bad": drawn red (a clash).
+                        if (e.single()) sb.append(e.path()).append(' ').append(e.x()).append(',').append(e.y()).append(',').append(e.z()).append(" rot=").append(e.rot())
+                                .append(PlanView.singleSelected() && i == PlanView.selected ? " sel" : "").append(PlanView.singleBad.contains(e) ? " bad" : "").append('\n');
+                    }
                     yield sb.toString();
                 }
             });

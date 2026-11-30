@@ -803,6 +803,7 @@ final class PlannerScreen extends Screen {
         tip3dText = "";
         piecesBox = null;
         singleBox = null;
+        roleBox = null;
         matListBox = null;
         matBlock = null;
         bigDrawnPrev = bigDrawn;
@@ -890,6 +891,7 @@ final class PlannerScreen extends Screen {
         hits.add(new Hit(px, hy, pw, 20, () -> {
             click();
             editorOpen = !editorOpen;
+            roleOpen = null;
             if (editorOpen) {
                 MaterialsView.open = false;
                 closeSingle();
@@ -1150,7 +1152,10 @@ final class PlannerScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0, 0, SIDE_LIFT);
         if (piecesBox != null && matOn) materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
-        else if (piecesBox != null && editorOpen) piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
+        else if (piecesBox != null && editorOpen) {
+            piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
+            if (roleOpen != null) rolePicker(g, piecesBox, w, pk, fam, tool, mx, my);
+        }
         else if (piecesBox != null) singlePanel(g, piecesBox[0], piecesBox[1], w, piecesBox[3], pk, fam, tool, mx, my);
         g.pose().popPose();
     }
@@ -1529,6 +1534,15 @@ final class PlannerScreen extends Screen {
             int ink = has ? VanillaUi.LABEL : 0xFF8A8A8A;
             g.drawString(font, fit(roleName(role), ix + 26, iy + 5, 48), ix + 26, iy + 6, ink, false);
             int ax = ix + iw - 34;
+            // The row's icon and name open the picker of its choices (the arrows step through the same list).
+            boolean rowOver = mx >= ix && mx < ax - 2 && my >= iy && my < iy + sq;
+            if (rowOver || role == roleOpen) g.fill(ix + 24, iy + sq - 1, ax - 2, iy + sq, role == roleOpen ? 0xFFFFFFFF : 0xFF8A8A8A);
+            anchor("role_pick_" + role.name(), ix, iy, ax - 2 - ix, sq);
+            hits.add(new Hit(ix, iy, ax - 2 - ix, sq, () -> {
+                click();
+                roleOpen = roleOpen == role ? null : role;
+                roleScroll = 0;
+            }, ROLE_PICK_TIP));
             g.drawString(font, font.plainSubstrByWidth(piece, ax - (ix + 26 + 50) - 2), ix + 26 + 50, iy + 6, has ? 0xFF555555 : 0xFF8A8A8A, false);
             // Choices: auto, none, then every piece group of the family.
             java.util.List<String> choices = new java.util.ArrayList<>(java.util.Arrays.asList(null, "-"));
@@ -1739,28 +1753,109 @@ final class PlannerScreen extends Screen {
 
     /** One picker tile: the piece in 3D, its name under it (cut with "…"), white when picked; hover tells more, a click picks it. */
     private void singleTileAt(GuiGraphics g, int x, int y, int t, String pk, PieceSets.Piece p, int mx, int my) {
-        boolean picked = Planner.single != null && Planner.single[1].equals(p.path()), over = mx >= x && mx < x + t && my >= y && my < y + t;
-        g.fill(x, y, x + t, y + t, picked ? 0xFFFFFFFF : over ? 0xFF6A6A6A : 0xFF373737);
-        g.fill(x + 1, y + 1, x + t - 1, y + t - 1, 0xFF1C2230);
-        com.ldtteam.structurize.blueprints.v1.Blueprint bp = PieceCatalog.rotated(pk, p.path(), 0);
-        if (bp != null) PieceView.render(g, "single|" + pk + "|" + p.path(), bp, x + 1, y + 1, t - 2, t - 11);
+        boolean picked = Planner.single != null && Planner.single[1].equals(p.path());
         String name = p.path().substring(p.path().lastIndexOf('/') + 1).replace(".blueprint", "");
+        tileAt(g, x, y, t, pk, p.path(), name, "single_" + name, picked, mx, my,
+                Component.translatable(picked ? "mccitybuilder.single.tile.picked" : "mccitybuilder.single.tile.tip"), () -> {
+                    if (picked) Planner.stopPlacing();
+                    else Planner.startPlacingSingle(pk, p.path());
+                });
+    }
+
+    /**
+     * A picker tile (the Single piece and part pickers): the piece in 3D (none: just the label), its label under it (cut
+     * with "…"), white when it is the current one; the hover shows the label in full, the path, size and blocks, then
+     * {@code action}; a click runs {@code onClick}.
+     */
+    private void tileAt(GuiGraphics g, int x, int y, int t, String pk, String path, String label, String anchorName, boolean current, int mx, int my,
+                        Component action, Runnable onClick) {
+        boolean over = mx >= x && mx < x + t && my >= y && my < y + t;
+        g.fill(x, y, x + t, y + t, current ? 0xFFFFFFFF : over ? 0xFF6A6A6A : 0xFF373737);
+        g.fill(x + 1, y + 1, x + t - 1, y + t - 1, 0xFF1C2230);
+        com.ldtteam.structurize.blueprints.v1.Blueprint bp = path == null ? null : PieceCatalog.rotated(pk, path, 0);
+        if (bp != null) PieceView.render(g, "single|" + pk + "|" + path, bp, x + 1, y + 1, t - 2, t - 11);
         g.pose().pushPose();
         g.pose().translate(0, 0, 500);
         g.fill(x + 1, y + t - 11, x + t - 1, y + t - 1, 0xC0101010);
-        String shown = font.width(name) <= t - 4 ? name : font.plainSubstrByWidth(name, t - 4 - font.width("…")) + "…";
+        String shown = font.width(label) <= t - 4 ? label : font.plainSubstrByWidth(label, t - 4 - font.width("…")) + "…";
         g.drawString(font, shown, x + 2, y + t - 10, 0xFFE0E0E0, false);
         g.pose().popPose();
-        anchor("single_" + name, x, y, t, t);
-        String size = bp == null ? "" : sizeText(bp) + " · " + Component.translatable("mccitybuilder.single.blocks", PieceCatalog.blocks(pk, p.path())).getString();
-        Component tip = Component.literal(name).append(Component.literal("\n" + p.path()).withStyle(net.minecraft.ChatFormatting.GRAY))
+        anchor(anchorName, x, y, t, t);
+        String size = bp == null ? "" : sizeText(bp) + " · " + Component.translatable("mccitybuilder.single.blocks", PieceCatalog.blocks(pk, path)).getString();
+        Component tip = Component.literal(label).append(Component.literal(path == null ? "" : "\n" + path).withStyle(net.minecraft.ChatFormatting.GRAY))
                 .append(Component.literal(size.isEmpty() ? "" : "\n" + size).withStyle(net.minecraft.ChatFormatting.GRAY))
-                .append(Component.literal("\n").append(Component.translatable(picked ? "mccitybuilder.single.tile.picked" : "mccitybuilder.single.tile.tip")));
+                .append(Component.literal("\n").append(action));
         hits.add(new Hit(x, y, t, t, () -> {
             click();
-            if (picked) Planner.stopPlacing();
-            else Planner.startPlacingSingle(pk, p.path());
+            onClick.run();
         }, tip));
+    }
+
+    // ---- the part picker (a row of the Pieces panel) ----
+
+    // The part whose choices show as tiles (null: closed), the first row shown, its box this frame (the wheel scrolls it).
+    static PieceSets.Role roleOpen;
+    private static int roleScroll;
+    private int[] roleBox;
+    // The Pieces rows' tip, also how a click knows it landed on a row (that click toggles the picker itself).
+    private static final Component ROLE_PICK_TIP = Component.translatable("mccitybuilder.line.role_pick.tip");
+
+    /**
+     * The part picker: the choices the row's arrows step through (auto, none, every piece group of the family) as
+     * small 3D views, the current one framed white; a click sets the part the way the arrows do. Beside the Pieces
+     * panel (left of it, else over the line panel); rows that don't fit scroll with the wheel.
+     */
+    private void rolePicker(GuiGraphics g, int[] pieces, int w, String pk, String famKey, String tool, int mx, int my) {
+        PieceSets.Family f = PieceCatalog.familyOf(pk, famKey);
+        if (f == null) return;
+        String fam = f.tool() + ":" + f.key();
+        PieceSets.Role role = roleOpen;
+        String cur = PieceCatalog.overrides(pk).get(fam + "|" + role.name());
+        List<String> choices = new ArrayList<>(java.util.Arrays.asList(null, "-"));
+        for (var gr : PieceCatalog.allGroups(f)) choices.add(gr.base());
+        int t = singleTile(w), rowsN = (choices.size() + SINGLE_COLS - 1) / SINGLE_COLS;
+        int h = Math.min(height - 8, PAD + 24 + rowsN * (t + SINGLE_GAP) + PAD);
+        int x = pieces[0] - 4 - w >= 4 ? pieces[0] - 4 - w : Math.max(4, Math.min(width - 4 - w, pieces[0] + w + 4)), y = Math.max(4, Math.min(pieces[1], height - 4 - h));
+        int before = hits.size();
+        panels.add(new int[]{x, y, w, h});
+        roleBox = new int[]{x, y, w, h};
+        VanillaUi.panel(g, x, y, w, h);
+        int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
+        PanelIcons.draw(g, PanelIcons.forRole(tool, role), ix, hy + 2, 1, false);
+        int cx = ix + iw - 20;
+        g.drawString(font, fit(Component.translatable("mccitybuilder.line.role_pick", roleName(role)).getString(), ix + 20, hy + 5, cx - 4 - ix - 20), ix + 20, hy + 6, VanillaUi.LABEL, false);
+        VanillaUi.button(g, cx, hy, 20, 20, false, false, mx >= cx && mx < cx + 20 && my >= hy && my < hy + 20);
+        g.drawString(font, "x", cx + 7, hy + 6, 0xFFFFFFFF, true);
+        anchor("role_pick_close", cx, hy, 20, 20);
+        hits.add(new Hit(cx, hy, 20, 20, () -> {
+            click();
+            roleOpen = null;
+        }, null));
+        int top = hy + 24, bottom = y + h - PAD, fit = Math.max(1, (bottom - top + SINGLE_GAP) / (t + SINGLE_GAP));
+        roleScroll = Math.max(0, Math.min(roleScroll, rowsN - fit));
+        for (int r = roleScroll; r < rowsN && r < roleScroll + fit; r++)
+            for (int c = 0; c < SINGLE_COLS; c++) {
+                int k = r * SINGLE_COLS + c;
+                if (k >= choices.size()) break;
+                String target = choices.get(k);
+                // What the choice resolves to (auto: the built-in set-up; none: nothing), as the arrows' preview shows.
+                var gs = "-".equals(target) ? List.<PieceSets.Group>of()
+                        : PieceCatalog.groups(pk, f, role, target == null ? PieceSets.builtIn(pk).get(fam + "|" + role.name()) : target);
+                PieceSets.Piece pc = gs.isEmpty() ? null : gs.get(0).first();
+                String label = target == null ? Component.translatable("mccitybuilder.line.role_auto").getString()
+                        : target.equals("-") ? Component.translatable("mccitybuilder.line.role_none").getString() : target;
+                tileAt(g, ix + c * (t + SINGLE_GAP), top + (r - roleScroll) * (t + SINGLE_GAP), t, pk, pc == null ? null : pc.path(), label,
+                        "role_choice_" + k, java.util.Objects.equals(cur, target), mx, my, Component.translatable("mccitybuilder.line.role_pick.set"), () -> {
+                            PieceCatalog.override(pk, fam, role, target);
+                            PlanView.linesChanged();
+                        });
+            }
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 600);
+        if (roleScroll > 0) g.drawString(font, "▲", ix + iw - 8, top - 2, 0xFFFFFFFF, true);
+        if (roleScroll + fit < rowsN) g.drawString(font, "▼", ix + iw - 8, bottom - 6, 0xFFFFFFFF, true);
+        g.pose().popPose();
+        raise(before, x, y, w, h);
     }
 
     /**
@@ -3452,6 +3547,12 @@ final class PlannerScreen extends Screen {
 
     private boolean clickedImpl(double mx, double my, int button) {
         searchFocused = false;
+        // A click outside the part picker closes it (a Pieces row's own click toggles or switches it).
+        if (roleOpen != null && (roleBox == null || mx < roleBox[0] || mx >= roleBox[0] + roleBox[2] || my < roleBox[1] || my >= roleBox[1] + roleBox[3])) {
+            boolean onRow = false;
+            for (Hit h : hits) onRow |= h.in(mx, my) && h.tip() == ROLE_PICK_TIP;
+            if (!onRow) roleOpen = null;
+        }
         // Right-click on a decoration (or folder) in the palette: set its folder up as a road / wall set.
         if (button == 1 && !blockedAt(mx, my))
             for (Hit h : setupHits)
@@ -3627,6 +3728,11 @@ final class PlannerScreen extends Screen {
     }
 
     private boolean scrolledImpl(double mx, double my, double sy) {
+        // The part picker scrolls its rows.
+        if (roleBox != null && mx >= roleBox[0] && mx < roleBox[0] + roleBox[2] && my >= roleBox[1] && my < roleBox[1] + roleBox[3]) {
+            roleScroll = Math.max(0, roleScroll - (int) Math.signum(sy));
+            return true;
+        }
         // The Single piece picker scrolls its rows.
         if (singleBox != null && mx >= singleBox[0] && mx < singleBox[0] + singleBox[2] && my >= singleBox[1] && my < singleBox[1] + singleBox[3]) {
             singleScroll = Math.max(0, singleScroll - (int) Math.signum(sy));
@@ -3716,6 +3822,10 @@ final class PlannerScreen extends Screen {
         }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             if (LineView.cancelSingleDrag()) return true;
+            if (roleOpen != null) {
+                roleOpen = null;
+                return true;
+            }
             if (Planner.isPlacing()) Planner.back();
             else if (LineView.active() && LineView.edit) {
                 if (!LineView.deselect()) LineView.toggleEdit();
