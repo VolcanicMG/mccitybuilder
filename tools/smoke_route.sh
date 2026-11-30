@@ -78,18 +78,22 @@ route_hut() {
   route_hut_street "$x0" "$z0" "$x1" "$z1" "$f" "$door" "$sx" "$sz"
 }
 
-# route_hut_street <hut box, front, door, step>: a street laid in the open 16..36 out in front of the hut, 12 aside, then a
+# route_hut_street <hut box, front, door, step>: a street laid in the open 10..26 out in front of the hut, 10 aside, then a
 # route from the hut's front step to its near end: found, and no longer than twice the straight-line distance (it used
 # to loop round the hut).
 route_hut_street() {
   local x0=$1 z0=$2 x1=$3 z1=$4 f=$5 door=$6 sx=$7 sz=$8 ox oz ax=0 az=0 bx bz near len ans
   case $f in 0) ox=1; oz=0; az=1; bx=$x1; bz=$door ;; 1) ox=0; oz=1; ax=1; bx=$door; bz=$z1 ;;
     2) ox=-1; oz=0; az=1; bx=$x0; bz=$door ;; *) ox=0; oz=-1; ax=1; bx=$door; bz=$z0 ;; esac
-  local s1x=$((bx + 16 * ox + 12 * ax)) s1z=$((bz + 16 * oz + 12 * az)) s2x=$((bx + 36 * ox + 12 * ax)) s2z=$((bz + 36 * oz + 12 * az))
-  # The ground between the step and the street must be open (the hut itself excluded: the box starts past its front).
-  local lx=$(( (sx < s2x ? sx : s2x) - 3 )) lz=$(( (sz < s2z ? sz : s2z) - 3 )) hx=$(( (sx > s2x ? sx : s2x) + 3 )) hz=$(( (sz > s2z ? sz : s2z) + 3 ))
-  case $f in 0) lx=$((x1 + 2)) ;; 1) lz=$((z1 + 2)) ;; 2) hx=$((x0 - 2)) ;; *) hz=$((z0 - 2)) ;; esac
-  if [ "$(B openarea "$lx $lz $hx $hz")" != open ]; then step "route: hut step to a nearby street (no open ground in front of the hut: skipped)" ok; return; fi
+  # A street 10..26 out, 10 to either side; the first side whose ground (step to street, past the hut's front) is open.
+  local s1x s1z s2x s2z lx lz hx hz side found=0
+  for side in 10 -10; do
+    s1x=$((bx + 10 * ox + side * ax)); s1z=$((bz + 10 * oz + side * az)); s2x=$((bx + 26 * ox + side * ax)); s2z=$((bz + 26 * oz + side * az))
+    lx=$(( (sx < s2x ? sx : s2x) - 3 )); lz=$(( (sz < s2z ? sz : s2z) - 3 )); hx=$(( (sx > s2x ? sx : s2x) + 3 )); hz=$(( (sz > s2z ? sz : s2z) + 3 ))
+    case $f in 0) lx=$((x1 + 2)) ;; 1) lz=$((z1 + 2)) ;; 2) hx=$((x0 - 2)) ;; *) hz=$((z0 - 2)) ;; esac
+    [ "$(B openarea "$lx $lz $hx $hz")" = open ] && { found=1; break; }
+  done
+  if [ $found = 0 ]; then echo "SKIP  route: hut step to a nearby street (no open ground in front of the hut)"; return; fi
   B route cancel >/dev/null; B route cancel >/dev/null
   B route "at $s1x $s1z" >/dev/null; B route "at $s2x $s2z" >/dev/null; route_wait
   [[ "$rs" == preview* ]] || { step "route: hut step to a nearby street" fail "street $s1x,$s1z>$s2x,$s2z: $rs"; return; }

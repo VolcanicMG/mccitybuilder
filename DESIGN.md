@@ -552,7 +552,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   change) are drawn from it too and the plan skips its own ghosts for them meanwhile (`LineView.liveTouches`);
   before, only the joint piece came from the live layout and the old segment kept its cap and unshifted end beside
   the new run (Ethan's "snap: joint" preview). A label at the midpoint shows
-  "N blocks · M pieces" or "Too short: needs ≥ N"; the cursor shows the gap, the too-short hint or what snapped. A
+  "N blocks · M pieces" or "Too short: needs ≥ N"; the cursor shows the gap, the too-short hint or what snapped. The
+  cursor labels (warning / snap badge, single piece ghost label, wheel-step hint) stack clear of the readout and each
+  other (`PlannerScreen.stackLabel`: below, else above, on screen). A
   click on a segment shorter than its need (`PieceLayout.need`; `LineSnap.canDrop`) is refused with a hint.
 - Snapping (radius `LineSnap.radius`: 2.5 blocks, growing with the camera's height to 10). Start: a segment's end
   within the radius, or anywhere over an open end's piece and a cell round it (`LineSnap.endUnder`; the whole end face,
@@ -1082,7 +1084,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 ### Auto-route (`planner/Route`, `client/RouteView`)
 
 - The road panel's Route toggle (SHAPE row: Flip | Fill gaps | Route; icons only when the panel is narrow). Clicks then
-  go to `RouteView`: a start, then an end (`pickCell`: a planned road's end, else onto a road's body = a T, else the
+  go to `RouteView`: a start, then an end (`pickCell`: a click inside a building's or plan entry's box is pulled out
+  first (below), before any road end in snap reach; else a planned road's end, else onto a road's body = a T, else the
   clicked cell; on or within the road's half width of a building's or plan entry's box it moves out, `Route.pullOut`:
   first the cell in front of the hut's door (`Blueprints.front`: the rotated blueprint's lower door half nearest the
   box's edge, lowest first), then each side nearest the click, each sliding up to `Route.SLIDE` cells along the side,
