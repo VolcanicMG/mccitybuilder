@@ -23,6 +23,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 import static com.volcanicmg.mccitybuilder.client.PonderScreen.*;
+import static com.volcanicmg.mccitybuilder.client.PonderOverlays.*;
 
 /**
  * Drawing helpers of the ponder screen: solid colours and easing, and the small icons, rings and pointers.
