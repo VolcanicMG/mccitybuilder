@@ -7,8 +7,10 @@
   raised as an embankment and half cut into the hill (ties raised); joints, caps and pieces next to another segment keep
   their level and the climb spreads away from them; a road's free ends stay within 1 block of the ground (no lip onto
   the road). With slopes, the climb is first shaped into steps the set's slopes can cover. A road too steep for its
-  length even so gets an amber box where the step stays and the panel says "Too steep for a walkable road here:
-  lengthen it, add a turn, or use Follow ground (slopes)". Pieces you stepped by hand keep your step. The tile next to
+  length even so gets an amber box where the step stays and the panel says "Too steep to walk here (amber): lengthen,
+  add a turn, or use slopes" (on two lines). Pieces are never raised past their own foundation or cut past the air
+  they carry: a one-layer road piece rises at most 1 block onto the land and never sinks into the hill (else the
+  segment is flagged). Pieces you stepped by hand keep your step. The tile next to
   an end cap can now take a slope (its end meets the cap's deck); gates still keep theirs. Walls are unchanged.
 - New: smart slopes. Height "Follow ground (slopes)" (off by default) swaps the set's slope pieces in where a step is
   as high as one: the slope replaces the straight on the step's low side (or shares its tile with a shorter straight),

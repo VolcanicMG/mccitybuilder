@@ -597,19 +597,26 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   (`PieceCatalog.climb`), two segments meeting with no joint piece get the lower end raised to within one of the other,
   then each run goes through `PieceLayout.clampClimb` (pure): seams a slope covers count their rise as flat, the end
   tiles at a joint / another segment (and a cap against a slope) are pinned, and the rest take the midpoint of the raised envelope (an
-  embankment) and the cut one (into the hill), ties raised: road blueprints carry their own foundation below the deck
-  (Caledonia: 8 layers of dirt) and air above it, so a raised tile stands on a filled bank and a cut one leaves a clean
-  trench; splitting the two halves either on long tiles (a 3-block terrace under 19-long tiles is 2 up / 2 down, not 4
-  either way). Free ends (no joint or segment there, a cap included) stay on their own ground (+ the segment's dy), else
+  embankment) and the cut one (into the hill), ties raised, each only as far as the piece allows: `PieceLayout.cover`
+  measures a piece's grid (cached per path / turn): raised, the lowest block of every deck column must still rest on
+  the land (a one-layer piece: 1); cut, the layers above its ground layer must paste in every deck column (air or
+  blocks replace the hill; substitution leaves it on the deck; a one-layer piece: 0). The bounds are taken against
+  the lowest / highest ground under the piece (`under`), so a thin piece across a 2-block terrace edge has no level that
+  keeps it whole. Deep blueprints (Caledonia: 8 layers of dirt below, air above) split the climb either way (a
+  3-block terrace under 19-long tiles is 2 up / 2 down, not 4 either way); thin ones (Shogun / Byzantine straights,
+  12 x 1 x 4) only rise 1 per piece. Out of reach of every piece's cover too, the segment is flagged (below) and the
+  cover is the first thing let go (the free ends' 1 block is kept longer). Free ends (no joint or segment there, a cap included) stay on their own ground (+ the segment's dy), else
   within 1 of it (no lip onto the road). Too steep for that (the run too short for its climb): the pins alone hold,
   every seam stays within 1, and the free end left furthest off its ground is reported (`Clamp.steep`); pins too close
   for their difference raise the lower one and report it. A reported piece gets an amber box (planned and live,
-  `Layout.steep`) and the panel's segment line says "Too steep for a walkable road here: lengthen it, add a turn, or
-  use Follow ground (slopes)" (ellipsis + hover like the other info lines). In Follow ground (slopes) the run is first
+  `Layout.steep`) and the panel's segment line says "Too steep to walk here (amber): lengthen, add a turn, or
+  use slopes" on two wrapped lines (the panel grows a line for it; ellipsis + hover if still too long; tiers 3-4 have
+  no info line, the box still shows). In Follow ground (slopes) the run is first
   shaped with the same clamp at the set's tallest slope as the step (`swapSlopes`, before `slopeSwaps`): a climb too
   steep for 1-block steps becomes slope-sized steps the swap can cover (Caledonia's 6 over 5 tiles: 2, 2, 2, 0, three
   rise-2 slopes); then the final clamp to 1 (bounded: shape, swap, clamp, once each).
-  Hand steps (pieceDy) ride on top untouched; a slope's filler straight moves with it. Not covered: a flat / chain run
+  Hand steps (Shift / Ctrl + wheel, pieceDy) are exempt from the 1-block rule: they ride on top untouched (the
+  player's own choice), and a seam they leave over 1 block is pointed out with the same amber box and hint; a slope's filler straight moves with it. Not covered: a flat / chain run
   meeting a follow run at a joint (the flat run doesn't move), T / cross butt joints. The panel reads "Y 72 (+3)" for flat modes. Air under a
   raised piece (2+ blocks over the lowest ground under it) is drawn as an amber box: builders and pastes don't fill
   it, the blueprint stays as it is (a "fill foundations" option could come later).

@@ -5,7 +5,8 @@
 # Caledonia's roads): Follow ground draws plain steps, Follow ground (slopes) swaps slope pieces in, Materials change,
 # the S row survives a reload, it builds in Instant mode with a deck that never jumps more than one hill step; Medieval
 # Birch's walls refuse the mode. Also: no built road seam steps over 1 block on 3-block terraces (Caledonia, both modes),
-# free ends within 1 of the ground past them, and Shogun's end cap at a terrace's foot gets a slope beside it. Leaves the hill (tools/smoke_single.sh places its pieces on it).
+# free ends within 1 of the ground past them, Shogun's end cap at a terrace's foot gets a slope beside it, and one-layer
+# pieces neither float nor sink (else the segment is flagged). Leaves the hill (tools/smoke_single.sh places its pieces on it).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
   fails=0; passes=0; failed=()
@@ -32,6 +33,14 @@ sl_hill() {
 sl_pieces() { B slopes info | grep "^[0-9]* slopes=" | tail -1; }
 sl_built() { for _ in $(seq 60); do B lineinfo | grep -q " $xa,$z>$xb,$z built=true" && return 0; sleep 1; done; return 1; }
 sl_build() { local c; c=$(B anchor build); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }
+# sl_whole <x0> <x1> <z> <y0> <y1>: columns along the row whose top block is the land (grass / dirt: a deck buried) or
+# stands over air (a deck floating); prints the count.
+sl_whole() {
+  B blocks "$1 $4 $3 $2 $5 $3" | awk '/^. minecraft:(grass_block|dirt)$/ { land[substr($0, 1, 1)] = 1; next }
+    /^y=/ { y = substr($0, 3) + 0; next }
+    /^[.#a-z]+$/ { for (i = 1; i <= length($0); i++) { c = substr($0, i, 1); if (!(i in top) && c != ".") { top[i] = y; tc[i] = c } else if ((i in top) && !(i in under) && y == top[i] - 1) under[i] = c } n = length($0) }
+    END { bad = 0; for (i = 1; i <= n; i++) if (!(i in top) || (tc[i] in land) || under[i] == ".") bad++; print bad }'
+}
 # sl_tops <x0> <x1> <z> <y0> <y1>: the top solid block's y per column along the row (- for none).
 sl_tops() {
   B blocks "$1 $4 $3 $2 $5 $3" | awk '/^y=/ { y = substr($0, 3) + 0; next }
@@ -132,6 +141,31 @@ if [[ "$ans" == "Caledonia of "* ]]; then
   B clearlines "" >/dev/null
   sl_hill -3530 -4616 -4586 64 19 2 30 2
 else step "climb steep: Caledonia not in this instance (skipped)" ok; fi
+# One-layer road pieces (Shogun's light road, 12 x 1 x 4): never raised over air or cut under the hill. On 2-block
+# terraces two pieces long they climb (each low piece raised 1, resting on the land); on 3-block terraces they can't:
+# flagged instead.
+ans=$(B pack Shogun)
+if [[ "$ans" == "Shogun of "* ]]; then
+  sleep 4; B tool off >/dev/null; B tool road >/dev/null; sleep 6
+  B slopes "family road:infrastructure/road/light" >/dev/null; sleep 2
+  sl_hill -3530 -4616 -4586 64 19 2 30 3
+  B clearlines "" >/dev/null; B slopes off >/dev/null
+  B drawline "road -3512,$z -3470,$z" >/dev/null; sleep 5
+  [[ "$(sl_pieces)" == *steep=* ]] && step "climb Shogun thin: 3-block terraces flagged" ok || step "climb Shogun thin: 3-block terraces flagged" fail "$(sl_pieces)"
+  B clearlines "" >/dev/null
+  sl_hill -3530 -4616 -4586 64 24 2 30 2
+  xa=-3512; xb=-3452
+  B drawline "road $xa,$z $xb,$z" >/dev/null; sleep 5
+  ps=$(sl_pieces)
+  [[ "$ps" != *steep=* ]] && step "climb Shogun thin: 2-block terraces climb unflagged" ok || step "climb Shogun thin: 2-block terraces climb unflagged" fail "$ps"
+  if sl_build && sl_built; then
+    sleep 3
+    bad=$(sl_whole $((xa + 1)) $((xb - 1)) $z 60 80)
+    [ "$bad" = 0 ] && step "climb Shogun thin: no deck over air or under the land" ok || step "climb Shogun thin: no deck over air or under the land" fail "$bad columns; deck $(sl_tops $((xa + 1)) $((xb - 1)) $z 60 80); $ps"
+  else step "climb Shogun thin: builds" fail "$(B lineinfo)"; fi
+  B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B clearlines "" >/dev/null
+  sl_hill -3530 -4616 -4586 64 19 2 30 2
+else step "climb Shogun thin: pack not in this instance (skipped)" ok; fi
 B slopes off >/dev/null
 # A set without usable slopes: the mode is refused, the picker has no Slopes group.
 ans=$(B pack "Medieval Birch")
