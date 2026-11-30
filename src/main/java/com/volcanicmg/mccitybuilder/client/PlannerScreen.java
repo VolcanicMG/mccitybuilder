@@ -1154,7 +1154,13 @@ final class PlannerScreen extends Screen {
         if (piecesBox != null && matOn) materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
         else if (piecesBox != null && editorOpen) {
             piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
-            if (roleOpen != null) rolePicker(g, piecesBox, w, pk, fam, tool, mx, my);
+            if (roleOpen != null) {
+                // Over the Pieces panel's text when it has to sit on it (a small window).
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 150);
+                rolePicker(g, piecesBox, w, pk, fam, tool, mx, my);
+                g.pose().popPose();
+            }
         }
         else if (piecesBox != null) singlePanel(g, piecesBox[0], piecesBox[1], w, piecesBox[3], pk, fam, tool, mx, my);
         g.pose().popPose();
