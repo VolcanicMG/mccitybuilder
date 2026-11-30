@@ -3802,10 +3802,11 @@ public final class SelfCheck {
         boolean inside = footed.steep() < 0;
         for (int i = 0; i < 8; i++) inside &= footed.lv()[i] >= hill[i] && footed.lv()[i] <= hill[i] + 2;
         check(inside && clampOk(footed.lv(), new int[7]), "cover: a 1-layer foundation is raised at most 2, never cut " + java.util.Arrays.toString(footed.lv()));
-        // A one-layer piece across a terrace edge (ground 0 under one end, 2 under the other): no level keeps it whole.
-        var straddle = PieceLayout.clampClimb(new int[]{0, 1, 2}, new int[2], new boolean[3], new int[]{0, 1, 2}, new boolean[]{true, false, true},
-                new int[]{0, 2, 2}, new int[]{1, 1, 3}, 1);
-        check(straddle.steep() == 1, "cover: a thin piece across a 2-block edge is flagged " + java.util.Arrays.toString(straddle.lv()));
+        // A gentle grade under one-layer pieces (bounds from each piece's own Follow level): left as it is, not flagged.
+        int[] gentle = {0, 1, 1, 2, 3, 3, 4};
+        boolean[] ends7 = {true, false, false, false, false, false, true};
+        var easy = PieceLayout.clampClimb(gentle, new int[6], new boolean[7], gentle, ends7, gentle, plus(gentle, 1), 1);
+        check(easy.steep() < 0 && java.util.Arrays.equals(easy.lv(), gentle), "cover: a gentle grade of thin pieces is left alone, unflagged " + java.util.Arrays.toString(easy.lv()));
     }
 
     /** {@code g} with the given cells' tops half a block down (bottom slabs): {x, y} pairs, across the whole width. */

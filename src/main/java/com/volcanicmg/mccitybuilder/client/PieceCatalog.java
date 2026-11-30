@@ -1143,11 +1143,12 @@ final class PieceCatalog {
     private static final Map<String, int[]> covers = new HashMap<>();
 
     /**
-     * @return per run tile {lowest, highest} level its piece may stand at and stay whole ({@link PieceLayout#cover}): cut
-     * no deeper than its air below the highest ground under it, raised no higher than its foundation over the lowest
-     * (plus the segment's {@code dy}, the player's own); slopes and pieces still loading have no limit
+     * @return per run tile {lowest, highest} level its piece may stand at ({@link PieceLayout#cover}): cut no deeper than
+     * its air, raised no higher than its foundation, both from where plain Follow ground puts it ({@code ground}: its
+     * own ground and the segment's dy). Uneven ground under a rigid piece isn't held against it: it always sat that way.
+     * Slopes and pieces still loading have no limit.
      */
-    private static int[][] covers(String pack, List<Placed> placed, List<Integer> run, int dy) {
+    private static int[][] covers(String pack, List<Placed> placed, List<Integer> run, int[] ground) {
         int[][] out = new int[2][run.size()];
         for (int q = 0; q < run.size(); q++) {
             Placed p = placed.get(run.get(q));
@@ -1158,9 +1159,8 @@ final class PieceCatalog {
                 PieceLayout.Grid g = c == null ? grid(pack, p.path(), p.turns()) : null;
                 if (g != null) covers.put(k, c = PieceLayout.cover(g));
             }
-            int[] u = c == null ? null : under(p.box());
-            out[0][q] = c == null ? -PieceLayout.ANY : u[1] + dy - c[0];
-            out[1][q] = c == null ? PieceLayout.ANY : u[0] + dy + c[1];
+            out[0][q] = c == null ? -PieceLayout.ANY : ground[q] - c[0];
+            out[1][q] = c == null ? PieceLayout.ANY : ground[q] + c[1];
         }
         return out;
     }
@@ -1215,7 +1215,7 @@ final class PieceCatalog {
             boolean[] fixed = c.pin().clone();
             for (int q = 0; q < base.length; q++)
                 fixed[q] |= c.cap()[q] && (q > 0 && c.seam()[q - 1] != 0 || q + 1 < base.length && c.seam()[q] != 0);
-            int[][] cv = covers(pack, ps, run, lines.get(li).dy());
+            int[][] cv = covers(pack, ps, run, c.ground());
             PieceLayout.Clamp cl = PieceLayout.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), cv[0], cv[1], 1);
             int[] lv = cl.lv();
             if (cl.steep() >= 0) steep.put(li, run.get(cl.steep()));
@@ -1396,7 +1396,7 @@ final class PieceCatalog {
         if (ground != null) {
             int tallest = 1;
             for (PieceLayout.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
-            int[][] cv = covers(l.pack(), placed, run, l.dy());
+            int[][] cv = covers(l.pack(), placed, run, ground);
             lv = PieceLayout.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
         }
         PieceLayout.SlopeSwaps sw = PieceLayout.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);

@@ -164,6 +164,11 @@ if [[ "$ans" == "Shogun of "* ]]; then
     [ "$bad" = 0 ] && step "climb Shogun thin: no deck over air or under the land" ok || step "climb Shogun thin: no deck over air or under the land" fail "$bad columns; deck $(sl_tops $((xa + 1)) $((xb - 1)) $z 60 80); $ps"
   else step "climb Shogun thin: builds" fail "$(B lineinfo)"; fi
   B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B clearlines "" >/dev/null
+  # A gentle hill (1 up every 8): the rigid thin pieces sit as plain Follow ground puts them, never flagged.
+  sl_hill -3530 -4616 -4586 64 8 6 30 1
+  B drawline "road -3512,$z -3452,$z" >/dev/null; sleep 5
+  [[ "$(sl_pieces)" != *steep=* ]] && step "climb Shogun thin: a gentle hill is not flagged" ok || step "climb Shogun thin: a gentle hill is not flagged" fail "$(sl_pieces)"
+  B clearlines "" >/dev/null
   sl_hill -3530 -4616 -4586 64 19 2 30 2
 else step "climb Shogun thin: pack not in this instance (skipped)" ok; fi
 B slopes off >/dev/null
