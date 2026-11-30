@@ -56,6 +56,7 @@ import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
+import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
 
 /**
  * The left palette: hut / decoration / Other tabs, the category and search, the hut slots and the decoration preview.

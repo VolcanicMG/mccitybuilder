@@ -58,6 +58,7 @@ import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
+import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
 
 /**
  * The selected building's panel: upgrade / repair / remove (armed) / pick up, and the selected decoration's actions.

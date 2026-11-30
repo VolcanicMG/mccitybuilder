@@ -50,6 +50,7 @@ import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
+import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
 
 /**
  * The Materials panel: the plan's material list with what is missing, and the panel's sizing.

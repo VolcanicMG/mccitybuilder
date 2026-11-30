@@ -55,6 +55,7 @@ import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
+import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
 
 /**
  * Labels and badges by the cursor and over segment ends: the length readout, warnings, the snap badge, end badges and the edit-mode overlay.
@@ -245,7 +246,7 @@ final class CursorLabels {
             if (p == null || Math.abs(p[0]) > 1 || Math.abs(p[1]) > 1) continue;
             int sx = (int) Math.round((p[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - p[1]) / 2 * ui.height);
             // Up to two rows of 180 px (the longest reason fits), the box growing with them.
-            List<String> rows = ui.twoRows(text, Math.min(180, ui.width - 26));
+            List<String> rows = ui.guideCoach.twoRows(text, Math.min(180, ui.width - 26));
             int tw = 0;
             for (String r : rows) tw = Math.max(tw, ui.font().width(r));
             int bh = 4 + 10 * rows.size(), bw = tw + 22, bx = sx - 9, by = Math.max(2, sy - 2 - bh);

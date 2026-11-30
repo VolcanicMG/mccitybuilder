@@ -51,6 +51,7 @@ import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
+import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
 
 /**
  * The Single piece picker: the tile grid of whole pieces to place one by one.

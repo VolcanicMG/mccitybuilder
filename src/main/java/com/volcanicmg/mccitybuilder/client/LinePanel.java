@@ -54,6 +54,7 @@ import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
 import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
+import static com.volcanicmg.mccitybuilder.client.GuideCoach.*;
 
 /**
  * The road / wall tool panel: its size tiers, header, option rows and the blocks it lays out.
@@ -233,7 +234,7 @@ final class LinePanel {
         tier = lay.tier();
         int gb = tier < 2 ? 4 : 2, ph = lay.ph();
         pickGap = gb;
-        int w = 230, h = status != null ? 40 : lay.h(), x = Math.max(4, Math.min(Math.max(4 + PALETTE_W + 4, ui.width - 4 - ui.guideRoom() - 4 - w), ui.width - 4 - w));
+        int w = 230, h = status != null ? 40 : lay.h(), x = Math.max(4, Math.min(Math.max(4 + PALETTE_W + 4, ui.width - 4 - ui.guideCoach.guideRoom() - 4 - w), ui.width - 4 - w));
         // Under the queue panel when it fits; else bottom-anchored over it (its hits come first below), never off the screen.
         int y = ui.height - h - 4 >= ui.queuePanel.queueBottom + 4 ? ui.height - h - 4 : Math.max(4, ui.height - h - 4);
         if (ph == 0) ui.piecesPanel.bigPreview = false;
