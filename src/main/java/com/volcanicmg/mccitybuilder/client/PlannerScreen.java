@@ -41,6 +41,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.lwjgl.glfw.GLFW;
 import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
 import static com.volcanicmg.mccitybuilder.client.MaterialsPanel.*;
+import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
 
 /**
  * The planner's screen: no background (the world shows through from the overhead camera), the hut palette on the
@@ -153,6 +154,8 @@ final class PlannerScreen extends Screen {
     final MarkerOverlay markerOverlay = new MarkerOverlay(this);
 
     final MaterialsPanel materialsPanel = new MaterialsPanel(this);
+
+    final SinglePicker singlePicker = new SinglePicker(this);
 
     PlannerScreen() {
         super(Component.translatable("mccitybuilder.title"));
@@ -576,7 +579,7 @@ final class PlannerScreen extends Screen {
         tip3d = null;
         tip3dText = "";
         piecesBox = null;
-        singleBox = null;
+        singlePicker.singleBox = null;
         roleBox = null;
         materialsPanel.matListBox = null;
         materialsPanel.matBlock = null;
@@ -627,7 +630,7 @@ final class PlannerScreen extends Screen {
         if (matOn) piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - mh, height - 4 - mh)), w, mh};
         else if (editorOpen && fam != null && status == null) piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - eh, height - 4 - eh)), w, eh};
         else if (singleOpen && fam != null && status == null && sel == null) {
-            int sh = Math.min(height - 8, singleHeight(pk, fam, w));
+            int sh = Math.min(height - 8, singlePicker.singleHeight(pk, fam, w));
             piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - sh, height - 4 - sh)), w, sh};
         }
         VanillaUi.panel(g, x, y, w, h);
@@ -936,7 +939,7 @@ final class PlannerScreen extends Screen {
                 g.pose().popPose();
             }
         }
-        else if (piecesBox != null) singlePanel(g, piecesBox[0], piecesBox[1], w, piecesBox[3], pk, fam, tool, mx, my);
+        else if (piecesBox != null) singlePicker.singlePanel(g, piecesBox[0], piecesBox[1], w, piecesBox[3], pk, fam, tool, mx, my);
         g.pose().popPose();
     }
 
@@ -1246,174 +1249,6 @@ final class PlannerScreen extends Screen {
 
     // ---- the Single piece picker ----
 
-    // Open beside the line panel (where the Pieces panel opens); the first row shown; its box this frame (the wheel scrolls it).
-    static boolean singleOpen;
-    static int singleScroll;
-    int[] singleBox;
-    static final int SINGLE_COLS = 4, SINGLE_GAP = 3;
-    static final String[] SINGLE_GROUPS = {"straights", "joints", "slopes", "more"};
-
-    /** Closes the picker and puts the picked piece away. */
-    static void closeSingle() {
-        singleOpen = false;
-        if (Planner.single != null) Planner.stopPlacing();
-    }
-
-    /**
-     * @return the family's pieces per picker group (straights, joints, slopes, ends and more): each group's piece at the
-     * line's level / variant, and every slope piece (fitting or not)
-     */
-    static List<List<PieceSets.Piece>> singlePieces(String pk, String fam) {
-        List<List<PieceSets.Piece>> out = new ArrayList<>();
-        for (int i = 0; i < SINGLE_GROUPS.length; i++) out.add(new ArrayList<>());
-        PieceSets.Family f = PieceCatalog.familyOf(pk, fam);
-        if (f == null) return out;
-        for (PieceSets.Group gr : PieceCatalog.allGroups(f)) {
-            int k = switch (gr.role()) {
-                case STRAIGHT -> 0;
-                case CORNER, INNER, TEE, CROSS, TOWER -> 1;
-                case SLOPE -> 2;
-                default -> 3;
-            };
-            if (k == 2) out.get(k).addAll(gr.pieces());
-            else out.get(k).add(gr.pick(gr.levels() ? LineView.level : Math.max(0, LineView.variant), 0));
-        }
-        return out;
-    }
-
-    static int singleTile(int w) {
-        return (w - 2 * PAD - (SINGLE_COLS - 1) * SINGLE_GAP) / SINGLE_COLS;
-    }
-
-    /** @return the picker's full height: header, then per group with pieces its caption and rows, the no-slopes hint */
-    int singleHeight(String pk, String fam, int w) {
-        int t = singleTile(w), h = PAD + 22 + 4 + PAD;
-        for (List<PieceSets.Piece> ps : singlePieces(pk, fam)) h += ps.isEmpty() ? 0 : 12 + (ps.size() + SINGLE_COLS - 1) / SINGLE_COLS * (t + SINGLE_GAP);
-        return h + 14;
-    }
-
-    /**
-     * The Single piece picker: the set's pieces as small 3D views in groups (Straights, Joints, Slopes, Ends & more), the
-     * picked one framed white; a click picks one (its ghost follows the cursor, each click in the world plans one) or
-     * puts it away. Long names end in "…", the hover shows the name, path, size and blocks. A set without slope pieces
-     * shows no Slopes group but a hint to set them up. Rows that don't fit scroll with the wheel.
-     */
-    void singlePanel(GuiGraphics g, int x, int y, int w, int h, String pk, String fam, String tool, int mx, int my) {
-        PieceSets.Family f = PieceCatalog.familyOf(pk, fam);
-        if (f == null) return;
-        int before = hits.size();
-        panels.add(new int[]{x, y, w, h});
-        singleBox = new int[]{x, y, w, h};
-        VanillaUi.panel(g, x, y, w, h);
-        int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
-        PanelIcons.draw(g, "wall".equals(tool) ? "w_straight" : "r_straight", ix, hy + 2, 1, false);
-        String title = Component.translatable("mccitybuilder.single.title").getString();
-        g.drawString(font, title, ix + 20, hy + 6, VanillaUi.LABEL, false);
-        int cx = ix + iw - 20;
-        g.drawString(font, fit(f.key(), ix + 26 + font.width(title), hy + 5, cx - 4 - (ix + 26 + font.width(title))), ix + 26 + font.width(title), hy + 6, 0xFF707070, false);
-        VanillaUi.button(g, cx, hy, 20, 20, false, false, mx >= cx && mx < cx + 20 && my >= hy && my < hy + 20);
-        g.drawString(font, "x", cx + 7, hy + 6, 0xFFFFFFFF, true);
-        anchor("single_close", cx, hy, 20, 20);
-        hits.add(new Hit(cx, hy, 20, 20, () -> {
-            click();
-            closeSingle();
-        }, null));
-        // Rows: a caption or a row of tiles each; the wheel moves the first one shown.
-        List<List<PieceSets.Piece>> groups = singlePieces(pk, fam);
-        List<Object> rows = new ArrayList<>();
-        for (int k = 0; k < groups.size(); k++) {
-            List<PieceSets.Piece> ps = groups.get(k);
-            if (ps.isEmpty()) continue;
-            rows.add(SINGLE_GROUPS[k]);
-            for (int i = 0; i < ps.size(); i += SINGLE_COLS) rows.add(ps.subList(i, Math.min(ps.size(), i + SINGLE_COLS)));
-        }
-        int t = singleTile(w), top = hy + 24, bottom = y + h - PAD - 14;
-        // The most rows that can be scrolled past while the last one still shows.
-        int fit = 0, used = 0;
-        for (int i = rows.size() - 1; i >= 0; i--) {
-            used += rows.get(i) instanceof String ? 12 : t + SINGLE_GAP;
-            if (used > bottom - top) break;
-            fit++;
-        }
-        singleScroll = Math.max(0, Math.min(singleScroll, rows.size() - fit));
-        int iy = top, last = singleScroll;
-        for (int r = singleScroll; r < rows.size(); r++, last = r) {
-            Object row = rows.get(r);
-            int rh = row instanceof String ? 12 : t + SINGLE_GAP;
-            if (iy + rh > bottom + SINGLE_GAP) break;
-            if (row instanceof String key) {
-                int savedTier = tier;
-                tier = 0;
-                caption(g, ix, iy, iw, Component.translatable("mccitybuilder.single.group." + key).getString());
-                tier = savedTier;
-            } else {
-                @SuppressWarnings("unchecked") List<PieceSets.Piece> ps = (List<PieceSets.Piece>) row;
-                for (int c = 0; c < ps.size(); c++) singleTileAt(g, ix + c * (t + SINGLE_GAP), iy, t, pk, ps.get(c), mx, my);
-            }
-            iy += rh;
-        }
-        // More rows above / below: arrows by the close button's column (the wheel scrolls).
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 600);
-        if (singleScroll > 0) g.drawString(font, "▲", ix + iw - 8, top - 2, 0xFFFFFFFF, true);
-        if (last < rows.size()) g.drawString(font, "▼", ix + iw - 8, bottom - 6, 0xFFFFFFFF, true);
-        g.pose().popPose();
-        // No slopes: no empty group, a hint (a click opens Set up pieces) instead.
-        if (groups.get(2).isEmpty()) {
-            String hint = Component.translatable("mccitybuilder.single.no_slopes").getString();
-            int fy = y + h - PAD - 10;
-            boolean over = mx >= ix && mx < ix + iw && my >= fy - 1 && my < fy + 10;
-            g.drawString(font, fit(hint, ix + 1, fy, iw - 2), ix + 1, fy, over ? 0xFF2050A0 : 0xFF555555, false);
-            anchor("single_no_slopes", ix, fy - 1, iw, 11);
-            String setFolder = PieceCatalog.allGroups(f).isEmpty() ? fam.substring(fam.indexOf(':') + 1) : PieceSets.folder(PieceCatalog.allGroups(f).get(0).first().path());
-            hits.add(new Hit(ix, fy - 1, iw, 11, () -> {
-                click();
-                minecraft.setScreen(new PieceSetScreen(pk, setFolder, f.tool() + ":" + f.key()));
-            }, Component.translatable("mccitybuilder.single.no_slopes.tip")));
-        }
-        raise(before, x, y, w, h);
-    }
-
-    /** One picker tile: the piece in 3D, its name under it (cut with "…"), white when picked; hover tells more, a click picks it. */
-    void singleTileAt(GuiGraphics g, int x, int y, int t, String pk, PieceSets.Piece p, int mx, int my) {
-        boolean picked = Planner.single != null && Planner.single[1].equals(p.path());
-        String name = p.path().substring(p.path().lastIndexOf('/') + 1).replace(".blueprint", "");
-        tileAt(g, x, y, t, pk, p.path(), name, "single_" + name, picked, mx, my,
-                Component.translatable(picked ? "mccitybuilder.single.tile.picked" : "mccitybuilder.single.tile.tip"), () -> {
-                    if (picked) Planner.stopPlacing();
-                    else Planner.startPlacingSingle(pk, p.path());
-                });
-    }
-
-    /**
-     * A picker tile (the Single piece and part pickers): the piece in 3D (none: just the label), its label under it (cut
-     * with "…"), white when it is the current one; the hover shows the label in full, the path, size and blocks, then
-     * {@code action}; a click runs {@code onClick}.
-     */
-    void tileAt(GuiGraphics g, int x, int y, int t, String pk, String path, String label, String anchorName, boolean current, int mx, int my,
-                        Component action, Runnable onClick) {
-        boolean over = mx >= x && mx < x + t && my >= y && my < y + t;
-        g.fill(x, y, x + t, y + t, current ? 0xFFFFFFFF : over ? 0xFF6A6A6A : 0xFF373737);
-        g.fill(x + 1, y + 1, x + t - 1, y + t - 1, 0xFF1C2230);
-        com.ldtteam.structurize.blueprints.v1.Blueprint bp = path == null ? null : PieceCatalog.rotated(pk, path, 0);
-        if (bp != null) PieceView.render(g, "single|" + pk + "|" + path, bp, x + 1, y + 1, t - 2, t - 11);
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 500);
-        g.fill(x + 1, y + t - 11, x + t - 1, y + t - 1, 0xC0101010);
-        String shown = font.width(label) <= t - 4 ? label : font.plainSubstrByWidth(label, t - 4 - font.width("…")) + "…";
-        g.drawString(font, shown, x + 2, y + t - 10, 0xFFE0E0E0, false);
-        g.pose().popPose();
-        anchor(anchorName, x, y, t, t);
-        String size = bp == null ? "" : sizeText(bp) + " · " + Component.translatable("mccitybuilder.single.blocks", PieceCatalog.blocks(pk, path)).getString();
-        Component tip = Component.literal(label).append(Component.literal(path == null ? "" : "\n" + path).withStyle(net.minecraft.ChatFormatting.GRAY))
-                .append(Component.literal(size.isEmpty() ? "" : "\n" + size).withStyle(net.minecraft.ChatFormatting.GRAY))
-                .append(Component.literal("\n").append(action));
-        hits.add(new Hit(x, y, t, t, () -> {
-            click();
-            onClick.run();
-        }, tip));
-    }
-
     // ---- the part picker (a row of the Pieces panel) ----
 
     // The part whose choices show as tiles (null: closed), the first row shown, its box this frame (the wheel scrolls it).
@@ -1474,7 +1309,7 @@ final class PlannerScreen extends Screen {
                 PieceSets.Piece pc = gs.isEmpty() ? null : gs.get(0).first();
                 String label = target == null ? Component.translatable("mccitybuilder.line.role_auto").getString()
                         : target.equals("-") ? Component.translatable("mccitybuilder.line.role_none").getString() : target;
-                tileAt(g, ix + c * (t + SINGLE_GAP), top + (r - roleScroll) * (t + SINGLE_GAP), t, pk, pc == null ? null : pc.path(), label,
+                singlePicker.tileAt(g, ix + c * (t + SINGLE_GAP), top + (r - roleScroll) * (t + SINGLE_GAP), t, pk, pc == null ? null : pc.path(), label,
                         "role_choice_" + k, java.util.Objects.equals(cur, target), mx, my, Component.translatable("mccitybuilder.line.role_pick.set"), () -> {
                             PieceCatalog.override(pk, fam, role, target);
                             PlanView.linesChanged();
@@ -3460,7 +3295,7 @@ final class PlannerScreen extends Screen {
             return true;
         }
         // The Single piece picker scrolls its rows.
-        if (singleBox != null && mx >= singleBox[0] && mx < singleBox[0] + singleBox[2] && my >= singleBox[1] && my < singleBox[1] + singleBox[3]) {
+        if (singlePicker.singleBox != null && mx >= singlePicker.singleBox[0] && mx < singlePicker.singleBox[0] + singlePicker.singleBox[2] && my >= singlePicker.singleBox[1] && my < singlePicker.singleBox[1] + singlePicker.singleBox[3]) {
             singleScroll = Math.max(0, singleScroll - (int) Math.signum(sy));
             return true;
         }

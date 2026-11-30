@@ -1005,11 +1005,11 @@ public final class DevBridge {
             // pick <path>: that piece's ghost; off: put it away; info: the picked piece, the ghost's anchor, flush or free, and the planned singles.
             case "/single" -> client(() -> switch (a[0]) {
                 case "open", "close" -> {
-                    PlannerScreen.singleOpen = a[0].equals("open");
-                    yield "single=" + PlannerScreen.singleOpen;
+                    SinglePicker.singleOpen = a[0].equals("open");
+                    yield "single=" + SinglePicker.singleOpen;
                 }
                 case "list" -> {
-                    var gs = PlannerScreen.singlePieces(PlannerScreen.pack(), LineView.family());
+                    var gs = SinglePicker.singlePieces(PlannerScreen.pack(), LineView.family());
                     StringBuilder sb = new StringBuilder();
                     String[] names = {"straights", "joints", "slopes", "more"};
                     for (int i = 0; i < gs.size(); i++) {

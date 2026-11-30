@@ -41,6 +41,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.lwjgl.glfw.GLFW;
 import static com.volcanicmg.mccitybuilder.client.PlannerScreen.*;
 import static com.volcanicmg.mccitybuilder.client.MaterialsPanel.*;
+import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
 
 /**
  * Markers over the world: the build / builder / citizen markers with their job icons, the joint menu at a clicked joint, and the sticky citizen pick.

@@ -42,6 +42,7 @@ import org.lwjgl.glfw.GLFW;
 import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerScreen.*;
 import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
+import static com.volcanicmg.mccitybuilder.client.SinglePicker.*;
 
 /**
  * The Materials panel: the plan's material list with what is missing, and the panel's sizing.
