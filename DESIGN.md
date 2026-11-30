@@ -587,8 +587,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   teeUpgrade`, `PieceCatalog.replaceBuilt`, `PieceLayout.refill`, `InstantBuild.DECO_REPLACE`):
   - Plan: a segment ending on (or a chain / route starting on) a BUILT segment's body, across it, same tool, no built joint
     piece there, splits it into two built halves at the cell (`splitBuilt`); each half keeps the frozen pieces whose box
-    centre is on its side, re-keyed, so nothing is un-built. A half left with no pieces is saved as a `PE lineKey` row
-    (older builds skip it). The preview splits a copy the same way (`LineView.splitBuiltPreview`, the layout reading that
+    centre is on its side, re-keyed, so nothing is un-built. A half never starts empty: the piece over the cell goes to
+    an empty side (the T replaces it anyway), and a one-piece road isn't split (no T there). A built half whose pieces all
+    get replaced (no refill left on it) leaves the plan when the batch is accepted. The preview splits a copy the same way (`LineView.splitBuiltPreview`, the layout reading that
     copy), so the held-snap / live ghost shows the T in place, green. A branch start that is never drawn, and Undo of the
     drop, put the whole segment back (`rejoinBuilt`, only while the halves' pieces are unchanged; once built, it's built).
   - Layout (`replaceBuilt`, after levels): at a cell where an unbuilt segment places a joint and built segments meet,
@@ -597,7 +598,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
     the built segments' layouts (no clash, no outline) and, per built arm, the cells from the joint's face to the nearest
     remaining built piece (or as far as the replaced ones reached) are refilled with the arm's straights and the rest one
     straight cropped to it (`PieceLayout.refill`: whole straights by `fill`, then a Fill gaps crop), at the level of the pieces they replace,
-    owned by the new segment (sent, then frozen with it). `Layout.replaced` lists per segment the old pieces and the new
+    sent with the new segment but recorded on the built half they lie on (`Swap.arms`), so the branch never owns the
+    through road's cells. `Layout.replaced` lists per segment the old pieces and the new
     ones (`Swap`). A built T a fourth arm reaches (three built arms + one new, `upgrade`) is left out of its segment's
     frozen pieces, so the new arm places the cross; it goes back if the cross doesn't qualify. Anything else keeps its
     overlap (red): a straight across a built road (refused on the drop as before), a joint over a built joint that isn't
@@ -610,12 +612,15 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
     server pastes the new pieces as DECO in order, then takes each old piece down as DECO_DELETE only if every new piece
     of that batch was pasted and recorded (`Replace` per batch, a weak map of its requests) and the old piece has an
     exact `BuiltRecords` record (never a builder's live controller), with the usual claims, chunk ownership, per-block
-    events and `touchesOthers`. A refused new piece leaves the old ones standing (no hole). The take-down keeps the cells
-    the new pieces changed: a snapshot restore skips cells newer snapshots hold (a paste now records solid cells it found
-    already as wanted, so an old deck block under the new joint isn't reverted), and without a snapshot `delete` skips
-    cells inside any other record's box. Old cells the new pieces don't cover go back to the snapshot (or the ground).
-    On the batch's yes the client drops the replaced pieces from the built records (`PlanView.dropBuilt`).
-  - Known gap: Remove on the built branch takes down its refill pieces along the through road too (they are its pieces).
+    events and `touchesOthers`. A refused new piece leaves the old ones standing (no hole). The take-down never touches the
+    new pieces' columns (every cell under or in their pasted boxes, `Replace.boxes`): a snapshot restore and the
+    no-snapshot `delete` both keep them, so a joint a block above the old deck has no void under it. Old cells outside
+    them go back to the snapshot (or the ground). Plain DECO_DELETE is unchanged. An old piece kept (a new one failed, a
+    claim refused) is answered on the batch's id as `kept x y z`, and the client puts it back in its record. On the
+    batch's yes the client records the refill on its halves and drops the replaced pieces (`PlanView.dropBuilt`).
+  - Remove on a built branch: its joint where two or more other built segments end (a T or cross in a through road)
+    stays, handed to one of them (`Plan.sharedJoints`), so the through road keeps no hole; the T stays a T (a new branch onto that
+    two-armed T is refused like any built joint for now).
 - Overlap rule (`PieceLayout.destructive`, grids keep air apart from substitution): a run reaches into the joint's
   trim only as far as no cell would clear or replace a block of the other piece in EITHER build order (air pasted
   clears the world; substitution leaves it; survival builders work in any order); otherwise it stops at the joint's
@@ -1150,8 +1155,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   `routeMaxLength` (Manhattan), ends whose road squares overlap with no straight between them (`touching`, `Route.touching`: off line,
   or in line but shorter than the offsets plus the shortest straight; a pulled door cell on the street it is beside,
   whose only route was a loop round the hut), an end on an obstacle, no way within the length, and a short hop the
-  long way round (`too_close`, `Route.tooClose`: ends under `SHORT_HOP` (16) apart, Manhattan, whose best route is over
-  `DETOUR` (3) times that; "draw it by hand or use Single piece"). Longer detours are only shown (the player accepts or not).
+  long way round (`too_close`, `Route.tooClose`: ends under `SHORT_HOP` (10) apart, Manhattan, whose best route is over
+  `DETOUR` (4) times that; "draw it by hand or use Single piece"). Longer detours are only shown (the player accepts or not).
 - Preview: the route's segments (`LineView.next`, the panel's options) laid out with the plan, its ends split as the
   drop will, as the live ghosts (`LineView.showPreview`, so the roads it joins are drawn from the same layout), a cyan
   centreline, the label "Route: N blocks · M turns" and a floating Accept / Try another / Cancel bar under its end.

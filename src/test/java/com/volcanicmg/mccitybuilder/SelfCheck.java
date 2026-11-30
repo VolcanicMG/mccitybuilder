@@ -4092,8 +4092,8 @@ public final class SelfCheck {
         Route.Grid hop = routeGrid();
         for (int x = 10; x <= 40; x++) hop.flags()[hop.at(x, 13)] = Route.BLOCKED;
         check("too_close".equals(route(hop, new int[]{25, 10}, new int[]{25, 16}).fail()), "route: a short hop the long way round is refused");
-        check(Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 19) && !Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 18)
-                && !Route.tooClose(new int[]{0, 0}, new int[]{20, 0}, 84), "route: too close = under 16 apart and over 3x the distance");
+        check(Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 25) && !Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 24) && !Route.tooClose(new int[]{0, 0}, new int[]{8, 2}, 30)
+                && !Route.tooClose(new int[]{0, 0}, new int[]{10, 0}, 60), "route: too close = under 10 apart and over 4x the distance (a door 8 round a corner routes)");
         check(Route.margin(new int[]{0, 0}, new int[]{200, 0}, 256, 48) == 32 && Route.margin(new int[]{0, 0}, new int[]{10, 0}, 256, 48) == 48, "route margin");
     }
 
@@ -4114,12 +4114,16 @@ public final class SelfCheck {
         List<Plan.BuiltPiece> a = built.get(Plan.lineKey(0, 0, 12, 0)), b = built.get(Plan.lineKey(12, 0, 19, 0));
         check(a != null && b != null && a.size() == 3 && b.size() == 1 && !built.containsKey(Plan.lineKey(0, 0, 19, 0))
                 && a.stream().allMatch(q -> q.x1() == 12) && b.get(0).bx0() == 15, "built T: each half keeps its pieces (" + a + " / " + b + ")");
-        // Written and read back; a half left with no pieces is kept as one (PE row), so it is never laid out again.
-        java.util.Map<String, List<Plan.BuiltPiece>> withEmpty = new java.util.HashMap<>(built);
-        withEmpty.put(Plan.lineKey(12, 0, 19, 0), List.of());
-        java.util.Map<String, List<Plan.BuiltPiece>> back = Plan.readBuilt(Plan.write(List.of(), lines, java.util.Map.of(), withEmpty));
-        check(back.get(Plan.lineKey(0, 0, 12, 0)).size() == 3 && back.containsKey(Plan.lineKey(12, 0, 19, 0)) && back.get(Plan.lineKey(12, 0, 19, 0)).isEmpty(),
-                "built T: halves saved, an empty one too");
+        // Written and read back.
+        java.util.Map<String, List<Plan.BuiltPiece>> back = Plan.readBuilt(Plan.write(List.of(), lines, java.util.Map.of(), built));
+        check(back.get(Plan.lineKey(0, 0, 12, 0)).size() == 3 && back.get(Plan.lineKey(12, 0, 19, 0)).size() == 1, "built T: halves saved");
+        // Never a half without pieces: a T in the last piece takes that piece to its side; one piece only: no T.
+        java.util.Map<String, List<Plan.BuiltPiece>> b3 = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps));
+        List<Plan.Line> l3 = new java.util.ArrayList<>(List.of(road));
+        check(Plan.splitBuilt(l3, b3, new int[]{17, 0}, l -> true) == 0 && b3.get(Plan.lineKey(0, 0, 17, 0)).size() == 3
+                && b3.get(Plan.lineKey(17, 0, 19, 0)).size() == 1, "built T: in the last piece, that piece goes to the short half");
+        java.util.Map<String, List<Plan.BuiltPiece>> b4 = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps.subList(0, 1)));
+        check(Plan.splitBuilt(new java.util.ArrayList<>(List.of(road)), b4, new int[]{2, 0}, l -> true) < 0, "built T: a one-piece road isn't split");
         // A built joint piece at the cell: no split.
         java.util.Map<String, List<Plan.BuiltPiece>> withJoint = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), List.of(new Plan.BuiltPiece(0, 0, 19, 0, "roads/t.blueprint", 0, 7, 64, 0, 5, -2, 9, 2, "TEE"))));
         check(Plan.splitBuilt(new java.util.ArrayList<>(List.of(road)), withJoint, new int[]{7, 0}, l -> true) < 0, "built T: never through a built joint piece");
@@ -4158,6 +4162,13 @@ public final class SelfCheck {
                 && !Plan.teeUpgrade(List.of(s1, s2, n), tee, c, "wall")
                 && !Plan.teeUpgrade(List.of(s1, s2, n, new Plan.Line("road", 12, 0, 12, -9, "p", "f", 1, -1, false, false)), tee, c, "road"),
                 "built T: not a cross, not two arms, not another tool, not a fifth arm");
+        // Removing the built branch: its T stays with the through road (two built halves end there); an L's corner goes.
+        var nPieces = List.of(new Plan.BuiltPiece(12, 0, 12, 12, "roads/t.blueprint", 0, 12, 64, 0, 10, -2, 14, 2, "TEE"),
+                new Plan.BuiltPiece(12, 0, 12, 12, "roads/s.blueprint", 0, 12, 64, 8, 10, 3, 14, 12, "STRAIGHT"));
+        var kept = Plan.sharedJoints(List.of(s1, s2, n), n, nPieces);
+        check(kept.size() == 1 && kept.containsKey(nPieces.get(0)) && (kept.get(nPieces.get(0)).equals(s1) || kept.get(nPieces.get(0)).equals(s2)),
+                "built T: removing the branch keeps its T on the through road");
+        check(Plan.sharedJoints(List.of(s1, n), n, nPieces).isEmpty(), "built T: an L's corner goes with its leg");
         // Survival / builder modes: refused for now; too many pieces for one batch: kept.
         check(Plan.decideReplace(true, false, 4, 16) == Plan.Build.NEEDS_INSTANT && Plan.decideReplace(true, true, 17, 16) == Plan.Build.REPLACE_TOO_BIG
                 && Plan.decideReplace(true, true, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, false, 0, 16) == Plan.Build.SEND, "built T: Instant only, one batch");

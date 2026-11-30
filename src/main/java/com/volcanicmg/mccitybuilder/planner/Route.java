@@ -106,7 +106,7 @@ public final class Route {
     }
 
     /** Ends closer than {@code SHORT_HOP} (Manhattan) whose route is over {@code DETOUR} times that are refused: draw it by hand. */
-    public static final int DETOUR = 3, SHORT_HOP = 16;
+    public static final int DETOUR = 4, SHORT_HOP = 10;
 
     /** @return true when a and b are a short hop apart and the route of {@code length} blocks between them is a long way round */
     public static boolean tooClose(int[] a, int[] b, int length) {

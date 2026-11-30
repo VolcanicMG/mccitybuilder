@@ -1,7 +1,7 @@
 #!/bin/bash
 # Single piece placement, sourced by tools/smoke.sh; standalone against a running bridge client:
 #   bash tools/smoke_single.sh          (the planner open; prints PASS / FAIL, exits non-zero on a failure)
-# On a flat pad inside the colony (fill commands): the picker lists the set's pieces, a picked straight's ghost plans a
+# On a flat pad inside the colony (an open spot found with /openarea, then fill commands): the picker lists the set's pieces, a picked straight's ghost plans a
 # single per click, the next one snaps flush to it, Undo removes one, the plan reload keeps them; in Edit it is selected,
 # moved (arrows, drag), turned, raised, deleted, each undone, onto a road it shows red; a hand step works in Edit; the
 # Pieces panel's Straight picker sets the part; Build (Instant) builds them.
@@ -25,13 +25,28 @@ declare -f aclick >/dev/null || aclick() { local c; c=$(B anchor "$1"); [[ -z "$
 
 echo "== Single piece"
 B planentry clear >/dev/null; B cmd "gamemode creative" >/dev/null; B materials "mode INSTANT" >/dev/null; B cmd "time set day" >/dev/null
-# A flat pad inside the colony (6-wide fills stay under the block limit).
-for ((z=-4610; z<=-4590; z+=6)); do
-  B cmd "fill -3510 60 $z -3450 80 $((z + 5)) air" >/dev/null; B cmd "fill -3510 60 $z -3450 64 $((z + 5)) grass_block" >/dev/null
+# A 41 x 26 pad inside the claims, clear of buildings, plan entries and planned / built pieces (earlier steps' roads,
+# the world's own builds): the old fixed spot first, then a grid around the player. SX / SZ: its north-west corner.
+SX=""; SZ=""
+echo "NOTE  single: the old fixed pad -3500,-4610: $(B openarea "-3500 -4610 -3460 -4585")"
+ppos=$(B state | sed -n 's/.*player=\(-\?[0-9]*\), \(-\?[0-9]*\), \(-\?[0-9]*\).*/\1 \3/p')
+set -- ${ppos:-0 0}; sppx=$1; sppz=$2
+cands="-3500 -4610"
+for dz in 40 -70 80 -110 0 120 -150; do for dx in -20 -70 30 -120 80; do cands="$cands|$((sppx + dx)) $((sppz + dz))"; done; done
+IFS='|' read -ra clist <<< "$cands"
+for cand in "${clist[@]}"; do
+  set -- $cand
+  [ "$(B openarea "$1 $2 $(($1 + 40)) $(($2 + 25))")" = open ] && { SX=$1; SZ=$2; break; }
 done
+if [ -n "$SX" ]; then echo "NOTE  single: pad at $SX,$SZ"; fi
 ans=$(B pack "Minecolonies Original")
-if [[ "$ans" != "Minecolonies Original of "* ]]; then step "single: pack not in this instance (skipped)" ok
+if [ -z "$SX" ]; then echo "SKIP  single: no open 41 x 26 pad inside the claims near the player"
+elif [[ "$ans" != "Minecolonies Original of "* ]]; then step "single: pack not in this instance (skipped)" ok
 else
+  # A flat pad (6-wide fills stay under the block limit).
+  for ((z=SZ; z<=SZ+20; z+=6)); do
+    B cmd "fill $SX 60 $z $((SX + 40)) 80 $((z + 5)) air" >/dev/null; B cmd "fill $SX 60 $z $((SX + 40)) 64 $((z + 5)) grass_block" >/dev/null
+  done
   sleep 4; B tool off >/dev/null; B tool road >/dev/null; sleep 6
   B single open >/dev/null; sleep 1
   list=$(B single list)
@@ -40,16 +55,16 @@ else
   B single "pick $path" >/dev/null
   # The picker closed (the piece stays picked): it opens over the screen centre where the pad is clicked.
   B single close >/dev/null
-  B camera "-3480 -4600 110 180 89" >/dev/null; sleep 2
+  B camera "$((SX + 20)) $((SZ + 10)) 110 180 89" >/dev/null; sleep 2
   n0=$(si_count)
-  at=$(si_hover -3480 -4600); sleep 1; a1=$(si_anchor)
+  at=$(si_hover $((SX + 20)) $((SZ + 10))); sleep 1; a1=$(si_anchor)
   B mouse "click $at" >/dev/null; sleep 1
   [ "$(si_count)" = $((n0 + 1)) ] && step "single: a click plans one, the piece stays picked ($a1)" ok || step "single: a click plans one" fail "$(B single info)"
   [[ "$(B single info)" == picked=$path* ]] && step "single: still picked after the click" ok || step "single: still picked" fail "$(B single info)"
   # The next one beside it: within two blocks of a face it snaps flush.
   flush=
   for dx in 5 6 7 8 9 10 11 12 13 14; do
-    at=$(si_hover $((-3480 + dx)) -4600)
+    at=$(si_hover $((SX + 20 + dx)) $((SZ + 10)))
     if [[ "$(B single info)" == *flush=true* && "$(si_anchor)" != "$a1" ]]; then flush=1; break; fi
   done
   [ -n "$flush" ] && step "single: the ghost snaps flush to the planned one ($(si_anchor))" ok || step "single: the ghost snaps flush" fail "$(B single info)"
@@ -99,7 +114,7 @@ else
   B mouse "press $at" >/dev/null; sleep 0.3; B mouse "drag $to" >/dev/null; sleep 1; B mouse "drag $to" >/dev/null; sleep 1
   B planner off >/dev/null; sleep 1; B planner on >/dev/null; sleep 2; B mouse "release $to" >/dev/null; sleep 0.5
   [ "$(si_count)" = "$n1" ] && [[ "$(si_planned)" == "${p0%% *}"* ]] && step "single edit: closing the planner mid-drag keeps it where it was" ok || step "single edit: planner closed mid-drag" fail "$n1 -> $(si_count); $(si_planned)"
-  B tool off >/dev/null; B tool road >/dev/null; sleep 1; B camera "-3480 -4600 110 180 89" >/dev/null; sleep 1; [ "$(B panelstate picks)" = true ] || { B key x >/dev/null; sleep 0.3; }
+  B tool off >/dev/null; B tool road >/dev/null; sleep 1; B camera "$((SX + 20)) $((SZ + 10)) 110 180 89" >/dev/null; sleep 1; [ "$(B panelstate picks)" = true ] || { B key x >/dev/null; sleep 0.3; }
   # Dragged again, then the plan read back from its file (a reload also starts a fresh undo history).
   si_drag; p1=$(si_planned)
   B planreload "" >/dev/null; sleep 2

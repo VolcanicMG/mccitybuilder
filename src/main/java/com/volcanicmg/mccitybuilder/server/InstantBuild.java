@@ -427,7 +427,14 @@ public final class InstantBuild {
 
     /** A replacing batch's progress: its new pieces, and how many of them were pasted and recorded so far. */
     private static final class Replace {
-        int pastes, placed;
+        int pastes, placed, batch;
+        // The new pieces' boxes {x0, y0, z0, x1, y1, z1} as pasted: the old pieces' take-down never touches their columns.
+        final List<int[]> boxes = new ArrayList<>();
+    }
+
+    /** An old piece a replacing batch kept (a new piece failed, or a claim refused): the client puts it back in its plan. */
+    private static void keptOld(ServerPlayer p, Replace g, BlockPos at) {
+        answer(p, g.batch, false, "kept " + at.getX() + " " + at.getY() + " " + at.getZ());
     }
 
     // The requests of replacing batches (weak, like fromBatch): their old pieces go only once all new ones are placed.
@@ -486,6 +493,7 @@ public final class InstantBuild {
         lastRequest.put(p.getUUID(), now);
         java.util.ArrayDeque<Request> q = new java.util.ArrayDeque<>();
         Replace group = b.mode == DECO_REPLACE ? new Replace() : null;
+        if (group != null) group.batch = b.id;
         for (Piece pc : b.pieces) {
             boolean old = group != null && (pc.rot & REMOVE_FLAG) != 0;
             Request rq = new Request(old ? DECO_DELETE : kind, pc.pos, 0, b.pack, pc.path, RotationMirror.values()[Math.floorMod(pc.rot & ~REMOVE_FLAG, RotationMirror.values().length)],
@@ -835,11 +843,14 @@ public final class InstantBuild {
             Replace g = replaceOf.get(r);
             if (g != null && (g.placed < g.pastes || !records.has(colonyId, pack, path, r.pos, rot.ordinal()))) {
                 reject(p, r, "the replacing pieces were not all placed (or no record): old piece kept " + path + " at " + r.pos.toShortString());
+                keptOld(p, g, r.pos);
                 return false;
             }
             String rk = PasteRules.recordKey(colonyId, pack, path, r.pos.getX(), r.pos.getY(), r.pos.getZ(), rot.ordinal());
-            if (restoreOrDelete(p, r, level, colony, bp, origin, far, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()), rk, null, true) >= 0)
+            if (restoreOrDelete(p, r, level, colony, bp, origin, far, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()), rk, null, true,
+                    g == null ? null : g.boxes) >= 0)
                 records.remove(colonyId, pack, path, r.pos, rot.ordinal());
+            else if (g != null) keptOld(p, g, r.pos);
             return false;
         }
         if (placesHut) {
@@ -942,10 +953,8 @@ public final class InstantBuild {
                         return false;
                     }
                     // Cells the paste leaves as they are aren't the snapshot's to put back: a substitution, a block
-                    // already as the blueprint has it, a kept one (the hut block itself it does place). A solid block already
-                    // as wanted is the paste's though: an older piece under it taken down later must leave it (a joint over a road).
-                    boolean same = a == PasteRules.Action.SKIP && have.equals(want) && !want.isAir();
-                    if (want.getBlock() == ModBlocks.blockSubstitution.get() || a != PasteRules.Action.PLACE && !same && !(placesHut && local.equals(offset)))
+                    // already as the blueprint has it, a kept one (the hut block itself it does place).
+                    if (want.getBlock() == ModBlocks.blockSubstitution.get() || a != PasteRules.Action.PLACE && !(placesHut && local.equals(offset)))
                         keptCells.add(world);
                     if (a == PasteRules.Action.PLACE) continue;
                     if (a == PasteRules.Action.KEEP) kept++;
@@ -1001,7 +1010,10 @@ public final class InstantBuild {
                     records.add(colonyId, fPack, fPath, r.pos, rot.ordinal(), new int[]{origin.getX(), origin.getY(), origin.getZ(), far.getX(), far.getY(), far.getZ()},
                             owner != null ? owner : p.getUUID());
                     Replace g = replaceOf.get(r);
-                    if (g != null) g.placed++;
+                    if (g != null) {
+                        g.placed++;
+                        g.boxes.add(new int[]{origin.getX(), origin.getY(), origin.getZ(), far.getX(), far.getY(), far.getZ()});
+                    }
                 }
                 if (r.mode == MOVE || r.mode == DECO_MOVE) {
                     moveFinish(p, level, colonyId, r, fSrcRot, fSrcOrigin, fSrcFar, pristine, fPack, fPath);
@@ -1394,13 +1406,24 @@ public final class InstantBuild {
      */
     private static int restoreOrDelete(ServerPlayer p, Request r, ServerLevel level, IColony colony, Blueprint bp, BlockPos origin, BlockPos far, String snapKey,
                                        String recordKey, BlockPos retired, boolean report) {
+        return restoreOrDelete(p, r, level, colony, bp, origin, far, snapKey, recordKey, retired, report, null);
+    }
+
+    /**
+     * @param keepBoxes the new pieces replacing this one ({x0, y0, z0, x1, y1, z1}), or null: every cell in their
+     *                  columns up to their top is left as it stands (no void under a joint a block above the old deck)
+     */
+    private static int restoreOrDelete(ServerPlayer p, Request r, ServerLevel level, IColony colony, Blueprint bp, BlockPos origin, BlockPos far, String snapKey,
+                                       String recordKey, BlockPos retired, boolean report, List<int[]> keepBoxes) {
+        java.util.function.Predicate<BlockPos> under = w -> {
+            if (keepBoxes != null)
+                for (int[] b : keepBoxes)
+                    if (w.getX() >= b[0] && w.getX() <= b[3] && w.getZ() >= b[2] && w.getZ() <= b[5] && w.getY() <= b[4]) return true;
+            return false;
+        };
         Snapshots.Snap snap = Snapshots.load(level, snapKey);
-        if (snap == null || !snap.origin().equals(origin) || snap.sx() != bp.getSizeX() || snap.sy() != bp.getSizeY() || snap.sz() != bp.getSizeZ()) {
-            if (r.mode != DECO_DELETE) return delete(p, r, level, bp, origin, far, report);
-            // A piece taken down without a snapshot never touches cells inside another record's box (a joint pasted over it).
-            List<int[]> others = new ArrayList<>(BuiltRecords.of(level).otherBoxes(recordKey).values());
-            return delete(p, r, level, bp, origin, far, report, w -> PasteRules.inAny(others, w.getX(), w.getY(), w.getZ()), w -> false);
-        }
+        if (snap == null || !snap.origin().equals(origin) || snap.sx() != bp.getSizeX() || snap.sy() != bp.getSizeY() || snap.sz() != bp.getSizeZ())
+            return keepBoxes == null ? delete(p, r, level, bp, origin, far, report) : delete(p, r, level, bp, origin, far, report, under, under);
         // What still stands over it: the cells newer placements changed (their snapshots say which; a newer record
         // without one, by its box) and the colony's buildings. An older placement under it comes back from this
         // snapshot, which holds its blocks. Newer placements take over what stood before this one.
@@ -1428,7 +1451,7 @@ public final class InstantBuild {
                         Math.max(a.getX(), z.getX()), Math.max(a.getY(), z.getY()), Math.max(a.getZ(), z.getZ())});
             }
         java.util.function.Predicate<BlockPos> covered = w -> {
-            if (PasteRules.inAny(live, w.getX(), w.getY(), w.getZ())) return true;
+            if (PasteRules.inAny(live, w.getX(), w.getY(), w.getZ()) || under.test(w)) return true;
             for (Snapshots.Snap y : newerSnaps) {
                 int i = y.at(w);
                 if (i >= 0 && y.cells()[i] >= 0) return true;
@@ -1437,7 +1460,7 @@ public final class InstantBuild {
         };
         int n = restore(p, r, level, bp, origin, far, snap, covered, report);
         if (n >= 0) {
-            Snapshots.handOver(level, snap, newer);
+            Snapshots.handOver(level, snap, newer, under);
             Snapshots.delete(level, snapKey);
         }
         // A retired hut's upgrades built where its first level left the world as it was (the snapshot doesn't hold

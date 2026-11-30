@@ -7,8 +7,8 @@
   shorter straights or a Fill gaps crop, so the road stays continuous at the same level. Branching later from the other
   side of that built T makes it a cross. Only pieces City Builder recorded as built for the colony are taken down, after
   the new ones are in place. Builder modes refuse it for now ("Replacing built road needs Instant mode for now"). Undo
-  before building puts the road back whole.
-- Route: two points a few blocks apart whose only route is a long way round (over 3x their distance, under 16 blocks
+  before building puts the road back whole; removing the branch later leaves the through road whole (the T stays).
+- Route: two points a few blocks apart whose only route is a long way round (over 4x their distance, under 10 blocks
   apart) are refused with "Too close to route: draw it by hand or use Single piece" instead of showing a 60-block
   detour.
 - Materials panel: the "Have = ..." footer wraps onto two lines instead of being cut, and every cut text in the panel

@@ -179,6 +179,15 @@ final class Snapshots {
      * @param newer the newer placements' snapshot keys (any order)
      */
     static void handOver(ServerLevel level, Snap from, List<String> newer) {
+        handOver(level, from, newer, w -> false);
+    }
+
+    /**
+     * @param adopt cells left standing for a replacing piece (its columns) that no newer placement changed: the oldest
+     *              newer one whose box holds the cell takes {@code from}'s value too, so taking it down later puts the
+     *              ground back there instead of leaving the old piece's block
+     */
+    static void handOver(ServerLevel level, Snap from, List<String> newer, java.util.function.Predicate<BlockPos> adopt) {
         List<String> keys = new ArrayList<>();
         List<Snap> snaps = new ArrayList<>();
         for (String k : newer) {
@@ -212,6 +221,8 @@ final class Snapshots {
                         took[q] = at[q] >= 0 && cells.get(q)[at[q]] >= 0;
                     }
                     int q = PasteRules.handOverTarget(took);
+                    if (q < 0 && adopt.test(w))
+                        for (int k = 0; k < n && q < 0; k++) if (at[k] >= 0) q = k;
                     if (q < 0) continue;
                     BlockState st = from.palette()[from.cells()[fi]];
                     int pi = palettes.get(q).indexOf(st);

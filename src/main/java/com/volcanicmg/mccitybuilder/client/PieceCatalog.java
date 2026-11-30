@@ -544,8 +544,12 @@ final class PieceCatalog {
                   List<int[]> heights, List<int[]> offs, List<int[]> steep, boolean complete, List<Swap> replaced) {
     }
 
-    /** The built pieces a line's new joint replaces ({@code old}) and what it puts in their place: the joint and the refill. */
-    record Swap(List<Placed> old, List<Placed> fresh) {
+    /**
+     * The built pieces a line's new joint replaces ({@code old}) and what it puts in their place: the joint and the
+     * refill; {@code arms} maps each refill piece to the built segment it lies on (its record once built, so removing
+     * the branch later never takes the through road's cells).
+     */
+    record Swap(List<Placed> old, List<Placed> fresh, Map<Placed, Plan.Line> arms) {
     }
 
     /**
@@ -643,8 +647,7 @@ final class PieceCatalog {
         for (int i = 0; i < lines.size(); i++) {
             Plan.Line l = lines.get(i);
             List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1())) : null;
-            // Null: an older plan's (laid out once, then frozen); empty: a built half whose pieces all went to the other.
-            if (stored == null) continue;
+            if (stored == null || stored.isEmpty()) continue;
             List<Placed> ps = new ArrayList<>();
             boolean loading = false;
             for (Plan.BuiltPiece b : stored) {
@@ -1184,7 +1187,7 @@ final class PieceCatalog {
     private static List<Swap> replaceBuilt(List<Plan.Line> lines, List<List<Placed>> out, Map<Long, List<int[]>> at, Map<Long, int[]> jointAt,
                                                    Map<Integer, List<Placed>> frozenLines, Map<Long, Object[]> upgraded, List<Boolean> lineComplete) {
         List<Swap> replaced = new ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) replaced.add(new Swap(new ArrayList<>(), new ArrayList<>()));
+        for (int i = 0; i < lines.size(); i++) replaced.add(new Swap(new ArrayList<>(), new ArrayList<>(), new java.util.IdentityHashMap<>()));
         Map<Integer, java.util.Set<Placed>> drop = new HashMap<>();
         Map<Integer, List<Placed>> add = new HashMap<>();
         java.util.Set<Long> usedUpgrade = new java.util.HashSet<>();
@@ -1306,6 +1309,7 @@ final class PieceCatalog {
                     else {
                         add.computeIfAbsent(u, x -> new ArrayList<>()).add(p);
                         replaced.get(u).fresh().add(p);
+                        replaced.get(u).arms().put(p, b);
                     }
                 }
                 if (!ok) lineComplete.set(u, false);

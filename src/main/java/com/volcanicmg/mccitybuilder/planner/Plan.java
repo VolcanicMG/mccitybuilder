@@ -435,6 +435,10 @@ public final class Plan {
                 int mid2 = alongX ? q.bx0() + q.bx1() : q.bz0() + q.bz1();
                 (sign * (mid2 - 2 * at) <= 0 ? pa : pb).add(q);
             }
+            // Never a half without pieces: the piece over c goes to an empty side (the T replaces it anyway); none: no T here.
+            if (pa.isEmpty()) moveOver(pb, pa, c);
+            if (pb.isEmpty()) moveOver(pa, pb, c);
+            if (pa.isEmpty() || pb.isEmpty()) return -1;
             built.remove(lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
             built.put(lineKey(a.x0(), a.z0(), a.x1(), a.z1()), rekey(pa, a));
             built.put(lineKey(b.x0(), b.z0(), b.x1(), b.z1()), rekey(pb, b));
@@ -472,6 +476,39 @@ public final class Plan {
             return out;
         }
         return lines;
+    }
+
+    /**
+     * A built branch {@code l} taken down: its joint pieces standing where two or more other built segments of its tool
+     * end (a T or cross in a through road) stay, each handed to one of those segments.
+     *
+     * @return each such piece of {@code ps} and the segment that keeps it
+     */
+    public static java.util.Map<BuiltPiece, Line> sharedJoints(List<Line> lines, Line l, List<BuiltPiece> ps) {
+        java.util.Map<BuiltPiece, Line> out = new java.util.LinkedHashMap<>();
+        for (int[] c : l.ends()) {
+            List<Line> others = new ArrayList<>();
+            for (Line o : lines)
+                if (!o.equals(l) && o.built() && o.tool().equals(l.tool()))
+                    for (int[] e : o.ends()) if (e[0] == c[0] && e[1] == c[1]) others.add(o);
+            if (others.size() < 2) continue;
+            for (BuiltPiece b : ps)
+                if (java.util.Set.of("CORNER", "INNER", "TEE", "CROSS", "TOWER").contains(b.role()) && c[0] >= Math.min(b.bx0(), b.bx1())
+                        && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1()) && c[1] <= Math.max(b.bz0(), b.bz1()))
+                    out.putIfAbsent(b, others.get(0));
+        }
+        return out;
+    }
+
+    // The piece of {@code from} covering c moves to {@code to}, when {@code from} keeps another.
+    private static void moveOver(List<BuiltPiece> from, List<BuiltPiece> to, int[] c) {
+        for (BuiltPiece q : from)
+            if (from.size() > 1 && c[0] >= Math.min(q.bx0(), q.bx1()) && c[0] <= Math.max(q.bx0(), q.bx1()) && c[1] >= Math.min(q.bz0(), q.bz1())
+                    && c[1] <= Math.max(q.bz0(), q.bz1())) {
+                from.remove(q);
+                to.add(q);
+                return;
+            }
     }
 
     /** @return the pieces stored under segment {@code l}'s key */
@@ -534,8 +571,6 @@ public final class Plan {
             if (t.length >= 7 && (t[4] != 0 || t[5] != 0 || t[6] != 0))
                 sb.append(String.join("\t", "TB", "" + t[0], "" + t[1], "" + t[2], "" + t[4], "" + t[5], "" + t[6])).append('\n');
         }
-        for (var en : new java.util.TreeMap<>(built).entrySet())
-            if (en.getValue().isEmpty()) sb.append("PE\t").append(en.getKey()).append('\n');
         for (var en : new java.util.TreeMap<>(built).entrySet())
             for (BuiltPiece b : en.getValue())
                 sb.append(String.join("\t", "P", "" + b.x0(), "" + b.z0(), "" + b.x1(), "" + b.z1(), b.path(), (b.turns() & 3) + (PieceLayout.mirrorOf(b.turns()) ? "m" : ""), "" + b.ax(), "" + b.ay(), "" + b.az(),
@@ -674,11 +709,6 @@ public final class Plan {
         if (rows.length == 0 || !rows[0].startsWith("mccitybuilder-plan\t")) return out;
         for (int i = 1; i < rows.length; i++) {
             String[] f = rows[i].split("\t");
-            // A built segment left with no pieces (its T replaced them all): a row type older builds skip.
-            if (f.length == 2 && f[0].equals("PE")) {
-                out.putIfAbsent(f[1].trim(), new ArrayList<>());
-                continue;
-            }
             if (f.length != 15 || !f[0].equals("P")) continue;
             try {
                 int[] n = new int[12];
