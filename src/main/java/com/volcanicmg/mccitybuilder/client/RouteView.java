@@ -7,6 +7,7 @@ import com.volcanicmg.mccitybuilder.Config;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.planner.Roads;
@@ -442,7 +443,7 @@ final class RouteView {
         if (LineView.heightMode != Plan.CHAIN) return new Laid(all, first, lay);
         for (int k = first; k < all.size(); k++) {
             int m = lay.heights().get(k)[1];
-            if (m != Integer.MIN_VALUE) base = PieceLayout.chainBase(base, m);
+            if (m != Integer.MIN_VALUE) base = PieceLayoutHeights.chainBase(base, m);
         }
         if (base == Plan.NO_BASE) return new Laid(all, first, lay);
         for (int k = first; k < all.size(); k++) all.set(k, all.get(k).withHeight(Plan.CHAIN, all.get(k).dy(), base));

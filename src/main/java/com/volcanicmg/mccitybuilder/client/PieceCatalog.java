@@ -6,6 +6,7 @@ import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
@@ -692,8 +693,8 @@ final class PieceCatalog {
                         rb.add(placed.get(q).box());
                     }
                 for (int[] e : l.ends()) {
-                    int n = PieceLayout.nearest(rb, e);
-                    if (n >= 0) jointNext.computeIfAbsent(key(e[0], e[1]), x -> new ArrayList<>()).add(new int[]{i, idx.get(n), 0, PieceLayout.BUILT});
+                    int n = PieceLayoutHeights.nearest(rb, e);
+                    if (n >= 0) jointNext.computeIfAbsent(key(e[0], e[1]), x -> new ArrayList<>()).add(new int[]{i, idx.get(n), 0, PieceLayoutHeights.BUILT});
                 }
                 lineComplete.add(true);
                 heights.add(new int[]{Integer.MIN_VALUE, Integer.MIN_VALUE});
@@ -1040,12 +1041,12 @@ final class PieceCatalog {
                 own[q] = placed.get(run.get(q)).level();
                 hi[q] = under(placed.get(run.get(q)).box())[1];
             }
-            int[] lv = PieceLayout.levels(l.height(), own, hi, l.dy(), l.base());
+            int[] lv = PieceLayoutHeights.levels(l.height(), own, hi, l.dy(), l.base());
             if (l.height() == Plan.FOLLOW || l.height() == Plan.SMOOTH) {
                 // A cap or gate and the pieces next to it meet at one level.
                 boolean[] special = new boolean[run.size()];
                 for (int q = 0; q < run.size(); q++) special[q] = placed.get(run.get(q)).role() != PieceSets.Role.STRAIGHT;
-                lv = PieceLayout.shareSeams(lv, special);
+                lv = PieceLayoutHeights.shareSeams(lv, special);
                 // A filler (Fill gaps) stands with the higher of its neighbours: one more cell of that piece, not a dent.
                 for (int q = 0; q < run.size() && fillAt >= 0; q++)
                     if (PieceLayout.cropOf(placed.get(run.get(q)).path()) != null && run.size() > 1)
@@ -1100,7 +1101,7 @@ final class PieceCatalog {
                 for (int end = 0; end < 2; end++) {
                     long k = end == 0 ? key(a[0], a[1]) : key(b[0], b[1]);
                     if (joints.containsKey(k)) jointNext.computeIfAbsent(k, x -> new ArrayList<>()).add(new int[]{i, run.get(end == 0 ? 0 : run.size() - 1), flat || l.built() ? 0 : 1,
-                            flat || l.built() ? PieceLayout.FLAT : PieceLayout.FOLLOWS});
+                            flat || l.built() ? PieceLayoutHeights.FLAT : PieceLayoutHeights.FOLLOWS});
                 }
             lineComplete.add(ok);
             complete &= ok;
@@ -1122,10 +1123,10 @@ final class PieceCatalog {
             for (int q = 0; q < nb.length; q++) {
                 nb[q] = out.get(next.get(q)[0]).get(next.get(q)[1]).level();
                 kinds[q] = next.get(q)[3];
-                anyBuilt |= kinds[q] == PieceLayout.BUILT;
+                anyBuilt |= kinds[q] == PieceLayoutHeights.BUILT;
             }
             // Next to a built segment: its level, so the new joint and runs join it flush.
-            int level = PieceLayout.jointLevel(j.level(), nb, kinds);
+            int level = PieceLayoutHeights.jointLevel(j.level(), nb, kinds);
             ps.set(where[1], relevel(lines.get(where[0]).pack(), j, level));
             for (int[] n : next)
                 if (n[2] == 1 && anyBuilt) setTo(out, lines, lineRun, lineLv, n, level);
@@ -1333,7 +1334,7 @@ final class PieceCatalog {
         return d == 0 ? b[2] : d == 2 ? -b[0] : d == 1 ? b[3] : -b[1];
     }
 
-    // Per pack | path | turns: how far the piece may be cut / raised and stay whole (PieceLayout.cover).
+    // Per pack | path | turns: how far the piece may be cut / raised and stay whole (PieceLayoutHeights.cover).
     private static final Map<String, int[]> covers = new HashMap<>();
 
     /**
@@ -1351,10 +1352,10 @@ final class PieceCatalog {
                 String k = pack + "|" + p.path() + "|" + PieceLayout.normOrient(p.turns());
                 c = covers.get(k);
                 PieceLayout.Grid g = c == null ? grid(pack, p.path(), p.turns()) : null;
-                if (g != null) covers.put(k, c = PieceLayout.cover(g));
+                if (g != null) covers.put(k, c = PieceLayoutHeights.cover(g));
             }
-            out[0][q] = c == null ? -PieceLayout.ANY : ground[q] - c[0];
-            out[1][q] = c == null ? PieceLayout.ANY : ground[q] + c[1];
+            out[0][q] = c == null ? -PieceLayoutHeights.ANY : ground[q] - c[0];
+            out[1][q] = c == null ? PieceLayoutHeights.ANY : ground[q] + c[1];
         }
         return out;
     }
@@ -1372,7 +1373,7 @@ final class PieceCatalog {
      * (else the higher lowered, when only it may move); each run then spreads its climbs away from its pinned tiles.
      * Hand steps ride on top (the player's own); a slope's filler straight moves with it.
      *
-     * @return per line too steep to walk ({@link PieceLayout.Clamp#steep}), the index in its pieces where the step stays
+     * @return per line too steep to walk ({@link PieceLayoutHeights.Clamp#steep}), the index in its pieces where the step stays
      */
     private static Map<Integer, Integer> climb(List<List<Placed>> out, List<Plan.Line> lines, Map<Integer, List<Integer>> lineRun, Map<Integer, Climb> climbs,
                                                Map<Long, List<int[]>> at, Map<Long, Placed> joints) {
@@ -1410,7 +1411,7 @@ final class PieceCatalog {
             for (int q = 0; q < base.length; q++)
                 fixed[q] |= c.cap()[q] && (q > 0 && c.seam()[q - 1] != 0 || q + 1 < base.length && c.seam()[q] != 0);
             int[][] cv = covers(pack, ps, run, c.ground());
-            PieceLayout.Clamp cl = PieceLayout.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), cv[0], cv[1], 1);
+            PieceLayoutHeights.Clamp cl = PieceLayoutHeights.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), cv[0], cv[1], 1);
             int[] lv = cl.lv();
             if (cl.steep() >= 0) steep.put(li, run.get(cl.steep()));
             // A hand step stays as the player set it; one that leaves a seam over 1 block is still pointed out.
@@ -1438,7 +1439,7 @@ final class PieceCatalog {
             out.get(n[0]).set(n[1], relevel(l.pack(), out.get(n[0]).get(n[1]), level));
             return;
         }
-        int[] set = PieceLayout.setSmooth(lv, run.indexOf(n[1]), level);
+        int[] set = PieceLayoutHeights.setSmooth(lv, run.indexOf(n[1]), level);
         for (int q = 0; q < run.size(); q++) if (set[q] != lv[q]) out.get(n[0]).set(run.get(q), relevel(l.pack(), out.get(n[0]).get(run.get(q)), set[q]));
         lineLv.put(n[0], set);
     }
@@ -1455,7 +1456,7 @@ final class PieceCatalog {
             out.get(n[0]).set(n[1], relevel(l.pack(), out.get(n[0]).get(n[1]), Math.max(level, out.get(n[0]).get(n[1]).level())));
             return;
         }
-        int[] raised = PieceLayout.raiseSmooth(lv, run.indexOf(n[1]), level);
+        int[] raised = PieceLayoutHeights.raiseSmooth(lv, run.indexOf(n[1]), level);
         for (int q = 0; q < run.size(); q++) if (raised[q] != lv[q]) out.get(n[0]).set(run.get(q), relevel(l.pack(), out.get(n[0]).get(run.get(q)), raised[q]));
         lineLv.put(n[0], raised);
     }
@@ -1591,7 +1592,7 @@ final class PieceCatalog {
             int tallest = 1;
             for (PieceLayoutSlopes.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
             int[][] cv = covers(l.pack(), placed, run, ground);
-            lv = PieceLayout.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
+            lv = PieceLayoutHeights.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
         }
         PieceLayoutSlopes.SlopeSwaps sw = PieceLayoutSlopes.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);
         int straightDir = (dir + (l.flip() ? 2 : 0)) & 3;

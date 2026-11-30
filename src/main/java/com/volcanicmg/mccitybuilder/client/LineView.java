@@ -6,6 +6,7 @@ import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import java.util.ArrayList;
@@ -1697,7 +1698,7 @@ final class LineView {
             PlanView.splitBuiltAt(end, tool);
         if (heightMode == Plan.CHAIN) {
             // The chain shares one level: high enough for this segment's ground too; earlier segments follow it.
-            int nb = com.volcanicmg.mccitybuilder.planner.PieceLayout.chainBase(chainBase, liveSegMax);
+            int nb = com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights.chainBase(chainBase, liveSegMax);
             if (nb != chainBase)
                 for (int k = 0; k < chain.size(); k++) {
                     if (PlanView.locked(chain.get(k))) continue;

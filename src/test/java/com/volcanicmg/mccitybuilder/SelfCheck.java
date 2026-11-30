@@ -4,6 +4,7 @@ import com.volcanicmg.mccitybuilder.planner.CameraMath;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.Materials;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.QueueIcons;
 import com.volcanicmg.mccitybuilder.planner.DroneCamera;
@@ -1605,24 +1606,24 @@ public final class SelfCheck {
     /** Heights (flat = highest ground, chain = one level, joints = highest neighbour) and the plan file keeping them. */
     private static void heightsAndRecords() {
         int[] own = {64, 66, 63, 70}, high = {65, 67, 64, 71};
-        int[] flat = PieceLayout.levels(Plan.FLAT, own, high, 2, Plan.NO_BASE);
+        int[] flat = PieceLayoutHeights.levels(Plan.FLAT, own, high, 2, Plan.NO_BASE);
         check(java.util.Arrays.stream(flat).allMatch(v -> v == 73), "flat segment = highest ground + dy: " + java.util.Arrays.toString(flat));
-        check(java.util.Arrays.equals(PieceLayout.levels(Plan.FOLLOW, own, high, -1, Plan.NO_BASE), new int[]{63, 65, 62, 69}), "follow + dy");
-        int[] sm = PieceLayout.levels(Plan.SMOOTH, own, high, 0, Plan.NO_BASE);
+        check(java.util.Arrays.equals(PieceLayoutHeights.levels(Plan.FOLLOW, own, high, -1, Plan.NO_BASE), new int[]{63, 65, 62, 69}), "follow + dy");
+        int[] sm = PieceLayoutHeights.levels(Plan.SMOOTH, own, high, 0, Plan.NO_BASE);
         boolean steps = true;
         for (int i = 0; i < sm.length; i++) steps &= sm[i] >= own[i] && (i == 0 || Math.abs(sm[i] - sm[i - 1]) <= 1);
         check(steps, "smooth: steps of 1, never buried: " + java.util.Arrays.toString(sm));
         // Chain: the first segment fixes the level, a higher one lifts it for all, a lower one keeps it.
-        int base = PieceLayout.chainBase(Plan.NO_BASE, 70);
-        base = PieceLayout.chainBase(base, 74);
-        base = PieceLayout.chainBase(base, 66);
-        int[] s1 = PieceLayout.levels(Plan.CHAIN, new int[]{60, 61}, new int[]{62, 63}, 1, base), s2 = PieceLayout.levels(Plan.CHAIN, new int[]{70}, new int[]{71}, 1, base);
+        int base = PieceLayoutHeights.chainBase(Plan.NO_BASE, 70);
+        base = PieceLayoutHeights.chainBase(base, 74);
+        base = PieceLayoutHeights.chainBase(base, 66);
+        int[] s1 = PieceLayoutHeights.levels(Plan.CHAIN, new int[]{60, 61}, new int[]{62, 63}, 1, base), s2 = PieceLayoutHeights.levels(Plan.CHAIN, new int[]{70}, new int[]{71}, 1, base);
         check(base == 74 && s1[0] == 75 && s1[1] == 75 && s2[0] == 75, "chain-flat shares one level: " + base);
-        check(PieceLayout.jointLevel(64, new int[]{66, 70}) == 70 && PieceLayout.jointLevel(64, new int[]{}) == 64 && PieceLayout.jointLevel(72, new int[]{66, 70}) == 72,
+        check(PieceLayoutHeights.jointLevel(64, new int[]{66, 70}) == 70 && PieceLayoutHeights.jointLevel(64, new int[]{}) == 64 && PieceLayoutHeights.jointLevel(72, new int[]{66, 70}) == 72,
                 "joint = highest of its ground and its neighbours (one Y at the seam)");
         // A smoothed run whose first piece rose to its joint: the rest rises outward by at most 1 per piece, never down.
-        check(java.util.Arrays.equals(PieceLayout.raiseSmooth(new int[]{64, 64, 65, 66}, 0, 68), new int[]{68, 67, 66, 66})
-                && java.util.Arrays.equals(PieceLayout.raiseSmooth(new int[]{70, 64, 64}, 1, 66), new int[]{70, 66, 65}), "re-smoothed outward after a raise");
+        check(java.util.Arrays.equals(PieceLayoutHeights.raiseSmooth(new int[]{64, 64, 65, 66}, 0, 68), new int[]{68, 67, 66, 66})
+                && java.util.Arrays.equals(PieceLayoutHeights.raiseSmooth(new int[]{70, 64, 64}, 1, 66), new int[]{70, 66, 65}), "re-smoothed outward after a raise");
         // Deleting a decoration / a retired building: only the blueprint's own blocks, never a hut, storage with
         // contents or an entity's support; an emptied container (a moved building's) goes.
         check(com.volcanicmg.mccitybuilder.planner.PasteRules.remove(true, false, true, false, false) && !com.volcanicmg.mccitybuilder.planner.PasteRules.remove(false, false, true, false, false)
@@ -1645,8 +1646,8 @@ public final class SelfCheck {
         Plan.pruneBuilt(pruned, List.of());
         check(pruned.isEmpty(), "built pieces go with their segment");
         // Sloped ground under a run with a cap at its start: the cap and the first straight meet at one level.
-        check(java.util.Arrays.equals(PieceLayout.shareSeams(new int[]{64, 66, 67, 69}, new boolean[]{true, false, false, false}), new int[]{66, 66, 67, 69})
-                && java.util.Arrays.equals(PieceLayout.shareSeams(new int[]{64, 66, 70, 67}, new boolean[]{false, false, true, false}), new int[]{64, 70, 70, 70}),
+        check(java.util.Arrays.equals(PieceLayoutHeights.shareSeams(new int[]{64, 66, 67, 69}, new boolean[]{true, false, false, false}), new int[]{66, 66, 67, 69})
+                && java.util.Arrays.equals(PieceLayoutHeights.shareSeams(new int[]{64, 66, 70, 67}, new boolean[]{false, false, true, false}), new int[]{64, 70, 70, 70}),
                 "a cap / gate and its neighbours share a level");
         var l = new Plan.Line("wall", 0, 0, 20, 0, "medievaloak", "wall:walls/segment", 5, -1, true, false, true, Plan.CHAIN, -3, 74, true);
         String text = Plan.write(List.of(), List.of(l, new Plan.Line("road", 0, 0, 0, 9, "birch", "road:x", 1, -1, false, false)));
@@ -2845,18 +2846,18 @@ public final class SelfCheck {
 
     private static void groundOffsets() throws Exception {
         // A joint next to built segments takes their level (built one lower by an older rule), not the highest...
-        int F = PieceLayout.FOLLOWS, FL = PieceLayout.FLAT, B = PieceLayout.BUILT;
-        check(PieceLayout.jointLevel(65, new int[]{64, 65, 66}, new int[]{B, F, F}) == 64, "joint at the built neighbour's level");
-        check(PieceLayout.jointLevel(65, new int[]{64, 66}, new int[]{F, F}) == 66, "no built neighbour: the highest");
+        int F = PieceLayoutHeights.FOLLOWS, FL = PieceLayoutHeights.FLAT, B = PieceLayoutHeights.BUILT;
+        check(PieceLayoutHeights.jointLevel(65, new int[]{64, 65, 66}, new int[]{B, F, F}) == 64, "joint at the built neighbour's level");
+        check(PieceLayoutHeights.jointLevel(65, new int[]{64, 66}, new int[]{F, F}) == 66, "no built neighbour: the highest");
         // ...unless a flat run (which doesn't move) is higher: then the joint meets it.
-        check(PieceLayout.jointLevel(65, new int[]{64, 67}, new int[]{B, FL}) == 67 && PieceLayout.jointLevel(65, new int[]{64, 63}, new int[]{B, FL}) == 64,
+        check(PieceLayoutHeights.jointLevel(65, new int[]{64, 67}, new int[]{B, FL}) == 67 && PieceLayoutHeights.jointLevel(65, new int[]{64, 63}, new int[]{B, FL}) == 64,
                 "a higher flat run wins over the built level");
         // A smoothed run set down to a built joint follows one block per piece both ways; a follow run isn't smoothed.
-        check(java.util.Arrays.equals(PieceLayout.setSmooth(new int[]{70, 70, 69, 66}, 1, 66), new int[]{67, 66, 67, 66}), "smooth run set down: "
-                + java.util.Arrays.toString(PieceLayout.setSmooth(new int[]{70, 70, 69, 66}, 1, 66)));
+        check(java.util.Arrays.equals(PieceLayoutHeights.setSmooth(new int[]{70, 70, 69, 66}, 1, 66), new int[]{67, 66, 67, 66}), "smooth run set down: "
+                + java.util.Arrays.toString(PieceLayoutHeights.setSmooth(new int[]{70, 70, 69, 66}, 1, 66)));
         // A built segment's run piece nearest each end feeds the joint there.
         List<int[]> rb = List.of(new int[]{0, 0, 3, 2}, new int[]{4, 0, 7, 2}, new int[]{8, 0, 11, 2});
-        check(PieceLayout.nearest(rb, new int[]{13, 1}) == 2 && PieceLayout.nearest(rb, new int[]{-2, 1}) == 0 && PieceLayout.nearest(List.of(), new int[]{0, 0}) == -1,
+        check(PieceLayoutHeights.nearest(rb, new int[]{13, 1}) == 2 && PieceLayoutHeights.nearest(rb, new int[]{-2, 1}) == 0 && PieceLayoutHeights.nearest(List.of(), new int[]{0, 0}) == -1,
                 "nearest run piece to a segment end");
         int A = PieceLayout.Grid.AIR;
         // A road: substitution layer, then its surface, then a lamp cell: the surface replaces the terrain's top block.
@@ -3743,33 +3744,33 @@ public final class SelfCheck {
         check(over.steep() == 0 && clampOk(over.lv(), new int[4]), "climb: 7 over 5 with no slopes is flagged at a free end, its seams still walkable " + java.util.Arrays.toString(over.lv()));
         boolean[] none = new boolean[5], ends = {true, false, false, false, true};
         PieceLayoutSlopes.SlopeShape rise2 = PieceLayoutSlopes.analyse(deck(3, 0, 1, 1, 2), 0);
-        int[] shaped = PieceLayout.clampClimb(hill, new int[4], none, hill, ends, neg(any(5)), any(5), rise2.rise()).lv();
+        int[] shaped = PieceLayoutHeights.clampClimb(hill, new int[4], none, hill, ends, neg(any(5)), any(5), rise2.rise()).lv();
         var sw = PieceLayoutSlopes.slopeSwaps(shaped, new int[]{4, 4, 4, 4, 4}, none, none, List.of(rise2));
         int[] seam = new int[4];
         for (int q = 0; q < 5; q++)
             if (sw.slope()[q] >= 0 && sw.lowFirst()[q] && q < 4) seam[q] = rise2.rise();
             else if (sw.slope()[q] >= 0 && q > 0) seam[q - 1] = -rise2.rise();
-        var fitted = PieceLayout.clampClimb(sw.lv(), seam, none, hill, ends, neg(any(5)), any(5), 1);
+        var fitted = PieceLayoutHeights.clampClimb(sw.lv(), seam, none, hill, ends, neg(any(5)), any(5), 1);
         check(fitted.steep() < 0 && fitted.lv()[0] == 65 && fitted.lv()[4] == 71 && clampOk(fitted.lv(), seam)
                         && java.util.Arrays.equals(sw.slope(), new int[]{0, 0, 0, -1, -1}),
                 "climb: swap, clamp, swap fits 6 over 5 with rise-2 slopes " + java.util.Arrays.toString(shaped) + " " + java.util.Arrays.toString(sw.slope()) + " " + java.util.Arrays.toString(fitted.lv()));
         int[] cliff = {0, 9};
-        int[] cliffShaped = PieceLayout.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), rise2.rise()).lv();
-        check(PieceLayout.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), 1).steep() >= 0, "climb: too steep even with slopes is flagged");
+        int[] cliffShaped = PieceLayoutHeights.clampClimb(cliff, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), rise2.rise()).lv();
+        check(PieceLayoutHeights.clampClimb(cliffShaped, new int[1], new boolean[2], cliff, new boolean[]{true, true}, neg(any(2)), any(2), 1).steep() >= 0, "climb: too steep even with slopes is flagged");
     }
 
     /** {@link PieceLayout#clampClimb} at a walking step, each end not pinned free on its own level as ground. */
-    private static PieceLayout.Clamp clamp(int[] lv, int[] seam, boolean[] fixed) {
+    private static PieceLayoutHeights.Clamp clamp(int[] lv, int[] seam, boolean[] fixed) {
         boolean[] free = new boolean[lv.length];
         free[0] = !fixed[0];
         free[lv.length - 1] = !fixed[lv.length - 1];
-        return PieceLayout.clampClimb(lv, seam, fixed, lv, free, neg(any(lv.length)), any(lv.length), 1);
+        return PieceLayoutHeights.clampClimb(lv, seam, fixed, lv, free, neg(any(lv.length)), any(lv.length), 1);
     }
 
     /** @return n tiles with no cut / raise limit */
     private static int[] any(int n) {
         int[] a = new int[n];
-        java.util.Arrays.fill(a, PieceLayout.ANY);
+        java.util.Arrays.fill(a, PieceLayoutHeights.ANY);
         return a;
     }
 
@@ -3791,28 +3792,28 @@ public final class SelfCheck {
         // One layer (a deck at the ground layer): rests on the land raised 1, can't cut (no air above it).
         int[] one = new int[4 * 3];
         java.util.Arrays.fill(one, 1);
-        check(java.util.Arrays.equals(PieceLayout.cover(new PieceLayout.Grid(4, 1, 3, one, 0)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
+        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 1, 3, one, 0)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
         // Solid layers 0-2, the deck at the ground layer 2, two layers of pasted air above: raise 3, cut 2.
         int[] deep = new int[4 * 5 * 3];
         for (int i = 0; i < deep.length; i++) deep[i] = i < 4 * 3 * 3 ? 1 : PieceLayout.Grid.AIR;
-        check(java.util.Arrays.equals(PieceLayout.cover(new PieceLayout.Grid(4, 5, 3, deep, 2)), new int[]{2, 3}), "cover: a foundation and air above");
+        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, deep, 2)), new int[]{2, 3}), "cover: a foundation and air above");
         // Air substituted (0) above: nothing clears the hill.
         int[] sub = deep.clone();
         for (int i = 4 * 3 * 3; i < sub.length; i++) sub[i] = 0;
-        check(PieceLayout.cover(new PieceLayout.Grid(4, 5, 3, sub, 2))[0] == 0, "cover: substitution above never cuts");
+        check(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, sub, 2))[0] == 0, "cover: substitution above never cuts");
         // A terrace of 3 under one-layer pieces: never beyond their cover; with no way within it, flagged.
         int[] hill = {0, 0, 0, 0, 3, 3, 3, 3};
         boolean[] none = new boolean[8], ends = {true, false, false, false, false, false, false, true};
-        var thin = PieceLayout.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 1), 1);
+        var thin = PieceLayoutHeights.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 1), 1);
         check(thin.steep() >= 0, "cover: one-layer pieces can't climb 3 walkably: flagged " + java.util.Arrays.toString(thin.lv()));
-        var footed = PieceLayout.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 2), 1);
+        var footed = PieceLayoutHeights.clampClimb(hill, new int[7], none, hill, ends, hill, plus(hill, 2), 1);
         boolean inside = footed.steep() < 0;
         for (int i = 0; i < 8; i++) inside &= footed.lv()[i] >= hill[i] && footed.lv()[i] <= hill[i] + 2;
         check(inside && clampOk(footed.lv(), new int[7]), "cover: a 1-layer foundation is raised at most 2, never cut " + java.util.Arrays.toString(footed.lv()));
         // A gentle grade under one-layer pieces (bounds from each piece's own Follow level): left as it is, not flagged.
         int[] gentle = {0, 1, 1, 2, 3, 3, 4};
         boolean[] ends7 = {true, false, false, false, false, false, true};
-        var easy = PieceLayout.clampClimb(gentle, new int[6], new boolean[7], gentle, ends7, gentle, plus(gentle, 1), 1);
+        var easy = PieceLayoutHeights.clampClimb(gentle, new int[6], new boolean[7], gentle, ends7, gentle, plus(gentle, 1), 1);
         check(easy.steep() < 0 && java.util.Arrays.equals(easy.lv(), gentle), "cover: a gentle grade of thin pieces is left alone, unflagged " + java.util.Arrays.toString(easy.lv()));
     }
 
