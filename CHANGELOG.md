@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Roads and walls: the T into a built road, and a built T made a cross, now work in Builders and Builders (free) mode
+  (and survival) too. The new T / cross piece and its refill become ordinary builder orders that build over the old
+  road ("Decoration: T junction (replaces road)" in the queue); there is no removal order, so whichever order a builder
+  takes first the road stays walkable. Builders (free) funds them like any piece order. An order cancelled after the
+  builder started (or dropped by it) is ordered again (up to 3 times, the colony's managers are told), so the road is
+  never left with a hole; one cancelled before the builder touched it just goes (the old road still stands). The watch
+  survives a server restart. Refused, in every mode, while the built road there still has its own open builder order
+  ("The road there still has an open builder order: replace it once that is built"), or when a new piece's box holds a
+  hut or storage with items. Queue rows cut short now end in "…" and show the full name on hover.
 - Roads and walls: a new road can T into the middle of a BUILT road. The live preview shows the T in place, green; on
   Build (Instant mode) the built pieces under the T are replaced by the T piece and the cells beside it refilled with
   shorter straights or a Fill gaps crop, so the road stays continuous at the same level. Branching later from the other

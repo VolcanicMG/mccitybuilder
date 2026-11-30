@@ -604,12 +604,35 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
     frozen pieces, so the new arm places the cross; it goes back if the cross doesn't qualify. Anything else keeps its
     overlap (red): a straight across a built road (refused on the drop as before), a joint over a built joint that isn't
     T to cross, another tool (no split: a wall T onto a road clashes), another level.
-  - Build: Instant (creative) only for now (`Plan.decideReplace`: `NEEDS_INSTANT`, "Replacing built road needs Instant
-    mode for now", refused on the drop too; `REPLACE_TOO_BIG` over one batch). Survival / builder modes would need a work
-    order that rebuilds the replaced area or ordered removals sequenced after the new pieces' orders, and builders take
-    orders in any order, so a hole could stand between them; not done this round. The new joint and refill go in one
-    `DECO_REPLACE` piece batch with the old pieces (rotation | `REMOVE_FLAG`), before the segment's other batches. The
-    server pastes the new pieces as DECO in order, then takes each old piece down as DECO_DELETE only if every new piece
+  - Build: any mode. Refused (`Plan.decideReplace`: `REPLACE_PENDING`; on the drop the hint "The road there still has
+    an open builder order: replace it once that is built", `PlanView.replacePending` / `Plan.pendingUnder`; by the
+    server as `replace_pending`) while a replaced piece still has its own open work order at its anchor: that order
+    could run after the new pieces and lay the old piece back over them. `REPLACE_TOO_BIG` over one batch. The new joint
+    and refill go in one piece batch with the old pieces (rotation | `REMOVE_FLAG`), before the segment's other batches:
+    `DECO_REPLACE` in Instant, `DECO_REPLACE_ORDER` in builder modes and survival.
+  - Builder modes (`InstantBuild.DECO_REPLACE_ORDER`, `server/ReplaceOrders`): MineColonies' builder runs a decoration
+    order's CLEAR stage first (every non-air block in the box that differs from the blueprint, placeholders left; verified
+    in 1.1.1420 `AbstractEntityAIStructure.skipClearing` + Structurize's iterator), then builds. So a new piece's own
+    order replaces the old piece's blocks in its box and no removal order is made (builders take orders in any order: a
+    removal order could have run first and left a hole). Each new piece is an ordinary DECO_ORDER work order (same
+    checks, cap, chosen builder; Builders (free) funds it through the client's `Fund` of the new anchors), named for the
+    queue (`QueueOrder.replaceName`: "T junction (replaces road)"), refused when its box holds a hut or storage with items
+    (a builder can't keep them the way a paste does). The old pieces only leave `BuiltRecords` (and their snapshots), and
+    only once every new piece of the batch is really in the work manager; otherwise they stay and are answered `kept x y
+    z` as in Instant. Old cells outside the new boxes stay standing (under a raised joint they are its support). Removed
+    blocks go where MineColonies' builder puts what it mines (its inventory, then its hut); nothing is refunded on top.
+    Between orders the road is whole whichever order runs first; inside one order the builder's clear-then-build is
+    MineColonies' own (differing deck blocks are briefly air).
+  - Cancelling (`ReplaceOrders`, `QueueOrder.replaceStep`, overworld `SavedData` `mccitybuilder_replacing`, so pending
+    replacements survive a restart): each new order is watched with a hash of its box's block states when ordered. Every
+    40 ticks (before FreeMaterials' tick, so a funded order's mark is still there to copy): open, wait; gone with 95 % of
+    the piece's solid blocks standing (by block, not state), done; gone with its box exactly as when ordered (cancelled
+    before the builder touched it), done, the old road still stands; its record gone (removed on purpose), done;
+    otherwise the builder stopped partway, so the same piece is ordered again (same builder pick, funded again when it
+    was), the colony's managers told, at most `MAX_REORDERS` (3) times, then a warning. Only while nothing else is ordered
+    at that anchor. Known limit: an untouched cancel leaves the planner's T (and its record) as any cancelled piece
+    order does.
+  - Instant: the server pastes the new pieces as DECO in order, then takes each old piece down as DECO_DELETE only if every new piece
     of that batch was pasted and recorded (`Replace` per batch, a weak map of its requests) and the old piece has an
     exact `BuiltRecords` record (never a builder's live controller), with the usual claims, chunk ownership, per-block
     events and `touchesOthers`. A refused new piece leaves the old ones standing (no hole). The take-down never touches the
