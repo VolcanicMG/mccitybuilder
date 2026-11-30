@@ -45,10 +45,19 @@ public final class Route {
      * @param banStart  directions (0 east .. 3 north) the first segment may not leave in; @param banEnd directions the last may not arrive in
      * @param freeStart the start joins nothing (a free end): the first segment needn't tile exactly, the route's start moves
      *                  in by the cells its pieces leave over (as Done trims a chain's free end); @param freeEnd the same at the end
+     * @param keepStart a free start that stays put (a hut's door): its leftover goes to the other end on a one-segment
+     *                  route, else stays for Fill gaps to close; @param keepEnd the same at the end
      */
     public record Params(int[] start, int[] end, int half, int[] lens, int offStart, int offEnd, int corner, int maxLen, double turnCost,
                          double slopeCost, double steepCost, boolean bridges, int bridgeMax, double bridgeCost, List<List<int[]>> avoid, double avoidCost,
-                         Set<Integer> banStart, Set<Integer> banEnd, boolean freeStart, boolean freeEnd) {
+                         Set<Integer> banStart, Set<Integer> banEnd, boolean freeStart, boolean freeEnd, boolean keepStart, boolean keepEnd) {
+        public Params(int[] start, int[] end, int half, int[] lens, int offStart, int offEnd, int corner, int maxLen, double turnCost,
+                      double slopeCost, double steepCost, boolean bridges, int bridgeMax, double bridgeCost, List<List<int[]>> avoid, double avoidCost,
+                      Set<Integer> banStart, Set<Integer> banEnd, boolean freeStart, boolean freeEnd) {
+            this(start, end, half, lens, offStart, offEnd, corner, maxLen, turnCost, slopeCost, steepCost, bridges, bridgeMax, bridgeCost, avoid, avoidCost,
+                    banStart, banEnd, freeStart, freeEnd, false, false);
+        }
+
         public Params(int[] start, int[] end, int half, int[] lens, int offStart, int offEnd, int corner, int maxLen, double turnCost,
                       double slopeCost, double steepCost, boolean bridges, int bridgeMax, double bridgeCost, List<List<int[]>> avoid, double avoidCost,
                       Set<Integer> banStart, Set<Integer> banEnd) {
@@ -206,12 +215,24 @@ public final class Route {
         pts.add(0, s.clone());
         int length = len[goal];
         // Free ends move in by what their pieces leave over: the first segment's at the start, the last's at the end.
+        // A kept end (a door) never moves: a one-segment route trims its other end, else that segment's leftover is filled.
         int last = pts.size() - 1;
-        int o1 = last == 1 ? p.offEnd() : p.corner(), u0 = p.freeStart() && !(last == 1 && p.freeEnd()) ? uncovered(LineSnap.length(pts.get(0), pts.get(1)) + 1, p.offStart(), o1, p.lens()) : 0;
+        boolean ts = trimsStart(p), te = trimsEnd(p);
+        int o1 = last == 1 ? p.offEnd() : p.corner(), u0 = ts && !(last == 1 && te) ? uncovered(LineSnap.length(pts.get(0), pts.get(1)) + 1, p.offStart(), o1, p.lens()) : 0;
         length -= trim(pts, 0, 1, u0);
-        int o0 = last == 1 ? p.offStart() : p.corner(), u1 = p.freeEnd() ? uncovered(LineSnap.length(pts.get(last - 1), pts.get(last)) + 1, o0, p.offEnd(), p.lens()) : 0;
+        int o0 = last == 1 ? p.offStart() : p.corner(), u1 = te ? uncovered(LineSnap.length(pts.get(last - 1), pts.get(last)) + 1, o0, p.offEnd(), p.lens()) : 0;
         length -= trim(pts, last, last - 1, u1);
         return new Result(pts, length, null);
+    }
+
+    /** @return true when the route's start moves in by its first segment's leftover (free, not kept) */
+    public static boolean trimsStart(Params p) {
+        return p.freeStart() && !p.keepStart();
+    }
+
+    /** @return true when the route's end moves in by its last segment's leftover (free, not kept) */
+    public static boolean trimsEnd(Params p) {
+        return p.freeEnd() && !p.keepEnd();
     }
 
     /** Moves point {@code k} toward point {@code toward} by {@code u} cells. @return u */
@@ -248,6 +269,66 @@ public final class Route {
                 int xx = x + dx, zz = z + dz;
                 if (xx >= 0 && zz >= 0 && xx < w && zz < h) out[zz * w + xx] = true;
             }
+    }
+
+    /** How far along a box's side (each way) a pulled-out end may slide to find an open cell. */
+    public static final int SLIDE = 3;
+
+    /**
+     * Where a clicked end goes when it lands on, or within the road's half width of, a box (a building, a plan entry):
+     * the nearest open cell just outside it, clear of the road's half width. A box with a known front (a hut's door)
+     * offers the cell in front of the door first, then each side nearest the click; each candidate may slide up to
+     * {@link #SLIDE} cells along its side.
+     *
+     * @param boxes {x0, z0, x1, z1, front, door} per box: front 0 east, 1 south, 2 west, 3 north (-1 unknown), door the
+     *              column (front north / south) or row (east / west) the door is in
+     * @param open  true where a road may lie (claimed, loaded)
+     * @return the end cell ({@code c} itself when no box is that close), or null when nothing open is near
+     */
+    public static int[] pullOut(int[] c, List<int[]> boxes, int half, java.util.function.BiPredicate<Integer, Integer> open) {
+        // Every box the click is on or beside, the one it is inside first (between two huts, the other's sides too).
+        List<int[]> near = new ArrayList<>();
+        for (int[] x : boxes) if (c[0] >= x[0] - half && c[0] <= x[2] + half && c[1] >= x[1] - half && c[1] <= x[3] + half) near.add(x);
+        if (near.isEmpty()) return c;
+        near.sort((p, q) -> Boolean.compare(inside(c, q), inside(c, p)));
+        List<int[]> tries = new ArrayList<>();
+        for (int[] b : near) {
+            if (b[4] >= 0) tries.add(doorCell(b, b[4], b[5], half + 1));
+            // The sides, nearest the click first.
+            Integer[] sides = {0, 1, 2, 3};
+            int[] d = {b[2] - c[0], b[3] - c[1], c[0] - b[0], c[1] - b[1]};
+            java.util.Arrays.sort(sides, (p, q) -> Integer.compare(d[p], d[q]));
+            for (int s : sides) tries.add(doorCell(b, s, s % 2 == 0 ? c[1] : c[0], half + 1));
+        }
+        for (int[] t : tries)
+            for (int k = 0; k <= 2 * SLIDE; k++) {
+                // 0, +1, -1, +2, -2 ... along the side
+                int o = (k + 1) / 2 * (k % 2 == 0 ? -1 : 1), along = t[2] % 2 == 0 ? 1 : 0;
+                int[] e = {t[0] + (along == 0 ? o : 0), t[1] + (along == 1 ? o : 0)};
+                if (clear(e, boxes, half, open)) return e;
+            }
+        return null;
+    }
+
+    /** @return {x, z, side}: the cell {@code out} cells off box b's side (0 east .. 3 north) at column / row {@code at} */
+    public static int[] doorCell(int[] b, int side, int at, int out) {
+        return switch (side) {
+            case 0 -> new int[]{b[2] + out, at, side};
+            case 1 -> new int[]{at, b[3] + out, side};
+            case 2 -> new int[]{b[0] - out, at, side};
+            default -> new int[]{at, b[1] - out, side};
+        };
+    }
+
+    private static boolean inside(int[] c, int[] b) {
+        return c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3];
+    }
+
+    // The road's square round e touches no box and lies on open ground.
+    private static boolean clear(int[] e, List<int[]> boxes, int half, java.util.function.BiPredicate<Integer, Integer> open) {
+        for (int[] b : boxes) if (e[0] + half >= b[0] && e[0] - half <= b[2] && e[1] + half >= b[1] && e[1] - half <= b[3]) return false;
+        for (int dz = -half; dz <= half; dz++) for (int dx = -half; dx <= half; dx++) if (!open.test(e[0] + dx, e[1] + dz)) return false;
+        return true;
     }
 
     /** @return every cell along a route's points (corners once) */

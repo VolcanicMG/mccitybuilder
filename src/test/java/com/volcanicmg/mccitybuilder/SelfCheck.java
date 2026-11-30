@@ -981,6 +981,11 @@ public final class SelfCheck {
         List<Plan.Line> diag = List.of(w.apply(new int[]{20, 0}, new int[]{30, 0}), w.apply(new int[]{5, 5}, new int[]{15, 15}));
         List<int[]> e5 = Plan.elbows(diag, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
         check(e5.size() == 1 && e5.get(0)[0] == 0 && e5.get(0)[1] == 0, "the diagonal crosses z 10 at x 10: only (0,0)");
+        // Anywhere over an open end's piece (a 5-wide road's end tile, x 10..13, z 0..4) snaps to that end, its side edges too.
+        List<int[]> endBoxes = List.of(new int[]{30, 30, 33, 34}, new int[]{10, 0, 13, 4});
+        check(LineSnap.endUnder(12.5, 2.5, endBoxes) == 1 && LineSnap.endUnder(10.1, 0.2, endBoxes) == 1 && LineSnap.endUnder(13.9, 4.9, endBoxes) == 1,
+                "end face: centre and both side edges of the end piece snap to its end");
+        check(LineSnap.endUnder(12.5, 5.1, endBoxes) == -1 && LineSnap.endUnder(9.9, 2, endBoxes) == -1, "end face: just past its piece, no end snap");
         // The target, in screen space: the cursor within r GUI px of an end's marker; held out to 1.6 r; never on the
         // start's axes; ends off screen (null) never.
         List<int[]> free = List.of(new int[]{20, 0}, new int[]{0, 30}, new int[]{40, 40});
@@ -3842,6 +3847,51 @@ public final class SelfCheck {
     }
 
     /** A flat 60 x 30 grid (ground 64) for the route cases. */
+    /** Route ends on or beside a hut: pulled out in front of its door for each facing, else to an open side, else refused. */
+    private static void routeEnds() {
+        java.util.function.BiPredicate<Integer, Integer> all = (x, z) -> true;
+        // A 5 x 9 hut over x 10..14, z 20..28, its door mid-side; half width 2, so the end sits 3 cells out.
+        int[][] doors = {{0, 24}, {1, 12}, {2, 23}, {3, 13}};
+        int[][] want = {{17, 24}, {12, 31}, {7, 23}, {13, 17}};
+        for (int f = 0; f < 4; f++) {
+            List<int[]> hut = List.<int[]>of(new int[]{10, 20, 14, 28, doors[f][0], doors[f][1]});
+            int[] e = Route.pullOut(new int[]{12, 24}, hut, 2, all);
+            check(java.util.Arrays.equals(e, want[f]), "route end inside a hut facing " + f + ": in front of its door (" + java.util.Arrays.toString(e) + ")");
+            // On its front step (beside the box, within the road's half width): the same cell.
+            int[] step = Route.doorCell(hut.get(0), f, doors[f][1], 1);
+            check(java.util.Arrays.equals(Route.pullOut(new int[]{step[0], step[1]}, hut, 2, all), want[f]), "route end on a hut's step facing " + f + ": in front of its door");
+        }
+        // No door known: the nearest side; a neighbour in front of the door: slides along the side.
+        List<int[]> plain = List.<int[]>of(new int[]{10, 20, 14, 28, -1, 0});
+        check(java.util.Arrays.equals(Route.pullOut(new int[]{11, 22}, plain, 2, all), new int[]{7, 22}), "route end in a doorless box: out of its nearest side");
+        List<int[]> two = List.of(new int[]{10, 20, 14, 28, 1, 12}, new int[]{8, 30, 12, 34, -1, 0});
+        int[] slid = Route.pullOut(new int[]{12, 24}, two, 2, all);
+        check(slid != null && slid[1] == 31 && slid[0] - 2 > 12, "route end: a neighbour in front of the door slides it along (" + java.util.Arrays.toString(slid) + ")");
+        // Away from any box: unchanged; outside the border it stays put (the search refuses it), boxed in by it: refused.
+        check(java.util.Arrays.equals(Route.pullOut(new int[]{40, 40}, plain, 2, all), new int[]{40, 40}), "route end in the open: unchanged");
+        java.util.function.BiPredicate<Integer, Integer> claim = (x, z) -> x >= 9 && x < 16 && z >= 17 && z < 32;
+        check(Route.pullOut(new int[]{12, 24}, plain, 2, claim) == null, "route end in a hut against the border: refused");
+        Route.Grid g = routeGrid();
+        for (int z = 0; z < 30; z++) for (int x = 40; x < 60; x++) g.flags()[g.at(x, z)] |= Route.BLOCKED;
+        check("blocked".equals(Route.find(g, routeParams(new int[]{4, 15}, new int[]{50, 15}, 256, false, List.of(), java.util.Set.of()), () -> false).fail()),
+                "route end outside the border: refused (blocked)");
+        // A kept (door) end never moves: a one-segment route trims the other end; straights of 4 with caps of 1: 32 cells leave 2 over.
+        int[] door = {4, 15}, far = {35, 15};
+        for (boolean keepS : new boolean[]{true, false})
+            for (boolean keepE : new boolean[]{true, false}) {
+                Route.Params kp = new Route.Params(door, far, 1, new int[]{4}, 1, 1, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(),
+                        Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true, keepS, keepE);
+                Route.Result kr = Route.find(routeGrid(), kp, () -> false);
+                List<int[]> kpts = kr.points();
+                boolean ok = kr.fail() == null && (!keepS || java.util.Arrays.equals(kpts.get(0), door)) && (!keepE || java.util.Arrays.equals(kpts.get(kpts.size() - 1), far));
+                check(ok, "route kept ends (start " + keepS + ", end " + keepE + "): a kept end stays put (" + (kr.fail() == null ? Route.cells(kpts).size() : kr.fail()) + ")");
+            }
+        Route.Params trimmed = new Route.Params(door, far, 1, new int[]{4}, 1, 1, 2, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(),
+                Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true, true, false);
+        List<int[]> tp = Route.find(routeGrid(), trimmed, () -> false).points();
+        check(tp.size() == 2 && tp.get(1)[0] < far[0], "route kept start: the leftover is trimmed off the far end (" + tp.get(1)[0] + ")");
+    }
+
     private static Route.Grid routeGrid() {
         int w = 60, h = 30;
         int[] g = new int[w * h];
@@ -3889,6 +3939,7 @@ public final class SelfCheck {
 
     /** Auto-route ({@link Route}): the pure pathfinder over terrain snapshots. */
     private static void routes() {
+        routeEnds();
         int[] s = {4, 15}, t = {50, 15};
         Route.Grid flat = routeGrid();
         Route.Result straight = route(flat, s, t);

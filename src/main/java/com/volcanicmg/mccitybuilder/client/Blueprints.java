@@ -23,6 +23,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 /**
  * Hut blueprints from Structurize's style packs: for a pack and a hut block, every level-1 blueprint whose anchor is
@@ -133,6 +136,8 @@ final class Blueprints {
     // Building boxes per pack|path|rotation: our own blueprint copy, rotated on the client thread.
     private static final Map<String, CompletableFuture<Blueprint>> boxLoads = new HashMap<>();
     private static final Map<String, int[]> boxes = new HashMap<>();
+    // Per pack|path|rotation: {side, x, z} of the door a road should meet (offsets from the hut block), when one was found.
+    private static final Map<String, int[]> fronts = new HashMap<>();
 
     /**
      * A colony building's box from its current blueprint, rotated like the building (what MineColonies' build goggles
@@ -157,6 +162,8 @@ final class Blueprints {
                 bp.setRotationMirror(rot, mc.level);
                 BlockPos o = bp.getPrimaryBlockOffset();
                 box = new int[]{-o.getX(), -o.getY(), -o.getZ(), bp.getSizeX() - 1 - o.getX(), bp.getSizeY() - 1 - o.getY(), bp.getSizeZ() - 1 - o.getZ()};
+                int[] door = door(bp, o.getY());
+                if (door != null) fronts.put(key, new int[]{door[0], door[1] - o.getX(), door[2] - o.getZ()});
             }
         } catch (RuntimeException e) {
             // A broken blueprint: fall back to the hut block rather than leave the planner.
@@ -164,6 +171,45 @@ final class Blueprints {
         }
         boxes.put(key, box);
         return box.length == 0 ? null : box;
+    }
+
+    /**
+     * @return the side a road meets the building at, from its blueprint once {@link #bounds} loaded it: {side (0 east,
+     * 1 south, 2 west, 3 north), x, z} of its front door (see {@link #door}), offsets from the hut block; null when unknown
+     */
+    static int[] front(String pack, String path, RotationMirror rot) {
+        return bounds(pack, path, rot) == null ? null : fronts.get(pack + "|" + path + "|" + rot);
+    }
+
+    /**
+     * The rotated blueprint's front door: the lower half of a door with an open way out to the box's edge along its
+     * axis (its own height of non-solid blocks; an inner door has walls in the way), nearest the hut block's floor (a
+     * balcony loses), then the shortest way out. @return {side, x, z} in blueprint cells, null without such a door
+     */
+    private static int[] door(Blueprint bp, int floor) {
+        short[][][] st = bp.getStructure();
+        BlockState[] pal = bp.getPalette();
+        int sx = bp.getSizeX(), sz = bp.getSizeZ(), best = Integer.MAX_VALUE;
+        int[] out = null;
+        for (int y = 0; y + 1 < st.length; y++)
+            for (int z = 0; z < sz; z++)
+                for (int x = 0; x < sx; x++) {
+                    BlockState s = pal[st[y][z][x]];
+                    if (!(s.getBlock() instanceof DoorBlock) || s.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+                    boolean ns = s.getValue(DoorBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.Z;
+                    for (int side : ns ? new int[]{1, 3} : new int[]{0, 2}) {
+                        int dx = side == 0 ? 1 : side == 2 ? -1 : 0, dz = side == 1 ? 1 : side == 3 ? -1 : 0, n = 0, cx = x + dx, cz = z + dz;
+                        boolean open = true;
+                        for (; open && cx >= 0 && cz >= 0 && cx < sx && cz < sz; cx += dx, cz += dz, n++)
+                            open = !pal[st[y][cz][cx]].isSolid() && !pal[st[y + 1][cz][cx]].isSolid();
+                        int score = Math.abs(y - floor) * 1000 + n;
+                        if (open && score < best) {
+                            best = score;
+                            out = new int[]{side, x, z};
+                        }
+                    }
+                }
+        return out;
     }
 
     // Decorations per pack: the folders holding blueprints, then each folder's non-hut blueprints (loaded on demand).

@@ -98,7 +98,7 @@ final class EndMarkers {
     private static boolean snappedHere(Marker m) {
         if (!LineView.snappedTo(m.x(), m.z())) return false;
         String s = LineView.snap;
-        return "joint".equals(s) || "join_moved".equals(s) || "tower".equals(s) || "connect".equals(s) && LineView.connectingTo(m.x(), m.z());
+        return "joint".equals(s) || "end".equals(s) || "join_moved".equals(s) || "tower".equals(s) || "connect".equals(s) && LineView.connectingTo(m.x(), m.z());
     }
 
     /** @return the marker's state this frame */

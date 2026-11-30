@@ -10,6 +10,21 @@
   takes the wheel. Hovering a planned segment for a moment shows "Shift+wheel raise segment · Ctrl+wheel raise piece".
 - Pieces panel: click a part's icon or name to pick its piece from 3D tiles (the same choices as the < > arrows, which
   stay); the current one is framed white.
+- Snapping onto roads and walls: anywhere over an open end's piece, across its whole width, snaps to that end, so a
+  new segment continues in line instead of starting beside it (it used to snap "axis" at the end's side edge and run
+  parallel, half a road off). Held on a snap target for a moment, the result shows in the world: the new piece and the
+  joint it makes, replacing the piece there, green; where it can't be built the label says why instead. The plain
+  hover piece no longer sits red on top of the snapped end. The snap label is a badge with the Pieces panel's icon of
+  the joint (end, T, corner, cross, straight) and a short name ("End · continue or turn", "T · middle of piece",
+  "In line"), coloured by its state; the cyan snap-point boxes and the cursor guide line are gone. Hold Shift to start
+  a road beside another without snapping to it.
+- Route: a road can start or end at a hut's door. A click on a hut's front step or inside a building, planned hut or
+  decoration moves the end just outside it, in front of the hut's door (read from its blueprint) or else at the nearest
+  open side, clear of the road's width; the cyan end box shows where the road will meet. Nothing open nearby, or an end
+  outside the colony border, is still refused. The road reaches the door cell: the leftover of its piece lengths is
+  trimmed off the far end, or closed with Fill gaps. A refused end now says which end and why ("Start is inside Guard
+  Tower: click just outside it", "End is outside the colony border", "End is on a planned segment"), on two lines in
+  the panel.
 - Roads never leave a step a player can't climb: in Follow ground (with or without slopes) no two neighbouring road
   pieces differ by more than 1 block where no slope covers it. A taller climb is spread over the pieces before it, half
   raised as an embankment and half cut into the hill (ties raised); joints, caps and pieces next to another segment keep

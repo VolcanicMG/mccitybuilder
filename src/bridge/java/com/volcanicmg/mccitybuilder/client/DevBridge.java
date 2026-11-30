@@ -449,6 +449,27 @@ public final class DevBridge {
                         }
                         return sb.toString().trim();
                     }
+                    // huts: what route ends are pulled out of, one per line "x0 z0 x1 z1 front door" (front 0 east .. 3 north, -1 unknown)
+                    case "huts" -> {
+                        StringBuilder sb = new StringBuilder();
+                        for (int[] b : RouteView.obstacles()) sb.append(b[0]).append(' ').append(b[1]).append(' ').append(b[2]).append(' ').append(b[3]).append(' ')
+                                .append(b[4]).append(' ').append(b[5]).append('\n');
+                        return sb.toString();
+                    }
+                    // claimed <x> <z>: whether that cell is inside the colony's claims
+                    case "claimed" -> {
+                        int x = Integer.parseInt(a[1]), z = Integer.parseInt(a[2]);
+                        return String.valueOf(com.volcanicmg.mccitybuilder.planner.ColonyGeometry.footprintClaimed(x, z, x, z, Planner.claimed()));
+                    }
+                    // covered <x> <z>: whether a planned road piece covers that cell or one next to it
+                    case "covered" -> {
+                        int x = Integer.parseInt(a[1]), z = Integer.parseInt(a[2]);
+                        for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++)
+                            if (PlanView.lines.get(i).tool().equals("road"))
+                                for (var p : PlanView.linePieces.get(i))
+                                    if (x >= p.box()[0] - 1 && x <= p.box()[2] + 1 && z >= p.box()[1] - 1 && z <= p.box()[3] + 1) return "true";
+                        return "false";
+                    }
                     case "flag" -> {
                         return String.valueOf(RouteView.flagAt(Integer.parseInt(a[1]), Integer.parseInt(a[2])));
                     }
@@ -857,7 +878,9 @@ public final class DevBridge {
             case "/snapcell" -> client(() -> "box=" + (LineView.drawnBox == null ? "-" : LineView.drawnBox[0] + "," + LineView.drawnBox[1])
                     + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
                     + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
-                    + " snap=" + LineView.snap + " grow=" + LineView.growNow());
+                    + " snap=" + LineView.snap + " probe=" + LineView.probe + " why=" + LineView.probeWhy + " live=" + LineView.live.size()
+                    + " red=" + LineView.liveBad.contains(true) + " refused=" + LineView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
+                    + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineView.growNow());
             // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
             case "/lineinfo" -> client(() -> {
                 StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + "\n");

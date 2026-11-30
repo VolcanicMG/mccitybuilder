@@ -57,6 +57,16 @@ final class LineView {
     // The cursor's ground position this frame (the snap feedback draws a line from it to the snapped cell).
     static double[] cursor;
     static List<int[]> snapPoints = List.of();
+    /** Before a start, snapped and held still {@link #PROBE_MS}: the click's result laid out as the live ghost (its joint replacing the piece there). */
+    static boolean probe;
+    /** Why the snapped start can't be built there (a lang key suffix of mccitybuilder.line.*), or null. */
+    static String probeWhy;
+    static final long PROBE_MS = 300;
+    /** The refused held-snap result's red pieces (the dev bridge). */
+    static List<PieceCatalog.Placed> probeRefused = List.of();
+    // The snap target held since (hover cell and snap kind).
+    private static String probeTarget;
+    private static long probeSince;
     // Edit mode: no drawing; hover / select a segment or a joint, drag ends, bodies and joints.
     static boolean edit;
     static int[] hoverJoint, selectedJoint;
@@ -280,9 +290,34 @@ final class LineView {
         List<int[][]> segs = segments();
         int[] a, b;
         boolean tee = false;
+        int[] pd = null;
         if (start == null) {
             hover = snapStart(cx, cz, segs, r);
             end = null;
+            // Snapped onto a road or wall: once held still, the result of a click there (its joint and a first piece).
+            boolean onto = "end".equals(snap) || "joint".equals(snap) || "tower".equals(snap) || "piece".equals(snap);
+            String target = onto ? snap + hover[0] + "," + hover[1] : null;
+            if (!java.util.Objects.equals(target, probeTarget)) {
+                probeTarget = target;
+                probeSince = System.currentTimeMillis();
+            }
+            pd = target == null ? null : probeDir(hover, cx, cz);
+        }
+        boolean held = pd != null && System.currentTimeMillis() - probeSince >= PROBE_MS;
+        if (pd != null && !held) {
+            // Snapped, not yet held: nothing over the plan (the plain piece would sit on the snapped one).
+            if (liveKey != null || ghosts > 0 || !live.isEmpty()) clearLive();
+            probe = false;
+            probeWhy = null;
+            return;
+        }
+        if (held) {
+            PieceSets.Piece p = PieceCatalog.primary(next(hover, hover), 0);
+            // Out to one straight past the joint: the joint and the first piece, no further.
+            int n = p == null ? 6 : p.run() + p.across() / 2 + 1;
+            a = hover;
+            b = new int[]{hover[0] + pd[0] * n, hover[1] + pd[1] * n};
+        } else if (start == null) {
             // One straight, lying across the screen, centred on the cursor.
             PieceSets.Piece p = PieceCatalog.primary(next(hover, hover), 0);
             int run = p == null ? 1 : p.run();
@@ -307,16 +342,23 @@ final class LineView {
                 if (connect == null) b = new int[]{end[0] + grow[0], end[1] + grow[1]};
             }
         }
-        int[] key = {a[0], a[1], b[0], b[1], start == null ? 0 : 1, PlanView.layoutVersion,
+        int[] key = {a[0], a[1], b[0], b[1], start == null ? held ? 2 : 0 : 1, PlanView.layoutVersion,
                 Objects.hash(tool, fam, PlannerScreen.pack(), level, variant, towers, gate, flip, chainFlip, heightMode, dy, chainBase, java.util.Arrays.hashCode(connect)),
                 liveIncomplete ? PieceCatalog.loadVersion * 31 + (int) (System.currentTimeMillis() / 500) : 0};
         if (!LineSnap.relayout(liveKey, key)) return;
         liveKey = key;
+        probe = held;
+        probeWhy = null;
+        probeRefused = List.of();
         liveOwner = new java.util.IdentityHashMap<>();
         Plan.Line nl = next(a, b);
         boolean complete;
         liveY = Integer.MIN_VALUE;
-        if (start == null) {
+        if (start == null && !probe) {
+            // A held snap just left: the segments it drew from its layout go back to the plan's own ghosts.
+            liveA = liveB = null;
+            liveCross = List.of();
+            relayoutIfTouchedChanged();
             PieceCatalog.Placed p = PieceCatalog.preview(nl);
             live = p == null ? List.of() : List.of(p);
             liveGap = null;
@@ -356,6 +398,8 @@ final class LineView {
             if (adjust != null && adjust[0] < all.size()) all.set(adjust[0], moveEnd(all.get(adjust[0]), adjust[1], adjust[2], adjust[3]));
             // Ending on a segment: preview it split there (the click splits it for real), so the T shows.
             if (tee) Plan.split(all, b, PlanView::locked);
+            // Starting on a segment's body: split there too (a T).
+            if (probe) Plan.split(all, a, PlanView::locked);
             // Passing a wall's free end: the live run itself is split there.
             if (teeCell != null && !merge) {
                 List<Plan.Line> one = new ArrayList<>(List.of(nl));
@@ -430,7 +474,7 @@ final class LineView {
             for (int k = 0; !red && k < PlanView.linePieces.size() && k < PlanView.lines.size(); k++) {
                 // Segments the live one attaches to are laid out again once it is dropped (their caps, joints and end
                 // pieces move): their current pieces don't count.
-                if (start != null && (onLine(PlanView.lines.get(k), a) || onLine(PlanView.lines.get(k), b) || crossed(PlanView.lines.get(k)))) continue;
+                if ((start != null || probe) && (onLine(PlanView.lines.get(k), a) || onLine(PlanView.lines.get(k), b) || crossed(PlanView.lines.get(k)))) continue;
                 for (PieceCatalog.Placed q : PlanView.linePieces.get(k))
                     if (PieceCatalog.clash(pk, p, PlanView.lines.get(k).pack(), q)) {
                         red = true;
@@ -448,6 +492,17 @@ final class LineView {
             liveEndHit |= red && !out && hitBuilt;
         }
         liveBad = bad;
+        if (probe && bad.contains(true)) {
+            // Can't be built here: the label says why, and no ghost.
+            boolean out = false;
+            for (PieceCatalog.Placed p : live) out |= PlanView.bad(p, buildings) && !liveClash;
+            probeWhy = liveEndHit ? "overlaps_built" : liveClash ? "crossing" : out ? "probe_outside" : "crossing";
+            probeRefused = new ArrayList<>();
+            for (int i = 0; i < live.size(); i++) if (bad.get(i)) probeRefused.add(live.get(i));
+            live = List.of();
+            liveBad = List.of();
+            relayoutIfTouchedChanged();
+        }
         showGhosts();
         // Pieces still loading: lay out again next frame.
         // Pieces still loading: laid out again when one finishes (or twice a second), not every frame.
@@ -1109,9 +1164,13 @@ final class LineView {
      * seam grid.
      */
     private static int[] snapStart(double cx, double cz, List<int[][]> segs, double r) {
+        // Shift: no snapping, the clicked cell (a road started beside another on purpose).
+        if (net.minecraft.client.gui.screens.Screen.hasShiftDown()) return new int[]{(int) Math.floor(cx), (int) Math.floor(cz)};
         int[] e = LineSnap.nearEndpoint(cx, cz, segs, r);
+        int[] under = e == null ? endUnder(cx, cz) : null;
+        if (under != null) e = PlanView.lines.get(under[0]).ends()[under[1]];
         if (e != null) {
-            snap = "joint";
+            snap = endCount(e) == 1 ? "end" : "joint";
             jointPoints(e);
             return e.clone();
         }
@@ -1120,7 +1179,9 @@ final class LineView {
             Plan.Line l = PlanView.lines.get(i);
             boolean alongX = l.z0() == l.z1();
             int across = alongX ? l.z0() : l.x0();
-            if (Math.abs((alongX ? cz : cx) - (across + 0.5)) > r) continue;
+            // Anywhere across the road's width (a T off its side), not only near its centreline.
+            PieceSets.Piece st = PieceCatalog.primary(l, 0);
+            if (Math.abs((alongX ? cz : cx) - (across + 0.5)) > Math.max(r, st == null ? 0 : st.across() / 2 + 0.5)) continue;
             int lo = alongX ? Math.min(l.x0(), l.x1()) : Math.min(l.z0(), l.z1()), hi = alongX ? Math.max(l.x0(), l.x1()) : Math.max(l.z0(), l.z1());
             double v = alongX ? cx : cz;
             if (v < lo || v > hi + 1) continue;
@@ -1172,6 +1233,14 @@ final class LineView {
                 }
             }
         }
+        // Anywhere over an open end's piece, across its whole width: that end, but only for a join that leaves it in
+        // place (a T aimed into a road's last piece must not move its end to the cursor and shorten it).
+        int[] under = bestI < 0 ? endUnder(cx, cz) : null;
+        boolean viaUnder = under != null && !java.util.Arrays.equals(PlanView.lines.get(under[0]).ends()[under[1]], start);
+        if (viaUnder) {
+            bestI = under[0];
+            bestK = under[1];
+        }
         if (bestI >= 0) {
             Plan.Line a = PlanView.lines.get(bestI);
             int[] e = a.ends()[bestK];
@@ -1188,6 +1257,7 @@ final class LineView {
                 boolean concave = !a.built() && com.volcanicmg.mccitybuilder.planner.PieceLayout.concave(List.of(a, live), List.of(bestK == 0 ? ad : (ad + 2) % 4, (ld + 2) % 4));
                 if (!LineSnap.joinKeeps(cells, other, PieceCatalog.expectedReach(a, jointDefault, concave), PieceCatalog.runLengths(a))) j = null;
             }
+            if (viaUnder && j != null && (j[2] != e[0] || j[3] != e[1])) j = null;
             if (j != null) {
                 if (j[2] != e[0] || j[3] != e[1]) adjust = new int[]{bestI, bestK, j[2], j[3]};
                 snap = adjust != null ? "join_moved" : "joint";
@@ -1420,6 +1490,76 @@ final class LineView {
     }
 
     /** @return how many planned segments end at cell c */
+    /**
+     * @return the way a segment started at snapped cell {@code c} would first leave, for the held-snap ghost: out of an
+     * open end in line with its segment; off a segment's body, or out of a joint, the free side nearest the cursor;
+     * null when every side is taken
+     */
+    private static int[] probeDir(int[] c, double cx, double cz) {
+        java.util.Set<Integer> arms = new java.util.HashSet<>(Plan.arms(PlanView.lines, c));
+        boolean body = false;
+        for (Plan.Line l : PlanView.lines)
+            if (onLine(l, c) && !(l.x0() == c[0] && l.z0() == c[1]) && !(l.x1() == c[0] && l.z1() == c[1])) {
+                body = true;
+                arms.addAll(l.z0() == l.z1() ? List.of(0, 2) : List.of(1, 3));
+            }
+        if (arms.size() == 1 && !body) {
+            int d = (arms.iterator().next() + 2) % 4;
+            return new int[]{d == 0 ? 1 : d == 2 ? -1 : 0, d == 1 ? 1 : d == 3 ? -1 : 0};
+        }
+        int best = -1;
+        double bv = -Double.MAX_VALUE, ox = cx - c[0] - 0.5, oz = cz - c[1] - 0.5;
+        for (int d = 0; d < 4; d++) {
+            if (arms.contains(d)) continue;
+            double v = (d == 0 ? ox : d == 2 ? -ox : 0) + (d == 1 ? oz : d == 3 ? -oz : 0);
+            if (v > bv) {
+                bv = v;
+                best = d;
+            }
+        }
+        return best < 0 ? null : new int[]{best == 0 ? 1 : best == 2 ? -1 : 0, best == 1 ? 1 : best == 3 ? -1 : 0};
+    }
+
+    /**
+     * @return the Pieces panel icon of the joint the current snap makes: an open end's, a T's (a piece's middle, a T on
+     * a segment), a straight's (in line, a length in whole pieces), a corner's (a connect); at a joint, by the arms it
+     * will have (two: a corner, three: a T, four: a cross)
+     */
+    static String snapIcon() {
+        PieceSets.Role r = switch (snap) {
+            case "end" -> PieceSets.Role.END;
+            case "piece", "tee", "tee_end" -> PieceSets.Role.TEE;
+            case "axis", "pieces" -> PieceSets.Role.STRAIGHT;
+            case "connect" -> PieceSets.Role.CORNER;
+            default -> {
+                int[] c = start == null ? hover : end;
+                int n = c == null ? 2 : Plan.arms(PlanView.lines, c).size() + 1;
+                yield n >= 4 ? PieceSets.Role.CROSS : n == 3 ? PieceSets.Role.TEE : PieceSets.Role.CORNER;
+            }
+        };
+        return PanelIcons.forRole(tool, r);
+    }
+
+    /** @return {line, end} of the open end whose piece (its cap, or the run's last piece, and a cell round it) holds the cursor's cell, or null */
+    private static int[] endUnder(double cx, double cz) {
+        List<int[]> boxes = new ArrayList<>(), refs = new ArrayList<>();
+        for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++)
+            for (int k = 0; k < 2; k++) {
+                int[] e = PlanView.lines.get(i).ends()[k];
+                if (endCount(e) != 1) continue;
+                for (PieceCatalog.Placed p : PlanView.linePieces.get(i))
+                    if (covers(p.box(), e)) {
+                        // A cell of slack round it: the cursor on its edge still means that end, never a start beside it.
+                        int[] b = p.box();
+                        boxes.add(new int[]{b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1});
+                        refs.add(new int[]{i, k});
+                        break;
+                    }
+            }
+        int u = LineSnap.endUnder(cx, cz, boxes);
+        return u < 0 ? null : refs.get(u);
+    }
+
     private static int endCount(int[] c) {
         int n = 0;
         for (Plan.Line l : PlanView.lines) for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) n++;
@@ -1434,7 +1574,7 @@ final class LineView {
                     int[] b = p.box();
                     int mx = (b[0] + b[2]) / 2, mz = (b[1] + b[3]) / 2;
                     snapPoints = List.of(c, new int[]{b[0], mz}, new int[]{b[2], mz}, new int[]{mx, b[1]}, new int[]{mx, b[3]});
-                    snap = "tower";
+                    if (!"end".equals(snap)) snap = "tower";
                     return;
                 }
         snapPoints = List.of(c);
@@ -2133,6 +2273,7 @@ final class LineView {
         }
         if (liveGap != null) PlanView.gap(pose, lines, liveGap, live.isEmpty() ? groundY(liveGap[0], liveGap[1]) : PlanView.gapY(live, liveGap));
         if (liveSteep != null) PlanView.gap(pose, lines, liveSteep, liveSteep[4]);
+        // The cursor's placement box: where a click starts (on the snapped cell when snapped).
         int[] c = start != null ? start : hover;
         drawnBox = c == null ? null : c.clone();
         if (c != null) {
@@ -2146,11 +2287,6 @@ final class LineView {
         if (drawnEndBox != null) {
             int y = groundY(drawnEndBox[0], drawnEndBox[1]);
             LevelRenderer.renderLineBox(pose, lines, drawnEndBox[0], y, drawnEndBox[1], drawnEndBox[0] + 1, y + 0.4, drawnEndBox[1] + 1, 1f, 1f, 1f, 1f);
-        }
-        // Snapping: the joint's snap points (cyan) and a guide along the snapped axis.
-        for (int[] p : snapPoints) {
-            int y = groundY(p[0], p[1]);
-            LevelRenderer.renderLineBox(pose, lines, p[0] + 0.2, y + 0.1, p[1] + 0.2, p[0] + 0.8, y + 0.9, p[1] + 0.8, 0.3f, 0.9f, 1f, 1f);
         }
         // An open end the cursor is nearing: faint, so it's clear where to aim for a connect.
         if (connectHint != null && start != null) {
@@ -2187,11 +2323,9 @@ final class LineView {
                     segment(pose, lines, cx0 + v[0] * 4, cz0 + v[1] * 4, cx0 + v[0] * 3 + v[1] * 0.6f, cz0 + v[1] * 3 + v[0] * 0.6f, gy, 1f);
                     segment(pose, lines, cx0 + v[0] * 4, cz0 + v[1] * 4, cx0 + v[0] * 3 - v[1] * 0.6f, cz0 + v[1] * 3 - v[0] * 0.6f, gy, 1f);
                 }
-        int y = groundY(c[0], c[1]);
-        LevelRenderer.renderLineBox(pose, lines, c[0] + 0.1, y, c[1] + 0.1, c[0] + 0.9, y + 1.2, c[1] + 0.9, 0.3f, 0.9f, 1f, 1f);
-        if (cursor != null) segment(pose, lines, (float) cursor[0], (float) cursor[1], c[0] + 0.5f, c[1] + 0.5f, y + 0.6f, 0.8f);
+        // The snap shows as its result (the live ghost snapped into place), not as a marker of its own.
         switch (snap) {
-            case "joint", "tower", "join_moved" -> {
+            case "joint", "end", "tower", "join_moved" -> {
                 List<PieceCatalog.Placed> js = new ArrayList<>();
                 for (List<PieceCatalog.Placed> ps : PlanView.linePieces) for (PieceCatalog.Placed p : ps) if (p.joint() && covers(p.box(), c)) js.add(p);
                 for (PieceCatalog.Placed p : live) if (p.joint() && covers(p.box(), c) && !js.contains(p)) js.add(p);
