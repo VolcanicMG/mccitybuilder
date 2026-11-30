@@ -54,7 +54,7 @@ public final class PlannerClient {
         });
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, e -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && Planner.active())
-                Planner.guard(() -> Planner.renderWorld(e.getPoseStack(), e.getCamera()));
+                Planner.guard(() -> PlannerBorder.renderWorld(e.getPoseStack(), e.getCamera()));
             // The border last, after every pass and composite, so nothing drawn later can cover it.
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && Planner.active())
                 Planner.guard(() -> {
@@ -63,7 +63,7 @@ public final class PlannerClient {
                     mv.mul(e.getModelViewMatrix());
                     com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
                     try {
-                        Planner.renderBorder(e.getPoseStack(), e.getCamera());
+                        PlannerBorder.renderBorder(e.getPoseStack(), e.getCamera());
                     } finally {
                         mv.popMatrix();
                         com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
@@ -79,7 +79,7 @@ public final class PlannerClient {
             e.setCanceled(true);
             // The border is drawn after the level with a shader that has no fog: it fogs itself with these.
             float[] c = com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();
-            Planner.fog = new float[]{e.getNearPlaneDistance(), e.getFarPlaneDistance(), c[0], c[1], c[2], c[3]};
+            PlannerBorder.fog = new float[]{e.getNearPlaneDistance(), e.getFarPlaneDistance(), c[0], c[1], c[2], c[3]};
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> {
             Planner.guard(() -> Planner.exit(null));
