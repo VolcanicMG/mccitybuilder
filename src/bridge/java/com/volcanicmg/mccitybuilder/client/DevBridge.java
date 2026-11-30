@@ -899,15 +899,37 @@ public final class DevBridge {
                     + " red=" + LineView.liveBad.contains(true) + " refused=" + LineView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
                     + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineView.growNow());
             // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
+            // Pairs of laid-out pieces (any segments) whose boxes overlap: "0" for a road with no duplicated pieces.
+            case "/overlaps" -> client(() -> {
+                java.util.List<int[]> bs = new java.util.ArrayList<>();
+                for (var ps : PlanView.linePieces) for (var p : ps) bs.add(p.box());
+                int n = 0;
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < bs.size(); i++)
+                    for (int j = i + 1; j < bs.size(); j++) {
+                        int[] x = bs.get(i), y = bs.get(j);
+                        if (x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3]) {
+                            n++;
+                            sb.append(" [").append(x[0]).append(',').append(x[1]).append("..").append(x[2]).append(',').append(x[3]).append(" x ")
+                                    .append(y[0]).append(',').append(y[1]).append("..").append(y[2]).append(',').append(y[3]).append(']');
+                        }
+                    }
+                return n + sb.toString();
+            });
             case "/lineinfo" -> client(() -> {
-                StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + "\n");
+                StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + " replaceWhy=" + PieceCatalog.replaceWhy.replace(' ', '_') + "\n");
                 for (int i = 0; i < PlanView.lines.size(); i++) {
                     var l = PlanView.lines.get(i);
                     boolean bad = i < PlanView.lineBad.size() && PlanView.lineBad.get(i), done = i < PlanView.lineComplete.size() && PlanView.lineComplete.get(i);
                     int n = i < PlanView.linePieces.size() ? PlanView.linePieces.get(i).size() : 0;
                     sb.append(i).append(' ').append(l.tool()).append(' ').append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1())
                             .append(" built=").append(l.built()).append(" bad=").append(bad).append(" complete=").append(done).append(" pieces=").append(n)
-                            .append(" decision=").append(com.volcanicmg.mccitybuilder.planner.Plan.decideLine(true, bad, n == 0, false, done)).append('\n');
+                            .append(" decision=").append(com.volcanicmg.mccitybuilder.planner.Plan.decideLine(true, bad, n == 0, false, done));
+                    // Joint pieces in its layout, and the built pieces its new joint replaces (a T into a built road).
+                    StringBuilder js = new StringBuilder();
+                    if (i < PlanView.linePieces.size()) for (var p : PlanView.linePieces.get(i)) if (p.joint()) js.append(js.length() > 0 ? "," : "").append(p.role());
+                    sb.append(" joints=").append(js.length() == 0 ? "-" : js).append(" replaced=")
+                            .append(i < PlanView.lineReplaced.size() ? PlanView.lineReplaced.get(i).old().size() : 0).append('\n');
                 }
                 return sb.toString();
             });

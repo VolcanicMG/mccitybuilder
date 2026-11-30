@@ -266,7 +266,20 @@ public final class Plan {
     public enum Conflict { NONE, OVERLAP_PLAN, OVERLAP_BUILDING, OUTSIDE }
 
     /** What Build all does with one planned item: send it, or keep it in the plan for a reason the player is told. */
-    public enum Build { SEND, OUTSIDE, NO_ITEM, DECO_WINDOW, NEEDS_SERVER, NO_PIECES, LOADING, IN_FLIGHT }
+    public enum Build { SEND, OUTSIDE, NO_ITEM, DECO_WINDOW, NEEDS_SERVER, NO_PIECES, LOADING, IN_FLIGHT, NEEDS_INSTANT, REPLACE_TOO_BIG }
+
+    /**
+     * A segment whose new joint replaces built pieces ({@link #replacesBuilt}): only in Instant mode for now (the old
+     * pieces come down right after the new ones are pasted, in one server batch of at most {@code max} pieces).
+     *
+     * @param pieces the new pieces plus the replaced ones
+     * @return {@link Build#SEND}, or why it stays
+     */
+    public static Build decideReplace(boolean replaces, boolean instant, int pieces, int max) {
+        if (!replaces) return Build.SEND;
+        if (!instant) return Build.NEEDS_INSTANT;
+        return pieces > max ? Build.REPLACE_TOO_BIG : Build.SEND;
+    }
 
     /**
      * @param outside  the entry is outside the colony's claims
@@ -356,6 +369,119 @@ public final class Plan {
         return false;
     }
 
+    /**
+     * Whether a new joint replaces built pieces at its cell (a T into a built road's body, a built T made a cross): a T
+     * with two built arms and one new, or a cross with three built arms (the built T) and one new, all of one tool, the
+     * joint standing at the built pieces' level. Anything else over built pieces still clashes.
+     *
+     * @param role the new joint piece's role name; @param builtArms built segments ending at the cell; @param newArms unbuilt ones
+     */
+    public static boolean replacesBuilt(String role, int builtArms, int newArms, boolean sameTool, boolean sameLevel) {
+        if (!sameTool || !sameLevel || newArms != 1) return false;
+        return "TEE".equals(role) && builtArms == 2 || "CROSS".equals(role) && builtArms == 3;
+    }
+
+    /** @return the index of the built segment of {@code tool} passing through cell c (not at its ends), or -1 */
+    public static int builtThrough(List<Line> lines, int[] c, String tool) {
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            if (l.built() && l.tool().equals(tool) && inside(l, c)) return i;
+        }
+        return -1;
+    }
+
+    private static boolean inside(Line l, int[] c) {
+        return l.z0() == l.z1() && c[1] == l.z0() && c[0] > Math.min(l.x0(), l.x1()) && c[0] < Math.max(l.x0(), l.x1())
+                || l.x0() == l.x1() && c[0] == l.x0() && c[1] > Math.min(l.z0(), l.z1()) && c[1] < Math.max(l.z0(), l.z1());
+    }
+
+    /**
+     * A built T (its frozen piece at c) that a new arm on its open side makes a cross: one built T piece covers c and
+     * exactly three built segments of {@code tool} end there.
+     */
+    public static boolean teeUpgrade(List<Line> lines, java.util.Collection<List<BuiltPiece>> built, int[] c, String tool) {
+        int tees = 0, joints = 0;
+        for (List<BuiltPiece> ps : built)
+            for (BuiltPiece b : ps)
+                if (java.util.Set.of("CORNER", "INNER", "TEE", "CROSS", "TOWER").contains(b.role()) && c[0] >= Math.min(b.bx0(), b.bx1())
+                        && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1()) && c[1] <= Math.max(b.bz0(), b.bz1())) {
+                    joints++;
+                    if ("TEE".equals(b.role())) tees++;
+                }
+        int arms = 0;
+        for (Line l : lines)
+            for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) arms += l.built() && l.tool().equals(tool) ? 1 : 100;
+        return tees == 1 && joints == 1 && arms == 3;
+    }
+
+    /**
+     * Splits the built segment passing through c (accepted by {@code ok}, no built joint piece there) into two built
+     * halves meeting at c, each keeping the frozen pieces whose box centre lies on its side (re-keyed to it), so a T can
+     * be laid into its body; nothing is un-built. @return the index of the first half, or -1
+     */
+    public static int splitBuilt(List<Line> lines, java.util.Map<String, List<BuiltPiece>> built, int[] c, java.util.function.Predicate<Line> ok) {
+        if (builtJointAt(built.values(), c)) return -1;
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            if (!l.built() || !ok.test(l) || !inside(l, c)) continue;
+            List<BuiltPiece> ps = built.get(lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
+            if (ps == null) return -1;
+            Line a = l.between(l.x0(), l.z0(), c[0], c[1]), b = l.between(c[0], c[1], l.x1(), l.z1());
+            List<BuiltPiece> pa = new ArrayList<>(), pb = new ArrayList<>();
+            boolean alongX = l.z0() == l.z1();
+            int sign = Integer.signum(alongX ? l.x1() - l.x0() : l.z1() - l.z0()), at = alongX ? c[0] : c[1];
+            for (BuiltPiece q : ps) {
+                // Twice the centre, so a half cell counts: on the start's side of c (c itself included) or past it.
+                int mid2 = alongX ? q.bx0() + q.bx1() : q.bz0() + q.bz1();
+                (sign * (mid2 - 2 * at) <= 0 ? pa : pb).add(q);
+            }
+            built.remove(lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
+            built.put(lineKey(a.x0(), a.z0(), a.x1(), a.z1()), rekey(pa, a));
+            built.put(lineKey(b.x0(), b.z0(), b.x1(), b.z1()), rekey(pb, b));
+            lines.set(i, a);
+            lines.add(i + 1, b);
+            return i;
+        }
+        return -1;
+    }
+
+    /**
+     * Undoes {@link #splitBuilt}: when both built halves of {@code whole} are in {@code lines} with their pieces
+     * unchanged (no piece replaced since), they become {@code whole} again with its pieces. @return the new list, or
+     * {@code lines} itself when that isn't so
+     */
+    public static List<Line> rejoinBuilt(List<Line> lines, java.util.Map<String, List<BuiltPiece>> built, Line whole, List<BuiltPiece> pieces) {
+        if (!whole.built() || pieces == null || lines.contains(whole)) return lines;
+        for (int k = 0; k < lines.size(); k++) {
+            Line a = lines.get(k);
+            if (!a.built() || a.x0() != whole.x0() || a.z0() != whole.z0() || !inside(whole, new int[]{a.x1(), a.z1()})) continue;
+            Line b = whole.between(a.x1(), a.z1(), whole.x1(), whole.z1());
+            int j = lines.indexOf(b);
+            if (j < 0 || !a.equals(whole.between(whole.x0(), whole.z0(), a.x1(), a.z1()))) continue;
+            List<BuiltPiece> pa = built.get(lineKey(a.x0(), a.z0(), a.x1(), a.z1())), pb = built.get(lineKey(b.x0(), b.z0(), b.x1(), b.z1()));
+            if (pa == null || pb == null) continue;
+            List<BuiltPiece> both = new ArrayList<>(pa);
+            both.addAll(pb);
+            if (!new java.util.HashSet<>(rekey(both, whole)).equals(new java.util.HashSet<>(pieces)) || both.size() != pieces.size()) continue;
+            List<Line> out = new ArrayList<>(lines);
+            out.set(k, whole);
+            out.remove(b);
+            built.remove(lineKey(a.x0(), a.z0(), a.x1(), a.z1()));
+            built.remove(lineKey(b.x0(), b.z0(), b.x1(), b.z1()));
+            built.put(lineKey(whole.x0(), whole.z0(), whole.x1(), whole.z1()), pieces);
+            return out;
+        }
+        return lines;
+    }
+
+    /** @return the pieces stored under segment {@code l}'s key */
+    public static List<BuiltPiece> rekey(List<BuiltPiece> ps, Line l) {
+        List<BuiltPiece> out = new ArrayList<>();
+        for (BuiltPiece q : ps)
+            out.add(new BuiltPiece(l.x0(), l.z0(), l.x1(), l.z1(), q.path(), q.turns(), q.ax(), q.ay(), q.az(), q.bx0(), q.bz0(), q.bx1(), q.bz1(), q.role()));
+        return out;
+    }
+
     /** @return the key built pieces are stored under: the segment's ends */
     public static String lineKey(int x0, int z0, int x1, int z1) {
         return x0 + "," + z0 + "," + x1 + "," + z1;
@@ -408,6 +534,8 @@ public final class Plan {
             if (t.length >= 7 && (t[4] != 0 || t[5] != 0 || t[6] != 0))
                 sb.append(String.join("\t", "TB", "" + t[0], "" + t[1], "" + t[2], "" + t[4], "" + t[5], "" + t[6])).append('\n');
         }
+        for (var en : new java.util.TreeMap<>(built).entrySet())
+            if (en.getValue().isEmpty()) sb.append("PE\t").append(en.getKey()).append('\n');
         for (var en : new java.util.TreeMap<>(built).entrySet())
             for (BuiltPiece b : en.getValue())
                 sb.append(String.join("\t", "P", "" + b.x0(), "" + b.z0(), "" + b.x1(), "" + b.z1(), b.path(), (b.turns() & 3) + (PieceLayout.mirrorOf(b.turns()) ? "m" : ""), "" + b.ax(), "" + b.ay(), "" + b.az(),
@@ -546,6 +674,11 @@ public final class Plan {
         if (rows.length == 0 || !rows[0].startsWith("mccitybuilder-plan\t")) return out;
         for (int i = 1; i < rows.length; i++) {
             String[] f = rows[i].split("\t");
+            // A built segment left with no pieces (its T replaced them all): a row type older builds skip.
+            if (f.length == 2 && f[0].equals("PE")) {
+                out.putIfAbsent(f[1].trim(), new ArrayList<>());
+                continue;
+            }
             if (f.length != 15 || !f[0].equals("P")) continue;
             try {
                 int[] n = new int[12];

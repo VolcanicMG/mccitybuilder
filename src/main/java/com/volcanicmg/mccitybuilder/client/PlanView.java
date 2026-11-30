@@ -77,6 +77,8 @@ final class PlanView {
     // Per segment, the piece too steep to walk to ({@link PieceCatalog.Layout#steep}) or null.
     static List<int[]> lineSteep = new ArrayList<>();
     static List<Boolean> lineComplete = new ArrayList<>();
+    // Per segment, the built pieces its new joint replaces (PieceCatalog.Layout#replaced).
+    static List<PieceCatalog.Swap> lineReplaced = new ArrayList<>();
     static List<int[]> lineHeights = new ArrayList<>();
     static List<List<Boolean>> pieceBad = new ArrayList<>();
     /** Other players' built pieces ({@link Planner#otherPieces}) as they stand, and their packs: fixed, planned pieces mustn't clash. */
@@ -681,14 +683,38 @@ final class PlanView {
                 kept.merge(d, 1, Integer::sum);
                 continue;
             }
+            // A joint replacing built pieces: Instant only, its new pieces and the old ones' removal in one batch.
+            PieceCatalog.Swap sw = i < lineReplaced.size() ? lineReplaced.get(i) : null;
+            boolean swaps = sw != null && !sw.old().isEmpty();
+            d = Plan.decideReplace(swaps, instant, swaps ? sw.old().size() + sw.fresh().size() : 0, InstantBuild.MAX_BATCH);
+            if (d != Plan.Build.SEND) {
+                kept.merge(d, 1, Integer::sum);
+                continue;
+            }
             // The segment stays in the plan until the server has accepted all its batches (see onBatchResult).
             // Joint pieces go first (the layout's overlap rule counts on it in creative), then the runs.
             List<PieceCatalog.Placed> ordered = new ArrayList<>();
             for (PieceCatalog.Placed p : ps) if (p.joint()) ordered.add(p);
             for (PieceCatalog.Placed p : ps) if (!p.joint()) ordered.add(p);
+            int n = 0;
+            if (swaps) {
+                // Pasted first, then the old pieces taken down (the server keeps the cells the new ones cover).
+                List<InstantBuild.Piece> rb = new ArrayList<>();
+                for (PieceCatalog.Placed p : sw.fresh()) rb.add(new InstantBuild.Piece(p.path(), p.anchor(), PieceCatalog.rotation(p.turns()).ordinal()));
+                for (PieceCatalog.Placed p : sw.old())
+                    rb.add(new InstantBuild.Piece(p.path(), p.anchor(), PieceCatalog.rotation(p.turns()).ordinal() | InstantBuild.REMOVE_FLAG));
+                int id = nextBatchId++;
+                batchLine.put(id, l);
+                batchSent.put(id, new ArrayList<>(sw.fresh()));
+                batchReplaced.put(id, new ArrayList<>(sw.old()));
+                queue.add(new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE, rb));
+                n++;
+                java.util.Set<PieceCatalog.Placed> fresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                fresh.addAll(sw.fresh());
+                ordered.removeIf(fresh::contains);
+            }
             List<InstantBuild.Piece> batch = new ArrayList<>();
             List<PieceCatalog.Placed> sent = new ArrayList<>();
-            int n = 0;
             for (PieceCatalog.Placed p : ordered) {
                 batch.add(new InstantBuild.Piece(p.path(), p.anchor(), PieceCatalog.rotation(p.turns()).ordinal()));
                 sent.add(p);
@@ -839,6 +865,7 @@ final class PlanView {
         lineGaps = lay.gaps();
         lineSteep = lay.steep();
         lineComplete = lay.lineComplete();
+        lineReplaced = lay.replaced();
         lineHeights = lay.heights();
         lineOffs = lay.offs();
         lineNeed = lay.need();
@@ -1156,6 +1183,35 @@ final class PlanView {
         return true;
     }
 
+    /** @return true when some built record lost one of these pieces (matched by blueprint, anchor and turns) */
+    private static boolean dropBuilt(List<PieceCatalog.Placed> gone) {
+        boolean any = false;
+        // New lists: undo snapshots share the old ones.
+        for (var en : builtPieces.entrySet()) {
+            List<Plan.BuiltPiece> keep = new ArrayList<>(en.getValue());
+            if (keep.removeIf(b -> gone.stream().anyMatch(p -> p.path().equals(b.path()) && p.turns() == b.turns() && p.anchor().getX() == b.ax()
+                    && p.anchor().getY() == b.ay() && p.anchor().getZ() == b.az()))) {
+                en.setValue(keep);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /**
+     * A T into a built segment's body at c (one of {@code tool}, not on its way to the server): split into two built
+     * halves keeping their pieces ({@link Plan#splitBuilt}). @return true when one was split
+     */
+    static boolean splitBuiltAt(int[] c, String tool) {
+        int i = Plan.splitBuilt(lines, builtPieces, c, l -> l.tool().equals(tool));
+        if (i < 0) return false;
+        builtVersion++;
+        if (selectedLine > i) selectedLine++;
+        save();
+        linesDirty = true;
+        return true;
+    }
+
     /** @return true for a segment that must not change (built, or its batches on their way to the server) */
     static boolean locked(Plan.Line l) {
         return l.built() || sending.containsKey(l);
@@ -1251,6 +1307,8 @@ final class PlanView {
     private static final Map<Plan.Line, Integer> sending = new HashMap<>();
     // The pieces each batch sent, and the accepted ones per segment: what a built record freezes (never a later layout).
     private static final Map<Integer, List<PieceCatalog.Placed>> batchSent = new HashMap<>();
+    // A replacing batch's old built pieces: out of their built records once it is accepted.
+    private static final Map<Integer, List<PieceCatalog.Placed>> batchReplaced = new HashMap<>();
     private static final Map<Plan.Line, List<PieceCatalog.Placed>> acceptedPieces = new HashMap<>();
     private static int nextBatchId = 1;
     // Removal batches of built segments, and plan entries the server built (undo never plans them again).
@@ -1299,7 +1357,13 @@ final class PlanView {
             return;
         }
         Plan.Line l = batchLine.remove(r.id());
-        List<PieceCatalog.Placed> sentNow = batchSent.remove(r.id());
+        List<PieceCatalog.Placed> sentNow = batchSent.remove(r.id()), gone = batchReplaced.remove(r.id());
+        // Replaced built pieces leave their records (the world has the new ones over them now).
+        if (gone != null && r.accepted() && dropBuilt(gone)) {
+            builtVersion++;
+            linesDirty = true;
+            save();
+        }
         if (waitingFor instanceof InstantBuild.PieceBatch b && b.id() == r.id()) {
             waitingFor = null;
             waitUntil = System.currentTimeMillis() + 1_100;
@@ -1335,7 +1399,8 @@ final class PlanView {
         }
         sending.remove(l);
         acceptedPieces.remove(l);
-        queue.removeIf(o -> o instanceof InstantBuild.PieceBatch b && batchLine.get(b.id()) == l && batchLine.remove(b.id()) != null && batchSent.remove(b.id()) != null);
+        queue.removeIf(o -> o instanceof InstantBuild.PieceBatch b && batchLine.get(b.id()) == l && batchLine.remove(b.id()) != null && batchSent.remove(b.id()) != null
+                | batchReplaced.remove(b.id()) != null);
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) mc.player.displayClientMessage(Component.translatable("mccitybuilder.pieces.refused." + r.reason()), false);
     }

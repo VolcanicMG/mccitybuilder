@@ -51,6 +51,7 @@ public final class SelfCheck {
         singles();
         builtInSettings();
         routes();
+        builtTees();
         System.out.println("CityBuilder self-check passed");
     }
 
@@ -1453,7 +1454,7 @@ public final class SelfCheck {
         // Blueprints still loading: pieces could be missing or a joint a butt joint, so it waits (even with pieces).
         check(Plan.decideLine(true, false, false, false, false) == Plan.Build.LOADING && Plan.decideLine(true, false, true, false, false) == Plan.Build.LOADING,
                 "incomplete layout is never sent");
-        check(Plan.Build.values().length == 8, "reasons");
+        check(Plan.Build.values().length == 10, "reasons");
     }
 
     /**
@@ -4094,6 +4095,72 @@ public final class SelfCheck {
         check(Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 19) && !Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 18)
                 && !Route.tooClose(new int[]{0, 0}, new int[]{20, 0}, 84), "route: too close = under 16 apart and over 3x the distance");
         check(Route.margin(new int[]{0, 0}, new int[]{200, 0}, 256, 48) == 32 && Route.margin(new int[]{0, 0}, new int[]{10, 0}, 256, 48) == 48, "route margin");
+    }
+
+    /** A T into a built road's body and a built T made a cross: the split, the refill lengths, the clash exemption, undo. */
+    private static void builtTees() {
+        // A built road 0..19 along X: four 5-long straights.
+        Plan.Line road = new Plan.Line("road", 0, 0, 19, 0, "p", "f", 1, -1, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, true);
+        List<Plan.BuiltPiece> ps = new java.util.ArrayList<>();
+        for (int k = 0; k < 4; k++) ps.add(new Plan.BuiltPiece(0, 0, 19, 0, "roads/s.blueprint", 0, 5 * k + 2, 64, 0, 5 * k, -2, 5 * k + 4, 2, "STRAIGHT"));
+        java.util.Map<String, List<Plan.BuiltPiece>> built = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps));
+        List<Plan.Line> lines = new java.util.ArrayList<>(List.of(road));
+        check(Plan.builtThrough(lines, new int[]{12, 0}, "road") == 0 && Plan.builtThrough(lines, new int[]{12, 0}, "wall") < 0
+                && Plan.builtThrough(lines, new int[]{19, 0}, "road") < 0, "built T: a built body is found (not its end, not another tool)");
+        check(Plan.splitBuilt(new java.util.ArrayList<>(lines), new java.util.HashMap<>(built), new int[]{12, 0}, l -> !l.tool().equals("road")) < 0, "built T: a refused segment isn't split");
+        // Split at 12 (inside the third piece): both halves stay built, the pieces go by their centre, re-keyed.
+        check(Plan.splitBuilt(lines, built, new int[]{12, 0}, l -> true) == 0, "built T: the body splits");
+        check(lines.size() == 2 && lines.get(0).built() && lines.get(1).built() && lines.get(0).x1() == 12 && lines.get(1).x0() == 12, "built T: two built halves meet at the T");
+        List<Plan.BuiltPiece> a = built.get(Plan.lineKey(0, 0, 12, 0)), b = built.get(Plan.lineKey(12, 0, 19, 0));
+        check(a != null && b != null && a.size() == 3 && b.size() == 1 && !built.containsKey(Plan.lineKey(0, 0, 19, 0))
+                && a.stream().allMatch(q -> q.x1() == 12) && b.get(0).bx0() == 15, "built T: each half keeps its pieces (" + a + " / " + b + ")");
+        // Written and read back; a half left with no pieces is kept as one (PE row), so it is never laid out again.
+        java.util.Map<String, List<Plan.BuiltPiece>> withEmpty = new java.util.HashMap<>(built);
+        withEmpty.put(Plan.lineKey(12, 0, 19, 0), List.of());
+        java.util.Map<String, List<Plan.BuiltPiece>> back = Plan.readBuilt(Plan.write(List.of(), lines, java.util.Map.of(), withEmpty));
+        check(back.get(Plan.lineKey(0, 0, 12, 0)).size() == 3 && back.containsKey(Plan.lineKey(12, 0, 19, 0)) && back.get(Plan.lineKey(12, 0, 19, 0)).isEmpty(),
+                "built T: halves saved, an empty one too");
+        // A built joint piece at the cell: no split.
+        java.util.Map<String, List<Plan.BuiltPiece>> withJoint = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), List.of(new Plan.BuiltPiece(0, 0, 19, 0, "roads/t.blueprint", 0, 7, 64, 0, 5, -2, 9, 2, "TEE"))));
+        check(Plan.splitBuilt(new java.util.ArrayList<>(List.of(road)), withJoint, new int[]{7, 0}, l -> true) < 0, "built T: never through a built joint piece");
+        // Undo: the halves become the whole again while their pieces are unchanged; not once a piece was replaced.
+        List<Plan.Line> undone = Plan.rejoinBuilt(lines, built, road, ps);
+        check(undone.size() == 1 && undone.get(0).equals(road) && built.get(Plan.lineKey(0, 0, 19, 0)) == ps && built.size() == 1, "built T: undo rejoins the halves");
+        List<Plan.Line> again = new java.util.ArrayList<>(List.of(road));
+        java.util.Map<String, List<Plan.BuiltPiece>> b2 = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps));
+        Plan.splitBuilt(again, b2, new int[]{12, 0}, l -> true);
+        b2.put(Plan.lineKey(0, 0, 12, 0), b2.get(Plan.lineKey(0, 0, 12, 0)).subList(0, 2));
+        check(Plan.rejoinBuilt(again, b2, road, ps) == again, "built T: a half that lost a piece (built T) stays split");
+        // The refill: whole straights, the rest one crop; nothing left over, never a crop as long as a straight.
+        for (int[] lens : new int[][]{{5}, {5, 3}, {9, 5}, {4}})
+            for (int g = 1; g <= 12; g++) {
+                int[] r = PieceLayout.refill(g, lens);
+                int sum = 0, min = Integer.MAX_VALUE;
+                for (int k = 0; k < r.length; k++) sum += r[k];
+                for (int l : lens) min = Math.min(min, l);
+                check(sum == g && r[r.length - 1] < min, "built T: refill of " + g + " with " + java.util.Arrays.toString(lens) + " = " + java.util.Arrays.toString(r));
+            }
+        check(java.util.Arrays.equals(PieceLayout.refill(10, new int[]{5}), new int[]{5, 5, 0}) && java.util.Arrays.equals(PieceLayout.refill(2, new int[]{5}), new int[]{2}),
+                "built T: refill 10 = two straights, 2 = a crop");
+        // The exemption: a T (two built arms, one new) or a cross (a built T and one new), one tool, one level; nothing else.
+        check(Plan.replacesBuilt("TEE", 2, 1, true, true) && Plan.replacesBuilt("CROSS", 3, 1, true, true), "built T: T into a body and T made a cross replace");
+        check(!Plan.replacesBuilt("TEE", 2, 1, false, true), "built T: another tool clashes");
+        check(!Plan.replacesBuilt("TEE", 2, 1, true, false), "built T: another level clashes");
+        check(!Plan.replacesBuilt("CORNER", 1, 1, true, true) && !Plan.replacesBuilt("TEE", 1, 2, true, true), "built T: a built end's joint keeps the end rule");
+        check(!Plan.replacesBuilt("CROSS", 2, 2, true, true) && !Plan.replacesBuilt("TOWER", 2, 1, true, true), "built T: a straight across, a tower: clash");
+        // T made a cross: three built arms at a built T piece; any new or other arm there, or no T piece: not that.
+        Plan.Line s1 = road.between(0, 0, 12, 0), s2 = road.between(12, 0, 19, 0), n = new Plan.Line("road", 12, 0, 12, 12, "p", "f", 1, -1, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, true);
+        var tee = List.of(List.of(new Plan.BuiltPiece(12, 0, 12, 12, "roads/t.blueprint", 0, 12, 64, 0, 10, -2, 14, 2, "TEE")));
+        var cross = List.of(List.of(new Plan.BuiltPiece(12, 0, 12, 12, "roads/x.blueprint", 0, 12, 64, 0, 10, -2, 14, 2, "CROSS")));
+        int[] c = {12, 0};
+        check(Plan.teeUpgrade(List.of(s1, s2, n), tee, c, "road"), "built T: a built T takes a fourth arm");
+        check(!Plan.teeUpgrade(List.of(s1, s2, n), cross, c, "road") && !Plan.teeUpgrade(List.of(s1, s2), tee, c, "road")
+                && !Plan.teeUpgrade(List.of(s1, s2, n), tee, c, "wall")
+                && !Plan.teeUpgrade(List.of(s1, s2, n, new Plan.Line("road", 12, 0, 12, -9, "p", "f", 1, -1, false, false)), tee, c, "road"),
+                "built T: not a cross, not two arms, not another tool, not a fifth arm");
+        // Survival / builder modes: refused for now; too many pieces for one batch: kept.
+        check(Plan.decideReplace(true, false, 4, 16) == Plan.Build.NEEDS_INSTANT && Plan.decideReplace(true, true, 17, 16) == Plan.Build.REPLACE_TOO_BIG
+                && Plan.decideReplace(true, true, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, false, 0, 16) == Plan.Build.SEND, "built T: Instant only, one batch");
     }
 
     private static void check(boolean ok, String what) {

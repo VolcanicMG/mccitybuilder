@@ -81,6 +81,21 @@ public final class PieceLayout {
     }
 
     /**
+     * The refill of a built road's cells a new joint doesn't cover once it replaced their pieces: whole straights first
+     * ({@link #fill}), the rest one straight cropped to it (Fill gaps), so the deck stays continuous.
+     *
+     * @return the straights' lengths (longest first) and the crop's length (0: none)
+     */
+    public static int[] refill(int gap, int[] lens) {
+        List<Integer> t = fill(gap, lens);
+        int[] out = new int[t.size() + 1];
+        int sum = 0;
+        for (int k = 0; k < t.size(); k++) sum += out[k] = t.get(k);
+        out[t.size()] = Math.max(0, gap - sum);
+        return out;
+    }
+
+    /**
      * Lengths that cover {@code n} cells best: the least left over, then the fewest pieces (coin change).
      *
      * @param lens the available piece lengths (any order)

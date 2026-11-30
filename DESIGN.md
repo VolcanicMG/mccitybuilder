@@ -583,6 +583,39 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   cells that has no built joint piece. Everything else still clashes (a joint over a built joint, a straight over built pieces,
   mid-segment overlaps). The live hint then reads `mccitybuilder.line.overlaps_built` ("Overlaps a built piece") for a clash
   with a built segment's piece, and keeps `mccitybuilder.line.crossing` for a real crossing.
+- T into a built road's body, and a built T made a cross (0.3.3-test9; `Plan.splitBuilt / rejoinBuilt / replacesBuilt /
+  teeUpgrade`, `PieceCatalog.replaceBuilt`, `PieceLayout.refill`, `InstantBuild.DECO_REPLACE`):
+  - Plan: a segment ending on (or a chain / route starting on) a BUILT segment's body, across it, same tool, no built joint
+    piece there, splits it into two built halves at the cell (`splitBuilt`); each half keeps the frozen pieces whose box
+    centre is on its side, re-keyed, so nothing is un-built. A half left with no pieces is saved as a `PE lineKey` row
+    (older builds skip it). The preview splits a copy the same way (`LineView.splitBuiltPreview`, the layout reading that
+    copy), so the held-snap / live ghost shows the T in place, green. A branch start that is never drawn, and Undo of the
+    drop, put the whole segment back (`rejoinBuilt`, only while the halves' pieces are unchanged; once built, it's built).
+  - Layout (`replaceBuilt`, after levels): at a cell where an unbuilt segment places a joint and built segments meet,
+    `Plan.replacesBuilt` decides: a T with two built arms and one new, or a cross with three built arms and one new, all
+    one tool / pack / family, every built piece under the joint's box within a block of the joint's level (a road following the ground; the joint stands at the highest). Then those built pieces leave
+    the built segments' layouts (no clash, no outline) and, per built arm, the cells from the joint's face to the nearest
+    remaining built piece (or as far as the replaced ones reached) are refilled with the arm's straights and the rest one
+    straight cropped to it (`PieceLayout.refill`: whole straights by `fill`, then a Fill gaps crop), at the level of the pieces they replace,
+    owned by the new segment (sent, then frozen with it). `Layout.replaced` lists per segment the old pieces and the new
+    ones (`Swap`). A built T a fourth arm reaches (three built arms + one new, `upgrade`) is left out of its segment's
+    frozen pieces, so the new arm places the cross; it goes back if the cross doesn't qualify. Anything else keeps its
+    overlap (red): a straight across a built road (refused on the drop as before), a joint over a built joint that isn't
+    T to cross, another tool (no split: a wall T onto a road clashes), another level.
+  - Build: Instant (creative) only for now (`Plan.decideReplace`: `NEEDS_INSTANT`, "Replacing built road needs Instant
+    mode for now", refused on the drop too; `REPLACE_TOO_BIG` over one batch). Survival / builder modes would need a work
+    order that rebuilds the replaced area or ordered removals sequenced after the new pieces' orders, and builders take
+    orders in any order, so a hole could stand between them; not done this round. The new joint and refill go in one
+    `DECO_REPLACE` piece batch with the old pieces (rotation | `REMOVE_FLAG`), before the segment's other batches. The
+    server pastes the new pieces as DECO in order, then takes each old piece down as DECO_DELETE only if every new piece
+    of that batch was pasted and recorded (`Replace` per batch, a weak map of its requests) and the old piece has an
+    exact `BuiltRecords` record (never a builder's live controller), with the usual claims, chunk ownership, per-block
+    events and `touchesOthers`. A refused new piece leaves the old ones standing (no hole). The take-down keeps the cells
+    the new pieces changed: a snapshot restore skips cells newer snapshots hold (a paste now records solid cells it found
+    already as wanted, so an old deck block under the new joint isn't reverted), and without a snapshot `delete` skips
+    cells inside any other record's box. Old cells the new pieces don't cover go back to the snapshot (or the ground).
+    On the batch's yes the client drops the replaced pieces from the built records (`PlanView.dropBuilt`).
+  - Known gap: Remove on the built branch takes down its refill pieces along the through road too (they are its pieces).
 - Overlap rule (`PieceLayout.destructive`, grids keep air apart from substitution): a run reaches into the joint's
   trim only as far as no cell would clear or replace a block of the other piece in EITHER build order (air pasted
   clears the world; substitution leaves it; survival builders work in any order); otherwise it stops at the joint's
@@ -915,8 +948,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   Remove deletes it, and its neighbours' joints are laid out again; Undo (Backspace) with no chain brings removed
   segments back (last 32).
 - Built records: a segment whose batches were all accepted stays in the plan as built (faint grey outline, no ghost,
-  never built again, removable), so new segments snap and join onto walls already built. Built segments and those
-  whose batches are on their way are never split (a T onto them gets no joint piece; overlaps show red). A built segment never owns
+  never built again, removable), so new segments snap and join onto walls already built. Segments whose batches are on
+  their way are never split; a built one splits only for a T into its body (above), else overlaps show red. A built segment never owns
   a new joint piece: an unbuilt segment meeting it places that one.
 - Committed pieces: each gets its own outline the height of its blueprint box, inset (Structurize draws its own
   white box around every ghost, which can't be turned off), green / red per piece, white for the selected segment,

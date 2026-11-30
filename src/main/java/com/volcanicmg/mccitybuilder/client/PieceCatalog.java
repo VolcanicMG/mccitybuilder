@@ -536,9 +536,16 @@ final class PieceCatalog {
      * and overall): an incomplete line may miss pieces or have a butt joint where a joint piece belongs, so it must
      * not be built yet. Offs per line: cells the joints / caps take at {start, end}. Heights per line: {flat level or MIN_VALUE when not flat, highest ground under its pieces}.
      */
-    /** @param steep per line, the piece too steep to walk to (a lip or a step over 1 block), {x0, z0, x1, z1, level}, or null */
+    /**
+     * @param steep    per line, the piece too steep to walk to (a lip or a step over 1 block), {x0, z0, x1, z1, level}, or null
+     * @param replaced per line, the built pieces its new joint replaces and their replacement ({@link #replaceBuilt})
+     */
     record Layout(List<List<Placed>> lines, List<Integer> shortened, List<int[]> gaps, List<Integer> need, List<Boolean> lineComplete,
-                  List<int[]> heights, List<int[]> offs, List<int[]> steep, boolean complete) {
+                  List<int[]> heights, List<int[]> offs, List<int[]> steep, boolean complete, List<Swap> replaced) {
+    }
+
+    /** The built pieces a line's new joint replaces ({@code old}) and what it puts in their place: the joint and the refill. */
+    record Swap(List<Placed> old, List<Placed> fresh) {
     }
 
     /**
@@ -631,10 +638,13 @@ final class PieceCatalog {
         // runs attach to them (fixed: never moved or re-levelled).
         Map<Integer, List<Placed>> frozenLines = new HashMap<>();
         java.util.Set<Long> fixed = new java.util.HashSet<>();
+        // Built T pieces a new arm turns into a cross: cell -> {line, piece}.
+        Map<Long, Object[]> upgraded = new HashMap<>();
         for (int i = 0; i < lines.size(); i++) {
             Plan.Line l = lines.get(i);
             List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1())) : null;
-            if (stored == null || stored.isEmpty()) continue;
+            // Null: an older plan's (laid out once, then frozen); empty: a built half whose pieces all went to the other.
+            if (stored == null) continue;
             List<Placed> ps = new ArrayList<>();
             boolean loading = false;
             for (Plan.BuiltPiece b : stored) {
@@ -644,10 +654,16 @@ final class PieceCatalog {
             }
             frozenLines.put(i, ps);
             if (loading) complete = false;
-            for (Placed p : ps)
+            for (Placed p : new ArrayList<>(ps))
                 if (p.joint())
                     for (int[] e : l.ends())
                         if (covers(p.box(), e) && !joints.containsKey(key(e[0], e[1]))) {
+                            // A built T a new arm makes a cross: out of the layout, the new arm places the cross.
+                            if (upgrade(lines, at.get(key(e[0], e[1])), l, p)) {
+                                ps.remove(p);
+                                upgraded.put(key(e[0], e[1]), new Object[]{i, p});
+                                continue;
+                            }
                             joints.put(key(e[0], e[1]), p);
                             fixed.add(key(e[0], e[1]));
                         }
@@ -1136,7 +1152,180 @@ final class PieceCatalog {
                     }
             if (bad && noReach.add(r[0] * 2 + r[1])) return layout(lines, jointTypes, noReach);
         }
-        return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete);
+        List<Swap> replaced = replaceBuilt(lines, out, at, jointAt, frozenLines, upgraded, lineComplete);
+        complete &= !lineComplete.contains(false);
+        return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete, replaced);
+    }
+
+    /** @return true when built T piece {@code p} of {@code l} becomes a cross: three built arms and one new, of one kind */
+    private static boolean upgrade(List<Plan.Line> lines, List<int[]> meet, Plan.Line l, Placed p) {
+        if (p.role() != PieceSets.Role.TEE || meet == null) return false;
+        int built = 0, fresh = 0;
+        for (int[] m : meet) {
+            Plan.Line o = lines.get(m[0]);
+            if (!o.tool().equals(l.tool()) || !o.pack().equals(l.pack()) || !sameFamily(o, l)) return false;
+            if (o.built()) built++;
+            else fresh++;
+        }
+        return built == 3 && fresh == 1;
+    }
+
+    /**
+     * A new T laid into a built road's body, or a built T made a cross ({@link Plan#replacesBuilt}): the built pieces
+     * under the new joint leave the built segments' layouts, and the cells between the joint and their remaining pieces
+     * are refilled with straights and a Fill gaps crop ({@link PieceLayout#refill}) at the level of the pieces they replace, owned by the new
+     * arm (sent and frozen with it). Anything that doesn't qualify keeps its overlap (red).
+     *
+     * @return per line, the built pieces its joint replaces (the server takes them down after placing the new ones) and those new ones
+     */
+    /** The last joint over built pieces the layout weighed: its role, arms, levels (the dev bridge's lineinfo). */
+    static String replaceWhy = "-";
+
+    private static List<Swap> replaceBuilt(List<Plan.Line> lines, List<List<Placed>> out, Map<Long, List<int[]>> at, Map<Long, int[]> jointAt,
+                                                   Map<Integer, List<Placed>> frozenLines, Map<Long, Object[]> upgraded, List<Boolean> lineComplete) {
+        List<Swap> replaced = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) replaced.add(new Swap(new ArrayList<>(), new ArrayList<>()));
+        Map<Integer, java.util.Set<Placed>> drop = new HashMap<>();
+        Map<Integer, List<Placed>> add = new HashMap<>();
+        java.util.Set<Long> usedUpgrade = new java.util.HashSet<>();
+        for (var en : jointAt.entrySet()) {
+            int u = en.getValue()[0];
+            Plan.Line ul = lines.get(u);
+            List<int[]> meet = at.get(en.getKey());
+            if (ul.built() || meet == null) continue;
+            Placed j = out.get(u).get(en.getValue()[1]);
+            int nb = 0, nn = 0;
+            boolean same = true, level = true;
+            int[] c = null;
+            List<int[]> sup = new ArrayList<>();
+            for (int[] m : meet) {
+                Plan.Line o = lines.get(m[0]);
+                same &= o.tool().equals(ul.tool()) && o.pack().equals(ul.pack()) && sameFamily(o, ul);
+                if (m[0] == u) c = m[1] == 0 ? new int[]{o.x0(), o.z0()} : new int[]{o.x1(), o.z1()};
+                if (!frozenLines.containsKey(m[0])) {
+                    nn++;
+                    continue;
+                }
+                nb++;
+                List<Placed> ps = out.get(m[0]);
+                for (int q = 0; q < ps.size(); q++)
+                    if (!ps.get(q).joint() && overlaps(ps.get(q).box(), j.box())) {
+                        sup.add(new int[]{m[0], q});
+                        // Within a block (a road following the ground): the joint takes the higher, its refill each arm's own.
+                        level &= Math.abs(ps.get(q).level() - j.level()) <= 1;
+                    }
+            }
+            if (nb > 0) {
+                StringBuilder w = new StringBuilder(j.role() + " built=" + nb + " new=" + nn + " same=" + same + " joint@" + j.level() + " under:");
+                for (int[] x : sup) w.append(' ').append(out.get(x[0]).get(x[1]).level());
+                replaceWhy = w.toString();
+            }
+            if (c == null || !Plan.replacesBuilt(j.role().name(), nb, nn, same, level)) continue;
+            Object[] up = upgraded.get(en.getKey());
+            if (up != null) {
+                usedUpgrade.add(en.getKey());
+                replaced.get(u).old().add((Placed) up[1]);
+            }
+            java.util.Set<Placed> gone = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (int[] x : sup) {
+                Placed p = out.get(x[0]).get(x[1]);
+                gone.add(p);
+                drop.computeIfAbsent(x[0], k -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())).add(p);
+                replaced.get(u).old().add(p);
+            }
+            replaced.get(u).fresh().add(j);
+            // Per built arm: the cells from the joint's face to its remaining pieces (or as far as the replaced ones reached).
+            for (int[] m : meet) {
+                if (!frozenLines.containsKey(m[0])) continue;
+                Plan.Line b = lines.get(m[0]);
+                int ld = PieceLayout.dir(new int[]{b.x0(), b.z0()}, new int[]{b.x1(), b.z1()}), d = m[1] == 0 ? ld : (ld + 2) % 4;
+                int ca = near(new int[]{c[0], c[1], c[0], c[1]}, d), lat = d % 2 == 0 ? c[1] : c[0], jf = far(j.box(), d);
+                Placed kept = null, sample = null;
+                int supFar = Integer.MIN_VALUE;
+                // Any built arm's pieces count (a built T's refills belong to its branch, along the through road).
+                for (int[] mm : meet) {
+                    if (!frozenLines.containsKey(mm[0])) continue;
+                    for (Placed p : out.get(mm[0])) {
+                        int[] bx = p.box();
+                        boolean onRay = !p.joint() && (d % 2 == 0 ? bx[1] <= lat && lat <= bx[3] : bx[0] <= lat && lat <= bx[2]) && far(bx, d) > ca;
+                        if (!onRay) continue;
+                        if (gone.contains(p)) {
+                            if (far(bx, d) > jf) supFar = Math.max(supFar, far(bx, d));
+                            sample = p;
+                        } else if (near(bx, d) > jf && (kept == null || near(bx, d) < near(kept.box(), d))) kept = p;
+                    }
+                }
+                int end = kept != null ? near(kept.box(), d) - 1 : supFar;
+                if (sample == null) sample = kept;
+                if (sample == null || end <= jf) continue;
+                PieceSets.Family f = familyOf(b.pack(), b.family());
+                PieceSets.Piece primary = primary(b, m[0]);
+                List<PieceSets.Group> straights = f == null ? List.of() : groups(b.pack(), f, PieceSets.Role.STRAIGHT);
+                int[] lens = runLengths(b);
+                if (primary == null || straights.isEmpty() || lens.length == 0) {
+                    lineComplete.set(u, false);
+                    continue;
+                }
+                int[] r = PieceLayout.refill(end - jf, lens), sb = sample.box();
+                int l0 = d % 2 == 0 ? sb[1] : sb[0], l1 = d % 2 == 0 ? sb[3] : sb[2], pos = jf + 1;
+                boolean ok = true;
+                for (int k = 0; k < r.length; k++) {
+                    int len = r[k];
+                    if (len <= 0) continue;
+                    String path;
+                    int turns;
+                    if (k < r.length - 1) {
+                        PieceSets.Piece piece = straightOf(straights, primary.across(), len, b, m[0] * 1000 + 900 + k);
+                        path = piece.path();
+                        turns = sturn(piece, ld, b.flip());
+                    } else {
+                        // The last cells: a straight cropped to them, as Fill gaps does.
+                        PieceSets.Piece src = null;
+                        for (int len0 : lens) if (len0 > len && src == null) src = straightOf(straights, primary.across(), len0, b, m[0] * 1000 + 999);
+                        turns = src == null ? 0 : sturn(src, ld, b.flip());
+                        PieceLayout.Grid gs = src == null ? null : grid(b.pack(), src.path(), turns);
+                        Blueprint bp0 = src == null ? null : rotated(b.pack(), src.path(), 0);
+                        double[] w = gs == null ? null : PieceLayout.cropWindow(gs, len, d % 2 == 0, null, null, null);
+                        if (w == null || bp0 == null) {
+                            ok = false;
+                            break;
+                        }
+                        int[] uw = PieceLayout.unturnedWindow(turns, d % 2 == 0, (int) w[0], len, bp0.getSizeX(), bp0.getSizeZ());
+                        path = PieceLayout.cropPath(src.path(), uw[0], uw[1], len);
+                    }
+                    int a0 = pos, a1 = pos + len - 1;
+                    pos += len;
+                    int[] box = switch (d) {
+                        case 0 -> new int[]{a0, l0, a1, l1};
+                        case 2 -> new int[]{-a1, l0, -a0, l1};
+                        case 1 -> new int[]{l0, a0, l1, a1};
+                        default -> new int[]{l0, -a1, l1, -a0};
+                    };
+                    Placed p = placeAt(b.pack(), path, turns, box, PieceSets.Role.STRAIGHT, sample.level());
+                    if (p == null) ok = false;
+                    else {
+                        add.computeIfAbsent(u, x -> new ArrayList<>()).add(p);
+                        replaced.get(u).fresh().add(p);
+                    }
+                }
+                if (!ok) lineComplete.set(u, false);
+            }
+        }
+        for (var en : drop.entrySet()) out.get(en.getKey()).removeIf(en.getValue()::contains);
+        for (var en : add.entrySet()) out.get(en.getKey()).addAll(en.getValue());
+        // A built T whose cell got no cross (it doesn't qualify) stays where it is.
+        for (var en : upgraded.entrySet())
+            if (!usedUpgrade.contains(en.getKey())) out.get((Integer) en.getValue()[0]).add((Placed) en.getValue()[1]);
+        return replaced;
+    }
+
+    // A box's nearest / farthest cell along direction d (0 east .. 3 north), as a coordinate growing that way.
+    private static int near(int[] b, int d) {
+        return d == 0 ? b[0] : d == 2 ? -b[2] : d == 1 ? b[1] : -b[3];
+    }
+
+    private static int far(int[] b, int d) {
+        return d == 0 ? b[2] : d == 2 ? -b[0] : d == 1 ? b[3] : -b[1];
     }
 
     // Per pack | path | turns: how far the piece may be cut / raised and stay whole (PieceLayout.cover).

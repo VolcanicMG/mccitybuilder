@@ -544,6 +544,8 @@ recover "tools: start on the planner"
 . "$SELF/tools/smoke_tools.sh"
 recover "end join: start on the planner"
 . "$SELF/tools/smoke_endjoin.sh"
+recover "built T: start on the planner"
+. "$SELF/tools/smoke_builtt.sh"
 # Smart slopes, then single pieces (both on a test hill / pad they fill inside the colony): their own files too.
 recover "slopes: start on the planner"
 . "$SELF/tools/smoke_slopes.sh"

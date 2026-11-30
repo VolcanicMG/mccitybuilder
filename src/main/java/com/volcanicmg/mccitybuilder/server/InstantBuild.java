@@ -78,6 +78,13 @@ public final class InstantBuild {
      */
     public static final int PLACE = 0, UPGRADE = 1, REPAIR = 2, DECO = 3, CLEAN = 4, DECO_ORDER = 5, MOVE = 6, DECO_DELETE = 7, DECO_MOVE = 8, DECO_REMOVE_ORDER = 9,
             DECO_REPAIR = 10, REMOVE = 11;
+    /**
+     * A {@link PieceBatch} mode only (creative): a new joint and its refill replacing built road / wall pieces. Its
+     * pieces are pasted (as {@link #DECO}) in order; those whose rotation carries {@link #REMOVE_FLAG} are the old
+     * pieces, taken down (as {@link #DECO_DELETE}, recorded pieces only) once every new piece of the batch is in place,
+     * keeping the cells the new ones changed. A server without this mode refuses the batch ("refused").
+     */
+    public static final int DECO_REPLACE = 12, REMOVE_FLAG = 16;
     static final long MIN_INTERVAL_MS = 1000;
     static final Map<UUID, Long> lastRequest = new HashMap<>();
 
@@ -418,6 +425,14 @@ public final class InstantBuild {
         return n;
     }
 
+    /** A replacing batch's progress: its new pieces, and how many of them were pasted and recorded so far. */
+    private static final class Replace {
+        int pastes, placed;
+    }
+
+    // The requests of replacing batches (weak, like fromBatch): their old pieces go only once all new ones are placed.
+    private static final Map<Request, Replace> replaceOf = new java.util.WeakHashMap<>();
+
     // The requests a piece batch queued (weak: a dropped request doesn't stay), for its piece bookkeeping.
     private static final java.util.Set<Request> fromBatch = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
@@ -440,11 +455,13 @@ public final class InstantBuild {
         java.util.ArrayDeque<Request> running = batches.get(p.getUUID());
         int[] st = batchStats.get(p.getUUID());
         boolean survival = b.survival();
-        String why = b.pieces.isEmpty() ? "empty" : b.mode != DECO && b.mode != DECO_ORDER && b.mode != DECO_DELETE && b.mode != DECO_REMOVE_ORDER ? "refused"
+        // A replacing batch runs with plain DECO batches (one summary).
+        int kind = b.mode == DECO_REPLACE ? DECO : b.mode;
+        String why = b.pieces.isEmpty() ? "empty" : b.mode != DECO && b.mode != DECO_ORDER && b.mode != DECO_DELETE && b.mode != DECO_REMOVE_ORDER && b.mode != DECO_REPLACE ? "refused"
                 : last != null && now - last < MIN_INTERVAL_MS ? "busy" : !survival && !p.isCreative() ? "creative"
                 : running != null && running.size() + b.pieces.size() > MAX_QUEUED ? "busy"
                 // One kind at a time, so the summary at the end is about one thing.
-                : st != null && st[2] != b.mode ? "busy" : null;
+                : st != null && st[2] != kind ? "busy" : null;
         // Any blueprint inside the pack (a player's own set-up decides what is a piece, client-side); hut anchors are
         // refused when each piece loads, permissions and caps apply as for any request.
         if (why == null && !StructurePacks.hasPack(b.pack)) why = "not_piece";
@@ -456,7 +473,7 @@ public final class InstantBuild {
         if (why == null) {
             BlockPos first = b.pieces.get(0).pos;
             colony = level.isLoaded(first) ? IColonyManager.getInstance().getColonyByPosFromWorld(level, first) : null;
-            if (colony == null || !allowed(colony, p, b.mode)) why = "permission";
+            if (colony == null || !allowed(colony, p, kind)) why = "permission";
         }
         // Survival: open road / wall orders plus what is already queued must stay under the colony's cap.
         if (why == null && survival && openPieceOrders(colony) + (running == null ? 0 : running.size()) + b.pieces.size() > MAX_OPEN_ORDERS) why = "too_many";
@@ -468,9 +485,17 @@ public final class InstantBuild {
         }
         lastRequest.put(p.getUUID(), now);
         java.util.ArrayDeque<Request> q = new java.util.ArrayDeque<>();
-        for (Piece pc : b.pieces)
-            q.add(new Request(b.mode, pc.pos, 0, b.pack, pc.path, RotationMirror.values()[Math.floorMod(pc.rot, RotationMirror.values().length)], 0, BlockPos.ZERO,
-                    RotationMirror.NONE, pc.crop, b.builder));
+        Replace group = b.mode == DECO_REPLACE ? new Replace() : null;
+        for (Piece pc : b.pieces) {
+            boolean old = group != null && (pc.rot & REMOVE_FLAG) != 0;
+            Request rq = new Request(old ? DECO_DELETE : kind, pc.pos, 0, b.pack, pc.path, RotationMirror.values()[Math.floorMod(pc.rot & ~REMOVE_FLAG, RotationMirror.values().length)],
+                    0, BlockPos.ZERO, RotationMirror.NONE, pc.crop, b.builder);
+            if (group != null) {
+                replaceOf.put(rq, group);
+                if (!old) group.pastes++;
+            }
+            q.add(rq);
+        }
         fromBatch.addAll(q);
         // A batch arriving while one runs joins its queue (one summary at the end).
         if (running != null) {
@@ -478,7 +503,7 @@ public final class InstantBuild {
             batchStats.get(p.getUUID())[1] += q.size();
         } else {
             batches.put(p.getUUID(), q);
-            batchStats.put(p.getUUID(), new int[]{0, q.size(), b.mode});
+            batchStats.put(p.getUUID(), new int[]{0, q.size(), kind});
         }
         answer(p, b.id, true, "");
         continueBatch(p);
@@ -806,6 +831,12 @@ public final class InstantBuild {
             }
         BlockState anchor = bp.getBlockState(offset);
         if (r.mode == DECO_DELETE) {
+            // Replaced by a new joint: only a piece City Builder recorded, and only once the new pieces all stand.
+            Replace g = replaceOf.get(r);
+            if (g != null && (g.placed < g.pastes || !records.has(colonyId, pack, path, r.pos, rot.ordinal()))) {
+                reject(p, r, "the replacing pieces were not all placed (or no record): old piece kept " + path + " at " + r.pos.toShortString());
+                return false;
+            }
             String rk = PasteRules.recordKey(colonyId, pack, path, r.pos.getX(), r.pos.getY(), r.pos.getZ(), rot.ordinal());
             if (restoreOrDelete(p, r, level, colony, bp, origin, far, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()), rk, null, true) >= 0)
                 records.remove(colonyId, pack, path, r.pos, rot.ordinal());
@@ -911,8 +942,10 @@ public final class InstantBuild {
                         return false;
                     }
                     // Cells the paste leaves as they are aren't the snapshot's to put back: a substitution, a block
-                    // already as the blueprint has it, a kept one (the hut block itself it does place).
-                    if (want.getBlock() == ModBlocks.blockSubstitution.get() || a != PasteRules.Action.PLACE && !(placesHut && local.equals(offset)))
+                    // already as the blueprint has it, a kept one (the hut block itself it does place). A solid block already
+                    // as wanted is the paste's though: an older piece under it taken down later must leave it (a joint over a road).
+                    boolean same = a == PasteRules.Action.SKIP && have.equals(want) && !want.isAir();
+                    if (want.getBlock() == ModBlocks.blockSubstitution.get() || a != PasteRules.Action.PLACE && !same && !(placesHut && local.equals(offset)))
                         keptCells.add(world);
                     if (a == PasteRules.Action.PLACE) continue;
                     if (a == PasteRules.Action.KEEP) kept++;
@@ -967,6 +1000,8 @@ public final class InstantBuild {
                     java.util.UUID owner = r.mode == DECO_MOVE ? records.owner(colonyId, fPack, fPath, r.from, r.fromRot.ordinal()) : null;
                     records.add(colonyId, fPack, fPath, r.pos, rot.ordinal(), new int[]{origin.getX(), origin.getY(), origin.getZ(), far.getX(), far.getY(), far.getZ()},
                             owner != null ? owner : p.getUUID());
+                    Replace g = replaceOf.get(r);
+                    if (g != null) g.placed++;
                 }
                 if (r.mode == MOVE || r.mode == DECO_MOVE) {
                     moveFinish(p, level, colonyId, r, fSrcRot, fSrcOrigin, fSrcFar, pristine, fPack, fPath);
@@ -1360,8 +1395,12 @@ public final class InstantBuild {
     private static int restoreOrDelete(ServerPlayer p, Request r, ServerLevel level, IColony colony, Blueprint bp, BlockPos origin, BlockPos far, String snapKey,
                                        String recordKey, BlockPos retired, boolean report) {
         Snapshots.Snap snap = Snapshots.load(level, snapKey);
-        if (snap == null || !snap.origin().equals(origin) || snap.sx() != bp.getSizeX() || snap.sy() != bp.getSizeY() || snap.sz() != bp.getSizeZ())
-            return delete(p, r, level, bp, origin, far, report);
+        if (snap == null || !snap.origin().equals(origin) || snap.sx() != bp.getSizeX() || snap.sy() != bp.getSizeY() || snap.sz() != bp.getSizeZ()) {
+            if (r.mode != DECO_DELETE) return delete(p, r, level, bp, origin, far, report);
+            // A piece taken down without a snapshot never touches cells inside another record's box (a joint pasted over it).
+            List<int[]> others = new ArrayList<>(BuiltRecords.of(level).otherBoxes(recordKey).values());
+            return delete(p, r, level, bp, origin, far, report, w -> PasteRules.inAny(others, w.getX(), w.getY(), w.getZ()), w -> false);
+        }
         // What still stands over it: the cells newer placements changed (their snapshots say which; a newer record
         // without one, by its box) and the colony's buildings. An older placement under it comes back from this
         // snapshot, which holds its blocks. Newer placements take over what stood before this one.
