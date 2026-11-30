@@ -242,6 +242,7 @@ final class PlannerScreen extends Screen {
         if (!overUi) {
             LineView.hoverLine = LineView.active() && LineView.start == null && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
             LineView.hoverPiece = LineView.hoverLine >= 0 ? PlanView.pieceAt(LineView.hoverLine, hit.getBlockPos()) : null;
+            LineView.hoverSingle = LineView.active() && LineView.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
         }
         // Re-picked every frame from the current camera; a miss only clears it after a few frames, so it holds steady.
         Object now = !overUi && !Planner.isPlacing() ? Planner.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
@@ -2139,8 +2140,52 @@ final class PlannerScreen extends Screen {
      * Single piece tool: at the cursor the piece's name, "flush" or "free", its turn and Y (the height offset); along
      * the bottom the keys. Both shrink to the screen: the key bar drops to its first parts, then ends in "…".
      */
+    // The planned segment hovered (line tool, not drawing) and since when: its wheel-step hint shows after a short hover.
+    private static int stepHover = -1;
+    private static long stepHoverSince;
+
+    /**
+     * Edit: a selected single piece's keys in the bar under the toolbar; a planned segment hovered for a moment (line tool
+     * or Edit): its wheel steps by the cursor. Both wrap to two rows (no hover needed).
+     */
+    private void editBars(GuiGraphics g, int mx, int my) {
+        int left = 4 + PALETTE_W + 4, right = width - 4 - QUEUE_W - 4, room = Math.max(60, right - left);
+        if (PlanView.singleSelected()) {
+            com.volcanicmg.mccitybuilder.planner.Plan.Entry e = PlanView.entries.get(PlanView.selected);
+            String name = e.path().substring(e.path().lastIndexOf('/') + 1).replace(".blueprint", "");
+            List<String> rows = twoRows(name + " · " + Component.translatable("mccitybuilder.single.edit_keys").getString(), room - 8);
+            int w = 0;
+            for (String r : rows) w = Math.max(w, font.width(r));
+            w += 8;
+            int cx = left + (room - w) / 2, y = 48;
+            g.fill(cx, y, cx + w, y + 2 + 10 * rows.size(), 0xC0000000);
+            for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), cx + 4, y + 2 + 10 * k, 0xFFFFD040, false);
+        }
+        int h = LineView.active() && LineView.start == null && LineView.hoverSingle < 0 && !LineView.dragging() && !RouteView.on ? LineView.hoverLine : -1;
+        if (h >= PlanView.lines.size() || h >= 0 && PlanView.locked(PlanView.lines.get(h))) h = -1;
+        long now = System.currentTimeMillis();
+        if (h != stepHover) {
+            stepHover = h;
+            stepHoverSince = now;
+        }
+        if (h < 0 || now - stepHoverSince < 700 || overPanel(mx, my)) return;
+        List<String> rows = twoRows(Component.translatable("mccitybuilder.line.step_keys").getString(), Math.min(200, width - 16));
+        int w = 0;
+        for (String r : rows) w = Math.max(w, font.width(r));
+        w += 8;
+        int bh = 4 + 10 * rows.size(), x = Math.max(4, Math.min(mx + 14, width - 4 - w)), y = my + 22 + bh > height - 4 ? Math.max(4, my - 10 - bh) : my + 22;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        g.fill(x, y, x + w, y + bh, 0xC0101020);
+        for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), x + 4, y + 3 + 10 * k, 0xFFC0C0C0, false);
+        g.pose().popPose();
+    }
+
     private void singleHints(GuiGraphics g, int mx, int my) {
-        if (Planner.single == null) return;
+        if (Planner.single == null) {
+            editBars(g, mx, my);
+            return;
+        }
         BlockPos at = Planner.anchor();
         String name = Planner.placingName();
         if (at != null) {
@@ -3305,6 +3350,48 @@ final class PlannerScreen extends Screen {
         }, Component.translatable("mccitybuilder.hint.toggle")));
     }
 
+    /**
+     * A selected plan entry's keys: move (camera-relative), raise / lower, rotate, mirror, level, delete.
+     *
+     * @return false for a key it doesn't take
+     */
+    private static boolean entryKeys(int key) {
+        int far = hasShiftDown() ? 5 : 1;
+        float yaw = Planner.drone == null ? 0 : Planner.drone.yaw;
+        com.volcanicmg.mccitybuilder.planner.PlacementState.Dir dir = switch (key) {
+            case GLFW.GLFW_KEY_UP -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD;
+            case GLFW.GLFW_KEY_DOWN -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK;
+            case GLFW.GLFW_KEY_LEFT -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT;
+            case GLFW.GLFW_KEY_RIGHT -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT;
+            default -> null;
+        };
+        if (dir != null) {
+            int[] d = com.volcanicmg.mccitybuilder.planner.PlacementState.step(yaw, dir, far);
+            PlanView.move(d[0], 0, d[1]);
+        }
+        switch (key) {
+            case GLFW.GLFW_KEY_PAGE_UP -> PlanView.move(0, 1, 0);
+            case GLFW.GLFW_KEY_PAGE_DOWN -> PlanView.move(0, -1, 0);
+            case GLFW.GLFW_KEY_R -> PlanView.rotate(false);
+            case GLFW.GLFW_KEY_M -> PlanView.rotate(true);
+            case GLFW.GLFW_KEY_LEFT_BRACKET, GLFW.GLFW_KEY_RIGHT_BRACKET -> {
+                // Huts only: with a single selected, the line tool's level keys.
+                if (PlanView.singleSelected()) return false;
+                PlanView.level(key == GLFW.GLFW_KEY_LEFT_BRACKET ? -1 : 1);
+            }
+            case GLFW.GLFW_KEY_DELETE -> PlanView.delete();
+            case GLFW.GLFW_KEY_BACKSPACE -> {
+                // A single's Backspace is the line tool's Undo; a hut's or decoration's removes it.
+                if (PlanView.singleSelected()) return false;
+                PlanView.delete();
+            }
+            default -> {
+                return dir != null;
+            }
+        }
+        return true;
+    }
+
     /** @return the controls guide's state ({@link Hints#SECTIONS}): what the player is doing right now */
     private static String guideState() {
         if (Planner.adjusting()) return "adjusting";
@@ -3312,6 +3399,7 @@ final class PlannerScreen extends Screen {
         if (LineView.active()) {
             if (LineView.edit) {
                 if (LineView.selectedJoint != null) return "line_edit_joint";
+                if (PlanView.singleSelected()) return "line_edit_single";
                 com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanView.selectedLine();
                 if (sl != null) return PlanView.locked(sl) ? "line_edit_built" : "line_edit_segment";
                 return "line_edit";
@@ -3454,6 +3542,10 @@ final class PlannerScreen extends Screen {
     }
 
     private boolean draggedImpl(double mx, double my, double dx, double dy) {
+        if (LineView.singleHeld()) {
+            LineView.singleDrag(Planner.pick(mx / width, my / height));
+            return true;
+        }
         if (LineView.dragging()) {
             LineView.dragTo(Planner.pick(mx / width, my / height), hasShiftDown());
             return true;
@@ -3487,6 +3579,10 @@ final class PlannerScreen extends Screen {
         }
         if (button == 0 && LineView.dragging()) {
             LineView.release();
+            return true;
+        }
+        if (button == 0 && LineView.singleHeld()) {
+            LineView.singleRelease();
             return true;
         }
         if (button == 1 && rightDown) {
@@ -3557,6 +3653,14 @@ final class PlannerScreen extends Screen {
         }
         if (overPanel(mx, my)) return true;
         // Shift+wheel on a hovered planned segment raises / lowers it, Ctrl+wheel just the hovered piece (a hut ghost keeps Shift).
+        // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
+        // selected single takes Shift + wheel with nothing under the cursor.
+        if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineView.edit && !Planner.isPlacing()
+                && (LineView.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
+            if (LineView.hoverSingle >= 0) PlanView.selected = LineView.hoverSingle;
+            if (sy != 0) PlanView.move(0, (int) Math.signum(sy), 0);
+            return true;
+        }
         if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineView.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
         if (Planner.isPlacing() && hasShiftDown()) Planner.raise((int) Math.signum(sy));
@@ -3611,6 +3715,7 @@ final class PlannerScreen extends Screen {
             }
         }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (LineView.cancelSingleDrag()) return true;
             if (Planner.isPlacing()) Planner.back();
             else if (LineView.active() && LineView.edit) {
                 if (!LineView.deselect()) LineView.toggleEdit();
@@ -3653,6 +3758,8 @@ final class PlannerScreen extends Screen {
             useTool(key == GLFW.GLFW_KEY_N ? "road" : "wall");
             return true;
         }
+        // Edit: a selected single piece takes the entry keys (move, raise / lower, turn, mirror, delete); the rest go on.
+        if (PlanView.singleSelected() && !Planner.isPlacing() && entryKeys(key)) return true;
         if ((LineView.active() || PlanView.selectedLine() != null) && !Planner.isPlacing()) {
             switch (key) {
                 case GLFW.GLFW_KEY_BACKSPACE -> LineView.undo();
@@ -3688,31 +3795,7 @@ final class PlannerScreen extends Screen {
             return true;
         }
         if (PlanView.hasSelection()) {
-            // A planned entry: move (camera-relative), raise / lower, rotate, mirror, level, delete.
-            int far = hasShiftDown() ? 5 : 1;
-            float yaw = Planner.drone == null ? 0 : Planner.drone.yaw;
-            com.volcanicmg.mccitybuilder.planner.PlacementState.Dir dir = switch (key) {
-                case GLFW.GLFW_KEY_UP -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD;
-                case GLFW.GLFW_KEY_DOWN -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK;
-                case GLFW.GLFW_KEY_LEFT -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.LEFT;
-                case GLFW.GLFW_KEY_RIGHT -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.RIGHT;
-                default -> null;
-            };
-            if (dir != null) {
-                int[] d = com.volcanicmg.mccitybuilder.planner.PlacementState.step(yaw, dir, far);
-                PlanView.move(d[0], 0, d[1]);
-            }
-            switch (key) {
-                case GLFW.GLFW_KEY_PAGE_UP -> PlanView.move(0, 1, 0);
-                case GLFW.GLFW_KEY_PAGE_DOWN -> PlanView.move(0, -1, 0);
-                case GLFW.GLFW_KEY_R -> PlanView.rotate(false);
-                case GLFW.GLFW_KEY_M -> PlanView.rotate(true);
-                case GLFW.GLFW_KEY_LEFT_BRACKET -> PlanView.level(-1);
-                case GLFW.GLFW_KEY_RIGHT_BRACKET -> PlanView.level(1);
-                case GLFW.GLFW_KEY_DELETE, GLFW.GLFW_KEY_BACKSPACE -> PlanView.delete();
-                default -> {
-                }
-            }
+            entryKeys(key);
             return true;
         }
         IBuildingView b = Planner.selected;

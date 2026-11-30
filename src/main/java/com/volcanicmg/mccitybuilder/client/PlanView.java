@@ -273,7 +273,12 @@ final class PlanView {
 
     /** Adds a single piece (the Single piece tool) to the plan, one undo step; the tool stays picked. */
     static void addSingle(Blueprints.Hut bp, BlockPos at, RotationMirror rot) {
-        LineView.checkpoint(true);
+        addSingle(bp, at, rot, true);
+    }
+
+    /** @param undoStep false for a single moved by a drag (its lift was the undo step) */
+    static void addSingle(Blueprints.Hut bp, BlockPos at, RotationMirror rot, boolean undoStep) {
+        if (undoStep) LineView.checkpoint(true);
         int[] r = boundsOf(bp.blueprint());
         entries.add(new Plan.Entry(null, bp.pack(), bp.path(), 0, at.getX(), at.getY(), at.getZ(), rot.ordinal(),
                 at.getX() + r[0], at.getY() + r[1], at.getZ() + r[2], at.getX() + r[3], at.getY() + r[4], at.getZ() + r[5], true));
@@ -303,11 +308,53 @@ final class PlanView {
     // ---- editing the selected entry ----
 
     static boolean hasSelection() {
-        return on && selected >= 0 && selected < entries.size();
+        return selected >= 0 && selected < entries.size() && (on || singleSelected());
+    }
+
+    /** @return true when a planned single piece is selected with the road / wall tool's Edit on (it edits like a plan entry) */
+    static boolean singleSelected() {
+        return selected >= 0 && selected < entries.size() && entries.get(selected).single() && LineView.active() && LineView.edit;
+    }
+
+    /** @return the planned single piece whose footprint holds the block's column (the smallest), or -1 */
+    static int singleAt(BlockPos pos) {
+        int best = -1;
+        long area = Long.MAX_VALUE;
+        for (int i = 0; i < entries.size(); i++) {
+            Plan.Entry e = entries.get(i);
+            if (!e.single() || pos.getX() < e.minX() || pos.getX() > e.maxX() || pos.getZ() < e.minZ() || pos.getZ() > e.maxZ()) continue;
+            long a = (long) (e.maxX() - e.minX() + 1) * (e.maxZ() - e.minZ() + 1);
+            if (a < area) {
+                area = a;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * @return true (and says so) when the selected entry is a single piece on its way to the server: like a built
+     * segment it can't change; otherwise a single's edit becomes one undo step first
+     */
+    private static boolean singleRefused() {
+        Plan.Entry e = entries.get(selected);
+        if (!e.single()) return false;
+        if (entryQueue.pending(e)) {
+            LineView.flash = "mccitybuilder.edit.single_sending";
+            LineView.flashUntil = System.currentTimeMillis() + 2000;
+            return true;
+        }
+        LineView.checkpoint(true);
+        return false;
+    }
+
+    /** @return true when the entry is on its way to the server (a single piece then can't be edited) */
+    static boolean sending(Plan.Entry e) {
+        return entryQueue.pending(e);
     }
 
     static void move(int dx, int dy, int dz) {
-        if (!hasSelection()) return;
+        if (!hasSelection() || singleRefused()) return;
         entries.set(selected, entries.get(selected).moved(dx, dy, dz));
         // A single's clash with the pieces is worked out again with theirs.
         linesDirty = true;
@@ -315,7 +362,7 @@ final class PlanView {
     }
 
     static void rotate(boolean mirror) {
-        if (!hasSelection()) return;
+        if (!hasSelection() || singleRefused()) return;
         Plan.Entry e = entries.get(selected);
         RotationMirror rm = RotationMirror.values()[e.rot()];
         rm = mirror ? rm.mirrorate() : rm.rotate(Rotation.CLOCKWISE_90);
@@ -338,7 +385,7 @@ final class PlanView {
     }
 
     static void delete() {
-        if (!hasSelection()) return;
+        if (!hasSelection() || singleRefused()) return;
         entries.remove(selected);
         selected = -1;
         linesDirty = true;
@@ -476,7 +523,9 @@ final class PlanView {
             if (!on && !e.single()) continue;
             boolean bad = i < conflicts.size() && conflicts.get(i) != Plan.Conflict.NONE || singleBad.contains(e);
             AABB box = new AABB(e.minX(), e.minY(), e.minZ(), e.maxX() + 1, e.maxY() + 1, e.maxZ() + 1).inflate(0.04);
-            if (i == selected) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);
+            if (i == selected && (on || singleSelected())) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);
+            // Edit: the single under the cursor, as a hovered segment shows.
+            else if (LineView.edit && i == LineView.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
             else LevelRenderer.renderLineBox(pose, lines, box, bad ? 1f : 0.3f, bad ? 0.25f : 1f, bad ? 0.25f : 0.3f, 0.9f);
         }
     }
@@ -1035,6 +1084,12 @@ final class PlanView {
         selected = -1;
         dirty = true;
         linesDirty = true;
+    }
+
+    /** Saves the entries after an edit that went through {@link #setEntries} (a single's drag), its clashes worked out again. */
+    static void saveEntries() {
+        linesDirty = true;
+        save();
     }
 
     /** @return how many entries the server has built so far (a mark for {@link #builtSince}) */

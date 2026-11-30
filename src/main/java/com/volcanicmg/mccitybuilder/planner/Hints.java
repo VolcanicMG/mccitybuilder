@@ -38,11 +38,13 @@ public final class Hints {
     /**
      * Section id → rows, one per thing the player can be doing: "view" (camera, while browsing), "browse", "selected" /
      * "selected_deco", "placing" / "placing_deco", "adjusting", "planned" / "planned_deco", and the road / wall tool's
-     * "line_idle", "line_draw", "line_connect", "line_edit", "line_edit_segment", "line_edit_built", "line_edit_joint".
+     * "line_idle", "line_draw", "line_connect", "line_edit", "line_edit_segment", "line_edit_built", "line_edit_joint",
+     * "line_edit_single".
      */
     public static final Map<String, List<Row>> SECTIONS = new LinkedHashMap<>();
     /** The road / wall tool's states: their headings name the tool ({@code mccitybuilder.hint.section.<id>.<road|wall>}). */
-    public static final List<String> LINE_STATES = List.of("line_idle", "line_draw", "line_connect", "line_edit", "line_edit_segment", "line_edit_built", "line_edit_joint");
+    public static final List<String> LINE_STATES = List.of("line_idle", "line_draw", "line_connect", "line_edit", "line_edit_segment", "line_edit_built", "line_edit_joint",
+            "line_edit_single");
 
     static {
         // Flags first: "*" essential, "w" walls only, "f" only with gaps to fill. One action per row.
@@ -134,6 +136,7 @@ public final class Hints {
                 row("*", "#tab"),
                 row("#alt", "+", "#click"),
                 row("#delete"),
+                row("#shift", "/", "Ctrl", "+", "#wheel"),
                 row("*", "X"),
                 row("*", "#esc"));
         section("line_edit_segment",
@@ -148,6 +151,14 @@ public final class Hints {
                 row("*", "f", "F"),
                 row("*", "#esc"));
         section("line_edit_built",
+                row("*", "#delete"),
+                row("*", "#esc"));
+        section("line_edit_single",
+                row("*", "#drag"),
+                row("*", "#arrows"),
+                row("*", "#pgup", "/", "#pgdn"),
+                row("*", "R"),
+                row("M"),
                 row("*", "#delete"),
                 row("*", "#esc"));
         section("line_edit_joint",

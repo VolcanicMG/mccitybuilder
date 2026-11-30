@@ -601,6 +601,16 @@ final class LineView {
         lastPressLine = line;
         int[] from = hit == null ? null : new int[]{hit.getBlockPos().getX(), hit.getBlockPos().getZ()};
         closeJointMenu(false);
+        // A planned single piece under the cursor: selected (it edits like a plan entry); a drag lifts it.
+        int single = hoverJoint == null && hit != null ? PlanView.singleAt(hit.getBlockPos()) : -1;
+        singlePress = null;
+        if (single >= 0) {
+            select(List.of(), false);
+            PlanView.selected = single;
+            singlePress = from;
+            return;
+        }
+        if (PlanView.singleSelected()) PlanView.selected = -1;
         if (hoverJoint != null) {
             select(List.of(), false);
             selectedJoint = hoverJoint.clone();
@@ -621,6 +631,72 @@ final class LineView {
         List<int[]> pts = new ArrayList<>();
         for (int i : sel) for (int[] e : PlanView.lines.get(i).ends()) if (pts.stream().noneMatch(p -> p[0] == e[0] && p[1] == e[1])) pts.add(e);
         startDrag(1, pts, from);
+    }
+
+    // Edit: the cell a press on a planned single started at (a drag lifts it), or null; the lifted entry while dragging.
+    static int[] singlePress;
+    private static Plan.Entry lifted;
+    // Edit: the planned single under the cursor this frame, or -1 (it wins the click and the wheel over a segment).
+    static int hoverSingle = -1;
+
+    /** @return true from a press on a planned single until its release (the press, then a drag that lifted it) */
+    static boolean singleHeld() {
+        return singlePress != null || lifted != null;
+    }
+
+    /**
+     * A drag after a press on a single: once it leaves the pressed cell the single comes out of the plan (one undo
+     * step) and follows the cursor as the Single piece ghost, snapping flush like placement (Alt: free).
+     */
+    static void singleDrag(BlockHitResult hit) {
+        if (singlePress == null || lifted != null || hit == null || !PlanView.singleSelected()) return;
+        if (hit.getBlockPos().getX() == singlePress[0] && hit.getBlockPos().getZ() == singlePress[1]) return;
+        Plan.Entry e = PlanView.entries.get(PlanView.selected);
+        if (PlanView.sending(e)) {
+            flash = "mccitybuilder.edit.single_sending";
+            flashUntil = System.currentTimeMillis() + 2000;
+            singlePress = null;
+            return;
+        }
+        checkpoint(true);
+        lifted = e;
+        List<Plan.Entry> es = new ArrayList<>(PlanView.entries);
+        es.remove(PlanView.selected);
+        PlanView.selected = -1;
+        PlanView.setEntries(es);
+        Planner.liftSingle(e);
+    }
+
+    /** The release after a single's press: a lifted one is planned where its ghost is (else back where it was) and stays selected. */
+    static void singleRelease() {
+        singlePress = null;
+        if (lifted == null) return;
+        Plan.Entry e = lifted;
+        lifted = null;
+        // Still loading or off the ground: it goes back where it was.
+        if (!Planner.placeSingle()) PlanView.setEntries(append(PlanView.entries, e));
+        Planner.stopPlacing();
+        PlanView.selected = PlanView.entries.size() - 1;
+        PlanView.saveEntries();
+    }
+
+    /** Esc while a single is lifted: it goes back where it was. @return false when none is */
+    static boolean cancelSingleDrag() {
+        if (lifted == null) return false;
+        Plan.Entry e = lifted;
+        lifted = null;
+        singlePress = null;
+        Planner.stopPlacing();
+        PlanView.setEntries(append(PlanView.entries, e));
+        PlanView.selected = PlanView.entries.size() - 1;
+        PlanView.saveEntries();
+        return true;
+    }
+
+    private static List<Plan.Entry> append(List<Plan.Entry> es, Plan.Entry e) {
+        List<Plan.Entry> out = new ArrayList<>(es);
+        out.add(e);
+        return out;
     }
 
     private static void startDrag(int kind, List<int[]> points, int[] from) {
@@ -973,6 +1049,10 @@ final class LineView {
     static boolean deselect() {
         if (jointMenu) {
             closeJointMenu(false);
+            return true;
+        }
+        if (PlanView.singleSelected()) {
+            PlanView.selected = -1;
             return true;
         }
         if (selectedJoint == null && sel.isEmpty() && PlanView.selectedLine < 0) return false;
@@ -1788,7 +1868,7 @@ final class LineView {
      * @return true when the wheel was used here (a segment is hovered, even if nothing moved yet), false to leave it to the camera
      */
     static boolean scrollStep(double delta, boolean whole) {
-        if (!active() || start != null || edit || RouteView.on || hoverLine < 0 || hoverLine >= PlanView.lines.size()) return false;
+        if (!active() || start != null || dragging() || lifted != null || RouteView.on || hoverLine < 0 || hoverLine >= PlanView.lines.size()) return false;
         Plan.Line l = PlanView.lines.get(hoverLine);
         long now = System.currentTimeMillis();
         if (PlanView.locked(l)) {

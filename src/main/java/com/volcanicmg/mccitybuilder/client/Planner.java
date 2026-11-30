@@ -838,8 +838,19 @@ public final class Planner {
     static boolean placeSingle() {
         BlockPos at = anchor();
         if (single == null || placingHut == null || at == null) return false;
-        PlanView.addSingle(placingHut, at, rotation);
+        PlanView.addSingle(placingHut, at, rotation, !singleLift);
         return true;
+    }
+
+    // A planned single lifted by an Edit drag (out of the plan, its ghost on the cursor until the release).
+    static boolean singleLift;
+
+    /** Edit drag: the planned single (already out of the plan) becomes the ghost, turned as it was; the release plans it again. */
+    static void liftSingle(com.volcanicmg.mccitybuilder.planner.Plan.Entry e) {
+        startPlacingSingle(e.pack(), e.path());
+        rotation = RotationMirror.values()[Math.floorMod(e.rot(), RotationMirror.values().length)];
+        singleLift = true;
+        applyPreviewTransform();
     }
 
     static void stopPlacing() {
@@ -847,6 +858,7 @@ public final class Planner {
         movingDeco = null;
         placing = null;
         single = null;
+        singleLift = false;
         singleFace = null;
         deco = null;
         placingHut = null;
