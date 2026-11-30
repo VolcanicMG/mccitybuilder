@@ -186,6 +186,7 @@
   "mccitybuilder.route.found": "Route: %s blocks · %s turns",
   "mccitybuilder.route.found_gap": "Route: %s blocks · %s turns · %s cells uncovered (Fill gaps closes them)",
   "mccitybuilder.route.fail.too_far": "Too far: a route is at most %s blocks (routeMaxLength in the config)",
+  "mccitybuilder.route.fail.touching": "Already joined: these ends are within a road's width of each other",
   "mccitybuilder.route.fail.no_route": "No route found: buildings, plans, water or the colony's border are in the way",
   "mccitybuilder.route.fail.blocked": "Can't start or end there: a building, a plan or the colony's border",
   "mccitybuilder.route.fail.inside_start": "Start is inside %s: click just outside it",

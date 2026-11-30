@@ -935,7 +935,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   "Needs 2,140 items · short 340" row above the footer (amber short, green covered) opens the Materials panel in the Pieces
   panel's place (`piecesBox` is whichever side panel is open; one at a time; same BLOCK hit priority, fit and tooltip rules;
   the wheel scrolls its list). Tabs All / Roads and walls / Huts (huts include decorations); rows: item icon, name, need, have,
-  short (red); refresh button; hint "Have = your inventory + warehouse + builders" (an older server: "...warehouse racks."). Needs =
+  short (red); refresh button; hint "Have = your inventory + warehouse + builders" (an older server: "...warehouse racks."), wrapped on up to two
+  lines (any more cut, whole on hover); every cut text in the panel (title, summary, item names, tabs) shows whole on hover. Needs =
   `Blueprints.cost` (the palette's own GET_RES_REQUIREMENTS walk, any pack / path; a cropped straight is cropped first) of
   every plan entry (a hut at level L counts levels 1..L, each its own blueprint, as survival builds it; decorations once) plus every piece of every planned, unbuilt line (`PlanView.linePieces`, built lines
   skipped; entries leave the plan once built), merged per distinct blueprint. Totals are cached on
@@ -1109,7 +1110,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   before 3 per cell (Try another; the same route again reads "no other route"). Obstacles and water are widened by
   the road's half width; ROAD cells are free only near the two ends (a route never runs along another road), and the
   first / last segment never leave / arrive along an arm already there (`Plan.arms`). Refused: ends farther apart than
-  `routeMaxLength` (Manhattan), an end on an obstacle, no way within the length.
+  `routeMaxLength` (Manhattan), ends whose road squares overlap (`touching`: a pulled door cell on the street it is
+  beside; no piece fits between them, so the only route was a loop round the hut), an end on an obstacle, no way within the length.
 - Preview: the route's segments (`LineView.next`, the panel's options) laid out with the plan, its ends split as the
   drop will, as the live ghosts (`LineView.showPreview`, so the roads it joins are drawn from the same layout), a cyan
   centreline, the label "Route: N blocks · M turns" and a floating Accept / Try another / Cancel bar under its end.

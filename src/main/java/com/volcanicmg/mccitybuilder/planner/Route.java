@@ -96,7 +96,7 @@ public final class Route {
     /**
      * @param cancelled polled now and then: true stops the search ("cancelled")
      * @return the cheapest route, or a failure: {@code too_far} (straight-line distance over the maximum), {@code blocked}
-     * (an end on an obstacle), {@code no_route}, {@code cancelled}
+     * (an end on an obstacle), {@code touching} (the ends' road squares overlap), {@code no_route}, {@code cancelled}
      */
     public static Result find(Grid g, Params p, BooleanSupplier cancelled) {
         return find(g, p, cancelled, 0);
@@ -109,7 +109,9 @@ public final class Route {
     private static Result find(Grid g, Params p, BooleanSupplier cancelled, double lengthWeight) {
         int[] s = p.start(), t = p.end();
         if (Math.abs(s[0] - t[0]) + Math.abs(s[1] - t[1]) > p.maxLen()) return Result.failed("too_far");
-        if (!g.in(s[0], s[1]) || !g.in(t[0], t[1]) || s[0] == t[0] && s[1] == t[1]) return Result.failed("no_route");
+        if (!g.in(s[0], s[1]) || !g.in(t[0], t[1])) return Result.failed("no_route");
+        // The ends' road squares overlap (a door cell on the street it is beside): no road fits between, only a loop round.
+        if (Math.abs(s[0] - t[0]) <= 2 * p.half() && Math.abs(s[1] - t[1]) <= 2 * p.half()) return Result.failed("touching");
         int w = g.w(), h = g.h(), n = w * h;
         boolean[] bad = new boolean[n], wet = new boolean[n];
         byte[] f = g.flags();

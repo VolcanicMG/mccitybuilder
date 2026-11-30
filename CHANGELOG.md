@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Materials panel: the "Have = ..." footer wraps onto two lines instead of being cut, and every cut text in the panel
+  (summary, item names, tabs) shows in full on hover. Route: a hut's door cell already on the street it is beside is
+  refused as "Already joined" instead of looping ~60 blocks round the hut.
 - Single pieces can be edited: with the road / wall tool's Edit on, hover one (it lights up) and click to select it; drag
   it (it snaps flush like placing; Alt = free), arrows nudge it, PgUp / PgDn or Shift + wheel raise and lower it, R
   turns, M mirrors, Del removes, Esc deselects. Each change is one Undo step. A piece on its way to being built can't

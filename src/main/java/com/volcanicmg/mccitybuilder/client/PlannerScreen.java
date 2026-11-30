@@ -1192,7 +1192,7 @@ final class PlannerScreen extends Screen {
         boolean over = mx >= x && mx < x + w && my >= y && my < y + 14;
         VanillaUi.slot(g, x, y, w, 14);
         if (over || MaterialsView.open) g.fill(x + 1, y + 1, x + w - 1, y + 13, over ? 0x40FFFFFF : 0x20FFFFFF);
-        g.drawString(font, font.plainSubstrByWidth(t, w - 16), x + 4, y + 3, v.need() == 0 ? 0xFFB0B0B0 : shortInk(v.missing(), true), false);
+        g.drawString(font, fit(t, x + 4, y + 2, w - 16), x + 4, y + 3, v.need() == 0 ? 0xFFB0B0B0 : shortInk(v.missing(), true), false);
         g.drawString(font, MaterialsView.open ? "<" : ">", x + w - 10, y + 3, 0xFF555555, false);
         anchor("materials", x, y, w, 14);
         hits.add(new Hit(x, y, w, 14, () -> {
@@ -1239,7 +1239,7 @@ final class PlannerScreen extends Screen {
         int iy = hy + 22;
         String sum = v.need() == 0 ? Component.translatable(MaterialsView.loading() ? "mccitybuilder.materials.loading" : "mccitybuilder.materials.row_none").getString()
                 : Component.translatable(v.missing() > 0 ? "mccitybuilder.materials.row_short" : "mccitybuilder.materials.row_ok", num(v.need()), num(v.missing())).getString();
-        g.drawString(font, font.plainSubstrByWidth(sum, iw - 2), ix + 1, iy + 1, v.need() == 0 ? 0xFF6A6A6A : shortInk(v.missing(), false), false);
+        g.drawString(font, fit(sum, ix + 1, iy, iw - 2), ix + 1, iy + 1, v.need() == 0 ? 0xFF6A6A6A : shortInk(v.missing(), false), false);
         iy += 12;
         // Tabs: All, Roads & walls, Huts (the chosen one an inset).
         Materials.Tab[] tabs = Materials.Tab.values();
@@ -1249,14 +1249,14 @@ final class PlannerScreen extends Screen {
             Materials.Tab t = tabs[i];
             boolean on = MaterialsView.tab == t;
             VanillaUi.button(g, tx, iy, tw[i], 16, on, false, mx >= tx && mx < tx + tw[i] && my >= iy && my < iy + 16);
-            VanillaUi.buttonLabel(g, font, Component.translatable("mccitybuilder.materials.tab." + t.name().toLowerCase(java.util.Locale.ROOT)).getString(), tx, iy, tw[i], 16,
-                    VanillaUi.ink(on, false));
+            String tl = Component.translatable("mccitybuilder.materials.tab." + t.name().toLowerCase(java.util.Locale.ROOT)).getString();
+            VanillaUi.buttonLabel(g, font, tl, tx, iy, tw[i], 16, VanillaUi.ink(on, false));
             anchor("materials_tab_" + t.name().toLowerCase(java.util.Locale.ROOT), tx, iy, tw[i], 16);
             hits.add(new Hit(tx, iy, tw[i], 16, () -> {
                 click();
                 MaterialsView.tab = t;
                 MaterialsView.scroll = 0;
-            }, null));
+            }, font.width(tl) > tw[i] - 4 ? Component.literal(tl) : null));
             tx += tw[i] + 2;
         }
         iy += 18;
@@ -1274,14 +1274,14 @@ final class PlannerScreen extends Screen {
         List<Materials.Row> rows = v.rows();
         MaterialsView.scroll = Math.max(0, Math.min(MaterialsView.scroll, rows.size() - vis));
         matListBox = new int[]{ix, iy, iw, vis * MAT_RH};
-        if (rows.isEmpty()) g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.materials.empty").getString(), iw - 2), ix + 1, iy + 4, 0xFF6A6A6A, false);
+        if (rows.isEmpty()) g.drawString(font, fit(Component.translatable("mccitybuilder.materials.empty").getString(), ix + 1, iy + 3, iw - 2), ix + 1, iy + 4, 0xFF6A6A6A, false);
         for (int i = 0; i < vis && i + MaterialsView.scroll < rows.size(); i++) {
             Materials.Row r = rows.get(i + MaterialsView.scroll);
             int ry = iy + i * MAT_RH;
             ItemStack st = new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(r.item())));
             g.renderItem(st, ix + 1, ry + 1);
             if (my >= ry && my < ry + MAT_RH && mx >= ix && mx < ix + iw) g.fill(ix, ry, ix + iw - 7, ry + MAT_RH, 0x30FFFFFF);
-            g.drawString(font, font.plainSubstrByWidth(st.getHoverName().getString(), needR - font.width(num(r.need())) - nameX - 4), nameX, ry + 5, VanillaUi.LABEL, false);
+            g.drawString(font, fit(st.getHoverName().getString(), nameX, ry + 4, needR - font.width(num(r.need())) - nameX - 4), nameX, ry + 5, VanillaUi.LABEL, false);
             int[] vals = {r.need(), r.have(), r.missing()}, rights = {needR, haveR, shortR};
             // Hovering Have: where it comes from (you · warehouse · builders), each source once.
             String breakdown = com.volcanicmg.mccitybuilder.planner.Materials.breakdown(Component.translatable("mccitybuilder.materials.breakdown").getString(), MaterialsView.have(r.item()));
@@ -1299,10 +1299,16 @@ final class PlannerScreen extends Screen {
             int th = Math.max(8, vis * MAT_RH * vis / rows.size()), ty = iy + (vis * MAT_RH - th) * MaterialsView.scroll / (rows.size() - vis);
             VanillaUi.scroller(g, ix + iw - 6, iy, vis * MAT_RH, ty, th);
         }
-        // Hint: what "have" counts (and what it doesn't).
+        // Hint: what "have" counts (and what it doesn't), wrapped on up to two lines; a third is cut, whole on hover.
         int hint = y + h - PAD - 20;
         String hintKey = !MaterialsView.serverKnows() ? "hint_nostock" : MaterialsView.serverCountsBuilders() ? "hint" : "hint_wh";
-        g.drawString(font, fit(Component.translatable("mccitybuilder.materials." + hintKey).getString(), ix + 1, hint + 4, iw), ix + 1, hint + 5, 0xFF555555, false);
+        anchor("materials_hint", ix, hint, iw, 20);
+        List<String> hl = LineHelp.wrap(Component.translatable("mccitybuilder.materials." + hintKey).getString(), iw - 2, font::width);
+        for (int i = 0; i < Math.min(2, hl.size()); i++) {
+            int ly = hl.size() == 1 ? hint + 5 : hint + 1 + 10 * i;
+            String line = i == 1 ? String.join(" ", hl.subList(1, hl.size())) : hl.get(0);
+            g.drawString(font, fit(line, ix + 1, ly - 1, iw - 2), ix + 1, ly, 0xFF555555, false);
+        }
         List<Hit> mine = new ArrayList<>(hits.subList(before, hits.size()));
         hits.subList(before, hits.size()).clear();
         matBlock = new Hit(x, y, w, h, BLOCK, null);
