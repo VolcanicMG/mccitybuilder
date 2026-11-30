@@ -53,6 +53,7 @@ import static com.volcanicmg.mccitybuilder.client.PiecesPanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
+import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
 
 /**
  * The road / wall tool panel: its size tiers, header, option rows and the blocks it lays out.

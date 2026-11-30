@@ -48,6 +48,7 @@ import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
+import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
 
 /**
  * Markers over the world: the build / builder / citizen markers with their job icons, the joint menu at a clicked joint, and the sticky citizen pick.

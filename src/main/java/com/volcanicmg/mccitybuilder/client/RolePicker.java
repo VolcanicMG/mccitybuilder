@@ -51,6 +51,7 @@ import static com.volcanicmg.mccitybuilder.client.LinePanel.*;
 import static com.volcanicmg.mccitybuilder.client.CursorLabels.*;
 import static com.volcanicmg.mccitybuilder.client.PalettePanel.*;
 import static com.volcanicmg.mccitybuilder.client.QueuePanel.*;
+import static com.volcanicmg.mccitybuilder.client.SelectionPanel.*;
 
 /**
  * The part picker opened from a row of the Pieces panel: which piece fills that role.
