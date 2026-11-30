@@ -1975,10 +1975,16 @@ final class PlannerScreen extends Screen {
             warnColour = 0xFFFF8080;
         }
         if (warn == null || overPanel(mx, my)) return;
-        if (icon != null) {
-            snapBadge(g, mx, my, icon, warn, warnColour);
-            return;
-        }
+        // Over the panels' item icons (z 150 + 200), like the single piece's label.
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        if (icon != null) snapBadge(g, mx, my, icon, warn, warnColour);
+        else cursorWarn(g, mx, my, warn, warnColour);
+        g.pose().popPose();
+    }
+
+    // The cursor's warning / hint box: at most two lines (the last cut with an ellipsis), on screen, stacked clear.
+    private void cursorWarn(GuiGraphics g, int mx, int my, String warn, int warnColour) {
         // At most two lines (the last cut with an ellipsis), the box grows with them and stays on screen.
         int room = Math.min(240, width - 14);
         List<String> rows = LineHelp.wrap(warn, room, font::width);
