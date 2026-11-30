@@ -86,7 +86,7 @@ final class CursorLabels {
             Integer gy = Planner.groundAt((int) Math.floor(wx), (int) Math.floor(wz));
             int top = 0;
             for (PieceCatalog.Placed p : LineView.live) top = Math.max(top, p.y0() + p.h());
-            double[] ndc = Planner.project(wx, Math.max(top, (gy == null ? 64 : gy) + 2) + 1, wz);
+            double[] ndc = PlannerCamera.project(wx, Math.max(top, (gy == null ? 64 : gy) + 2) + 1, wz);
             if (ndc != null && Math.abs(ndc[0]) <= 1 && Math.abs(ndc[1]) <= 1) {
                 int tw = Math.min(ui.font().width(t), ui.width - 14), sx = Math.max(7 + tw / 2, Math.min((int) Math.round((ndc[0] + 1) / 2 * ui.width), ui.width - 7 - tw / 2)),
                         sy = (int) Math.round((1 - ndc[1]) / 2 * ui.height);
@@ -243,7 +243,7 @@ final class CursorLabels {
                 ink = v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.PROBLEM ? 0xFFFFB347 : v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.MINOR ? 0xFF9AA3AD : 0xFF5FE36A;
             }
             if (text == null) continue;
-            double[] p = Planner.project(m.x() + 0.5, LineView.groundY(m.x(), m.z()) + 3, m.z() + 0.5);
+            double[] p = PlannerCamera.project(m.x() + 0.5, LineView.groundY(m.x(), m.z()) + 3, m.z() + 0.5);
             if (p == null || Math.abs(p[0]) > 1 || Math.abs(p[1]) > 1) continue;
             int sx = (int) Math.round((p[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - p[1]) / 2 * ui.height);
             // Up to two rows of 180 px (the longest reason fits), the box growing with them.

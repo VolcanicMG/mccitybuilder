@@ -183,7 +183,7 @@ final class EndMarkers {
     }
 
     private static double scale() {
-        double above = Planner.drone == null ? 20 : Planner.drone.altitude - LineView.groundY((int) Math.floor(Planner.drone.x), (int) Math.floor(Planner.drone.z));
+        double above = PlannerCamera.drone == null ? 20 : PlannerCamera.drone.altitude - LineView.groundY((int) Math.floor(PlannerCamera.drone.x), (int) Math.floor(PlannerCamera.drone.z));
         return EndMark.scale(above);
     }
 

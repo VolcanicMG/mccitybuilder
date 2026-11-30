@@ -303,7 +303,7 @@ final class LineView {
             // One straight, lying across the screen, centred on the cursor.
             PieceSets.Piece p = PieceCatalog.primary(next(hover, hover), 0);
             int run = p == null ? 1 : p.run();
-            float yaw = Planner.drone == null ? 0 : Planner.drone.yaw;
+            float yaw = PlannerCamera.drone == null ? 0 : PlannerCamera.drone.yaw;
             boolean alongX = Math.abs(Math.cos(Math.toRadians(yaw))) >= Math.abs(Math.sin(Math.toRadians(yaw)));
             int[] d = alongX ? new int[]{1, 0} : new int[]{0, 1};
             a = new int[]{hover[0] - d[0] * (run / 2), hover[1] - d[1] * (run / 2)};

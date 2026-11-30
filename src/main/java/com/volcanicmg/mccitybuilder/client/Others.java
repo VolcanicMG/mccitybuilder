@@ -308,7 +308,7 @@ final class Others {
     }
 
     private static void label(GuiGraphics g, Font font, int width, int height, List<int[]> drawn, int[] b, Component t, int colour) {
-        double[] ndc = Planner.project((b[0] + b[3] + 1) / 2.0, b[4] + 1.5, (b[2] + b[5] + 1) / 2.0);
+        double[] ndc = PlannerCamera.project((b[0] + b[3] + 1) / 2.0, b[4] + 1.5, (b[2] + b[5] + 1) / 2.0);
         if (ndc == null || Math.abs(ndc[0]) > 1 || Math.abs(ndc[1]) > 1) return;
         int sx = (int) Math.round((ndc[0] + 1) / 2 * width), sy = (int) Math.round((1 - ndc[1]) / 2 * height), tw = font.width(t);
         int[] r = {sx - tw / 2 - 3, sy - 6, sx + tw / 2 + 3, sy + 6};

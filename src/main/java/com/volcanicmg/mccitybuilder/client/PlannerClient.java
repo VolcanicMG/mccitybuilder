@@ -44,7 +44,7 @@ public final class PlannerClient {
             Planner.guard(HeldPlayer::tick);
             Planner.guard(BuildUp::tick);
         });
-        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> Planner.guard(() -> Planner.updateCamera(e.getPartialTick().getGameTimeDeltaPartialTick(true))));
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> Planner.guard(() -> PlannerCamera.updateCamera(e.getPartialTick().getGameTimeDeltaPartialTick(true))));
         // In planner view the player's hand and HUD are hidden; our screen draws the UI.
         NeoForge.EVENT_BUS.addListener(RenderHandEvent.class, e -> {
             if (Planner.active()) e.setCanceled(true);
@@ -73,7 +73,7 @@ public final class PlannerClient {
         // Terrain fog measures max(horizontal, vertical) distance, so from high up it hid the ground: push it out by the height.
         NeoForge.EVENT_BUS.addListener(ViewportEvent.RenderFog.class, e -> {
             if (!Planner.active() || e.getMode() != net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) return;
-            float extra = (float) Planner.heightAboveGround();
+            float extra = (float) PlannerCamera.heightAboveGround();
             e.setNearPlaneDistance(e.getNearPlaneDistance() + extra);
             e.setFarPlaneDistance(e.getFarPlaneDistance() + extra);
             e.setCanceled(true);

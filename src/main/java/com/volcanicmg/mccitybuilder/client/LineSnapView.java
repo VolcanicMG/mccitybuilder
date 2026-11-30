@@ -291,7 +291,7 @@ final class LineSnapView {
 
     /** @return where a world point appears on screen in GUI px, or null when behind the camera */
     static double[] screen(double x, double y, double z) {
-        double[] ndc = Planner.project(x, y, z);
+        double[] ndc = PlannerCamera.project(x, y, z);
         if (ndc == null) return null;
         var w = net.minecraft.client.Minecraft.getInstance().getWindow();
         return new double[]{(ndc[0] + 1) / 2 * w.getGuiScaledWidth(), (1 - ndc[1]) / 2 * w.getGuiScaledHeight()};

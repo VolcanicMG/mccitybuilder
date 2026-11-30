@@ -95,7 +95,7 @@ public final class DevBridge {
             case "/camera" -> client(() -> camera(a));
             // x y z dist yaw pitch: puts the drone so the world point is at screen centre from that distance / yaw / pitch, lifting the colony-box and loaded-circle clamps for the pose.
             case "/lookat" -> client(() -> {
-                var d = Planner.drone;
+                var d = PlannerCamera.drone;
                 if (!Planner.active() || d == null) return "planner is off";
                 double tx = Double.parseDouble(a[0]), ty = Double.parseDouble(a[1]), tz = Double.parseDouble(a[2]), dist = Double.parseDouble(a[3]);
                 float yaw = Float.parseFloat(a[4]), pitch = Float.parseFloat(a[5]);
@@ -118,13 +118,13 @@ public final class DevBridge {
                 return "ok";
             });
             case "/project" -> client(() -> {
-                double[] n = Planner.project(Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]));
+                double[] n = PlannerCamera.project(Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]));
                 var w = Minecraft.getInstance().getWindow();
                 return n == null ? "behind camera" : String.format("%.1f %.1f", (n[0] + 1) / 2 * w.getGuiScaledWidth(), (1 - n[1]) / 2 * w.getGuiScaledHeight());
             });
             case "/pick" -> client(() -> {
                 var w = Minecraft.getInstance().getWindow();
-                var hit = Planner.pick(Double.parseDouble(a[0]) / w.getGuiScaledWidth(), Double.parseDouble(a[1]) / w.getGuiScaledHeight());
+                var hit = PlannerCamera.pick(Double.parseDouble(a[0]) / w.getGuiScaledWidth(), Double.parseDouble(a[1]) / w.getGuiScaledHeight());
                 return hit == null ? "miss" : hit.getBlockPos().toShortString() + " " + hit.getDirection();
             });
             case "/pack" -> client(() -> {
@@ -1286,7 +1286,7 @@ public final class DevBridge {
                 var s = Minecraft.getInstance().screen;
                 for (var m : OverlayView.markers)
                     if (m.citizen() != null && m.citizen().getId() == Integer.parseInt(a[0])) {
-                        double[] ndc = Planner.project(m.pos().x, m.pos().y, m.pos().z);
+                        double[] ndc = PlannerCamera.project(m.pos().x, m.pos().y, m.pos().z);
                         if (ndc == null) return "behind camera";
                         long sx = Math.round((ndc[0] + 1) / 2 * s.width), sy = Math.round((1 - ndc[1]) / 2 * s.height);
                         // Snap to the nearest marker as last drawn (the projection here can be off by a frame's movement).
@@ -1412,8 +1412,8 @@ public final class DevBridge {
         if (mc.player != null) sb.append(" player=").append(mc.player.blockPosition().toShortString());
         sb.append(" planner=").append(Planner.active());
         if (Planner.active()) sb.append(" pack=").append(PlannerScreen.pack()).append(" family=").append(LineView.family());
-        if (Planner.active() && Planner.drone != null) {
-            var d = Planner.drone;
+        if (Planner.active() && PlannerCamera.drone != null) {
+            var d = PlannerCamera.drone;
             sb.append(String.format(" camera=%.1f %.1f %.1f yaw=%.0f pitch=%.0f", d.x, d.altitude, d.z, d.yaw, d.pitch));
         }
         if (Planner.isPlacing()) sb.append(" placing=").append(Planner.placingName()).append(" anchor=").append(Planner.anchor());
@@ -1439,7 +1439,7 @@ public final class DevBridge {
     }
 
     private static String camera(String[] a) {
-        var d = Planner.drone;
+        var d = PlannerCamera.drone;
         if (!Planner.active() || d == null) return "planner is off";
         d.x = Double.parseDouble(a[0]);
         d.z = Double.parseDouble(a[1]);

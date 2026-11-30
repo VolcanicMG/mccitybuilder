@@ -45,6 +45,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import static com.volcanicmg.mccitybuilder.client.PlannerCamera.*;
 
 /**
  * Planner view state: a detached overhead camera (a client-only marker entity set as Minecraft's camera entity, so the
@@ -59,49 +60,9 @@ import net.minecraft.world.phys.Vec3;
 public final class Planner {
     static final String PREVIEW_KEY = "mccitybuilder";
 
-    private static boolean active;
-    private static Marker camera;
-    private static CameraType previousCameraType;
-    private static IColonyView colony;
-    // The drone camera (the user owns its altitude), the smoothed ground under the screen centre (only scales speeds
-    // and zoom steps), the ground point a turn pivots around, and the frame clock.
-    static DroneCamera drone;
-    private static double groundCentre = Double.NaN, groundRaw;
-    // The height loop (baseline, follow, ceiling, floor) around the drone; pure, see CameraRig.
-    private static CameraRig rig;
-    // Column heights from the client level. Never MOTION_BLOCKING_NO_LEAVES: clients don't receive it (see Columns).
-    private static final Columns WORLD = new Columns(new Columns.Source() {
-        @Override
-        public boolean loaded(int x, int z) {
-            var l = Minecraft.getInstance().level;
-            // The chunk itself, not hasChunk: on a client that answers true for chunks it has dropped (seen on a server).
-            return l != null && l.getChunkSource().getChunk(x >> 4, z >> 4, false) != null;
-        }
-
-        @Override
-        public int motionBlocking(int x, int z) {
-            return Minecraft.getInstance().level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-        }
-
-        @Override
-        public boolean notGround(int x, int y, int z) {
-            var st = Minecraft.getInstance().level.getBlockState(new BlockPos(x, y, z));
-            return st.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock || !st.blocksMotion() && st.getFluidState().isEmpty();
-        }
-
-        @Override
-        public int minY() {
-            return Minecraft.getInstance().level.getMinBuildHeight();
-        }
-    });
-    private static double[] turnPivot;
-    private static boolean turning, dragTurning;
-    private static long lastFrameNanos, lastSampleMs;
-    private static final double GROUND_TAU = 0.3, SAMPLE_RADIUS = 12, SAMPLE_STEP = 4, ENTRY_HEIGHT = 30, SPEED_HEIGHT = 20;
-    private static boolean failed;
-    private static final double PICK_REACH = 1024;
-    // Height above the ground when the planner last closed (client session); NaN until then.
-    private static double savedAbove = Double.NaN;
+    static boolean active;
+    static IColonyView colony;
+    static boolean failed;
     // Placing: the hut, its blueprint, rotation/mirror, the ghost (follow / adjust state), why it is invalid.
     static Block placing;
     static Blueprints.Hut placingHut;
@@ -134,8 +95,8 @@ public final class Planner {
     static Deco selectedDeco, hoveredDeco, movingDeco;
 
     // "path|x|y|z" of this player's built line pieces, for builtVersion.
-    private static java.util.Set<String> linePieces = java.util.Set.of();
-    private static int linePiecesFor = -1;
+    static java.util.Set<String> linePieces = java.util.Set.of();
+    static int linePiecesFor = -1;
 
     /**
      * @return true for a road / wall piece: one in MineColonies' road / wall folders (as before 0.3), or a piece of
@@ -155,15 +116,15 @@ public final class Planner {
         return linePieces.contains(path + "|" + pos.getX() + "|" + pos.getY() + "|" + pos.getZ());
     }
     // The server's records per "dimension|colony id" (kept across planner sessions; a reopen's query may be rate limited).
-    private static final java.util.Map<String, java.util.List<Deco>> syncedDecos = new java.util.HashMap<>();
+    static final java.util.Map<String, java.util.List<Deco>> syncedDecos = new java.util.HashMap<>();
     // Bumped per received page: what is derived from the records below is worked out again only then.
-    private static int decosVersion;
+    static int decosVersion;
     // Derived, with the inputs they were worked out for: others' pieces, all decorations, and pieces as placed.
-    private static java.util.List<Deco> others = java.util.List.of(), allDecos = java.util.List.of();
-    private static Object othersFor, decosFor;
-    private static final java.util.Map<Deco, PieceCatalog.Placed> placedCache = new java.util.HashMap<>();
+    static java.util.List<Deco> others = java.util.List.of(), allDecos = java.util.List.of();
+    static Object othersFor, decosFor;
+    static final java.util.Map<Deco, PieceCatalog.Placed> placedCache = new java.util.HashMap<>();
     // Who placed each synced record (missing: unknown, recorded before owners were kept).
-    private static final java.util.Map<Deco, java.util.UUID> owners = new java.util.HashMap<>();
+    static final java.util.Map<Deco, java.util.UUID> owners = new java.util.HashMap<>();
 
     /** Logout: colony ids repeat across worlds and servers. */
     static void clearDecos() {
@@ -173,26 +134,26 @@ public final class Planner {
         decosVersion++;
     }
 
-    private static java.util.List<Deco> synced() {
+    static java.util.List<Deco> synced() {
         Minecraft mc = Minecraft.getInstance();
         return colony == null || mc.level == null ? java.util.List.of() : syncedDecos.getOrDefault(mc.level.dimension().location() + "|" + colony.getID(), java.util.List.of());
     }
-    private static java.util.List<Deco> controllerDecos = java.util.List.of();
+    static java.util.List<Deco> controllerDecos = java.util.List.of();
     // The colony's claimed chunks (client claim data, refreshed each second), its border edges and pan bounds.
-    private static java.util.Set<Long> claimed = java.util.Set.of();
-    private static java.util.List<int[]> border = java.util.List.of();
-    private static double[] bounds;
-    private static long lastClaimsMs;
+    static java.util.Set<Long> claimed = java.util.Set.of();
+    static java.util.List<int[]> border = java.util.List.of();
+    static double[] bounds;
+    static long lastClaimsMs;
     // Recently placed huts, newest first.
     static final java.util.List<Block> recent = new java.util.ArrayList<>();
     // Huts we placed whose build requests go out once their building views exist (placement time).
-    private static final java.util.Map<BlockPos, Long> pendingBuilds = new java.util.HashMap<>();
+    static final java.util.Map<BlockPos, Long> pendingBuilds = new java.util.HashMap<>();
     // ...and the builder hut each was placed for (absent: any builder).
-    private static final java.util.Map<BlockPos, BlockPos> pendingBuilders = new java.util.HashMap<>();
+    static final java.util.Map<BlockPos, BlockPos> pendingBuilders = new java.util.HashMap<>();
     // The builder hut picked for survival orders, per "dimension|colony" for the session (absent: any builder).
-    private static final java.util.Map<String, BlockPos> builders = new java.util.HashMap<>();
+    static final java.util.Map<String, BlockPos> builders = new java.util.HashMap<>();
 
-    private Planner() {
+    Planner() {
     }
 
     static boolean active() {
@@ -218,7 +179,7 @@ public final class Planner {
         }
     }
 
-    private static void fail(Throwable t) {
+    static void fail(Throwable t) {
         if (!failed) com.volcanicmg.mccitybuilder.CityBuilder.LOGGER.error("CityBuilder failed; leaving planner view", t);
         failed = true;
         try {
@@ -259,13 +220,13 @@ public final class Planner {
      * @return the id of the colony owning the chunk the player stands in; 0 for none; -1 when the client has no claim
      * data there (unclaimed, or not synced yet: {@link #claimsAround} tells which)
      */
-    private static int owner(Minecraft mc) {
+    static int owner(Minecraft mc) {
         var claim = IColonyManager.getInstance().getClaimData(mc.level.dimension(), new net.minecraft.world.level.ChunkPos(mc.player.blockPosition()));
         return claim == null ? -1 : claim.getOwningColony();
     }
 
     /** @return true when the client has claim data for some chunk within {@code r} chunks of the player (probed per chunk) */
-    private static boolean claimsAround(Minecraft mc, int r) {
+    static boolean claimsAround(Minecraft mc, int r) {
         var here = new net.minecraft.world.level.ChunkPos(mc.player.blockPosition());
         for (int dx = -r; dx <= r; dx++)
             for (int dz = -r; dz <= r; dz++)
@@ -286,7 +247,7 @@ public final class Planner {
         }
     }
 
-    private static void open() {
+    static void open() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         LineJointMenu.closeJointMenu(false);
@@ -338,7 +299,7 @@ public final class Planner {
     }
 
     /** Tells the server the planner is open over {@code colony} (0: closed), for MineColonies' building-message range check. */
-    private static void plannerState(int colony) {
+    static void plannerState(int colony) {
         var conn = Minecraft.getInstance().getConnection();
         if (conn != null && conn.hasChannel(com.volcanicmg.mccitybuilder.server.PlannerRange.Open.TYPE))
             PacketDistributor.sendToServer(new com.volcanicmg.mccitybuilder.server.PlannerRange.Open(colony));
@@ -350,7 +311,7 @@ public final class Planner {
      */
     static final boolean RANGE_LIMITED = classExists("com.minecolonies.core.network.IRangeRestrictedPacket");
 
-    private static boolean classExists(String name) {
+    static boolean classExists(String name) {
         try {
             Class.forName(name, false, Planner.class.getClassLoader());
             return true;
@@ -426,7 +387,7 @@ public final class Planner {
 
     /** The colony view object is replaced on resync; look it up again by id. */
     /** Re-reads the colony's claimed chunks from MineColonies' client claim data. */
-    private static void refreshClaims() {
+    static void refreshClaims() {
         Minecraft mc = Minecraft.getInstance();
         java.util.Set<Long> out = new java.util.HashSet<>();
         var all = IColonyManager.getInstance().getClaimData(mc.level.dimension());
@@ -514,7 +475,7 @@ public final class Planner {
     }
 
     /** Re-reads the decoration controllers in the colony's loaded chunks; a selection that is gone is dropped. */
-    private static void refreshDecos() {
+    static void refreshDecos() {
         Minecraft mc = Minecraft.getInstance();
         java.util.List<Deco> out = new java.util.ArrayList<>();
         for (long c : claimed) {
@@ -556,221 +517,11 @@ public final class Planner {
         return r == null ? null : ColonyGeometry.placed(r, d.pos().getX(), d.pos().getY(), d.pos().getZ());
     }
 
-    private static void refreshColony() {
+    static void refreshColony() {
         Minecraft mc = Minecraft.getInstance();
         IColonyView fresh = IColonyManager.getInstance().getColonyView(colony.getID(), mc.level.dimension());
         if (fresh != null) colony = fresh;
         if (selected != null) selected = colony.getClientBuildingManager().getBuilding(selected.getID());
-    }
-
-    /**
-     * Moves the drone for this frame: WASD / screen-edge input (polled each frame, so release stops at once), Q/E turn
-     * around the ground point at the screen centre, clearance above nearby terrain, and the loaded-area bound.
-     */
-    static void updateCamera(float partial) {
-        if (!active || camera == null || drone == null) return;
-        Minecraft mc = Minecraft.getInstance();
-        long now = System.nanoTime();
-        double dt = lastFrameNanos == 0 ? 0 : Math.min(0.1, (now - lastFrameNanos) / 1e9);
-        lastFrameNanos = now;
-        if (System.currentTimeMillis() - lastSampleMs > 250) {
-            lastSampleMs = System.currentTimeMillis();
-            groundRaw = centreGround();
-        }
-        groundCentre = Double.isNaN(groundCentre) ? groundRaw : CameraMath.ease(groundCentre, groundRaw, dt, GROUND_TAU);
-        // Never higher above the ground than the world still renders below the camera (see maxAbove).
-        drone.maxAbove = maxAbove();
-        rig.followTerrain = Config.FOLLOW_TERRAIN.get();
-        // Bounds live in the drone, so turns, pans and the pivot all respect them: the loaded area (wins) and the colony.
-        drone.circleX = mc.player.getX();
-        drone.circleZ = mc.player.getZ();
-        drone.circleR = Math.max(16, (mc.options.getEffectiveRenderDistance() - 1) * 16.0);
-        drone.box = bounds;
-        // The colony out of the loaded area (a teleport): the clamps would fight over unloaded land, so close instead.
-        if (drone.outOfBounds()) {
-            exit(Component.translatable("mccitybuilder.exit.left_colony"));
-            return;
-        }
-        double right = 0, ahead = 0, turn = 0;
-        // Shift: faster panning; the velocity eases to the new speed, so no jump on press or release.
-        boolean fast = mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PalettePanel.typing() && Screen.hasShiftDown();
-        if (mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PalettePanel.typing()) {
-            if (PlannerClient.down(mc.options.keyUp.getKey().getValue())) ahead++;
-            if (PlannerClient.down(mc.options.keyDown.getKey().getValue())) ahead--;
-            if (PlannerClient.down(mc.options.keyRight.getKey().getValue())) right++;
-            if (PlannerClient.down(mc.options.keyLeft.getKey().getValue())) right--;
-            if (Config.EDGE_PAN.get()) {
-                double mx = mc.mouseHandler.xpos() / mc.getWindow().getWidth(), my = mc.mouseHandler.ypos() / mc.getWindow().getHeight();
-                if (mx <= 0.003) right--;
-                if (mx >= 0.997) right++;
-                if (my <= 0.003) ahead++;
-                if (my >= 0.997) ahead--;
-            }
-            if (PlannerClient.down(org.lwjgl.glfw.GLFW.GLFW_KEY_Q)) turn--;
-            if (PlannerClient.down(org.lwjgl.glfw.GLFW.GLFW_KEY_E)) turn++;
-        }
-        // The pivot is found when a turn starts and then moves along with any panning, so WASD and Q/E combine.
-        if (turn != 0 && !turning) turnPivot = centrePoint();
-        turning = turn != 0;
-        rig.frame(WORLD, dt, right, ahead, turn * Config.TURN_SPEED.get(), turning || dragTurning ? turnPivot : null,
-                Config.PAN_SPEED.get() / SPEED_HEIGHT * (fast ? Config.FAST_PAN.get() : 1), groundCentre);
-        double y = drone.y();
-        camera.setPos(drone.camX(), y, drone.camZ());
-        camera.xo = camera.xOld = drone.camX();
-        camera.yo = camera.yOld = y;
-        camera.zo = camera.zOld = drone.camZ();
-        camera.setYRot(drone.yaw);
-        camera.setXRot(drone.pitch);
-        camera.yRotO = drone.yaw;
-        camera.xRotO = drone.pitch;
-        if (isPlacing()) updatePreview();
-        PlanView.refresh();
-        PlanView.refreshLines();
-    }
-
-    /**
-     * The zoom ceiling above the ground: {@link DroneCamera#MAX_ABOVE}, but vanilla skips sections more than the
-     * render distance (in blocks) above or below the camera, so one section less than that.
-     */
-    private static double maxAbove() {
-        double rd = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 - 16;
-        return Math.max(Config.MIN_HEIGHT.get(), Math.min(DroneCamera.MAX_ABOVE, rd));
-    }
-
-    /** @return the camera's height above the smoothed ground under the screen centre (0 when unknown) */
-    static double heightAboveGround() {
-        return drone == null || Double.isNaN(baseline()) ? 0 : Math.max(0, drone.y() - baseline());
-    }
-
-    /** @return the terrain baseline under the camera, the one height reference (NaN before the first sample) */
-    static double baseline() {
-        return rig == null ? Double.NaN : rig.baseline();
-    }
-
-    /** Scroll: altitude only; with {@code zoomToCursor} the point under the cursor stays under it. */
-    static void zoom(double notches, double fx, double fy) {
-        Minecraft mc = Minecraft.getInstance();
-        if (drone == null || mc.level == null) return;
-        double ground = Double.isNaN(baseline()) ? drone.y() - 20 : baseline();
-        double above = Math.max(1, drone.altitudeTarget - ground);
-        double dAlt = rig.scroll(notches);
-        if (Config.ZOOM_TO_CURSOR.get() && dAlt != 0) {
-            BlockHitResult cur = pick(fx, fy);
-            double[] mid = centrePoint();
-            if (cur != null && mid != null) {
-                double[] s = CameraMath.zoomShift(cur.getLocation().x - mid[0], cur.getLocation().z - mid[2], CameraMath.clamp(-dAlt / above, -1, 1), dAlt);
-                drone.x += s[0];
-                drone.z += s[1];
-                drone.clampXZ();
-            }
-        }
-    }
-
-    /** Middle-drag: yaw and pitch around the screen-centre ground point found when the drag began. */
-    static void startDragTurn() {
-        turnPivot = centrePoint();
-        dragTurning = true;
-    }
-
-    static void endDragTurn() {
-        dragTurning = false;
-    }
-
-    static void dragTurn(float dyaw, float dpitch) {
-        if (drone != null) drone.turn(turnPivot, dyaw, dpitch);
-    }
-
-    /** Toggles straight down / the default tilt, around the screen-centre ground point. */
-    static void togglePitch() {
-        if (drone == null) return;
-        float target = drone.pitch >= DroneCamera.MAX_PITCH - 0.5f ? DroneCamera.DEFAULT_PITCH : DroneCamera.MAX_PITCH;
-        drone.turn(centrePoint(), 0, target - drone.pitch);
-    }
-
-    /** @return the ground point at the screen centre, or null if the centre ray hits nothing in range */
-    private static double[] centrePoint() {
-        BlockHitResult hit = pick(0.5, 0.5);
-        return hit == null ? null : new double[]{hit.getLocation().x, hit.getLocation().y, hit.getLocation().z};
-    }
-
-    /**
-     * Ground height under the screen centre (hit point); on a miss the last value, else the terrain around the camera.
-     * Never derived from the camera's own height, which would feed back into it.
-     */
-    private static double centreGround() {
-        double[] p = centrePoint();
-        if (p != null) return p[1];
-        return !Double.isNaN(groundCentre) ? groundRaw : sampleTerrain(drone.x, drone.z, Minecraft.getInstance().level.getSeaLevel());
-    }
-
-    /** Surface heights (leaves ignored) on a 4-block grid within 12 of (x, z): the 75% quantile, or {@code fallback}. */
-    private static double sampleTerrain(double x, double z, double fallback) {
-        return CameraMath.sampleQuantile(x, z, SAMPLE_RADIUS, SAMPLE_STEP, 0.75, fallback, WORLD::ground);
-    }
-
-    /**
-     * Casts the ray under the mouse from the planner camera.
-     *
-     * @param fx mouse x as a fraction of the window width; @param fy mouse y as a fraction of its height
-     * @return the block hit, or null (also for a block beyond render distance, which the player doesn't see)
-     */
-    static BlockHitResult pick(double fx, double fy) {
-        Vec3[] r = ray(fx, fy);
-        if (r == null) return null;
-        BlockHitResult hit = Minecraft.getInstance().level.clip(new ClipContext(r[0], r[1], ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, camera));
-        // Blocks the client holds but doesn't draw (beyond render distance) are a miss: everything further along the
-        // ray is further from the camera too, so no re-clip.
-        if (hit.getType() == HitResult.Type.MISS || FarBuildings.undrawn(hit.getBlockPos().getX(), hit.getBlockPos().getZ(), false)) return null;
-        return hit;
-    }
-
-    /** @return the mouse ray {from, to} from the planner camera, or null without one */
-    private static Vec3[] ray(double fx, double fy) {
-        Minecraft mc = Minecraft.getInstance();
-        if (camera == null || drone == null || mc.level == null) return null;
-        double aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
-        double[] d = CameraMath.ray(drone.yaw, drone.pitch, mc.options.fov().get(), aspect, fx * 2 - 1, 1 - fy * 2);
-        // Far enough for shallow rays from the zoom ceiling (160 up at 30° is 320 to the centre alone).
-        Vec3 from = camera.position();
-        return new Vec3[]{from, from.add(d[0] * PICK_REACH, d[1] * PICK_REACH, d[2] * PICK_REACH)};
-    }
-
-    /**
-     * The building or decoration under the mouse: a far building ({@link FarBuildings}: no drawn blocks, maybe no
-     * blocks at all to hit) whose box the ray enters before the block hit, else what contains the block hit, else a
-     * far building whose box holds the camera (last: from inside one, every ray would otherwise pick it).
-     *
-     * @param hit {@link #pick} at the same point (may be null)
-     * @return an {@link IBuildingView}, a {@link Deco}, or null
-     */
-    static Object pickUnder(double fx, double fy, BlockHitResult hit) {
-        Vec3[] r = ray(fx, fy);
-        IBuildingView far = null, around = null;
-        if (r != null) {
-            double best = hit == null ? Double.MAX_VALUE : hit.getLocation().distanceToSqr(r[0]);
-            for (IBuildingView b : FarBuildings.far()) {
-                AABB box = aabb(b);
-                if (box.contains(r[0])) {
-                    around = b;
-                    continue;
-                }
-                var at = box.clip(r[0], r[1]);
-                if (at.isPresent() && at.get().distanceToSqr(r[0]) < best) {
-                    best = at.get().distanceToSqr(r[0]);
-                    far = b;
-                }
-            }
-        }
-        return far != null ? far : hit != null ? pickAt(hit.getBlockPos()) : around;
-    }
-
-    /** @return where a world point appears on screen {ndcX, ndcY}, or null when behind the camera */
-    static double[] project(double x, double y, double z) {
-        Minecraft mc = Minecraft.getInstance();
-        if (camera == null || drone == null) return null;
-        double aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
-        return CameraMath.project(new double[]{camera.getX(), camera.getY(), camera.getZ()}, drone.yaw, drone.pitch, mc.options.fov().get(), aspect,
-                new double[]{x, y, z});
     }
 
     // ---- placing ----
@@ -985,7 +736,7 @@ public final class Planner {
     }
 
     // Left-drag on the ghost in ADJUST: the ground point it started from.
-    private static BlockPos dragFrom;
+    static BlockPos dragFrom;
 
     static void startGhostDrag(BlockHitResult hit) {
         dragFrom = adjusting() && hit != null ? hit.getBlockPos() : null;
@@ -1007,7 +758,7 @@ public final class Planner {
      * {@code setGroundOffset} is never used: it shifts an existing pos (and dereferences it), while our anchor already
      * includes the ground offset.
      */
-    private static void updatePreview() {
+    static void updatePreview() {
         if (placingHut == null) placingHut = single != null ? Blueprints.deco(single[0], single[1]) : deco != null ? deco : Blueprints.get(PlannerScreen.pack(), placing, placingAlt, placingLevel);
         invalidReason = validate();
         BlockPos at = anchor();
@@ -1021,7 +772,7 @@ public final class Planner {
     }
 
     /** (Re)queues the preview: blueprint, then rotation, then position (each setter's precondition is the previous). */
-    private static void applyPreviewTransform() {
+    static void applyPreviewTransform() {
         BlockPos at = anchor();
         if (placingHut == null || at == null) {
             RenderingCache.removeBlueprint(PREVIEW_KEY);
@@ -1046,7 +797,7 @@ public final class Planner {
     }
 
     /** Client-side check (the server checks again): blueprint loaded, footprint in the colony, hut in inventory. */
-    private static String validate() {
+    static String validate() {
         Minecraft mc = Minecraft.getInstance();
         if (placingHut == null) return "loading";
         if (anchor() == null) return "no_target";
@@ -1361,7 +1112,7 @@ public final class Planner {
         return out;
     }
 
-    private static String builderKey() {
+    static String builderKey() {
         var l = Minecraft.getInstance().level;
         return colony == null || l == null ? "" : l.dimension().location() + "|" + colony.getID();
     }
@@ -1413,10 +1164,10 @@ public final class Planner {
     }
 
     // The border ribbon: a faint pass that shows through terrain, then a bright depth-tested one on top.
-    private static final RenderType BORDER_THROUGH = borderType("mccitybuilder_border_through", RenderStateShard.NO_DEPTH_TEST);
-    private static final RenderType BORDER = borderType("mccitybuilder_border", RenderStateShard.LEQUAL_DEPTH_TEST);
+    static final RenderType BORDER_THROUGH = borderType("mccitybuilder_border_through", RenderStateShard.NO_DEPTH_TEST);
+    static final RenderType BORDER = borderType("mccitybuilder_border", RenderStateShard.LEQUAL_DEPTH_TEST);
 
-    private static RenderType borderType(String name, RenderStateShard.DepthTestStateShard depth) {
+    static RenderType borderType(String name, RenderStateShard.DepthTestStateShard depth) {
         return RenderType.create(name, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
                 8192, false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                         .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
@@ -1427,7 +1178,7 @@ public final class Planner {
      * The colony border as an amber ribbon lying on the terrain, 0.2 above the highest block beside each 2-block step
      * (shared endpoints keep it unbroken), about 2.5 screen pixels wide at every distance (at most 0.75 blocks).
      */
-    private static void border(PoseStack pose, MultiBufferSource.BufferSource buffers) {
+    static void border(PoseStack pose, MultiBufferSource.BufferSource buffers) {
         Minecraft mc = Minecraft.getInstance();
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         // World size of one screen pixel per block of distance.
@@ -1461,7 +1212,7 @@ public final class Planner {
      * @return the border's amber at a point, fogged like terrain (vanilla's cylindrical distance, max of horizontal and
      * vertical, and its linear mix toward the fog colour)
      */
-    private static float[] fogged(Vec3 eye, double x, double y, double z, float a) {
+    static float[] fogged(Vec3 eye, double x, double y, double z, float a) {
         float r = 1f, g = 0.7f, b = 0.15f;
         if (fog != null && fog[1] > fog[0]) {
             double d = Math.max(Math.hypot(x - eye.x, z - eye.z), Math.abs(y - eye.y));
@@ -1474,12 +1225,12 @@ public final class Planner {
     }
 
     /** @return half the border width at a point: ~2.5 screen pixels at its distance, at most 0.375 blocks */
-    private static float halfWidth(Vec3 eye, double x, double y, double z, double perPx) {
+    static float halfWidth(Vec3 eye, double x, double y, double z, double perPx) {
         return (float) Math.min(0.375, 1.25 * perPx * eye.distanceTo(new Vec3(x, y, z)));
     }
 
     /** @return the surface at a block corner: the highest of the four columns touching it, plus 0.2 */
-    private static float edgeHeight(Minecraft mc, int x, int z) {
+    static float edgeHeight(Minecraft mc, int x, int z) {
         int h = Integer.MIN_VALUE;
         for (int dx = -1; dx <= 0; dx++)
             for (int dz = -1; dz <= 0; dz++) h = Math.max(h, mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz));

@@ -277,7 +277,7 @@ final class PlannerScreen extends Screen {
         IColonyView colony = Planner.colony();
         if (colony == null) return;
         // Aim the ghost and find the building under the cursor (every frame, so both follow smoothly).
-        BlockHitResult hit = Planner.pick(mouseX / (double) width, mouseY / (double) height);
+        BlockHitResult hit = PlannerCamera.pick(mouseX / (double) width, mouseY / (double) height);
         Planner.aim(hit);
         // The Single piece tool's ghost has the cursor: no road / wall cursor or live segment under it.
         if (Planner.single == null) LineView.aim(hit);
@@ -326,7 +326,7 @@ final class PlannerScreen extends Screen {
             LineSingle.hoverSingle = LineView.active() && LineEdit.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
         }
         // Re-picked every frame from the current camera; a miss only clears it after a few frames, so it holds steady.
-        Object now = !overUi && !Planner.isPlacing() ? Planner.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
+        Object now = !overUi && !Planner.isPlacing() ? PlannerCamera.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
         if (now != null || overUi || Planner.isPlacing() || ++hoverMisses > HOVER_HOLD) {
             Planner.hovered = now instanceof IBuildingView b ? b : null;
             Planner.hoveredDeco = now instanceof Planner.Deco d ? d : null;
@@ -437,7 +437,7 @@ final class PlannerScreen extends Screen {
     /** @return where cell (x, z) at {@code up} blocks over its ground appears on screen (GUI pixels), or null */
     double[] screen(int x, int z, double up) {
         Integer gy = Planner.groundAt(x, z);
-        double[] ndc = Planner.project(x + 0.5, (gy == null ? 64 : gy) + up, z + 0.5);
+        double[] ndc = PlannerCamera.project(x + 0.5, (gy == null ? 64 : gy) + up, z + 0.5);
         if (ndc == null || Math.abs(ndc[0]) > 1.2 || Math.abs(ndc[1]) > 1.2) return null;
         return new double[]{(ndc[0] + 1) / 2 * width, (1 - ndc[1]) / 2 * height};
     }
@@ -641,7 +641,7 @@ final class PlannerScreen extends Screen {
         int bw = 0, n = 3, h = 28;
         for (String k : keys) bw = Math.max(bw, font.width(Component.translatable("mccitybuilder.route." + k).getString()) + 16);
         int w = n * (bw + 2) + 6;
-        double[] ndc = Planner.project(at[0] + 0.5, LineView.groundY(at[0], at[1]) + 1, at[1] + 0.5);
+        double[] ndc = PlannerCamera.project(at[0] + 0.5, LineView.groundY(at[0], at[1]) + 1, at[1] + 0.5);
         int x = ndc == null ? (width - w) / 2 : (int) Math.round((ndc[0] + 1) / 2 * width) - w / 2;
         int y = ndc == null ? height - 80 : (int) Math.round((1 - ndc[1]) / 2 * height) + 16;
         x = Math.max(4, Math.min(width - w - 4, x));
@@ -669,7 +669,7 @@ final class PlannerScreen extends Screen {
     void actionBar(GuiGraphics g, int mx, int my) {
         BlockPos at = Planner.anchor();
         if (!Planner.adjusting() || at == null) return;
-        double[] ndc = Planner.project(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
+        double[] ndc = PlannerCamera.project(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
         int n = 10, w = n * 22 + 6, h = 28;
         int x = ndc == null ? (width - w) / 2 : (int) Math.round((ndc[0] + 1) / 2 * width) - w / 2;
         int y = ndc == null ? height - 80 : (int) Math.round((1 - ndc[1]) / 2 * height) + 16;

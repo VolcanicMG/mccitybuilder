@@ -77,24 +77,24 @@ final class MarkerOverlay {
         if (hut != null) {
             linked.addAll(hut.getAllAssignedCitizens());
             BlockPos hp = hut.getPosition();
-            hutNdc = Planner.project(hp.getX() + 0.5, hp.getY() + 1.5, hp.getZ() + 0.5);
+            hutNdc = PlannerCamera.project(hp.getX() + 0.5, hp.getY() + 1.5, hp.getZ() + 0.5);
         }
         int hx = hutNdc == null ? 0 : (int) Math.round((hutNdc[0] + 1) / 2 * ui.width), hy = hutNdc == null ? 0 : (int) Math.round((1 - hutNdc[1]) / 2 * ui.height);
         // Both ends on screen only: a point near or past the camera plane projects anywhere (stray, very long lines).
         if (hutNdc != null && Math.abs(hutNdc[0]) <= 1.05 && Math.abs(hutNdc[1]) <= 1.05)
             for (OverlayView.Marker m : ms) {
                 if (m.citizen() == null || !linked.contains(m.citizen().getId())) continue;
-                double[] ndc = Planner.project(m.pos().x, m.pos().y, m.pos().z);
+                double[] ndc = PlannerCamera.project(m.pos().x, m.pos().y, m.pos().z);
                 if (ndc != null && Math.abs(ndc[0]) <= 1.05 && Math.abs(ndc[1]) <= 1.05)
                     link(g, hx, hy, (int) Math.round((ndc[0] + 1) / 2 * ui.width), (int) Math.round((1 - ndc[1]) / 2 * ui.height));
             }
         // Staffing "assigned/slots" over each hut with jobs (red none, amber under, green full); a label that would
         // overlap one already drawn is skipped, and they fade when the camera is high.
         List<int[]> labels = new ArrayList<>();
-        int alpha = Planner.heightAboveGround() > 90 ? 0x80 : 0xC0;
+        int alpha = PlannerCamera.heightAboveGround() > 90 ? 0x80 : 0xC0;
         if (com.volcanicmg.mccitybuilder.Config.SHOW_STAFFING.get()) for (var en : OverlayView.counts.entrySet()) {
             BlockPos p = en.getKey();
-            double[] ndc = Planner.project(p.getX() + 0.5, p.getY() + 2.5, p.getZ() + 0.5);
+            double[] ndc = PlannerCamera.project(p.getX() + 0.5, p.getY() + 2.5, p.getZ() + 0.5);
             if (ndc == null || Math.abs(ndc[0]) > 1 || Math.abs(ndc[1]) > 1) continue;
             int[] c = en.getValue();
             String t = c[0] + "/" + c[1];
@@ -116,7 +116,7 @@ final class MarkerOverlay {
         int icons = 0;
         for (int i = 0; i < ms.size(); i++) {
             OverlayView.Marker m = ms.get(i);
-            double[] ndc = Planner.project(m.pos().x, m.pos().y, m.pos().z);
+            double[] ndc = PlannerCamera.project(m.pos().x, m.pos().y, m.pos().z);
             if (ndc == null || Math.abs(ndc[0]) > 1.05 || Math.abs(ndc[1]) > 1.05) continue;
             int sx = (int) Math.round((ndc[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - ndc[1]) / 2 * ui.height);
             if (m.citizen() != null && linked.contains(m.citizen().getId())) {

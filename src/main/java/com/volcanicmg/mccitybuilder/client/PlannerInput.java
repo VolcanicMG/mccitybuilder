@@ -137,11 +137,11 @@ final class PlannerInput {
         }
         if (Planner.isPlacing()) {
             // Follow: the first click drops the ghost for fine adjustment. Adjust: a press starts dragging it.
-            if (Planner.adjusting()) Planner.startGhostDrag(Planner.pick(mx / ui.width, my / ui.height));
+            if (Planner.adjusting()) Planner.startGhostDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
             else if (Planner.drop()) click();
             return true;
         }
-        BlockHitResult hit = Planner.pick(mx / ui.width, my / ui.height);
+        BlockHitResult hit = PlannerCamera.pick(mx / ui.width, my / ui.height);
         // Road / wall tool: clicks start a chain or drop the live segment.
         if (LineView.active()) {
             if (RouteView.on) {
@@ -164,7 +164,7 @@ final class PlannerInput {
             Planner.select(null);
             return true;
         }
-        Object picked = pe >= 0 ? null : Planner.pickUnder(mx / ui.width, my / ui.height, hit);
+        Object picked = pe >= 0 ? null : PlannerCamera.pickUnder(mx / ui.width, my / ui.height, hit);
         if (picked instanceof Planner.Deco d) Planner.selectDeco(d);
         else Planner.select((IBuildingView) picked);
         return true;
@@ -172,11 +172,11 @@ final class PlannerInput {
 
     boolean draggedImpl(double mx, double my, double dx, double dy) {
         if (LineSingle.singleHeld()) {
-            LineSingle.singleDrag(Planner.pick(mx / ui.width, my / ui.height));
+            LineSingle.singleDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
             return true;
         }
         if (LineEdit.dragging()) {
-            LineEdit.dragTo(Planner.pick(mx / ui.width, my / ui.height), hasShiftDown());
+            LineEdit.dragTo(PlannerCamera.pick(mx / ui.width, my / ui.height), hasShiftDown());
             return true;
         }
         if (ui.piecesPanel.cardDrag) {
@@ -184,13 +184,13 @@ final class PlannerInput {
             PieceView.pitch = Math.max(-10, Math.min(89, PieceView.pitch + (float) dy * 1.5f));
             return true;
         }
-        if (Planner.adjusting()) Planner.ghostDrag(Planner.pick(mx / ui.width, my / ui.height));
+        if (Planner.adjusting()) Planner.ghostDrag(PlannerCamera.pick(mx / ui.width, my / ui.height));
         if (ui.rightDown) {
             if (!ui.rightDragged && Math.hypot(mx - ui.rightX, my - ui.rightY) >= DRAG_PX) {
                 ui.rightDragged = true;
-                Planner.startDragTurn();
+                PlannerCamera.startDragTurn();
             }
-            if (ui.rightDragged) Planner.dragTurn((float) dx * 0.5f, (float) dy * 0.3f);
+            if (ui.rightDragged) PlannerCamera.dragTurn((float) dx * 0.5f, (float) dy * 0.3f);
             return true;
         }
         if (ui.queuePanel.dragFrom >= 0) {
@@ -216,7 +216,7 @@ final class PlannerInput {
         }
         if (button == 1 && ui.rightDown) {
             ui.rightDown = false;
-            if (ui.rightDragged) Planner.endDragTurn();
+            if (ui.rightDragged) PlannerCamera.endDragTurn();
             else {
                 // A plain right-click backs out one step: adjust -> follow -> not placing; ends a road / wall chain; deselect too.
                 if (LineView.active()) {
@@ -297,7 +297,7 @@ final class PlannerInput {
         if ((hasShiftDown() || hasControlDown()) && !Planner.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
         if (Planner.isPlacing() && hasShiftDown()) Planner.raise((int) Math.signum(sy));
-        else Planner.zoom(sy, mx / ui.width, my / ui.height);
+        else PlannerCamera.zoom(sy, mx / ui.width, my / ui.height);
         return true;
     }
 
@@ -358,7 +358,7 @@ final class PlannerInput {
             return true;
         }
         if (key == GLFW.GLFW_KEY_V) {
-            Planner.togglePitch();
+            PlannerCamera.togglePitch();
             return true;
         }
         if (Planner.isPlacing()) {

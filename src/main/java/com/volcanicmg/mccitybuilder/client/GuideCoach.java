@@ -172,9 +172,9 @@ final class GuideCoach {
 
     /** Where the view centre is beyond the player's entity tracking range: citizens there aren't sent, so say so (no stale dots). */
     void citizenRangeHint(GuiGraphics g) {
-        if (!com.volcanicmg.mccitybuilder.Config.SHOW_CITIZENS.get() || ui.minecraft().player == null || Planner.drone == null) return;
-        var hit = Planner.pick(0.5, 0.5);
-        double x = hit != null ? hit.getLocation().x : Planner.drone.x, z = hit != null ? hit.getLocation().z : Planner.drone.z;
+        if (!com.volcanicmg.mccitybuilder.Config.SHOW_CITIZENS.get() || ui.minecraft().player == null || PlannerCamera.drone == null) return;
+        var hit = PlannerCamera.pick(0.5, 0.5);
+        double x = hit != null ? hit.getLocation().x : PlannerCamera.drone.x, z = hit != null ? hit.getLocation().z : PlannerCamera.drone.z;
         int range = OverlayView.citizenRange();
         if (Math.hypot(x - ui.minecraft().player.getX(), z - ui.minecraft().player.getZ()) <= range) return;
         String t = Component.translatable("mccitybuilder.citizens.out_of_range", range).getString();
@@ -317,7 +317,7 @@ final class GuideCoach {
      */
     static boolean entryKeys(int key) {
         int far = hasShiftDown() ? 5 : 1;
-        float yaw = Planner.drone == null ? 0 : Planner.drone.yaw;
+        float yaw = PlannerCamera.drone == null ? 0 : PlannerCamera.drone.yaw;
         com.volcanicmg.mccitybuilder.planner.PlacementState.Dir dir = switch (key) {
             case GLFW.GLFW_KEY_UP -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.FORWARD;
             case GLFW.GLFW_KEY_DOWN -> com.volcanicmg.mccitybuilder.planner.PlacementState.Dir.BACK;
