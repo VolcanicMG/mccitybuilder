@@ -101,6 +101,14 @@ route_hut_street() {
   ans=$(awk -v a="$sx" -v b="$sz" -v c="${near%,*}" -v d="${near#*,}" -v l="${len:-999999}" 'BEGIN { s = sqrt((a - c) ^ 2 + (b - d) ^ 2); print (l <= 2 * s ? "ok" : "long") " " int(s) }')
   [[ "$rs" == preview* && "$ans" == ok* ]] && step "route: hut step to a nearby street ($sx,$sz -> $near: $len blocks, straight ${ans#* })" ok \
     || step "route: hut step to a nearby street" fail "$sx,$sz -> $near, straight ${ans#* }: $rs"
+  # The other way round: the street's end first, then a click in the hut's middle (within the street end's snap reach
+  # once it was beside it): the end moves out of the hut, it isn't taken as the street end again and ignored.
+  B route cancel >/dev/null; B route cancel >/dev/null
+  B route "at ${near%,*} ${near#*,}" >/dev/null; ans=$(B route "at $(( (x0 + x1) / 2 )) $(( (z0 + z1) / 2 ))")
+  local tc; tc=$(sed -n 's/.* to=\(-\?[0-9]*\),\(-\?[0-9]*\).*/\1 \2/p' <<< "$ans")
+  local tin=1; if [ -n "$tc" ]; then set -- $tc; { [ $1 -lt $x0 ] || [ $1 -gt $x1 ] || [ $2 -lt $z0 ] || [ $2 -gt $z1 ]; } && tin=0; fi
+  [[ "$ans" != ignored* ]] && [ -n "$tc" ] && [ $tin = 0 ] && step "route: an end clicked inside a hut moves out of it ($tc)" ok \
+    || step "route: an end clicked inside a hut moves out of it" fail "$ans"
   B route cancel >/dev/null; B route cancel >/dev/null
   B route undo >/dev/null; sleep 1
 }

@@ -134,7 +134,11 @@ final class RouteView {
         }
         if (phase == Phase.END) {
             int[] c = pickCell(hit);
-            if (c[0] == from[0] && c[1] == from[1]) return false;
+            if (c[0] == from[0] && c[1] == from[1]) {
+                LineView.flash = "mccitybuilder.route.same_end";
+                LineView.flashUntil = System.currentTimeMillis() + 2500;
+                return false;
+            }
             to = c;
             pulledTo = pulled;
             restarts = 0;
@@ -468,6 +472,17 @@ final class RouteView {
     static int[] pickCell(BlockHitResult hit) {
         pulled = false;
         double cx = hit.getLocation().x, cz = hit.getLocation().z, r = LineView.radius(hit);
+        int[] c = {(int) Math.floor(cx), (int) Math.floor(cz)};
+        var claimed = Planner.claimed();
+        // Inside a building or plan entry: out to its door, before any road end the snap radius reaches (a street end
+        // beside a hut took the click, and as the route's other end it was ignored).
+        List<int[]> boxes = obstacles();
+        for (int[] b : boxes)
+            if (c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]) {
+                int[] out = Route.pullOut(c, boxes, half(c), (x, z) -> ColonyGeometry.footprintClaimed(x, z, x, z, claimed));
+                pulled = out != null;
+                return out == null ? c : out;
+            }
         List<int[][]> segs = new ArrayList<>();
         for (Plan.Line l : PlanView.lines) if (l.tool().equals("road")) segs.add(l.ends());
         int[] e = LineSnap.nearEndpoint(cx, cz, segs, r);
@@ -475,17 +490,15 @@ final class RouteView {
         int[] best = null;
         double bd = r * r;
         for (int[][] s : segs)
-            for (int[] c : Roads.centreline(List.of(s[0], s[1]))) {
-                double d = (c[0] + 0.5 - cx) * (c[0] + 0.5 - cx) + (c[1] + 0.5 - cz) * (c[1] + 0.5 - cz);
+            for (int[] q : Roads.centreline(List.of(s[0], s[1]))) {
+                double d = (q[0] + 0.5 - cx) * (q[0] + 0.5 - cx) + (q[1] + 0.5 - cz) * (q[1] + 0.5 - cz);
                 if (d <= bd) {
                     bd = d;
-                    best = c;
+                    best = q;
                 }
             }
         if (best != null) return best.clone();
-        int[] c = {(int) Math.floor(cx), (int) Math.floor(cz)};
-        var claimed = Planner.claimed();
-        int[] out = Route.pullOut(c, obstacles(), half(c), (x, z) -> ColonyGeometry.footprintClaimed(x, z, x, z, claimed));
+        int[] out = Route.pullOut(c, boxes, half(c),(x, z) -> ColonyGeometry.footprintClaimed(x, z, x, z, claimed));
         pulled = out != null && out != c;
         return out == null ? c : out;
     }
