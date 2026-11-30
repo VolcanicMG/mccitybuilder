@@ -5,6 +5,7 @@ import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
 import com.volcanicmg.mccitybuilder.planner.Materials;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutGround;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
@@ -2864,17 +2865,17 @@ public final class SelfCheck {
         int A = PieceLayout.Grid.AIR;
         // A road: substitution layer, then its surface, then a lamp cell: the surface replaces the terrain's top block.
         int[] road = {0, 0, 0, 5, 5, 5, A, 7, A};
-        check(PieceLayout.groundVote(3, 3, 1, road, 0, null, true) == 0, "road surface flush: anchor 1 below the default");
-        check(PieceLayout.groundVote(3, 3, 1, road, 2, null, true) == 2, "road anchored on its lamp: offset 2");
-        check(PieceLayout.groundVote(3, 3, 1, road, 0, 1, true) == 2, "a road's tagged layer is its surface");
-        check(PieceLayout.groundVote(3, 2, 1, new int[]{A, 5, A, A, A, A}, 0, null, true) == null, "no full layer: no vote");
+        check(PieceLayoutGround.groundVote(3, 3, 1, road, 0, null, true) == 0, "road surface flush: anchor 1 below the default");
+        check(PieceLayoutGround.groundVote(3, 3, 1, road, 2, null, true) == 2, "road anchored on its lamp: offset 2");
+        check(PieceLayoutGround.groundVote(3, 3, 1, road, 0, 1, true) == 2, "a road's tagged layer is its surface");
+        check(PieceLayoutGround.groundVote(3, 2, 1, new int[]{A, 5, A, A, A, A}, 0, null, true) == null, "no full layer: no vote");
         // A wall: four full foundation layers, anchored at its top (py 6): stands on them; anchored low, the default.
         int[] wall = new int[3 * 8];
         java.util.Arrays.fill(wall, A);
         for (int i = 0; i < 12; i++) wall[i] = i % 2;
         for (int y = 4; y < 8; y++) wall[y * 3 + 1] = 5;
-        check(PieceLayout.groundVote(3, 8, 1, wall, 6, null, false) == 3, "buried wall: foundation top just under the terrain");
-        check(PieceLayout.groundVote(3, 8, 1, wall, 5, null, false) == 1, "two layers deep: the pack's own foundation, default");
+        check(PieceLayoutGround.groundVote(3, 8, 1, wall, 6, null, false) == 3, "buried wall: foundation top just under the terrain");
+        check(PieceLayoutGround.groundVote(3, 8, 1, wall, 5, null, false) == 1, "two layers deep: the pack's own foundation, default");
         // Groups: road pieces sit by their own vote; walls and slopes move by their group's shift, ties to the smaller.
         Map<String, Integer[]> votes = new java.util.HashMap<>(Map.of(
                 "p/walls/long1.blueprint", new Integer[]{1, 5}, "p/walls/corner1.blueprint", new Integer[]{1, 5}, "p/walls/gate1.blueprint", new Integer[]{1, 1},
@@ -2882,8 +2883,8 @@ public final class SelfCheck {
                 "p/infrastructure/roads/straight1.blueprint", new Integer[]{1, 3}, "p/infrastructure/roads/corner1.blueprint", new Integer[]{1, 2},
                 "p/infrastructure/roads/stairs1.blueprint", new Integer[]{1, 9}));
         java.util.Set<String> own = new java.util.HashSet<>();
-        for (String k : votes.keySet()) if (PieceLayout.ownGround(k)) own.add(k);
-        Map<String, Integer> o = PieceLayout.groundOffsets(votes, own);
+        for (String k : votes.keySet()) if (PieceLayoutGround.ownGround(k)) own.add(k);
+        Map<String, Integer> o = PieceLayoutGround.groundOffsets(votes, own);
         check(o.get("p/walls/gate1.blueprint") == 5 && o.get("p/walls/slope1.blueprint") == 5 && o.get("p/walls/long2.blueprint") == 2, "walls move by their group: " + o);
         check(o.get("p/infrastructure/roads/straight1.blueprint") == 3 && o.get("p/infrastructure/roads/corner1.blueprint") == 2
                 && o.get("p/infrastructure/roads/stairs1.blueprint") == 2, "roads by their own vote, stairs by the group (tie: smaller): " + o);
@@ -2894,7 +2895,7 @@ public final class SelfCheck {
             String in = full.substring(full.indexOf('/') + 1);
             PieceLayout.Grid g = PackPieces.grid(full);
             if (full.startsWith("medievaloak/walls/")) check(g.ground() == 6, "medieval oak wall ground: " + full + " " + g.ground());
-            if (!PieceLayout.ownGround(in)) continue;
+            if (!PieceLayoutGround.ownGround(in)) continue;
             int area = g.sx() * g.sz(), top = -1;
             for (int y = 0; y < g.sy(); y++) {
                 int filled = 0, solid = 0;
@@ -2909,7 +2910,7 @@ public final class SelfCheck {
             roads++;
         }
         check(roads > 300, "flat road pieces checked: " + roads);
-        check(!PieceLayout.ownGround("infrastructure/roads/nice/nice_bridge_segment.blueprint") && PieceLayout.ownGround("infrastructure/roads/nice/nice_straight.blueprint"),
+        check(!PieceLayoutGround.ownGround("infrastructure/roads/nice/nice_bridge_segment.blueprint") && PieceLayoutGround.ownGround("infrastructure/roads/nice/nice_straight.blueprint"),
                 "a bridge's deck isn't its road surface");
     }
 

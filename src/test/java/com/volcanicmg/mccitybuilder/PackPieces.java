@@ -1,6 +1,7 @@
 package com.volcanicmg.mccitybuilder;
 
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutGround;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -112,12 +113,12 @@ final class PackPieces {
                 Map<String, Integer[]> votes = new HashMap<>();
                 java.util.Set<String> own = new java.util.HashSet<>();
                 for (String p : pieces()) {
-                    if (PieceLayout.ownGround(p.substring(p.indexOf('/') + 1))) own.add(p);
+                    if (PieceLayoutGround.ownGround(p.substring(p.indexOf('/') + 1))) own.add(p);
                     Raw r = raw(p);
-                    votes.put(p, new Integer[]{r.tag == null ? 1 : r.tag, PieceLayout.groundVote(r.sx, r.sy, r.sz, r.ids, r.py, r.tag,
+                    votes.put(p, new Integer[]{r.tag == null ? 1 : r.tag, PieceLayoutGround.groundVote(r.sx, r.sy, r.sz, r.ids, r.py, r.tag,
                             "road".equals(com.volcanicmg.mccitybuilder.planner.PieceSets.tool(p.substring(p.indexOf('/') + 1))))});
                 }
-                OFFSETS = PieceLayout.groundOffsets(votes, own);
+                OFFSETS = PieceLayoutGround.groundOffsets(votes, own);
             }
             Integer gao = OFFSETS.get(path);
             int base = groundTag(root) != null ? groundTag(root) : 1, off = gao != null ? gao : base;

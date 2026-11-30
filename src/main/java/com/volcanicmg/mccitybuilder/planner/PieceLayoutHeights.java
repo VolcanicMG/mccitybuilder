@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.*;
 import static com.volcanicmg.mccitybuilder.planner.PieceLayout.*;
+import static com.volcanicmg.mccitybuilder.planner.PieceLayoutGround.*;
 
 /**
  * Ground levels of a segment's pieces and joints: follow / smooth / flat / chain modes, smoothing, and the climb clamp. Pure.

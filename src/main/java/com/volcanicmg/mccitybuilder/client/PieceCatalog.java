@@ -7,6 +7,7 @@ import com.ldtteam.structurize.storage.StructurePacks;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutGround;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
@@ -155,14 +156,14 @@ final class PieceCatalog {
         Map<String, Integer[]> votes = new HashMap<>();
         java.util.Set<String> own = new java.util.HashSet<>();
         for (PieceSets.Piece p : pieces) {
-            if (PieceLayout.ownGround(p.path(), PieceSets.toolOf(p.path(), setup))) own.add(p.path());
+            if (PieceLayoutGround.ownGround(p.path(), PieceSets.toolOf(p.path(), setup))) own.add(p.path());
             Blueprint bp = rotated(pack, p.path(), 0);
             int tag = BlueprintTagUtils.getGroundAnchorOffset(bp, Integer.MIN_VALUE);
             Integer t = tag == Integer.MIN_VALUE ? null : tag;
-            votes.put(p.path(), new Integer[]{t == null ? 1 : t, PieceLayout.groundVote(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids(bp),
+            votes.put(p.path(), new Integer[]{t == null ? 1 : t, PieceLayoutGround.groundVote(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids(bp),
                     bp.getPrimaryBlockOffset().getY(), t, "road".equals(PieceSets.toolOf(p.path(), setup)))});
         }
-        groundOffsets.put(pack, PieceLayout.groundOffsets(votes, own));
+        groundOffsets.put(pack, PieceLayoutGround.groundOffsets(votes, own));
         Map<String, Integer> sides = new HashMap<>();
         for (PieceSets.Piece p : pieces) sides.put(p.path(), shape(pack, p.path(), "road".equals(PieceSets.toolOf(p.path(), setup))));
         Map<String, PieceSets.Family> out = PieceSets.classify(pieces, sides, setup);
@@ -505,7 +506,7 @@ final class PieceCatalog {
         return half;
     }
 
-    // Per pack: each piece's ground anchor offset (PieceLayout.groundOffsets), once all its pieces have loaded.
+    // Per pack: each piece's ground anchor offset (PieceLayoutGround.groundOffsets), once all its pieces have loaded.
     private static final Map<String, Map<String, Integer>> groundOffsets = new HashMap<>();
 
     /** @return the piece's ground anchor offset, or null while the pack's pieces load */
