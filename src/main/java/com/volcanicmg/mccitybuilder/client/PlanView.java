@@ -151,7 +151,7 @@ final class PlanView {
         PieceCatalog.builtPieces = builtPieces;
         PieceCatalog.pieceDy = pieceDy;
         builtVersion++;
-        LineView.resetUndo();
+        LineUndo.resetUndo();
         builtEntries.clear();
         removalLine.clear();
         selected = -1;
@@ -282,7 +282,7 @@ final class PlanView {
 
     /** @param undoStep false for a single moved by a drag (its lift was the undo step) */
     static void addSingle(Blueprints.Hut bp, BlockPos at, RotationMirror rot, boolean undoStep) {
-        if (undoStep) LineView.checkpoint(true);
+        if (undoStep) LineUndo.checkpoint(true);
         int[] r = boundsOf(bp.blueprint());
         entries.add(new Plan.Entry(null, bp.pack(), bp.path(), 0, at.getX(), at.getY(), at.getZ(), rot.ordinal(),
                 at.getX() + r[0], at.getY() + r[1], at.getZ() + r[2], at.getX() + r[3], at.getY() + r[4], at.getZ() + r[5], true));
@@ -348,7 +348,7 @@ final class PlanView {
             LineView.flashUntil = System.currentTimeMillis() + 2000;
             return true;
         }
-        LineView.checkpoint(true);
+        LineUndo.checkpoint(true);
         return false;
     }
 
@@ -411,7 +411,7 @@ final class PlanView {
     }
 
     static void clear() {
-        LineView.checkpoint(true);
+        LineUndo.checkpoint(true);
         entries.clear();
         selected = -1;
         // Built segments and ones on their way to the server stay: Clear only drops what is still a plan.
@@ -1452,7 +1452,7 @@ final class PlanView {
         }
         // A built segment's removal: taken down once the server accepted any of its batches.
         Plan.Line rm = removalLine.remove(r.id());
-        if (rm != null && r.accepted()) LineView.tookDown(rm);
+        if (rm != null && r.accepted()) LineUndo.tookDown(rm);
         if (l == null) return;
         if (r.accepted()) {
             if (sentNow != null) acceptedPieces.computeIfAbsent(l, k -> new ArrayList<>()).addAll(sentNow);
@@ -1470,7 +1470,7 @@ final class PlanView {
                         builtVersion++;
                     }
                     lines.set(at, l.asBuilt());
-                    LineView.builtAgain(l.asBuilt());
+                    LineUndo.builtAgain(l.asBuilt());
                 }
                 if (selectedLine >= lines.size()) selectedLine = -1;
                 save();

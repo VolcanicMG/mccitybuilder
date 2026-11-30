@@ -17,6 +17,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import static com.volcanicmg.mccitybuilder.client.LineView.*;
 import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
 import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
+import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
 
 /**
  * World rendering of the line tool: the live pieces' outlines, the snap target, edit-mode handles and the segment outline.

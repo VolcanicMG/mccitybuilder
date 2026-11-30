@@ -444,7 +444,7 @@ public final class DevBridge {
                     }
                     case "another" -> RouteView.another();
                     case "cancel" -> RouteView.back();
-                    case "undo" -> LineView.undo();
+                    case "undo" -> LineUndo.undo();
                     case "height" -> LineView.heightMode = Integer.parseInt(a[1]);
                     // The preview's pieces (ys) or the planned roads' pieces (planys) as sorted "x,y,z" anchors.
                     case "ys", "planys" -> {
@@ -879,7 +879,7 @@ public final class DevBridge {
                             for (int[] e : l1.ends())
                                 for (int[] f : l2.ends())
                                     if (e[0] == f[0] && e[1] == f[1]) {
-                                        LineView.checkpoint();
+                                        LineUndo.checkpoint();
                                         PlanView.setJointType(e[0], e[1], Integer.parseInt(a[0]));
                                         return stepState();
                                     }

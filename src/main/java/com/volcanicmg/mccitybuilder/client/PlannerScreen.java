@@ -1167,9 +1167,9 @@ final class PlannerScreen extends Screen {
         boolean server = Planner.serverInstant();
         String[] bkeys = {"undo", "remove", "clear", "done", "build"};
         boolean canRemove = LineView.hoverLine >= 0 || sel != null || !LineView.sel.isEmpty();
-        boolean[] off = {!LineView.canUndo(), !canRemove, PlanView.lines.stream().noneMatch(l -> l.tool().equals(tool) && !PlanView.locked(l)),
+        boolean[] off = {!LineUndo.canUndo(), !canRemove, PlanView.lines.stream().noneMatch(l -> l.tool().equals(tool) && !PlanView.locked(l)),
                 LineView.start == null, PlanView.lines.isEmpty() && PlanView.entries.isEmpty()};
-        Runnable[] run = {LineView::undo, () -> {
+        Runnable[] run = {LineUndo::undo, () -> {
             if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
         }, LineActions::clearTool, LineView::finishChain, () -> toast(PlanView.commit(false))};
         int[] fw = {22, 46, 42, 36, iw - 22 - 46 - 42 - 36 - 8};
@@ -4032,7 +4032,7 @@ final class PlannerScreen extends Screen {
         if (PlanView.singleSelected() && !Planner.isPlacing() && entryKeys(key)) return true;
         if ((LineView.active() || PlanView.selectedLine() != null) && !Planner.isPlacing()) {
             switch (key) {
-                case GLFW.GLFW_KEY_BACKSPACE -> LineView.undo();
+                case GLFW.GLFW_KEY_BACKSPACE -> LineUndo.undo();
                 case GLFW.GLFW_KEY_DELETE -> {
                     if (LineActions.removeHovered()) toast(Component.translatable("mccitybuilder.line.removed"));
                 }
