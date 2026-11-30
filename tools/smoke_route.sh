@@ -103,8 +103,24 @@ route_hut_street() {
   B screenshot route-hut-street >/dev/null
   len=$(sed -n 's/.* len=\([0-9]*\).*/\1/p' <<< "$rs")
   ans=$(awk -v a="$sx" -v b="$sz" -v c="${near%,*}" -v d="${near#*,}" -v l="${len:-999999}" 'BEGIN { s = sqrt((a - c) ^ 2 + (b - d) ^ 2); print (l <= 2 * s ? "ok" : "long") " " int(s) }')
-  [[ "$rs" == preview* && "$ans" == ok* ]] && step "route: hut step to a nearby street ($sx,$sz -> $near: $len blocks, straight ${ans#* })" ok \
-    || step "route: hut step to a nearby street" fail "$sx,$sz -> $near (street $spts), straight ${ans#* }: $rs"
+  # Steep ground (a step over 1 block) along either L between them is gone round on purpose: then only "found" is asserted.
+  local steep=0 ex=${near%,*} ez=${near#*,} c prev k
+  for k in x z; do
+    prev=""
+    for c in $(if [ $k = x ]; then seq $((sx < ex ? sx : ex)) $((sx < ex ? ex : sx)) | sed "s/$/ $sz/"; seq $((sz < ez ? sz : ez)) $((sz < ez ? ez : sz)) | sed "s/^/$ex /";
+               else seq $((sz < ez ? sz : ez)) $((sz < ez ? ez : sz)) | sed "s/^/$sx /"; seq $((sx < ex ? sx : ex)) $((sx < ex ? ex : sx)) | sed "s/$/ $ez/"; fi | tr ' ' ','); do
+      local gy; gy=$(B ground "${c%,*} ${c#*,}"); [[ "$gy" =~ ^-?[0-9]+$ ]] || continue
+      [ -n "$prev" ] && [ $(( gy > prev ? gy - prev : prev - gy )) -gt 1 ] && steep=1
+      prev=$gy
+    done
+  done
+  if [[ "$rs" == preview* ]] && [ $steep = 1 ] && [[ "$ans" != ok* ]]; then
+    echo "NOTE  route: hut step to a nearby street: steep ground between, $len blocks for straight ${ans#* } (not asserted)"
+    step "route: hut step to a nearby street (found; steep ground, length not asserted)" ok
+  else
+    [[ "$rs" == preview* && "$ans" == ok* ]] && step "route: hut step to a nearby street ($sx,$sz -> $near: $len blocks, straight ${ans#* })" ok \
+      || step "route: hut step to a nearby street" fail "$sx,$sz -> $near (street $spts), straight ${ans#* }, steep=$steep: $rs"
+  fi
   # The other way round: the street's end first, then a click in the hut's middle (within the street end's snap reach
   # once it was beside it): the end moves out of the hut, it isn't taken as the street end again and ignored.
   B route cancel >/dev/null; B route cancel >/dev/null

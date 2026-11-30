@@ -1930,9 +1930,13 @@ final class PlannerScreen extends Screen {
                 if (linePanelBox != null && sy + 6 > linePanelBox[1] && sx + tw / 2 + 5 > linePanelBox[0]) sx = Math.max(7 + tw / 2, linePanelBox[0] - 5 - tw / 2);
                 String ts = fit(t.getString(), sx - tw / 2, sy - 5, tw);
                 tw = font.width(ts);
-                g.fill(sx - tw / 2 - 3, sy - 6, sx + tw / 2 + 3, sy + 6, 0xC0202020);
-                g.drawString(font, ts, sx - tw / 2, sy - 4, fits ? 0xFFFFFFFF : 0xFFFF8080, false);
-                labelBoxes.add(new int[]{sx - tw / 2 - 3, sy - 6, tw + 6, 12});
+                // Over the panels like the cursor labels, stacked clear of the end badges.
+                int ty = stackLabel(sx - tw / 2 - 3, sy - 6, tw + 6, 12);
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 300);
+                g.fill(sx - tw / 2 - 3, ty, sx + tw / 2 + 3, ty + 12, 0xC0202020);
+                g.drawString(font, ts, sx - tw / 2, ty + 2, fits ? 0xFFFFFFFF : 0xFFFF8080, false);
+                g.pose().popPose();
             }
             if (!fits) {
                 warn = t.getString();
@@ -2081,10 +2085,14 @@ final class PlannerScreen extends Screen {
             // Would run off the right edge: it flips to the other side of the end.
             if (bx + bw > width - 2) bx = sx + 9 - bw;
             bx = Math.max(2, Math.min(bx, width - 2 - bw));
+            by = stackLabel(bx - 1, by - 1, bw + 2, 16) + 1;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 300);
             g.fill(bx - 1, by - 1, bx + bw + 1, by + 15, ink);
             g.fill(bx, by, bx + bw, by + 14, 0xFF100010);
             PanelIcons.draw(g, ok ? "okb" : "warnb", bx + 3, by + 3, 1, false);
             g.drawString(font, shown, bx + 16, by + 3, ink, false);
+            g.pose().popPose();
         }
     }
 
