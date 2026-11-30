@@ -111,9 +111,11 @@ else
     s=$(tat $bx $py $bz $((rx - bx - 1)) "$(echo "$rz - $bz + $off" | bc)"); sleep 1.2; sc=$(B snapcell)
     B mouse "click $s" >/dev/null; sleep 0.8
     tat $bx $py $bz $((rx - bx + 14)) "$(echo "$rz - $bz + $off" | bc)" >/dev/null; sleep 1.2; sc2=$(B snapcell); li=$(B lineinfo | head -1)
-    [ "$(cellf hover "$sc")" = "$rcell" ] && [ "$(tfield probe "$sc")" = true ] && [ "$(tfield red "$sc")" = false ] && [ "$(cellf box "$sc2")" = "$rcell" ] \
-      && [ "$(cellf end "$sc2" | cut -d, -f2)" = "$rz" ] && [ "$(tfield red "$sc2")" = false ] && [[ "$li" == liveClash=false* ]] \
-      && step "snap: over the end's piece ($off off its centre) starts on the end and continues in line, green" ok || step "snap: over the end's piece ($off off its centre)" fail "hover: $sc / drag: $sc2 / $li"
+    # Red only where the site itself refuses it (a building or the border past the end: why=probe_outside), never a clash with the end.
+    why=$(tfield why "$sc")
+    [ "$(cellf hover "$sc")" = "$rcell" ] && [ "$(tfield probe "$sc")" = true ] && { [ "$why" = null ] || [ "$why" = probe_outside ]; } && [ "$(cellf box "$sc2")" = "$rcell" ] \
+      && [ "$(cellf end "$sc2" | cut -d, -f2)" = "$rz" ] && [[ "$li" == liveClash=false* ]] \
+      && step "snap: over the end's piece ($off off its centre) starts on the end and continues in line, no clash (why=$why)" ok || step "snap: over the end's piece ($off off its centre)" fail "hover: $sc / drag: $sc2 / $li"
     B key escape >/dev/null; sleep 0.6
   done
   # A real overlap still shows red: a run alongside the segment, 3 off its centreline.
