@@ -46,6 +46,20 @@ nudge. Survival places the hut and sends a build request; creative pastes it ins
 **Walls and roads**: draw segments with your style pack's wall and road pieces. Corners, T-junctions and crossroads
 join automatically, loops close with one click, and *Fill gaps* closes the cells whole pieces can't reach.
 
+**Auto-route**: pick two points and the road tool finds a way round buildings and walls; Accept it, or Try another.
+
+**Materials check**: totals for the plan and each item's stock split into you, the warehouse and your builders' own inventories.
+
+**Walls face outward**: a wall ring turns its good side out by itself, and a gate is one click.
+
+**Fix joints**: a badge counts joints that don't fit; Set up pieces and the joint editor mend them.
+
+**Hand stepping**: Shift / Ctrl + wheel raises a segment or one piece, with a live "Y nn (+n)" readout.
+
+**Endpoint markers**: open ends glow, with corner brackets, chevrons and a joint badge ("L / T / + · fits") before you click.
+
+**Guide**: the ? on the road / wall panel opens a 3D step-by-step guide.
+
 **Builder queue**: every work order with its builder, stage and progress. Drag to reorder, assign the next builder,
 or cancel.
 
@@ -100,6 +114,7 @@ First public release.
 - Overhead planner view for MineColonies colonies (J).
 - Place huts and decorations with style-pack previews; creative instant place, upgrade, repair, move and remove.
 - Wall and road tools with automatic joints, loop closing and Fill gaps.
+- Auto-route for roads (Accept / Try another), Materials check including your builders' stock, walls that face outward, Fix joints, Shift / Ctrl hand stepping, endpoint markers and the built-in guide.
 - Builder queue with reordering and assignment.
 - Citizen markers with hover cards (blockers, status, needs, happiness, skills) and hut-to-worker lines.
 - Plan mode for whole districts.
@@ -118,3 +133,20 @@ First public release.
 7. Selected hut with lines to its workers.
 8. The 3D help (Closing a loop).
 9. Plan mode district before Build all.
+
+### Shots (1920x1080, `Downloads/citybuilder-mockups/curseforge/`, `cf2-*`)
+
+- `cf2-1-hero.png`: the town from the planner camera, HUD cleared.
+- `cf2-2-draw-road.png`: drawing a road with the live ghost.
+- `cf2-3-tee.png`: snapped T badge ("T . onto the road"), no overlap, no amber gap (0.3.3-test8).
+- `cf2-4-wall.png`: the walled town from outside, gate in the south wall.
+- `cf2-5-route.png`: auto-route preview with Accept / Try another / Cancel.
+- `cf2-6-materials.png`: Materials hover "you 30 . warehouse 60 . builders 24".
+- `cf2-7-single.png`: Single piece picker with a flush ghost and a placed single.
+- `cf2-8-pieces.png`: Pieces panel with the 3D part picker open ("Straight: pick a piece").
+- `cf2-10b-citizen-card.png`: citizen hover card with a real need ("Please build a Hospital").
+- `cf2-10-queue-card.png`: builder queue (2 orders) and a citizen hover card.
+- `cf2-11-guide.png`: guide page "Roads vs walls".
+- `cf2-12-hero-low.png`: second hero, lower angle (grass and houses, no UI).
+
+Not taken: slopes road (hill built, road did not climb it convincingly; removed), route from a hut front (ends inside a hut footprint are refused), plan mode.
