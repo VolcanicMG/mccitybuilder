@@ -92,6 +92,23 @@ public final class DevBridge {
                 yield "clean=" + clean;
             }
             case "/camera" -> client(() -> camera(a));
+            // x y z dist yaw pitch: puts the drone so the world point is at screen centre from that distance / yaw / pitch, lifting the colony-box and loaded-circle clamps for the pose.
+            case "/lookat" -> client(() -> {
+                var d = Planner.drone;
+                if (!Planner.active() || d == null) return "planner is off";
+                double tx = Double.parseDouble(a[0]), ty = Double.parseDouble(a[1]), tz = Double.parseDouble(a[2]), dist = Double.parseDouble(a[3]);
+                float yaw = Float.parseFloat(a[4]), pitch = Float.parseFloat(a[5]);
+                double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
+                d.box = null;
+                d.circleR = Double.POSITIVE_INFINITY;
+                d.yaw = yaw;
+                d.pitch = pitch;
+                d.x = tx + Math.sin(yr) * Math.cos(pr) * dist;
+                d.z = tz - Math.cos(yr) * Math.cos(pr) * dist;
+                d.altitude = d.altitudeTarget = ty + Math.sin(pr) * dist;
+                d.holdDrawn(d.x, d.z);
+                return "ok";
+            });
             case "/mouse" -> client(() -> mouse(a));
             case "/key" -> client(() -> key(a));
             case "/type" -> client(() -> {
