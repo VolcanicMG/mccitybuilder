@@ -274,10 +274,10 @@ public final class DevBridge {
                             }
                         if (c == null) return "no joint near";
                         LineView.selectedJoint = c;
-                        LineView.openJointMenu();
+                        LineJointMenu.openJointMenu();
                         int[] ed = PlannerScreen.anchors.get("edit");
                         PlannerScreen.menuAt = ed == null ? null : new int[]{ed[0] + 4, ed[1] + 24};
-                        return "ok options=" + LineView.jointOptions.size();
+                        return "ok options=" + LineJointMenu.jointOptions.size();
                     }
                     case "type":
                         return LineView.selectedJoint == null ? "none" : String.valueOf(com.volcanicmg.mccitybuilder.planner.Plan.jointType(
@@ -285,7 +285,7 @@ public final class DevBridge {
                     case "set":
                         if (a.length < 2) return "usage: jointmenu set <t>";
                         PlannerScreen.menuAt = null;
-                        LineView.pickJoint(Integer.parseInt(a[1]));
+                        LineJointMenu.pickJoint(Integer.parseInt(a[1]));
                         return "ok";
                     default:
                         return "unknown";
@@ -406,8 +406,8 @@ public final class DevBridge {
                         }
                     }
                 LineView.selectedJoint = c;
-                boolean ok = a[0].equals("show") || LineView.orientSelectedJoint(a[0].equals("mirror")) == null;
-                var p = LineView.jointPieceAt(c);
+                boolean ok = a[0].equals("show") || LineJointMenu.orientSelectedJoint(a[0].equals("mirror")) == null;
+                var p = LineJointMenu.jointPieceAt(c);
                 return (ok ? "ok" : "none") + " at=" + c[0] + "," + c[1] + " orient=" + ord(com.volcanicmg.mccitybuilder.planner.Plan.jointOrient(PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(c[0], c[1]))))
                         + " piece=" + (p == null ? "none" : ord(p.turns()));
             });

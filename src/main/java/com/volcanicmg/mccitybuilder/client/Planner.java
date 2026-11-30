@@ -289,7 +289,7 @@ public final class Planner {
     private static void open() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        LineView.closeJointMenu(false);
+        LineJointMenu.closeJointMenu(false);
         // Only from inside a colony the player belongs to: the owner of the chunk they stand in (MineColonies' claims).
         int owner = owner(mc);
         IColonyView c = owner > 0 ? IColonyManager.getInstance().getColonyView(owner, mc.level.dimension()) : null;

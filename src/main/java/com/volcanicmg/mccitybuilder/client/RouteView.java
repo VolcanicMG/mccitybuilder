@@ -215,7 +215,7 @@ final class RouteView {
      * built / sending state, which a Build changes), the entries, the joint types at the route's ends, the road options
      */
     private static int stamp() {
-        int h = java.util.Objects.hash(PlanView.entries, PlannerScreen.pack(), LineView.family(), LineView.level, LineView.variant, LineView.jointDefault,
+        int h = java.util.Objects.hash(PlanView.entries, PlannerScreen.pack(), LineView.family(), LineView.level, LineView.variant, LineJointMenu.jointDefault,
                 LineView.heightMode, LineView.dy);
         for (Plan.Line l : PlanView.lines) h = 31 * h + java.util.Objects.hash(l.tool(), l.x0(), l.z0(), l.x1(), l.z1(), l.pack(), l.family(), l.level(), l.variant());
         for (int[] c : new int[][]{from, to}) if (c != null) h = 31 * h + java.util.Objects.hashCode(PlanView.jointTypes.get(Plan.cell(c[0], c[1])));
@@ -305,9 +305,9 @@ final class RouteView {
         Plan.split(split, to, PlanView::locked);
         java.util.Set<Integer> armsFrom = Plan.arms(split, from), armsTo = Plan.arms(split, to), banEnd = new java.util.HashSet<>();
         for (int a : armsTo) banEnd.add((a + 2) % 4);
-        int corner = PieceCatalog.expectedReach(probe, LineView.jointDefault), cap = PieceCatalog.reachOf(probe, PieceSets.Role.END);
-        int offFrom = armsFrom.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineView.jointDefault);
-        int offTo = armsTo.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineView.jointDefault);
+        int corner = PieceCatalog.expectedReach(probe, LineJointMenu.jointDefault), cap = PieceCatalog.reachOf(probe, PieceSets.Role.END);
+        int offFrom = armsFrom.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
+        int offTo = armsTo.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
         return new Route.Params(from, to, st.across() / 2, lens, offFrom, offTo, corner, Config.ROUTE_MAX_LENGTH.get(), Config.ROUTE_TURN_COST.get(),
                 Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(), Route.AVOID, armsFrom, banEnd, armsFrom.isEmpty(), armsTo.isEmpty(),
                 pulledFrom, pulledTo);

@@ -27,6 +27,7 @@ import static com.volcanicmg.mccitybuilder.client.LineActions.*;
 import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
 import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
 import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
+import static com.volcanicmg.mccitybuilder.client.LineJointMenu.*;
 
 /**
  * Edit mode on a single planned piece: press, lift, drag, drop and step it by the wheel.

@@ -491,7 +491,7 @@ final class PlannerScreen extends Screen {
         return 1;
     }
 
-    private static String jointHint(LineView.JointOption o) {
+    private static String jointHint(LineJointMenu.JointOption o) {
         int pct = (int) Math.round(o.match() * 100);
         return o.type() == com.volcanicmg.mccitybuilder.planner.Plan.J_NONE ? "" : o.lacks() > 0 ? Component.translatable("mccitybuilder.edit.menu_no_fit", o.lacks()).getString()
                 : Component.translatable(o.flips() > 0 ? "mccitybuilder.edit.menu_fits_flip" : "mccitybuilder.edit.menu_fits_pct", pct, o.flips()).getString();
@@ -506,15 +506,15 @@ final class PlannerScreen extends Screen {
     static int[] menuAt;
 
     private void jointMenu(GuiGraphics g, int mx, int my) {
-        if (!LineView.jointMenu || LineView.selectedJoint == null || LineView.jointOptions.isEmpty()) return;
+        if (!LineJointMenu.jointMenu || LineView.selectedJoint == null || LineJointMenu.jointOptions.isEmpty()) return;
         double[] p = screen(LineView.selectedJoint[0], LineView.selectedJoint[1], 1.5);
         if (p == null) {
-            LineView.closeJointMenu(false);
+            LineJointMenu.closeJointMenu(false);
             return;
         }
         // Wide enough for the longest row text.
-        int rowH = 28, w = 160, h = LineView.jointOptions.size() * rowH + 2 * PAD;
-        for (LineView.JointOption o : LineView.jointOptions) w = Math.max(w, font.width(jointHint(o)) + 30 + 2 * PAD + 4);
+        int rowH = 28, w = 160, h = LineJointMenu.jointOptions.size() * rowH + 2 * PAD;
+        for (LineJointMenu.JointOption o : LineJointMenu.jointOptions) w = Math.max(w, font.width(jointHint(o)) + 30 + 2 * PAD + 4);
         int x = Math.min(width - w - 2, (int) p[0] + 14), y = Math.max(2, Math.min(height - h - 2, (int) p[1] - h / 2));
         if (menuAt != null) {
             x = menuAt[0];
@@ -524,8 +524,8 @@ final class PlannerScreen extends Screen {
         panels.add(new int[]{x, y, w, h});
         VanillaUi.panel(g, x, y, w, h);
         int hovered = -1;
-        for (int i = 0; i < LineView.jointOptions.size(); i++) {
-            LineView.JointOption o = LineView.jointOptions.get(i);
+        for (int i = 0; i < LineJointMenu.jointOptions.size(); i++) {
+            LineJointMenu.JointOption o = LineJointMenu.jointOptions.get(i);
             int ry = y + PAD + i * rowH, rx = x + PAD, rw = w - 2 * PAD;
             boolean over = mx >= rx && mx < rx + rw && my >= ry && my < ry + rowH - 2;
             if (over) hovered = o.type();
@@ -543,10 +543,10 @@ final class PlannerScreen extends Screen {
             anchor("menu_row_" + t, rx, ry, rw, rowH - 2);
             hits.add(new Hit(rx, ry, rw, rowH - 2, () -> {
                 click();
-                LineView.pickJoint(t);
+                LineJointMenu.pickJoint(t);
             }, Component.translatable("mccitybuilder.edit.menu.tip")));
         }
-        LineView.previewJoint(hovered);
+        LineJointMenu.previewJoint(hovered);
         // Below the menu: this joint's piece turned or mirrored (kept for this joint only).
         int oy = y + h + 2, ow = (w - 2) / 2;
         panels.add(new int[]{x, oy, w, 18});
@@ -558,7 +558,7 @@ final class PlannerScreen extends Screen {
             VanillaUi.buttonLabel(g, font, ol[b], bx, oy, ow, 18, VanillaUi.INK);
             hits.add(new Hit(bx, oy, ow, 18, () -> {
                 click();
-                String why = LineView.orientSelectedJoint(mirror);
+                String why = LineJointMenu.orientSelectedJoint(mirror);
                 if (why != null) toast(Component.translatable(why));
             }, Component.translatable(mirror ? "mccitybuilder.edit.joint_mirror.tip" : "mccitybuilder.edit.joint_turn.tip")));
         }
@@ -1063,21 +1063,21 @@ final class PlannerScreen extends Screen {
             LineOptions.cycleHeight(d);
             click();
         }, stepJ = d -> {
-            LineView.cycleJoint(d);
+            LineJointMenu.cycleJoint(d);
             click();
         };
         // Joints: the selected joint's type (edit mode), else the default for new joints.
         int jt = LineView.selectedJoint != null ? Plan.jointType(PlanView.jointTypes.get(Plan.cell(LineView.selectedJoint[0], LineView.selectedJoint[1])))
-                : LineView.jointDefault;
+                : LineJointMenu.jointDefault;
         String jText = Component.translatable("mccitybuilder.line.joint." + jt).getString();
         if (tier < 3) {
             iy = labeledPicker(g, ix, iy, iw, Component.translatable("mccitybuilder.line.height_label").getString(), hText, mx, my, stepH, hTip);
-            iy = labeledPicker(g, ix, iy, iw, Component.translatable(LineView.selectedJoint != null ? LineView.selectedIsEnd() ? "mccitybuilder.line.joint_label_end" : "mccitybuilder.line.joint_label_this"
+            iy = labeledPicker(g, ix, iy, iw, Component.translatable(LineView.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint_label_end" : "mccitybuilder.line.joint_label_this"
                     : "mccitybuilder.line.joints_label").getString(), jText, mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         } else {
             int hh = iw * 3 / 5;
             picker(g, ix, iy, hh, hText, mx, my, stepH, hTip);
-            iy = picker(g, ix + hh + 2, iy, iw - hh - 2, Component.translatable(LineView.selectedJoint != null ? LineView.selectedIsEnd() ? "mccitybuilder.line.joint.this_end" : "mccitybuilder.line.joint.this"
+            iy = picker(g, ix + hh + 2, iy, iw - hh - 2, Component.translatable(LineView.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint.this_end" : "mccitybuilder.line.joint.this"
                     : "mccitybuilder.line.joint.new", jText).getString(), mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         }
         boolean canFill = !LineActions.fillTargets().isEmpty(), flipOn = LineView.flipShown();
@@ -3959,8 +3959,8 @@ final class PlannerScreen extends Screen {
             LineView.cancelDrag();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE && LineView.jointMenu) {
-            LineView.closeJointMenu(false);
+        if (key == GLFW.GLFW_KEY_ESCAPE && LineJointMenu.jointMenu) {
+            LineJointMenu.closeJointMenu(false);
             return true;
         }
         if (key == GLFW.GLFW_KEY_TAB && LineView.active() && LineView.edit) {
@@ -4052,7 +4052,7 @@ final class PlannerScreen extends Screen {
                 }
                 case GLFW.GLFW_KEY_MINUS -> LineOptions.cycleFamily(-1);
                 case GLFW.GLFW_KEY_EQUAL -> LineOptions.cycleFamily(1);
-                case GLFW.GLFW_KEY_T, GLFW.GLFW_KEY_C -> LineView.cycleJoint(1);
+                case GLFW.GLFW_KEY_T, GLFW.GLFW_KEY_C -> LineJointMenu.cycleJoint(1);
                 case GLFW.GLFW_KEY_X -> {
                     if (LineView.active()) LineView.toggleEdit();
                 }

@@ -590,7 +590,7 @@ final class PlanView {
 
     static void hide() {
         PieceCatalog.clearDrafts();
-        LineView.closeJointMenu(false);
+        LineJointMenu.closeJointMenu(false);
         RouteView.reset();
         LineView.clearLive();
         for (int i = 0; i < linePreviews; i++) RenderingCache.removeBlueprint(Planner.PREVIEW_KEY + "_piece_" + i);
@@ -611,7 +611,7 @@ final class PlanView {
      * @return a message for the player
      */
     static Component commit(boolean selectedOnly) {
-        LineView.closeJointMenu(false);
+        LineJointMenu.closeJointMenu(false);
         Minecraft mc = Minecraft.getInstance();
         // Creative builder modes go the survival way, without needing hut items.
         boolean instant = Planner.instant(), noItems = Planner.creative(), server = Planner.serverInstant();
@@ -851,7 +851,7 @@ final class PlanView {
         // Off: the paste order can't be guaranteed end to end (a dropped batch, Build selected, a joint next to a
         // built run), and a joint pasted after a run would clear the run's blocks where its ring is air. See DESIGN.
         com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.jointFirst = false;
-        PieceCatalog.Layout lay = PieceCatalog.layout(lines, LineView.previewTypes());
+        PieceCatalog.Layout lay = PieceCatalog.layout(lines, LineJointMenu.previewTypes());
         layoutVersion++;
         linePieces = lay.lines();
         // Older plans: a built segment without stored pieces is laid out this once and frozen.
