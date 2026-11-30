@@ -17,6 +17,7 @@ import com.volcanicmg.mccitybuilder.planner.CameraMath;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.DroneCamera;
 import com.volcanicmg.mccitybuilder.planner.HutCatalog;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.PlacementState;
 import com.volcanicmg.mccitybuilder.planner.CameraRig;
 import com.volcanicmg.mccitybuilder.planner.Columns;
@@ -931,7 +932,7 @@ public final class Planner {
         // Against a slope's high end: its deck there (the rise above its level).
         PieceCatalog.Placed sp = slopes.get(snap[2]);
         com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid sg = sp == null ? null : PieceCatalog.gridFor(slopePacks.get(snap[2]), sp.path(), sp.turns());
-        if (sg != null) g += com.volcanicmg.mccitybuilder.planner.PieceLayout.faceRise(sg, snap[3]);
+        if (sg != null) g += com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.faceRise(sg, snap[3]);
         place.follow(ground.getX() + snap[0], g + rise, ground.getZ() + snap[1]);
         // The face met: the piece's side the ghost now touches, over the part they share.
         int fx = snap[3] == 0 ? o[2] + 1 : snap[3] == 2 ? o[0] : 0, fz = snap[3] == 1 ? o[3] + 1 : snap[3] == 3 ? o[1] : 0;

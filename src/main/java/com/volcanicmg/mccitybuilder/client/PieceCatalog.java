@@ -6,6 +6,7 @@ import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.server.Crops;
@@ -1581,18 +1582,18 @@ final class PieceCatalog {
             long k = end == 0 ? key(a[0], a[1]) : key(b[0], b[1]);
             if (joints.containsKey(k) || at.getOrDefault(k, List.of()).size() > 1) fixed[end == 0 ? 0 : n - 1] = true;
         }
-        List<PieceLayout.SlopeShape> shapes = new ArrayList<>();
+        List<PieceLayoutSlopes.SlopeShape> shapes = new ArrayList<>();
         for (SlopeFit sf : fits) shapes.add(sf.shape());
         // Straights that may share a tile with a shorter slope: the run's own (its number, its width).
         List<PieceSets.Piece> straights = PieceSets.runPieces(groups(l.pack(), f, PieceSets.Role.STRAIGHT), primary.number(), primary.across());
         int[] fillers = straights.stream().mapToInt(PieceSets.Piece::run).distinct().toArray();
         if (ground != null) {
             int tallest = 1;
-            for (PieceLayout.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
+            for (PieceLayoutSlopes.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
             int[][] cv = covers(l.pack(), placed, run, ground);
             lv = PieceLayout.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
         }
-        PieceLayout.SlopeSwaps sw = PieceLayout.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);
+        PieceLayoutSlopes.SlopeSwaps sw = PieceLayoutSlopes.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);
         int straightDir = (dir + (l.flip() ? 2 : 0)) & 3;
         int[] out = lv.clone();
         // Every swap placed first: one still loading leaves the run as it is this pass (null: lay out again).
@@ -1611,7 +1612,7 @@ final class PieceCatalog {
                 fBox = sw.lowFirst()[q] ? two[0] : two[1];
                 sBox = sw.lowFirst()[q] ? two[1] : two[0];
             }
-            Placed s = place(l.pack(), sf.piece().path(), PieceLayout.slopeOrient(sf.shape(), dir, sw.lowFirst()[q], straightDir, sf.fit()), sBox, PieceSets.Role.SLOPE);
+            Placed s = place(l.pack(), sf.piece().path(), PieceLayoutSlopes.slopeOrient(sf.shape(), dir, sw.lowFirst()[q], straightDir, sf.fit()), sBox, PieceSets.Role.SLOPE);
             Placed fs = fp == null ? null : placeAt(l.pack(), fp.path(), sturn(fp, dir, l.flip()), fBox, PieceSets.Role.STRAIGHT, sw.lv()[q]);
             // A blueprint that failed to load: that tile keeps its straight.
             if (s == null && failed(l.pack(), sf.piece().path()) || fp != null && fs == null && failed(l.pack(), fp.path())) continue;
@@ -1646,7 +1647,7 @@ final class PieceCatalog {
     }
 
     /** A slope piece that fits a straight: its measured shape and how it goes down a run ({@link PieceLayout#autoFit}). */
-    record SlopeFit(PieceSets.Piece piece, PieceLayout.SlopeShape shape, int fit) {
+    record SlopeFit(PieceSets.Piece piece, PieceLayoutSlopes.SlopeShape shape, int fit) {
     }
 
     // Per pack | family | straight | set-up version: the family's slopes that fit that straight, sorted by path.
@@ -1666,7 +1667,7 @@ final class PieceCatalog {
         PieceLayout.Grid sg = grid(pack, straight.path(), 0);
         // A straight that failed to load for good: no slopes (never "still loading").
         if (sg == null) return failed(pack, straight.path()) ? List.of() : null;
-        PieceLayout.SlopeShape t = PieceLayout.analyse(sg, straight.axis());
+        PieceLayoutSlopes.SlopeShape t = PieceLayoutSlopes.analyse(sg, straight.axis());
         List<SlopeFit> out = new ArrayList<>();
         for (PieceSets.Group gr : groups(pack, f, PieceSets.Role.SLOPE))
             for (PieceSets.Piece p : gr.pieces()) {
@@ -1676,9 +1677,9 @@ final class PieceCatalog {
                 // No axis set: the longer side first, then the other (a short, wide slope like Shogun's upone climbs across its longer side).
                 int along = g.sx() >= g.sz() ? 0 : 1;
                 for (int ax : p.axis() >= 0 ? new int[]{p.axis()} : new int[]{along, 1 - along}) {
-                    PieceLayout.SlopeShape s = PieceLayout.analyse(g, ax);
-                    int fit = PieceLayout.autoFit(s, t);
-                    if (fit != PieceLayout.NO_FIT && s.across() == t.across()) {
+                    PieceLayoutSlopes.SlopeShape s = PieceLayoutSlopes.analyse(g, ax);
+                    int fit = PieceLayoutSlopes.autoFit(s, t);
+                    if (fit != PieceLayoutSlopes.NO_FIT && s.across() == t.across()) {
                         out.add(new SlopeFit(p, s, fit));
                         break;
                     }

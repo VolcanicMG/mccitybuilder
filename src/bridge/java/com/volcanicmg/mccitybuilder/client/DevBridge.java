@@ -3,6 +3,7 @@ package com.volcanicmg.mccitybuilder.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -979,11 +980,11 @@ public final class DevBridge {
                             var g = PieceCatalog.gridFor(PlannerScreen.pack(), p.path(), 0);
                             if (g == null || sg == null) continue;
                             for (int ax = 0; ax < 2; ax++) {
-                            var s = com.volcanicmg.mccitybuilder.planner.PieceLayout.analyse(g, ax);
-                            var t = com.volcanicmg.mccitybuilder.planner.PieceLayout.analyse(sg, st.get(0).first().axis());
+                            var s = com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.analyse(g, ax);
+                            var t = com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.analyse(sg, st.get(0).first().axis());
                             sb.append("  ").append(p.path()).append(" axis=").append(ax).append(" len=").append(s.length()).append(" across=").append(s.across()).append('/').append(t.across())
                                     .append(" w=").append(s.width()).append('/').append(t.width()).append(" rise=").append(s.rise()).append(" deck=").append(s.lowDeck()).append("..").append(s.highDeck())
-                                    .append(" straight=").append(t.lowDeck()).append(" mono=").append(s.monotonic()).append(" fit=").append(com.volcanicmg.mccitybuilder.planner.PieceLayout.autoFit(s, t)).append('\n');
+                                    .append(" straight=").append(t.lowDeck()).append(" mono=").append(s.monotonic()).append(" fit=").append(com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.autoFit(s, t)).append('\n');
                             }
                         }
                 }
