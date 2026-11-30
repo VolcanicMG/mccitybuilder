@@ -66,6 +66,16 @@ final class PonderScreen extends Screen {
     private long lastClick;
     private final float[] cardView = {PieceView.yaw, PieceView.pitch, PieceView.zoom};
 
+    /** @return the screen's font (the helper classes use it) */
+    net.minecraft.client.gui.Font font() {
+        return font;
+    }
+
+    /** @return the client (the helper classes use it) */
+    net.minecraft.client.Minecraft minecraft() {
+        return minecraft;
+    }
+
     PonderScreen() {
         super(Component.translatable("mccitybuilder.help.title"));
         String p = PlannerScreen.pack();

@@ -760,11 +760,11 @@ final class PlannerScreen extends Screen {
 
     /** @param lead a label to the left (the value then drops its own "Builder: " prefix), or null */
     int builderPicker(GuiGraphics g, int x, int y, int w, int mx, int my, boolean shared, String lead) {
-        String n = Planner.builderName();
+        String n = PlannerBuilders.builderName();
         String label = n != null ? Component.translatable("mccitybuilder.builder.named", n).getString()
                 : Component.translatable(shared ? "mccitybuilder.builder.any_shared" : "mccitybuilder.builder.any").getString();
         java.util.function.IntConsumer step = d -> {
-            Planner.cycleBuilder(d);
+            PlannerBuilders.cycleBuilder(d);
             click();
         };
         Component tip = Component.translatable(shared ? "mccitybuilder.builder.line_tip" : "mccitybuilder.builder.tip");

@@ -95,6 +95,16 @@ final class JointEditorScreen extends Screen {
         Minecraft.getInstance().setScreen(s);
     }
 
+    /** @return the screen's font (the helper classes use it) */
+    net.minecraft.client.gui.Font font() {
+        return font;
+    }
+
+    /** @return the client (the helper classes use it) */
+    net.minecraft.client.Minecraft minecraft() {
+        return minecraft;
+    }
+
     JointEditorScreen(String pack, String family, PieceSets.Role role, int turn) {
         super(Component.translatable("mccitybuilder.align.title"));
         this.pack = pack;

@@ -86,7 +86,7 @@ public final class PlannerClient {
             Blueprints.clear();
             PieceCatalog.clear();
             PlannerDecos.clearDecos();
-            Planner.clearBuilders();
+            PlannerBuilders.clearBuilders();
             Planner.guard(Others::flush);
             Others.clear();
             FarBuildings.clear();

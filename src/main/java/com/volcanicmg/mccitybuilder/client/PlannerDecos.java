@@ -52,6 +52,7 @@ import static com.volcanicmg.mccitybuilder.client.Planner.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerCamera.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerBorder.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerPlacing.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerBuilders.*;
 
 /**
  * The client's copy of the colony's decorations and other players' pieces: sync, the placed-pieces cache and what each segment owns.

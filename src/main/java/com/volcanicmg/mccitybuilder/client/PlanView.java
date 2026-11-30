@@ -667,7 +667,7 @@ final class PlanView {
                     RotationMirror.values()[e.rot()]).sendToServer();
             funds.add(at);
             Planner.expectBuilding(at);
-            if (e.level() > 1) BuildUp.set(at, e.level(), Planner.builder());
+            if (e.level() > 1) BuildUp.set(at, e.level(), PlannerBuilders.builder());
         }
         // One mark message per 16 huts (the server takes 20 a second); their build requests go in later ticks.
         Planner.fund(funds, false);
@@ -780,7 +780,7 @@ final class PlanView {
             int mode = e.isHut() ? InstantBuild.PLACE : Planner.instant() ? InstantBuild.DECO : InstantBuild.DECO_ORDER;
             if (mode == InstantBuild.DECO_ORDER) Planner.fund(at);
             PacketDistributor.sendToServer(new InstantBuild.Request(mode, at, e.isHut() ? e.level() : 0, e.pack(), e.path(), RotationMirror.values()[e.rot()], id,
-                    BlockPos.ZERO, RotationMirror.NONE, null, Planner.instant() ? BlockPos.ZERO : Planner.builder()));
+                    BlockPos.ZERO, RotationMirror.NONE, null, Planner.instant() ? BlockPos.ZERO : PlannerBuilders.builder()));
             return;
         }
         if (!entryRun || !entryQueue.idle()) return;
@@ -1389,7 +1389,7 @@ final class PlanView {
         batchSent.put(id, new ArrayList<>(sent));
         // Every piece order of the Build goes to the picked builder; Any leaves them unclaimed for whichever builder is free.
         queue.add(new InstantBuild.PieceBatch(id, l.pack(), Planner.instant() ? InstantBuild.DECO : InstantBuild.DECO_ORDER, pieces,
-                Planner.instant() ? BlockPos.ZERO : Planner.builder()));
+                Planner.instant() ? BlockPos.ZERO : PlannerBuilders.builder()));
     }
 
     /**
