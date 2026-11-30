@@ -33,6 +33,8 @@ tat() {
 }
 # tfield <name> <text>: the value of "name=..." in a bridge readout.
 tfield() { sed -n "s/.*[ {,]$1=\([^ ,}]*\).*/\1/p" <<< "$2"; }
+# cellf <name> <text>: the "x,z" cell of "name=x,z" in a bridge readout.
+cellf() { sed -n "s/\(^\|.* \)$1=\(-\?[0-9]*,-\?[0-9]*\).*/\2/p" <<< "$2"; }
 
 echo "== Tools: step, builders' stock, end markers, guide"
 B pack "Colonial" >/dev/null; sleep 2
@@ -104,6 +106,21 @@ else
   # Before a start click, the cursor a cell off an open end: the white box already sits on the end (the cell a click would start on).
   tat $bx $py $bz $((rx - bx + 1)) $((rz - bz + 1)) >/dev/null; sleep 1.2; sc=$(B snapcell)
   [[ "$sc" == "box=$rcell "* ]] && step "snap outline: hovering near an open end, the white box is on the end ($rcell)" ok || step "snap outline: the white box is on the snapped end" fail "$sc (end $rcell)"
+  # Anywhere over the end's piece (centre, both side edges): snaps to the end, its result shown green after a short hold; a drag out continues in line, nothing red.
+  for off in 0 2.4 -2.4; do
+    s=$(tat $bx $py $bz $((rx - bx - 1)) "$(echo "$rz - $bz + $off" | bc)"); sleep 1.2; sc=$(B snapcell)
+    B mouse "click $s" >/dev/null; sleep 0.8
+    tat $bx $py $bz $((rx - bx + 14)) "$(echo "$rz - $bz + $off" | bc)" >/dev/null; sleep 1.2; sc2=$(B snapcell); li=$(B lineinfo | head -1)
+    [ "$(cellf hover "$sc")" = "$rcell" ] && [ "$(tfield probe "$sc")" = true ] && [ "$(tfield red "$sc")" = false ] && [ "$(cellf box "$sc2")" = "$rcell" ] \
+      && [ "$(cellf end "$sc2" | cut -d, -f2)" = "$rz" ] && [ "$(tfield red "$sc2")" = false ] && [[ "$li" == liveClash=false* ]] \
+      && step "snap: over the end's piece ($off off its centre) starts on the end and continues in line, green" ok || step "snap: over the end's piece ($off off its centre)" fail "hover: $sc / drag: $sc2 / $li"
+    B key escape >/dev/null; sleep 0.6
+  done
+  # A real overlap still shows red: a run alongside the segment, 3 off its centreline.
+  s=$(tat $bx $py $bz $((rx - bx + 16)) $((rz - bz + 3))); B mouse "click $s" >/dev/null; sleep 0.8
+  tat $bx $py $bz $((lx - bx + 4)) $((rz - bz + 3)) >/dev/null; sleep 1.5; sc=$(B snapcell); li=$(B lineinfo | head -1)
+  [ "$(tfield red "$sc")" = true ] && [[ "$li" == liveClash=true* ]] && step "snap: a run overlapping the segment's side still shows red" ok || step "snap: a run overlapping the segment's side shows red" fail "$sc / $li"
+  B key escape >/dev/null; sleep 0.6
   # Start off the right end, aim near, then onto it.
   s=$(tat $bx $py $bz $((rx - bx)) $((rz - bz + 16))); B mouse "click $s" >/dev/null; sleep 1
   tat $bx $py $bz $((rx - bx)) $((rz - bz + 10)) >/dev/null; sleep 1.2; em=$(B endmarks)

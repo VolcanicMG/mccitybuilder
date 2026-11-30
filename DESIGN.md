@@ -555,8 +555,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   "N blocks · M pieces" or "Too short: needs ≥ N"; the cursor shows the gap, the too-short hint or what snapped. A
   click on a segment shorter than its need (`PieceLayout.need`; `LineSnap.canDrop`) is refused with a hint.
 - Snapping (radius `LineSnap.radius`: 2.5 blocks, growing with the camera's height to 10). Start: a segment's end
-  (its joint; a tower's centre and face middles are shown as cyan snap points), else onto a segment at the middle of
-  its nearest piece (the branch splits it there: a T away from seams), else onto the segments' axes and their seam
+  within the radius, or anywhere over an open end's piece and a cell round it (`LineSnap.endUnder`; the whole end face,
+  so an axis snap never starts a parallel road beside an end), else onto a segment anywhere across its width at the
+  middle of its nearest piece (the branch splits it there: a T away from seams), else onto the segments' axes and their seam
   grid (start + whole straights), with a guide line. End: a segment's end in line with the start, else a
   perpendicular segment the run crosses (`LineSnap.crossing`; previewed split, split on the click: a T), else the
   nearest length the family's straights cover exactly between the joint / cap offsets (`LineSnap.snapLength`, no
@@ -682,9 +683,16 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   runs, the fourth stays open; `Plan.menuTypes`, harness `T-cross` cases). Drawing out of a T's open side, or into it,
   makes a four-way joint (auto: the cross piece); a segment along an arm already there is refused (`Plan.arms`), and
   so is a new arm at a joint of built or sending segments. Hovering a T with the line tool shows its open side (cyan).
-- Snap feedback (`LineView.renderSnap`, cyan = snap target): a marker on the snapped cell and a thin line from the
-  cursor to it; the target outlined: the joint piece there (joint, tower, a moved end), the segment a T splits, seam
-  ticks along the run for a whole-pieces length; the joint's snap points; the label stays short ("snap: T").
+- Snap feedback: shown by its result, no marker of its own. Before a start, a snap onto an end, joint or piece held
+  `LineView.PROBE_MS` (300 ms) lays out the click's result as the live ghost (`probe`: a short run out of the snapped
+  cell, in line from an open end, else to the free side nearest the cursor; the touched segments drawn from that
+  layout, so the joint replaces the piece there); nothing is drawn over the plan before the hold (the plain hover
+  piece used to sit on the snapped piece and read as a red clash). A result that would be red isn't shown: the label
+  says why (`probeWhy`). `LineView.renderSnap` outlines the target (the joint piece, the segment a T splits, seam
+  ticks for a whole-pieces length). The label is a badge (`PlannerScreen.snapBadge`): the Pieces panel's icon of the
+  joint it makes (`LineView.snapIcon`), a short text ("End · continue or turn", "T · middle of piece", "In line"), a
+  thin border and text in the state's colour (cyan snapped, green its result shown / fits, amber / red a problem,
+  saying it), a border glow on a new target; two lines at most, kept on screen.
 - Direction-free joints (`PieceLayout.frameRot`, `rotBox`, `fitBack`): a joint is laid out in its configuration's own
   frame (an L with its arms west and north, a T open to the north, a free end's tower pointing west, a cross with its
   odd straight west, else the key's rotation) and turned back, piece box included, so a shape drawn any way round lays

@@ -869,7 +869,9 @@ public final class DevBridge {
             case "/snapcell" -> client(() -> "box=" + (LineView.drawnBox == null ? "-" : LineView.drawnBox[0] + "," + LineView.drawnBox[1])
                     + " endbox=" + (LineView.drawnEndBox == null ? "-" : LineView.drawnEndBox[0] + "," + LineView.drawnEndBox[1])
                     + " hover=" + (LineView.hover == null ? "-" : LineView.hover[0] + "," + LineView.hover[1]) + " end=" + (LineView.end == null ? "-" : LineView.end[0] + "," + LineView.end[1])
-                    + " snap=" + LineView.snap + " grow=" + LineView.growNow());
+                    + " snap=" + LineView.snap + " probe=" + LineView.probe + " why=" + LineView.probeWhy + " live=" + LineView.live.size()
+                    + " red=" + LineView.liveBad.contains(true) + " refused=" + LineView.probeRefused.stream().map(p -> p.path().substring(p.path().lastIndexOf('/') + 1)
+                    + "@" + java.util.Arrays.toString(p.box()) + "y" + p.y0()).toList().toString().replace(' ', '_') + " grow=" + LineView.growNow());
             // The planned segments' state as Build sees it (decision SEND / OUTSIDE / ...), and the live preview's clash flags.
             case "/lineinfo" -> client(() -> {
                 StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + "\n");

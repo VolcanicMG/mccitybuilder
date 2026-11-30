@@ -1796,27 +1796,45 @@ final class PlannerScreen extends Screen {
                 warnColour = 0xFFFF8080;
             } else if (LineView.liveShort > 0) warn = Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.short_one" : "mccitybuilder.line.short", LineView.liveShort).getString();
         }
-        // What snapped, under the hint.
-        if (LineView.snap != null && warn == null)
+        // What snapped, under the hint: a badge with the joint's piece icon, in the state's colour (cyan snapped, green
+        // its result shown or fitting, red when it can't be built there, saying why).
+        String icon = null;
+        if (LineView.snap != null && warn == null) {
+            icon = LineView.snapIcon();
             warn = Component.translatable("mccitybuilder.line.snap." + LineView.snap, LineView.snapPieces).getString();
+            warnColour = LineView.probe || LineView.start != null ? 0xFF80FF80 : 0xFF80E0FF;
+            if (LineView.probeWhy != null) {
+                warn = Component.translatable("mccitybuilder.line." + LineView.probeWhy).getString();
+                warnColour = 0xFFFF8080;
+            }
+        }
         // A connect says so even over a warning (it shares the line).
         // A connect says so even over a warning, kept short (the panel's status line says why and how to fix it).
         else if ("connect".equals(LineView.snap))
             warn = LineView.liveShort > 0 ? Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.connect_gap_one" : "mccitybuilder.line.connect_gap", LineView.liveShort).getString()
                     : Component.translatable("mccitybuilder.line.snap.connect").getString() + " · " + warn;
+        // Snapped with a problem (a gap, a clash): the same badge, amber / red, saying what's wrong.
+        if (icon == null && LineView.snap != null && warn != null && !"connect".equals(LineView.snap)) icon = LineView.snapIcon();
         if (LineView.stepText() != null && LineView.start == null) {
+            icon = null;
             warn = LineView.stepText();
             warnColour = 0xFFFFC040;
         }
         if (RouteView.on) {
+            icon = null;
             warn = RouteView.status().getString();
             warnColour = RouteView.phase == RouteView.Phase.FAILED ? 0xFFFF8080 : 0xFF80E0FF;
         }
         if (LineView.flash != null && System.currentTimeMillis() < LineView.flashUntil) {
+            icon = null;
             warn = Component.translatable(LineView.flash, LineView.flashArg).getString();
             warnColour = 0xFFFF8080;
         }
         if (warn == null || overPanel(mx, my)) return;
+        if (icon != null) {
+            snapBadge(g, mx, my, icon, warn, warnColour);
+            return;
+        }
         // At most two lines (the last cut with an ellipsis), the box grows with them and stays on screen.
         int room = Math.min(240, width - 14);
         List<String> rows = LineHelp.wrap(warn, room, font::width);
@@ -1833,6 +1851,47 @@ final class PlannerScreen extends Screen {
         g.fill(lx, ly, lx + w + 6, ly + bh, 0xC0202020);
         int ink = LineView.snap != null && warnColour == 0xFFFFC040 && LineView.liveShort == 0 ? 0xFF80E0FF : warnColour;
         for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), lx + 3, ly + 3 + 10 * k, ink, false);
+    }
+
+    // The snap badge's text when it last changed, and since when (its border pulses briefly on a new target).
+    private static String badgeText;
+    private static long badgeSince;
+
+    /**
+     * The snap label beside the cursor: a raised dark badge with a thin border and text in the state's colour and the
+     * Pieces panel's icon of the joint it makes; at most two lines (cut with an ellipsis), kept on screen and clear of
+     * the line panel. Its border pulses for a moment when the target changes.
+     */
+    private void snapBadge(GuiGraphics g, int mx, int my, String icon, String text, int colour) {
+        if (!text.equals(badgeText)) {
+            badgeText = text;
+            badgeSince = System.currentTimeMillis();
+        }
+        int room = Math.max(40, Math.min(220, width - 14 - 24));
+        List<String> rows = LineHelp.wrap(text, room, font::width);
+        if (rows.size() > 2) rows = List.of(rows.get(0), com.volcanicmg.mccitybuilder.planner.EndMark.fit(String.join(" ", rows.subList(1, rows.size())), room, font::width));
+        int tw = 0;
+        for (String r : rows) tw = Math.max(tw, font.width(r));
+        int bw = 4 + 16 + 4 + tw + 5, bh = Math.max(20, 6 + 10 * rows.size());
+        int lx = mx + 12, limit = linePanelBox != null && my + 12 + bh > linePanelBox[1] ? linePanelBox[0] : width - 4;
+        if (lx + bw > limit) lx = mx - 14 - bw;
+        lx = Math.max(4, Math.min(lx, width - 4 - bw));
+        int ly = my + 12 + bh > height - 4 ? my - 12 - bh : my + 12;
+        long age = System.currentTimeMillis() - badgeSince;
+        // A new target: the border glows brighter, easing back over 400 ms.
+        float glow = age < 400 ? 1f - age / 400f : 0f;
+        int edge = colour & 0xFFFFFF | (int) (0x90 + 0x6F * glow) << 24;
+        g.fill(lx + 2, ly + 2, lx + bw + 2, ly + bh + 2, 0x70000000);
+        g.fill(lx, ly, lx + bw, ly + bh, 0xE0141414);
+        g.fill(lx, ly, lx + bw, ly + 1, edge);
+        g.fill(lx, ly + bh - 1, lx + bw, ly + bh, edge);
+        g.fill(lx, ly, lx + 1, ly + bh, edge);
+        g.fill(lx + bw - 1, ly, lx + bw, ly + bh, edge);
+        // A faint inner highlight along the top: raised, not flat.
+        g.fill(lx + 1, ly + 1, lx + bw - 1, ly + 2, 0x30FFFFFF);
+        PanelIcons.draw(g, icon, lx + 4, ly + (bh - 16) / 2, 1, false);
+        int ty = ly + (bh - 10 * rows.size()) / 2 + 1;
+        for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), lx + 24, ty + 10 * k, colour, true);
     }
 
     /**

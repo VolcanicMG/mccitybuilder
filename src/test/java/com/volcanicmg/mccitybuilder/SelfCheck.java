@@ -981,6 +981,11 @@ public final class SelfCheck {
         List<Plan.Line> diag = List.of(w.apply(new int[]{20, 0}, new int[]{30, 0}), w.apply(new int[]{5, 5}, new int[]{15, 15}));
         List<int[]> e5 = Plan.elbows(diag, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
         check(e5.size() == 1 && e5.get(0)[0] == 0 && e5.get(0)[1] == 0, "the diagonal crosses z 10 at x 10: only (0,0)");
+        // Anywhere over an open end's piece (a 5-wide road's end tile, x 10..13, z 0..4) snaps to that end, its side edges too.
+        List<int[]> endBoxes = List.of(new int[]{30, 30, 33, 34}, new int[]{10, 0, 13, 4});
+        check(LineSnap.endUnder(12.5, 2.5, endBoxes) == 1 && LineSnap.endUnder(10.1, 0.2, endBoxes) == 1 && LineSnap.endUnder(13.9, 4.9, endBoxes) == 1,
+                "end face: centre and both side edges of the end piece snap to its end");
+        check(LineSnap.endUnder(12.5, 5.1, endBoxes) == -1 && LineSnap.endUnder(9.9, 2, endBoxes) == -1, "end face: just past its piece, no end snap");
         // The target, in screen space: the cursor within r GUI px of an end's marker; held out to 1.6 r; never on the
         // start's axes; ends off screen (null) never.
         List<int[]> free = List.of(new int[]{20, 0}, new int[]{0, 30}, new int[]{40, 40});

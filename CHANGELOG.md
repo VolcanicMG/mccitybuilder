@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Snapping onto roads and walls: anywhere over an open end's piece, across its whole width, snaps to that end, so a
+  new segment continues in line instead of starting beside it (it used to snap "axis" at the end's side edge and run
+  parallel, half a road off). Held on a snap target for a moment, the result shows in the world: the new piece and the
+  joint it makes, replacing the piece there, green; where it can't be built the label says why instead. The plain
+  hover piece no longer sits red on top of the snapped end. The snap label is a badge with the Pieces panel's icon of
+  the joint (end, T, corner, cross, straight) and a short name ("End · continue or turn", "T · middle of piece",
+  "In line"), coloured by its state; the cyan snap-point boxes and the cursor guide line are gone.
 - Route: a road can start or end at a hut's door. A click on a hut's front step or inside a building, planned hut or
   decoration moves the end just outside it, in front of the hut's door (read from its blueprint) or else at the nearest
   open side, clear of the road's width; the cyan end box shows where the road will meet. Nothing open nearby, or an end

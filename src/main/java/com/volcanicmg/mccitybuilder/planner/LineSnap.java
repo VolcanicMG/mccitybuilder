@@ -34,6 +34,20 @@ public final class LineSnap {
         return best;
     }
 
+    /**
+     * @param boxes the piece boxes {x0, z0, x1, z1} at open ends (one per end)
+     * @return the index of the end whose piece holds the cursor's cell (its whole face, across the road's width, snaps
+     * to that end), else -1
+     */
+    public static int endUnder(double cx, double cz, List<int[]> boxes) {
+        int x = (int) Math.floor(cx), z = (int) Math.floor(cz);
+        for (int i = 0; i < boxes.size(); i++) {
+            int[] b = boxes.get(i);
+            if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return i;
+        }
+        return -1;
+    }
+
     /** @return where a chain starts: an endpoint, else the nearest cell of a segment (a branch), else the cursor's block */
     public static int[] snapStart(double cx, double cz, List<int[][]> segments) {
         int[] e = nearEndpoint(cx, cz, segments);
