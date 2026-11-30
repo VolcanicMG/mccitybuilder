@@ -1520,7 +1520,7 @@ public final class Planner {
             // The face a single piece's ghost snapped flush to: cyan.
             double[] sf = singleFace;
             if (sf != null) LevelRenderer.renderLineBox(pose, lines, new AABB(sf[0], sf[1], sf[2], sf[3], sf[4], sf[5]).inflate(0.06), 0.3f, 0.95f, 1f, 1f);
-            LineView.renderWorld(pose, lines);
+            LineRender.renderWorld(pose, lines);
             Others.renderWorld(pose, lines);
             FarBuildings.renderWorld(pose, lines);
             BlockPos[] f = isPlacing() ? footprint() : null;

@@ -579,7 +579,7 @@ final class RouteView {
     static void renderWorld(PoseStack pose, VertexConsumer lines) {
         for (int k = 0; k + 1 < points.size(); k++) {
             int[] a = points.get(k), b = points.get(k + 1);
-            LineView.segment(pose, lines, a[0] + 0.5f, a[1] + 0.5f, b[0] + 0.5f, b[1] + 0.5f, LineView.groundY(a[0], a[1]) + 1.2f, 0.9f);
+            LineRender.segment(pose, lines, a[0] + 0.5f, a[1] + 0.5f, b[0] + 0.5f, b[1] + 0.5f, LineView.groundY(a[0], a[1]) + 1.2f, 0.9f);
         }
         for (int[] c : new int[][]{from, to, hover}) {
             if (c == null) continue;
