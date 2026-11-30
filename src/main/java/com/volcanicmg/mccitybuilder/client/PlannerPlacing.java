@@ -50,6 +50,7 @@ import static com.volcanicmg.mccitybuilder.client.PlannerBorder.*;
 import static com.volcanicmg.mccitybuilder.client.Planner.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerCamera.*;
 import static com.volcanicmg.mccitybuilder.client.PlannerBorder.*;
+import static com.volcanicmg.mccitybuilder.client.PlannerDecos.*;
 
 /**
  * Placing a hut, decoration or single piece: the ghost and its Structurize preview, rotation / mirror, the ground snap and the validity check.

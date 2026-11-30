@@ -901,7 +901,7 @@ final class PlanView {
                 }
         // Other players' built pieces: fixed like built records, so a planned piece (a Fill gaps crop too) breaking into one is red.
         // Made again only for a new list of them, or while some still load.
-        List<Planner.Deco> os = Planner.otherPieces();
+        List<Planner.Deco> os = PlannerDecos.otherPieces();
         boolean othersLoading = otherFor != os;
         if (othersLoading) {
             otherPlaced = new ArrayList<>();
@@ -910,8 +910,8 @@ final class PlanView {
             otherByChunk = new HashMap<>();
             othersLoading = false;
             for (Planner.Deco d : os) {
-                PieceCatalog.Placed p = Planner.placed(d);
-                if (p == null) othersLoading |= Planner.turns(d.rot()) >= 0;
+                PieceCatalog.Placed p = PlannerDecos.placed(d);
+                if (p == null) othersLoading |= PlannerDecos.turns(d.rot()) >= 0;
                 else {
                     int[] b = p.box();
                     for (int cx = b[0] >> 4; cx <= b[2] >> 4; cx++)
@@ -919,7 +919,7 @@ final class PlanView {
                             otherByChunk.computeIfAbsent(net.minecraft.world.level.ChunkPos.asLong(cx, cz), c -> new ArrayList<>()).add(otherPlaced.size());
                     otherPlaced.add(p);
                     otherPacks.add(d.pack());
-                    if (!Planner.own(d)) greyPlaced.add(p);
+                    if (!PlannerDecos.own(d)) greyPlaced.add(p);
                 }
             }
             otherFor = othersLoading ? null : os;
@@ -939,7 +939,7 @@ final class PlanView {
         java.util.Set<Plan.Entry> sb = new java.util.HashSet<>();
         for (Plan.Entry e : entries) {
             if (!e.single()) continue;
-            PieceCatalog.Placed sp = Planner.placed(new Planner.Deco(e.pack(), e.path(), new BlockPos(e.x(), e.y(), e.z()), e.rot()));
+            PieceCatalog.Placed sp = PlannerDecos.placed(new Planner.Deco(e.pack(), e.path(), new BlockPos(e.x(), e.y(), e.z()), e.rot()));
             if (sp == null) continue;
             boolean bad = false;
             for (int i = 0; i < linePieces.size() && i < lines.size() && !bad; i++)

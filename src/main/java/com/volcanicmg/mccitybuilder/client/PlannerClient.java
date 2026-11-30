@@ -29,7 +29,7 @@ public final class PlannerClient {
 
     public static void init(IEventBus modBus, ModContainer container) {
         com.volcanicmg.mccitybuilder.server.BatchResults.handler(PlanView::onBatchResult);
-        com.volcanicmg.mccitybuilder.server.DecoSync.handler(Planner::onDecos);
+        com.volcanicmg.mccitybuilder.server.DecoSync.handler(PlannerDecos::onDecos);
         com.volcanicmg.mccitybuilder.server.WarehouseStock.handler(MaterialsView::onStock, MaterialsView::onStock2);
         com.volcanicmg.mccitybuilder.server.PlanShare.handlers(Others::onGhost, Others::onShared);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
@@ -85,7 +85,7 @@ public final class PlannerClient {
             Planner.guard(() -> Planner.exit(null));
             Blueprints.clear();
             PieceCatalog.clear();
-            Planner.clearDecos();
+            PlannerDecos.clearDecos();
             Planner.clearBuilders();
             Planner.guard(Others::flush);
             Others.clear();

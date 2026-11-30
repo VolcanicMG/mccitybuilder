@@ -787,7 +787,7 @@ public final class DevBridge {
                     sb.append("B ").append(b.getPosition().toShortString()).append(' ').append(b.getBuildingType().getRegistryName()).append(" lv").append(b.getBuildingLevel()).append('\n');
                 for (var o : c.getWorkOrders())
                     sb.append("O ").append(o.getID()).append(' ').append(o.getWorkOrderType()).append(' ').append(o.getLocation().toShortString()).append(' ').append(o.getStructurePath()).append('\n');
-                for (var d : Planner.decos()) sb.append(d.piece() ? "P " : "D ").append(d.pack()).append(' ').append(d.path()).append(' ').append(d.pos().toShortString()).append(" rot=").append(d.rot()).append('\n');
+                for (var d : PlannerDecos.decos()) sb.append(d.piece() ? "P " : "D ").append(d.pack()).append(' ').append(d.path()).append(' ').append(d.pos().toShortString()).append(" rot=").append(d.rot()).append('\n');
                 sb.append("otherPlaced=").append(PlanView.otherPlaced.size()).append(" lines=").append(PlanView.lines.size()).append('\n');
                 return sb.toString();
             });
@@ -1130,7 +1130,7 @@ public final class DevBridge {
                             com.volcanicmg.mccitybuilder.server.DecoSync.Decos.CODEC.encode(buf, d);
                             recvBytes.addAndGet(buf.readableBytes());
                             recvPages.incrementAndGet();
-                            Planner.onDecos(d);
+                            PlannerDecos.onDecos(d);
                         });
                         recvBytes.set(0);
                         recvPages.set(0);
