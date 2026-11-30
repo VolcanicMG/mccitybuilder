@@ -29,6 +29,7 @@ import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
 import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
 import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
 import static com.volcanicmg.mccitybuilder.client.LineSingle.*;
+import static com.volcanicmg.mccitybuilder.client.LineEdit.*;
 
 /**
  * Joint types in edit mode: cycling and setting the selected joint's type, the joint menu with its previewed options.

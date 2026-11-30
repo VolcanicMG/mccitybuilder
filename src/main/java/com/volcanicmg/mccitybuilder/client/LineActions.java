@@ -22,6 +22,7 @@ import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
 import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
 import static com.volcanicmg.mccitybuilder.client.LineSingle.*;
 import static com.volcanicmg.mccitybuilder.client.LineJointMenu.*;
+import static com.volcanicmg.mccitybuilder.client.LineEdit.*;
 
 /**
  * One-shot edits of the plan from keys and buttons: raise / lower, fill gaps, remove the hovered segment, Clear, gate.

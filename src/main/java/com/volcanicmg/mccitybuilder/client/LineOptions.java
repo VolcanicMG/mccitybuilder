@@ -25,6 +25,7 @@ import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
 import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
 import static com.volcanicmg.mccitybuilder.client.LineSingle.*;
 import static com.volcanicmg.mccitybuilder.client.LineJointMenu.*;
+import static com.volcanicmg.mccitybuilder.client.LineEdit.*;
 
 /**
  * The line tool's options (family, level, flip, height): applied to the selected planned segment if any, else to the next segments.

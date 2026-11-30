@@ -189,7 +189,7 @@ final class EndMarkers {
 
     /** The brackets (L-shaped line pairs at the face's four corners), the X of a blocked end and the dashed pull line, in the lines buffer. */
     static void render(PoseStack pose, VertexConsumer out) {
-        if (!LineView.active() || LineView.edit || RouteView.on) return;
+        if (!LineView.active() || LineEdit.edit || RouteView.on) return;
         double sc = scale(), leg = 0.45 * sc;
         float pulse = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 220.0);
         for (Marker m : all()) {
@@ -227,7 +227,7 @@ final class EndMarkers {
 
     /** The glowing face and the solid chevrons (quads; a translucent pass of their own, called after the lines batch is flushed). */
     static void renderQuads(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers) {
-        if (!LineView.active() || LineView.edit || RouteView.on) return;
+        if (!LineView.active() || LineEdit.edit || RouteView.on) return;
         List<Marker> ms = all();
         if (ms.isEmpty()) return;
         VertexConsumer q = buffers.getBuffer(QUADS);

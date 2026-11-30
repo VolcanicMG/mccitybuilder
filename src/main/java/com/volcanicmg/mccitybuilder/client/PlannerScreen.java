@@ -283,7 +283,7 @@ final class PlannerScreen extends Screen {
         if (!overUi) {
             LineView.hoverLine = LineView.active() && LineView.start == null && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
             LineView.hoverPiece = LineView.hoverLine >= 0 ? PlanView.pieceAt(LineView.hoverLine, hit.getBlockPos()) : null;
-            LineSingle.hoverSingle = LineView.active() && LineView.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
+            LineSingle.hoverSingle = LineView.active() && LineEdit.edit && hit != null && !Planner.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
         }
         // Re-picked every frame from the current camera; a miss only clears it after a few frames, so it holds steady.
         Object now = !overUi && !Planner.isPlacing() ? Planner.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
@@ -506,8 +506,8 @@ final class PlannerScreen extends Screen {
     static int[] menuAt;
 
     private void jointMenu(GuiGraphics g, int mx, int my) {
-        if (!LineJointMenu.jointMenu || LineView.selectedJoint == null || LineJointMenu.jointOptions.isEmpty()) return;
-        double[] p = screen(LineView.selectedJoint[0], LineView.selectedJoint[1], 1.5);
+        if (!LineJointMenu.jointMenu || LineEdit.selectedJoint == null || LineJointMenu.jointOptions.isEmpty()) return;
+        double[] p = screen(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1], 1.5);
         if (p == null) {
             LineJointMenu.closeJointMenu(false);
             return;
@@ -529,7 +529,7 @@ final class PlannerScreen extends Screen {
             int ry = y + PAD + i * rowH, rx = x + PAD, rw = w - 2 * PAD;
             boolean over = mx >= rx && mx < rx + rw && my >= ry && my < ry + rowH - 2;
             if (over) hovered = o.type();
-            int current = com.volcanicmg.mccitybuilder.planner.Plan.jointType(PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineView.selectedJoint[0], LineView.selectedJoint[1])));
+            int current = com.volcanicmg.mccitybuilder.planner.Plan.jointType(PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1])));
             VanillaUi.button(g, rx, ry, rw, rowH - 2, o.type() == current, o.lacks() > 0, over);
             if (o.piece() != null) {
                 var bp = PieceCatalog.rotated(pack(), o.piece().path(), 0);
@@ -571,7 +571,7 @@ final class PlannerScreen extends Screen {
         VanillaUi.buttonLabel(g, font, al, x, ay, w, 18, VanillaUi.INK);
         hits.add(new Hit(x, ay, w, 18, () -> {
             click();
-            openAlignmentFor(LineView.selectedJoint);
+            openAlignmentFor(LineEdit.selectedJoint);
         }, Component.translatable("mccitybuilder.align.open.tip")));
         // Drawn over the line panel when they overlap: its hits go first, behind a blocker over the whole menu.
         raise(hitsFrom, x, y, w, ay + 18 - y);
@@ -758,7 +758,7 @@ final class PlannerScreen extends Screen {
         if (RouteView.on || PlanView.progress() != null) return null;
         boolean steep;
         if (sel != null) steep = PlanView.selectedLine < PlanView.lineSteep.size() && PlanView.lineSteep.get(PlanView.selectedLine) != null;
-        else steep = !LineView.edit && LineView.hoverLine < 0 && LineView.start != null && LineView.liveSteep != null;
+        else steep = !LineEdit.edit && LineView.hoverLine < 0 && LineView.start != null && LineView.liveSteep != null;
         if (!steep) return null;
         return Component.translatable((sel != null ? sel.followSlopes() : LineOptions.slopes) ? "mccitybuilder.line.too_steep_slopes" : "mccitybuilder.line.too_steep").getString();
     }
@@ -853,7 +853,7 @@ final class PlannerScreen extends Screen {
         bigDrawn = null;
         lineBlock = bigBlock = null;
         // The Single piece tool lives with the road / wall tool (and not while a segment is selected or edited).
-        if (singleOpen && (!LineView.active() || LineView.edit || PlanView.selectedLine() != null)) closeSingle();
+        if (singleOpen && (!LineView.active() || LineEdit.edit || PlanView.selectedLine() != null)) closeSingle();
         if (!LineView.active() && PlanView.selectedLine() == null) {
             editorOpen = false;
             // Open from the plan panel's button: that panel shows it.
@@ -866,7 +866,7 @@ final class PlannerScreen extends Screen {
         String tool = sel != null ? sel.tool() : LineView.tool, pk = sel != null ? sel.pack() : pack();
         String status = sel != null ? null : LineView.status();
         String fam = sel != null ? sel.family() : status == null ? LineView.family() : null;
-        boolean wall = "wall".equals(tool), pickBuilder = !Planner.instant(), pickMode = Planner.creative(), picks = LineView.edit;
+        boolean wall = "wall".equals(tool), pickBuilder = !Planner.instant(), pickMode = Planner.creative(), picks = LineEdit.edit;
         int[] li = LineView.levelInfo();
         boolean lvl = li[0] > 1;
         // How many of the family's joints don't fit (worked out a case per frame, cached): the badge and Fix joints (N).
@@ -902,7 +902,7 @@ final class PlannerScreen extends Screen {
         VanillaUi.panel(g, x, y, w, h);
         int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
         PanelIcons.draw(g, "tool_" + tool, ix, hy + 2, 1, false);
-        String title = Component.translatable(sel != null ? "mccitybuilder.line.selected." + tool : LineView.edit ? "mccitybuilder.line.edit_title." + tool : "mccitybuilder.line.hdr." + tool).getString();
+        String title = Component.translatable(sel != null ? "mccitybuilder.line.selected." + tool : LineEdit.edit ? "mccitybuilder.line.edit_title." + tool : "mccitybuilder.line.hdr." + tool).getString();
         if (status != null) {
             g.drawString(font, fit(title, ix + 20, hy + 5, iw - 22), ix + 20, hy + 6, VanillaUi.LABEL, false);
             g.drawString(font, fit(Component.translatable("mccitybuilder.line.status." + status + "." + tool, pk).getString(), ix + 1, hy + 21, iw - 2), ix + 1, hy + 22, 0xFFA02020, false);
@@ -958,23 +958,23 @@ final class PlannerScreen extends Screen {
                 } else Planner.stopPlacing();
             }, Component.translatable("mccitybuilder.single.btn.tip")));
         }
-        iconButton(g, ix, iy, ew, 20, "pencil", Component.translatable((LineView.edit ? "mccitybuilder.line.editing_btn." : "mccitybuilder.line.edit_btn.") + tool).getString(),
-                LineView.edit, false, mx >= ix && mx < ix + ew && my >= iy && my < iy + 20, 0);
+        iconButton(g, ix, iy, ew, 20, "pencil", Component.translatable((LineEdit.edit ? "mccitybuilder.line.editing_btn." : "mccitybuilder.line.edit_btn.") + tool).getString(),
+                LineEdit.edit, false, mx >= ix && mx < ix + ew && my >= iy && my < iy + 20, 0);
         anchor("edit", ix, iy, ew, 20);
         hits.add(new Hit(ix, iy, ew, 20, () -> {
             click();
-            LineView.toggleEdit();
+            LineEdit.toggleEdit();
         }, Component.translatable("mccitybuilder.line.edit.tip")));
         if (picks && tier >= 4)
             for (int i = 0; i < 2; i++) {
                 // Tightest: the Picks as two small icon toggles at the end of the Edit row.
                 int px2 = ix + iw - 46 + i * 24;
                 boolean whole = i == 1;
-                iconButton(g, px2, iy, 22, 20, whole ? "tool_" + tool : "segment", "", LineView.wholeMode == whole, false, mx >= px2 && mx < px2 + 22 && my >= iy && my < iy + 20, 0);
+                iconButton(g, px2, iy, 22, 20, whole ? "tool_" + tool : "segment", "", LineEdit.wholeMode == whole, false, mx >= px2 && mx < px2 + 22 && my >= iy && my < iy + 20, 0);
                 anchor(whole ? "pick_whole" : "pick_segment", px2, iy, 22, 20);
                 hits.add(new Hit(px2, iy, 22, 20, () -> {
                     click();
-                    LineView.wholeMode = whole;
+                    LineEdit.wholeMode = whole;
                 }, Component.translatable(whole ? "mccitybuilder.line.pick_whole." + tool : "mccitybuilder.line.pick_segment")));
             }
         iy += 20 + gb;
@@ -986,11 +986,11 @@ final class PlannerScreen extends Screen {
                 int px2 = bx + i * (bw + 2);
                 boolean whole = i == 1;
                 iconButton(g, px2, iy, bw, 20, whole ? "tool_" + tool : "segment", Component.translatable(whole ? "mccitybuilder.line.pick_whole." + tool : "mccitybuilder.line.pick_segment").getString(),
-                        LineView.wholeMode == whole, false, mx >= px2 && mx < px2 + bw && my >= iy && my < iy + 20, 0);
+                        LineEdit.wholeMode == whole, false, mx >= px2 && mx < px2 + bw && my >= iy && my < iy + 20, 0);
                 anchor(whole ? "pick_whole" : "pick_segment", px2, iy, bw, 20);
                 hits.add(new Hit(px2, iy, bw, 20, () -> {
                     click();
-                    LineView.wholeMode = whole;
+                    LineEdit.wholeMode = whole;
                 }, Component.translatable("mccitybuilder.line.select.tip")));
             }
             iy += 20 + gb;
@@ -1067,17 +1067,17 @@ final class PlannerScreen extends Screen {
             click();
         };
         // Joints: the selected joint's type (edit mode), else the default for new joints.
-        int jt = LineView.selectedJoint != null ? Plan.jointType(PlanView.jointTypes.get(Plan.cell(LineView.selectedJoint[0], LineView.selectedJoint[1])))
+        int jt = LineEdit.selectedJoint != null ? Plan.jointType(PlanView.jointTypes.get(Plan.cell(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1])))
                 : LineJointMenu.jointDefault;
         String jText = Component.translatable("mccitybuilder.line.joint." + jt).getString();
         if (tier < 3) {
             iy = labeledPicker(g, ix, iy, iw, Component.translatable("mccitybuilder.line.height_label").getString(), hText, mx, my, stepH, hTip);
-            iy = labeledPicker(g, ix, iy, iw, Component.translatable(LineView.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint_label_end" : "mccitybuilder.line.joint_label_this"
+            iy = labeledPicker(g, ix, iy, iw, Component.translatable(LineEdit.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint_label_end" : "mccitybuilder.line.joint_label_this"
                     : "mccitybuilder.line.joints_label").getString(), jText, mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         } else {
             int hh = iw * 3 / 5;
             picker(g, ix, iy, hh, hText, mx, my, stepH, hTip);
-            iy = picker(g, ix + hh + 2, iy, iw - hh - 2, Component.translatable(LineView.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint.this_end" : "mccitybuilder.line.joint.this"
+            iy = picker(g, ix + hh + 2, iy, iw - hh - 2, Component.translatable(LineEdit.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint.this_end" : "mccitybuilder.line.joint.this"
                     : "mccitybuilder.line.joint.new", jText).getString(), mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         }
         boolean canFill = !LineActions.fillTargets().isEmpty(), flipOn = LineView.flipShown();
@@ -1113,7 +1113,7 @@ final class PlannerScreen extends Screen {
                 int sh = idx < PlanView.lineShort.size() ? PlanView.lineShort.get(idx) : 0;
                 info = Component.translatable("mccitybuilder.line.cost_selected", com.volcanicmg.mccitybuilder.planner.LineSnap.length(new int[]{sel.x0(), sel.z0()},
                         new int[]{sel.x1(), sel.z1()}) + 1, ps.size(), LineActions.cost(ps), sh).getString();
-            } else if (LineView.edit) info = Component.translatable(LineView.selectedJoint != null ? "mccitybuilder.line.edit_joint" : "mccitybuilder.line.edit_picks_hint." + tool).getString();
+            } else if (LineEdit.edit) info = Component.translatable(LineEdit.selectedJoint != null ? "mccitybuilder.line.edit_joint" : "mccitybuilder.line.edit_picks_hint." + tool).getString();
             else if (LineView.hoverLine >= 0) info = Component.translatable(LineActions.hoverBuilt() ? "mccitybuilder.line.hover_built" : "mccitybuilder.line.hover_remove").getString();
             else if (LineView.start == null) info = Component.translatable("mccitybuilder.line.click_start").getString();
             else {
@@ -1166,7 +1166,7 @@ final class PlannerScreen extends Screen {
         if (MaterialsView.shown()) iy = materialsRow(g, ix, iy, iw, mx, my);
         boolean server = Planner.serverInstant();
         String[] bkeys = {"undo", "remove", "clear", "done", "build"};
-        boolean canRemove = LineView.hoverLine >= 0 || sel != null || !LineView.sel.isEmpty();
+        boolean canRemove = LineView.hoverLine >= 0 || sel != null || !LineEdit.sel.isEmpty();
         boolean[] off = {!LineUndo.canUndo(), !canRemove, PlanView.lines.stream().noneMatch(l -> l.tool().equals(tool) && !PlanView.locked(l)),
                 LineView.start == null, PlanView.lines.isEmpty() && PlanView.entries.isEmpty()};
         Runnable[] run = {LineUndo::undo, () -> {
@@ -2077,7 +2077,7 @@ final class PlannerScreen extends Screen {
      * why it can't join. The box is sized to its text, wrapped onto at most two rows.
      */
     private void endBadges(GuiGraphics g) {
-        if (LineView.edit || RouteView.on || LineView.start == null) return;
+        if (LineEdit.edit || RouteView.on || LineView.start == null) return;
         for (EndMarkers.Marker m : EndMarkers.all()) {
             var st = EndMarkers.state(m);
             if (st != com.volcanicmg.mccitybuilder.planner.EndMark.State.SNAPPED && st != com.volcanicmg.mccitybuilder.planner.EndMark.State.BLOCKED) continue;
@@ -2127,9 +2127,9 @@ final class PlannerScreen extends Screen {
      * a banner, and a hint at the cursor for what a click or drag does.
      */
     private void editOverlay(GuiGraphics g, int mx, int my) {
-        if (!LineView.active() || !LineView.edit) {
-            LineView.hoverJoint = null;
-            LineView.hoverMid = -1;
+        if (!LineView.active() || !LineEdit.edit) {
+            LineEdit.hoverJoint = null;
+            LineEdit.hoverMid = -1;
             return;
         }
         List<double[]> hs = new ArrayList<>();
@@ -2156,10 +2156,10 @@ final class PlannerScreen extends Screen {
                 what.add(i);
             }
         }
-        int hv = overPanel(mx, my) || LineView.dragging() ? -1 : com.volcanicmg.mccitybuilder.planner.LineSnap.pickHandle(hs, mx, my, 12);
-        if (!LineView.dragging()) {
-            LineView.hoverJoint = hv >= 0 && hs.get(hv)[2] == 0 ? (int[]) what.get(hv) : null;
-            LineView.hoverMid = hv >= 0 && hs.get(hv)[2] == 1 ? (Integer) what.get(hv) : -1;
+        int hv = overPanel(mx, my) || LineEdit.dragging() ? -1 : com.volcanicmg.mccitybuilder.planner.LineSnap.pickHandle(hs, mx, my, 12);
+        if (!LineEdit.dragging()) {
+            LineEdit.hoverJoint = hv >= 0 && hs.get(hv)[2] == 0 ? (int[]) what.get(hv) : null;
+            LineEdit.hoverMid = hv >= 0 && hs.get(hv)[2] == 1 ? (Integer) what.get(hv) : -1;
         }
         // Joint types over the joints (from the last layout): "corner", "T · gap 4 (tower: 0)".
         for (var en : PlanView.jointNotes.entrySet()) {
@@ -2174,15 +2174,15 @@ final class PlannerScreen extends Screen {
             g.fill((int) p[0] - tw / 2 - 2, (int) p[1] - 5, (int) p[0] + tw / 2 + 2, (int) p[1] + 5, 0xA0202020);
             g.drawString(font, t, (int) p[0] - tw / 2, (int) p[1] - 4, n[1] > 0 ? 0xFFFFC040 : 0xFFE0E0E0, false);
         }
-        boolean dragging = LineView.dragging();
+        boolean dragging = LineEdit.dragging();
         for (int k = 0; k < hs.size(); k++) {
             double[] h = hs.get(k);
             boolean joint = h[2] == 0, hover = k == hv;
-            boolean selected = joint ? LineView.selectedJoint != null && ((int[]) what.get(k))[0] == LineView.selectedJoint[0] && ((int[]) what.get(k))[1] == LineView.selectedJoint[1]
-                    : LineView.sel.contains((Integer) what.get(k));
+            boolean selected = joint ? LineEdit.selectedJoint != null && ((int[]) what.get(k))[0] == LineEdit.selectedJoint[0] && ((int[]) what.get(k))[1] == LineEdit.selectedJoint[1]
+                    : LineEdit.sel.contains((Integer) what.get(k));
             // Amber, so the nodes never read as citizen markers: a diamond ring for a joint, a small diamond for a
             // middle handle; paler when hovered, white-hot when selected, green / orange / red while a drag fits / doesn't.
-            int c = dragging && selected ? (LineView.dragPreview == null ? 0xFFFF3020 : LineView.dragFits ? 0xFFC0FF40 : 0xFFFF8020)
+            int c = dragging && selected ? (LineEdit.dragPreview == null ? 0xFFFF3020 : LineEdit.dragFits ? 0xFFC0FF40 : 0xFFFF8020)
                     : selected ? 0xFFFFF0B0 : hover ? 0xFFFFD060 : 0xFFF0A020;
             int x = (int) h[0], y = (int) h[1], r = joint ? 6 : 4;
             for (int d = -r; d <= r; d++) {
@@ -2198,13 +2198,13 @@ final class PlannerScreen extends Screen {
         }
         jointMenu(g, mx, my);
         // The selection's label.
-        if (!LineView.sel.isEmpty() && LineView.sel.get(0) < ls.size()) {
-            var first = ls.get(LineView.sel.get(0));
-            var wall = com.volcanicmg.mccitybuilder.planner.Plan.connected(ls, LineView.sel.get(0));
+        if (!LineEdit.sel.isEmpty() && LineEdit.sel.get(0) < ls.size()) {
+            var first = ls.get(LineEdit.sel.get(0));
+            var wall = com.volcanicmg.mccitybuilder.planner.Plan.connected(ls, LineEdit.sel.get(0));
             int blocks = 0;
-            for (int i : LineView.sel) if (i < ls.size()) blocks += com.volcanicmg.mccitybuilder.planner.Plan.cells(ls.get(i));
-            String t = LineView.selWhole ? Component.translatable("mccitybuilder.edit.whole", LineView.sel.size(), blocks).getString()
-                    : Component.translatable("mccitybuilder.edit.segment", wall.indexOf(LineView.sel.get(0)) + 1, wall.size(), blocks).getString();
+            for (int i : LineEdit.sel) if (i < ls.size()) blocks += com.volcanicmg.mccitybuilder.planner.Plan.cells(ls.get(i));
+            String t = LineEdit.selWhole ? Component.translatable("mccitybuilder.edit.whole", LineEdit.sel.size(), blocks).getString()
+                    : Component.translatable("mccitybuilder.edit.segment", wall.indexOf(LineEdit.sel.get(0)) + 1, wall.size(), blocks).getString();
             double[] p = screen((first.x0() + first.x1()) / 2, (first.z0() + first.z1()) / 2, 8);
             if (p != null) {
                 int tw = font.width(t);
@@ -2213,16 +2213,16 @@ final class PlannerScreen extends Screen {
             }
         }
         // Banner and drag status, top centre.
-        String top = LineView.dragStatus != null ? LineView.dragStatus
-                : Component.translatable("mccitybuilder.edit.banner", Component.translatable(LineView.wholeMode ? "mccitybuilder.line.select_wall" : "mccitybuilder.line.select_segment")).getString();
+        String top = LineEdit.dragStatus != null ? LineEdit.dragStatus
+                : Component.translatable("mccitybuilder.edit.banner", Component.translatable(LineEdit.wholeMode ? "mccitybuilder.line.select_wall" : "mccitybuilder.line.select_segment")).getString();
         top = fit(top, width / 2 - (width - 40) / 2, 48, width - 40);
         int tw = font.width(top);
-        g.fill(width / 2 - tw / 2 - 4, 46, width / 2 + tw / 2 + 4, 60, LineView.dragStatus != null && !LineView.dragFits ? 0xE0503010 : 0xE0103040);
+        g.fill(width / 2 - tw / 2 - 4, 46, width / 2 + tw / 2 + 4, 60, LineEdit.dragStatus != null && !LineEdit.dragFits ? 0xE0503010 : 0xE0103040);
         g.drawString(font, top, width / 2 - tw / 2, 49, 0xFFFFFFFF, false);
         // What a click / drag does here.
         if (!dragging && !overPanel(mx, my)) {
-            String hint = LineView.hoverJoint != null ? "mccitybuilder.edit.hint_joint" : LineView.hoverMid >= 0 ? "mccitybuilder.edit.hint_mid"
-                    : LineView.hoverLine >= 0 ? (LineView.wholeMode ? "mccitybuilder.edit.hint_body_wall" : "mccitybuilder.edit.hint_body") : null;
+            String hint = LineEdit.hoverJoint != null ? "mccitybuilder.edit.hint_joint" : LineEdit.hoverMid >= 0 ? "mccitybuilder.edit.hint_mid"
+                    : LineView.hoverLine >= 0 ? (LineEdit.wholeMode ? "mccitybuilder.edit.hint_body_wall" : "mccitybuilder.edit.hint_body") : null;
             if (hint != null) {
                 String t = Component.translatable(hint).getString();
                 int w2 = font.width(t);
@@ -2406,11 +2406,11 @@ final class PlannerScreen extends Screen {
             for (String r : rows) w = Math.max(w, font.width(r));
             w += 8;
             // Under Edit's own bar (the mode and Tab line) when it shows.
-            int cx = left + (room - w) / 2, y = LineView.edit ? 64 : 48;
+            int cx = left + (room - w) / 2, y = LineEdit.edit ? 64 : 48;
             g.fill(cx, y, cx + w, y + 2 + 10 * rows.size(), 0xC0000000);
             for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), cx + 4, y + 2 + 10 * k, 0xFFFFD040, false);
         }
-        int h = LineView.active() && LineView.start == null && LineSingle.hoverSingle < 0 && !LineView.dragging() && !RouteView.on ? LineView.hoverLine : -1;
+        int h = LineView.active() && LineView.start == null && LineSingle.hoverSingle < 0 && !LineEdit.dragging() && !RouteView.on ? LineView.hoverLine : -1;
         if (h >= PlanView.lines.size() || h >= 0 && PlanView.locked(PlanView.lines.get(h))) h = -1;
         long now = System.currentTimeMillis();
         if (h != stepHover) {
@@ -3651,8 +3651,8 @@ final class PlannerScreen extends Screen {
         if (Planner.adjusting()) return "adjusting";
         if (Planner.isPlacing()) return Planner.deco != null ? "placing_deco" : "placing";
         if (LineView.active()) {
-            if (LineView.edit) {
-                if (LineView.selectedJoint != null) return "line_edit_joint";
+            if (LineEdit.edit) {
+                if (LineEdit.selectedJoint != null) return "line_edit_joint";
                 if (PlanView.singleSelected()) return "line_edit_single";
                 com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanView.selectedLine();
                 if (sl != null) return PlanView.locked(sl) ? "line_edit_built" : "line_edit_segment";
@@ -3780,7 +3780,7 @@ final class PlannerScreen extends Screen {
                 return true;
             }
             if (hit != null) {
-                if (LineView.edit) LineView.press(hit, hasAltDown());
+                if (LineEdit.edit) LineEdit.press(hit, hasAltDown());
                 else LineView.click(hit);
                 click();
             }
@@ -3806,8 +3806,8 @@ final class PlannerScreen extends Screen {
             LineSingle.singleDrag(Planner.pick(mx / width, my / height));
             return true;
         }
-        if (LineView.dragging()) {
-            LineView.dragTo(Planner.pick(mx / width, my / height), hasShiftDown());
+        if (LineEdit.dragging()) {
+            LineEdit.dragTo(Planner.pick(mx / width, my / height), hasShiftDown());
             return true;
         }
         if (cardDrag) {
@@ -3837,8 +3837,8 @@ final class PlannerScreen extends Screen {
             cardDrag = PieceView.dragging = false;
             return true;
         }
-        if (button == 0 && LineView.dragging()) {
-            LineView.release();
+        if (button == 0 && LineEdit.dragging()) {
+            LineEdit.release();
             return true;
         }
         if (button == 0 && LineSingle.singleHeld()) {
@@ -3920,7 +3920,7 @@ final class PlannerScreen extends Screen {
         // Shift+wheel on a hovered planned segment raises / lowers it, Ctrl+wheel just the hovered piece (a hut ghost keeps Shift).
         // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
         // selected single takes Shift + wheel with nothing under the cursor.
-        if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineView.edit && !Planner.isPlacing()
+        if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineEdit.edit && !Planner.isPlacing()
                 && (LineSingle.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
             LineSingle.singleWheel(LineSingle.hoverSingle >= 0 ? LineSingle.hoverSingle : PlanView.selected, sy);
             return true;
@@ -3955,16 +3955,16 @@ final class PlannerScreen extends Screen {
             else if (key == GLFW.GLFW_KEY_ENTER) searchFocused = false;
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE && LineView.dragging()) {
-            LineView.cancelDrag();
+        if (key == GLFW.GLFW_KEY_ESCAPE && LineEdit.dragging()) {
+            LineEdit.cancelDrag();
             return true;
         }
         if (key == GLFW.GLFW_KEY_ESCAPE && LineJointMenu.jointMenu) {
             LineJointMenu.closeJointMenu(false);
             return true;
         }
-        if (key == GLFW.GLFW_KEY_TAB && LineView.active() && LineView.edit) {
-            LineView.wholeMode = !LineView.wholeMode;
+        if (key == GLFW.GLFW_KEY_TAB && LineView.active() && LineEdit.edit) {
+            LineEdit.wholeMode = !LineEdit.wholeMode;
             return true;
         }
         if (LineView.active() && RouteView.on) {
@@ -3987,8 +3987,8 @@ final class PlannerScreen extends Screen {
                 return true;
             }
             if (Planner.isPlacing()) Planner.back();
-            else if (LineView.active() && LineView.edit) {
-                if (!LineView.deselect()) LineView.toggleEdit();
+            else if (LineView.active() && LineEdit.edit) {
+                if (!LineEdit.deselect()) LineEdit.toggleEdit();
             } else if (LineView.active() && LineView.start != null) LineView.finishChain();
             else if (LineView.active()) useTool(LineView.tool);
             else if (PlanView.selectedLine() != null) PlanView.selectedLine = -1;
@@ -4054,7 +4054,7 @@ final class PlannerScreen extends Screen {
                 case GLFW.GLFW_KEY_EQUAL -> LineOptions.cycleFamily(1);
                 case GLFW.GLFW_KEY_T, GLFW.GLFW_KEY_C -> LineJointMenu.cycleJoint(1);
                 case GLFW.GLFW_KEY_X -> {
-                    if (LineView.active()) LineView.toggleEdit();
+                    if (LineView.active()) LineEdit.toggleEdit();
                 }
                 case GLFW.GLFW_KEY_G -> LineActions.toggleGate();
                 case GLFW.GLFW_KEY_F -> LineActions.fillGaps();

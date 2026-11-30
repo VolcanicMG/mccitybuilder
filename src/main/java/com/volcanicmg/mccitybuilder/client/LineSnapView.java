@@ -26,6 +26,7 @@ import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
 import static com.volcanicmg.mccitybuilder.client.LineUndo.*;
 import static com.volcanicmg.mccitybuilder.client.LineSingle.*;
 import static com.volcanicmg.mccitybuilder.client.LineJointMenu.*;
+import static com.volcanicmg.mccitybuilder.client.LineEdit.*;
 
 /**
  * Snapping of the line tool: where a chain starts and ends (joints, pieces, axes, auto-connect elbows), the held-snap probe and its feedback state.

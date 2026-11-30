@@ -77,7 +77,7 @@ final class RouteView {
         on = !was;
         if (on) {
             LineView.endChain();
-            if (LineView.edit) LineView.toggleEdit();
+            if (LineEdit.edit) LineEdit.toggleEdit();
             if (!Config.ROUTE_TIP_SEEN.get()) PlannerScreen.routeTip = true;
         }
     }

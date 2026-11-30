@@ -27,6 +27,7 @@ import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
 import static com.volcanicmg.mccitybuilder.client.LineSnapView.*;
 import static com.volcanicmg.mccitybuilder.client.LineSingle.*;
 import static com.volcanicmg.mccitybuilder.client.LineJointMenu.*;
+import static com.volcanicmg.mccitybuilder.client.LineEdit.*;
 
 /**
  * Undo of line-tool changes: plan snapshots before each user change, and the built segments taken down.

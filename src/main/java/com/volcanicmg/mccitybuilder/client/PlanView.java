@@ -317,7 +317,7 @@ final class PlanView {
 
     /** @return true when a planned single piece is selected with the road / wall tool's Edit on (it edits like a plan entry) */
     static boolean singleSelected() {
-        return selected >= 0 && selected < entries.size() && entries.get(selected).single() && LineView.active() && LineView.edit;
+        return selected >= 0 && selected < entries.size() && entries.get(selected).single() && LineView.active() && LineEdit.edit;
     }
 
     /** @return the planned single piece whose footprint holds the block's column (the smallest), or -1 */
@@ -517,8 +517,8 @@ final class PlanView {
         if (on || LineView.active())
             for (int i = 0; i < linePieces.size() && i < PlanView.lines.size(); i++) {
                 List<Boolean> bs = i < pieceBad.size() ? pieceBad.get(i) : List.of();
-                boolean hover = LineView.edit ? LineView.hoverPreview(net.minecraft.client.gui.screens.Screen.hasAltDown()).contains(i) : i == LineView.hoverLine;
-                if (LineView.selected(i)) {
+                boolean hover = LineEdit.edit ? LineEdit.hoverPreview(net.minecraft.client.gui.screens.Screen.hasAltDown()).contains(i) : i == LineView.hoverLine;
+                if (LineEdit.selected(i)) {
                     outline(pose, lines, linePieces.get(i), List.of(), false, 0.25f, 0.9f, 1f, 1f);
                     continue;
                 }
@@ -543,7 +543,7 @@ final class PlanView {
             AABB box = new AABB(e.minX(), e.minY(), e.minZ(), e.maxX() + 1, e.maxY() + 1, e.maxZ() + 1).inflate(0.04);
             if (i == selected && (on || singleSelected())) LevelRenderer.renderLineBox(pose, lines, box, 1f, 1f, 1f, 1f);
             // Edit: the single under the cursor, as a hovered segment shows.
-            else if (LineView.edit && i == LineSingle.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
+            else if (LineEdit.edit && i == LineSingle.hoverSingle) LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.9f, 0.5f, 0.9f);
             else LevelRenderer.renderLineBox(pose, lines, box, bad ? 1f : 0.3f, bad ? 0.25f : 1f, bad ? 0.25f : 0.3f, 0.9f);
         }
     }

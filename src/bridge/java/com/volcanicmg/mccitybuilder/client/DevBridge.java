@@ -261,7 +261,7 @@ public final class DevBridge {
                 if (a.length < 1) return "usage: jointmenu open <x> <z>|type|set <t>";
                 switch (a[0]) {
                     case "open": {
-                        if (a.length < 3 || !LineView.edit) return "needs edit mode and <x> <z>";
+                        if (a.length < 3 || !LineEdit.edit) return "needs edit mode and <x> <z>";
                         int[] c = null;
                         int best = 5;
                         for (var l : PlanView.lines)
@@ -273,15 +273,15 @@ public final class DevBridge {
                                 }
                             }
                         if (c == null) return "no joint near";
-                        LineView.selectedJoint = c;
+                        LineEdit.selectedJoint = c;
                         LineJointMenu.openJointMenu();
                         int[] ed = PlannerScreen.anchors.get("edit");
                         PlannerScreen.menuAt = ed == null ? null : new int[]{ed[0] + 4, ed[1] + 24};
                         return "ok options=" + LineJointMenu.jointOptions.size();
                     }
                     case "type":
-                        return LineView.selectedJoint == null ? "none" : String.valueOf(com.volcanicmg.mccitybuilder.planner.Plan.jointType(
-                                PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineView.selectedJoint[0], LineView.selectedJoint[1]))));
+                        return LineEdit.selectedJoint == null ? "none" : String.valueOf(com.volcanicmg.mccitybuilder.planner.Plan.jointType(
+                                PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1]))));
                     case "set":
                         if (a.length < 2) return "usage: jointmenu set <t>";
                         PlannerScreen.menuAt = null;
@@ -405,7 +405,7 @@ public final class DevBridge {
                             c = e.clone();
                         }
                     }
-                LineView.selectedJoint = c;
+                LineEdit.selectedJoint = c;
                 boolean ok = a[0].equals("show") || LineJointMenu.orientSelectedJoint(a[0].equals("mirror")) == null;
                 var p = LineJointMenu.jointPieceAt(c);
                 return (ok ? "ok" : "none") + " at=" + c[0] + "," + c[1] + " orient=" + ord(com.volcanicmg.mccitybuilder.planner.Plan.jointOrient(PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(c[0], c[1]))))
