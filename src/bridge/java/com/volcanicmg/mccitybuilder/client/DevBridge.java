@@ -276,7 +276,7 @@ public final class DevBridge {
                         LineEdit.selectedJoint = c;
                         LineJointMenu.openJointMenu();
                         int[] ed = PlannerScreen.anchors.get("edit");
-                        PlannerScreen.menuAt = ed == null ? null : new int[]{ed[0] + 4, ed[1] + 24};
+                        MarkerOverlay.menuAt = ed == null ? null : new int[]{ed[0] + 4, ed[1] + 24};
                         return "ok options=" + LineJointMenu.jointOptions.size();
                     }
                     case "type":
@@ -284,7 +284,7 @@ public final class DevBridge {
                                 PlanView.jointTypes.get(com.volcanicmg.mccitybuilder.planner.Plan.cell(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1]))));
                     case "set":
                         if (a.length < 2) return "usage: jointmenu set <t>";
-                        PlannerScreen.menuAt = null;
+                        MarkerOverlay.menuAt = null;
                         LineJointMenu.pickJoint(Integer.parseInt(a[1]));
                         return "ok";
                     default:
