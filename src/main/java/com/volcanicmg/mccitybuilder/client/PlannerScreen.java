@@ -568,7 +568,7 @@ final class PlannerScreen extends Screen {
     void toolbarButton(GuiGraphics g, int mx, int my, int x, int y, int w, int h, String id, String icon, String label, boolean on, Runnable run, Component tip) {
         panels.add(new int[]{x, y, w, h});
         VanillaUi.button(g, x, y, w, h, on, false, mx >= x && mx < x + w && my >= y && my < y + h);
-        PonderScreen.icon(g, icon, label.isEmpty() ? x + (w - 16) / 2 : x + 4, y + (h - 16) / 2, 1);
+        PonderDraw.icon(g, icon, label.isEmpty() ? x + (w - 16) / 2 : x + 4, y + (h - 16) / 2, 1);
         if (!label.isEmpty()) VanillaUi.buttonLabel(g, font, label, x + 20, y, w - 22, h, VanillaUi.INK);
         anchor(id, x, y, w, h);
         hits.add(new Hit(x, y, w, h, run, tip));

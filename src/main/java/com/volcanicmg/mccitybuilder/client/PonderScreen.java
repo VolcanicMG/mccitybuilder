@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
+import static com.volcanicmg.mccitybuilder.client.PonderDraw.*;
 
 /**
  * "How roads and walls work", Create-Ponder style: topic cards, a stage with the player's own pieces on a block plate
@@ -31,7 +32,7 @@ import org.lwjgl.glfw.GLFW;
  * Esc / Close goes back to the planner.
  */
 final class PonderScreen extends Screen {
-    private record Hit(int x, int y, int w, int h, Runnable run, Component tip) {
+    record Hit(int x, int y, int w, int h, Runnable run, Component tip) {
         Hit(int x, int y, int w, int h, Runnable run) {
             this(x, y, w, h, run, null);
         }
@@ -41,30 +42,30 @@ final class PonderScreen extends Screen {
      * One laid-out step: its pieces as scene parts; boxes {x0, y0, z0, x1, y1, z1, colour, part index or -1} (outlines,
      * gaps, air); the segments; the ground kind.
      */
-    private record Scene(List<PieceView.Part> parts, List<float[]> boxes, List<Plan.Line> lines, String ground, boolean ok) {
+    record Scene(List<PieceView.Part> parts, List<float[]> boxes, List<Plan.Line> lines, String ground, boolean ok) {
     }
 
     // The topic last looked at, for the next time the help opens.
-    private static int lastTopic;
-    private static final float ZOOM = 1.0f;
-    private static final int DROP_MS = 450, STAGGER_MS = 70;
+    static int lastTopic;
+    static final float ZOOM = 1.0f;
+    static final int DROP_MS = 450, STAGGER_MS = 70;
 
-    private final List<Hit> hits = new ArrayList<>();
+    final List<Hit> hits = new ArrayList<>();
     // Cut-off texts' boxes this frame: hovering one shows the whole text (they never take a click).
-    private final List<Hit> tips = new ArrayList<>();
-    private final String pack;
-    private int topic, step;
-    private long stepStart = System.currentTimeMillis(), lastFrame;
-    private boolean paused, sounded;
+    final List<Hit> tips = new ArrayList<>();
+    final String pack;
+    int topic, step;
+    long stepStart = System.currentTimeMillis(), lastFrame;
+    boolean paused, sounded;
     /** Dev bridge: a step's time fraction to hold (-1: play). */
-    private float freeze = -1;
-    private List<Scene> scenes;
-    private float[] bounds, cam;
-    private int[] view;
-    private double dragX, dragY;
-    private boolean viewDrag, userView;
-    private long lastClick;
-    private final float[] cardView = {PieceView.yaw, PieceView.pitch, PieceView.zoom};
+    float freeze = -1;
+    List<Scene> scenes;
+    float[] bounds, cam;
+    int[] view;
+    double dragX, dragY;
+    boolean viewDrag, userView;
+    long lastClick;
+    final float[] cardView = {PieceView.yaw, PieceView.pitch, PieceView.zoom};
 
     /** @return the screen's font (the helper classes use it) */
     net.minecraft.client.gui.Font font() {
@@ -151,17 +152,17 @@ final class PonderScreen extends Screen {
     }
 
     /** Text that must fit a width: cut with an ellipsis, the whole text as the tooltip over its box (which is {@code h} high at (x, y)). */
-    private String fit(String text, int x, int y, int w, int h) {
+    String fit(String text, int x, int y, int w, int h) {
         if (font.width(text) <= w) return text;
         tips.add(new Hit(x, y, w, h, null, Component.literal(text)));
         return font.plainSubstrByWidth(text, Math.max(0, w - font.width("…"))) + "…";
     }
 
-    private Ponder.Topic topic() {
+    Ponder.Topic topic() {
         return Ponder.TOPICS.get(topic);
     }
 
-    private void go(int t, int s) {
+    void go(int t, int s) {
         if (t != topic) {
             scenes = null;
             cam = null;
@@ -174,14 +175,14 @@ final class PonderScreen extends Screen {
 
     // ---- the scenes: each step's plan laid out with the player's pieces ----
 
-    private String family(String tool) {
+    String family(String tool) {
         List<String> keys = PieceCatalog.familyKeys(pack, tool);
         String cur = tool.equals("wall") ? LineView.wallFamily : LineView.roadFamily;
         return keys == null || keys.isEmpty() ? null : cur != null && keys.contains(cur) ? cur : keys.get(0);
     }
 
     /** @return the topic's scenes, laid out (null while pieces load) */
-    private List<Scene> scenes() {
+    List<Scene> scenes() {
         if (scenes != null) return scenes;
         String tool = topic().tool() != null ? topic().tool() : LineView.tool != null ? LineView.tool : "wall";
         String fam = family(tool);
@@ -212,7 +213,7 @@ final class PonderScreen extends Screen {
     }
 
     // The connect topic's loop (W x H cells) for the current topic's family.
-    private int loopW, loopH;
+    int loopW, loopH;
 
     /**
      * Sizes the connect topic's loop: the smallest W, then H, for which the closed loop leaves no cell uncovered, so the
@@ -220,7 +221,7 @@ final class PonderScreen extends Screen {
      *
      * @return false while pieces load
      */
-    private boolean fitLoop(String tool, String fam, int longest) {
+    boolean fitLoop(String tool, String fam, int longest) {
         loopW = 2 * longest;
         loopH = longest + 2;
         boolean uses = false;
@@ -251,13 +252,13 @@ final class PonderScreen extends Screen {
         return true;
     }
 
-    private List<Plan.Line> loopLines(String tool, String fam, int w, int h) {
+    List<Plan.Line> loopLines(String tool, String fam, int w, int h) {
         List<Ponder.Seg> segs = new ArrayList<>(List.of(new Ponder.Seg(w, 0, 0, 0, false, false, Plan.FOLLOW, 0, false), new Ponder.Seg(0, 0, 0, h, false, false, Plan.FOLLOW, 0, false),
                 new Ponder.Seg(0, h, w, h, false, false, Plan.FOLLOW, 0, false), new Ponder.Seg(w, h, w, 0, false, false, Plan.FOLLOW, 0, false)));
         return lines(segs, tool, fam, "flat");
     }
 
-    private Scene scene(Ponder.Step st, String tool, String fam, int[] lens, int longest) {
+    Scene scene(Ponder.Step st, String tool, String fam, int[] lens, int longest) {
         List<Ponder.Seg> segs = new ArrayList<>();
         for (String spec : st.lines) segs.add(Ponder.seg(spec, longest, loopW, loopH));
         Map<Long, Integer> types = new HashMap<>();
@@ -344,29 +345,7 @@ final class PonderScreen extends Screen {
         }
     }
 
-    private static final Map<String, int[]> SOLID = new HashMap<>();
-
-    /** @return the box of a piece's blocks (air and substitution left out) in its blueprint: {x0, y0, z0, x1, y1, z1} */
-    private static int[] solid(String key, com.ldtteam.structurize.blueprints.v1.Blueprint bp) {
-        return SOLID.computeIfAbsent(key, k -> {
-            int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-            for (int y = 0; y < bp.getSizeY(); y++)
-                for (int z = 0; z < bp.getSizeZ(); z++)
-                    for (int x = 0; x < bp.getSizeX(); x++) {
-                        BlockState st = bp.getBlockState(new net.minecraft.core.BlockPos(x, y, z));
-                        if (st.isAir() || st.getBlock() == com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get()) continue;
-                        b[0] = Math.min(b[0], x);
-                        b[1] = Math.min(b[1], y);
-                        b[2] = Math.min(b[2], z);
-                        b[3] = Math.max(b[3], x);
-                        b[4] = Math.max(b[4], y);
-                        b[5] = Math.max(b[5], z);
-                    }
-            return b[0] == Integer.MAX_VALUE ? new int[]{0, 0, 0, bp.getSizeX() - 1, bp.getSizeY() - 1, bp.getSizeZ() - 1} : b;
-        });
-    }
-
-    private List<Plan.Line> lines(List<Ponder.Seg> segs, String tool, String fam, String ground) {
+    List<Plan.Line> lines(List<Ponder.Seg> segs, String tool, String fam, String ground) {
         // A flat chain's level: the highest plate under its segments.
         int base = Plan.NO_BASE;
         for (Ponder.Seg s : segs)
@@ -379,59 +358,11 @@ final class PonderScreen extends Screen {
         return out;
     }
 
-    private static int[][] cellsOf(Ponder.Seg s) {
-        int n = Math.max(Math.abs(s.x1() - s.x0()), Math.abs(s.z1() - s.z0())), dx = Integer.signum(s.x1() - s.x0()), dz = Integer.signum(s.z1() - s.z0());
-        int[][] out = new int[n + 1][];
-        for (int k = 0; k <= n; k++) out[k] = new int[]{s.x0() + dx * k, s.z0() + dz * k};
-        return out;
-    }
-
-    private static Ponder.Seg moveEnd(Ponder.Seg s, int x, int z, int dx, int dz) {
-        if (s.x1() == x && s.z1() == z) return new Ponder.Seg(s.x0(), s.z0(), x + dx, z + dz, s.fit(), s.fill(), s.height(), s.dy(), s.gap(), s.ghost(), s.flip());
-        if (s.x0() == x && s.z0() == z) return new Ponder.Seg(x + dx, z + dz, s.x1(), s.z1(), s.fit(), s.fill(), s.height(), s.dy(), s.gap(), s.ghost(), s.flip());
-        return s;
-    }
-
-    private static int colour(String c) {
-        return switch (c) {
-            case "red" -> 0xFFFF4040;
-            case "cyan" -> 0xFF40E6FF;
-            case "white" -> 0xFFFFFFFF;
-            case "grey" -> 0x808C8C8C;
-            default -> 0xFF4DFF4D;
-        };
-    }
-
     // ---- easing ----
-
-    private static float clamp01(float t) {
-        return Math.max(0, Math.min(1, t));
-    }
-
-    private static float easeOut(float t) {
-        t = clamp01(t);
-        return 1 - (1 - t) * (1 - t) * (1 - t);
-    }
-
-    /** Ease out with a slight overshoot (Create's pieces settle like this). */
-    private static float easeOutBack(float t) {
-        t = clamp01(t);
-        float c1 = 1.4f, c3 = c1 + 1;
-        return 1 + c3 * (t - 1) * (t - 1) * (t - 1) + c1 * (t - 1) * (t - 1);
-    }
-
-    private static float easeInOut(float t) {
-        t = clamp01(t);
-        return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
-    }
-
-    private static int alpha(int argb, float a) {
-        return (Math.round((argb >>> 24) * clamp01(a)) << 24) | argb & 0xFFFFFF;
-    }
 
     // ---- drawing ----
 
-    private void draw(GuiGraphics g, int mx, int my) {
+    void draw(GuiGraphics g, int mx, int my) {
         hits.clear();
         tips.clear();
         renderBackground(g, mx, my, 0);
@@ -506,7 +437,7 @@ final class PonderScreen extends Screen {
     }
 
     /** A dark stage: a vertical gradient and a soft vignette. */
-    private void stage(GuiGraphics g, int x, int y, int w, int h) {
+    void stage(GuiGraphics g, int x, int y, int w, int h) {
         VanillaUi.slot(g, x - 1, y - 1, w + 2, h + 2);
         g.fillGradient(x, y, x + w, y + h, 0xFF2E3946, 0xFF101419);
         int v = Math.min(36, Math.min(w, h) / 6);
@@ -519,7 +450,7 @@ final class PonderScreen extends Screen {
         }
     }
 
-    private void scene(GuiGraphics g, int mx, int my, List<Scene> sc, Ponder.Step st, long el, float t, float dt, int sx, int sy, int sw, int sh) {
+    void scene(GuiGraphics g, int mx, int my, List<Scene> sc, Ponder.Step st, long el, float t, float dt, int sx, int sy, int sw, int sh) {
         Scene s = sc.get(step), prev = step > 0 ? sc.get(step - 1) : null;
         Set<String> before = new HashSet<>(), now = new HashSet<>();
         if (prev != null) for (PieceView.Part q : prev.parts()) before.add(id(q));
@@ -618,12 +549,8 @@ final class PonderScreen extends Screen {
         g.pose().popPose();
     }
 
-    private static String id(PieceView.Part q) {
-        return q.key() + "@" + q.x() + "," + q.y() + "," + q.z();
-    }
-
     /** @return the box the camera frames for a step: its new pieces (or all of them) with some plate around */
-    private float[] focus(Scene s, Set<String> before) {
+    float[] focus(Scene s, Set<String> before) {
         float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         boolean any = false;
         for (boolean fresh : new boolean[]{true, false}) {
@@ -650,7 +577,7 @@ final class PonderScreen extends Screen {
      * @param standing the step's pieces that stand now (a click step's new ones only after the click)
      * @return {x, y, z} of its corner
      */
-    private int[] plate(Scene s, List<PieceView.Part> standing, String key) {
+    int[] plate(Scene s, List<PieceView.Part> standing, String key) {
         int x0 = (int) Math.floor(bounds[0]), z0 = (int) Math.floor(bounds[2]), x1 = (int) Math.ceil(bounds[3]), z1 = (int) Math.ceil(bounds[5]);
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int x = x0; x < x1; x++)
@@ -681,7 +608,7 @@ final class PonderScreen extends Screen {
     }
 
     /** The plate's soft shadow, then the boxes that teach something: gap and air (amber), red, cyan, white, grey (fading in as their piece lands, pulsing). */
-    private void boxes(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buf, Scene s, Ponder.Step st, int[] pb, float[] land, float[] ghost, float glide,
+    void boxes(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buf, Scene s, Ponder.Step st, int[] pb, float[] land, float[] ghost, float glide,
                        long el, float pulse) {
         VertexConsumer q = buf.getBuffer(RenderType.gui());
         Matrix4f m = pose.last().pose();
@@ -734,14 +661,8 @@ final class PonderScreen extends Screen {
         }
     }
 
-    /** @return a scene point on screen (GUI px) */
-    private static float[] project(Matrix4f m, float x, float y, float z) {
-        Vector3f v = m.transformPosition(x, y, z, new Vector3f());
-        return new float[]{v.x, v.y};
-    }
-
     /** A little dust where a piece landed: specks flying out and fading. */
-    private void poof(GuiGraphics g, Matrix4f m, PieceView.Part q, float u) {
+    void poof(GuiGraphics g, Matrix4f m, PieceView.Part q, float u) {
         float[] c = project(m, q.x() + q.bp().getSizeX() / 2f, q.y() + 1, q.z() + q.bp().getSizeZ() / 2f);
         for (int i = 0; i < 8; i++) {
             double ang = i * Math.PI / 4 + 0.3;
@@ -752,7 +673,7 @@ final class PonderScreen extends Screen {
     }
 
     /** Edit nodes, the gliding cursor and its click ripple, callouts with leader lines (stacked, kept on the stage). */
-    private void overlays(GuiGraphics g, Matrix4f m, Scene s, Ponder.Step st, long el, float t, int vx, int vy, int vw, int vh) {
+    void overlays(GuiGraphics g, Matrix4f m, Scene s, Ponder.Step st, long el, float t, int vx, int vy, int vw, int vh) {
         int longest = longest();
         if (st.nodes) {
             float a = clamp01(el / 300f);
@@ -839,7 +760,7 @@ final class PonderScreen extends Screen {
     }
 
     /** The step's key caps, top left of the stage, popping in. */
-    private void keys(GuiGraphics g, Ponder.Step st, long el, int vx, int vy) {
+    void keys(GuiGraphics g, Ponder.Step st, long el, int vx, int vy) {
         int kx = vx + 6, ky = vy + 6;
         for (int i = 0; i < st.keys.size(); i++) {
             String k = st.keys.get(i);
@@ -863,7 +784,7 @@ final class PonderScreen extends Screen {
     }
 
     /** A key cap: the planner guide's style, a little larger. */
-    private void cap(GuiGraphics g, int x, int y, int w, int h, String label) {
+    void cap(GuiGraphics g, int x, int y, int w, int h, String label) {
         g.fill(x, y, x + w, y + h, VanillaUi.SLOT_DARK);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, VanillaUi.PANEL);
         g.fill(x + 1, y + 1, x + w - 2, y + 2, VanillaUi.HIGHLIGHT);
@@ -874,7 +795,7 @@ final class PonderScreen extends Screen {
     }
 
     /** Hovering a piece: its name and size, like the piece card. */
-    private void hover(GuiGraphics g, Matrix4f m, Scene s, int mx, int my, int vx, int vy, int vw, int vh) {
+    void hover(GuiGraphics g, Matrix4f m, Scene s, int mx, int my, int vx, int vy, int vw, int vh) {
         if (viewDrag || mx < vx || my < vy || mx >= vx + vw || my >= vy + vh) return;
         PieceView.Part best = null;
         double bd = 14;
@@ -896,7 +817,7 @@ final class PonderScreen extends Screen {
     }
 
     /** The caption under the stage, fading in, with key names drawn as key caps. */
-    private void caption(GuiGraphics g, Ponder.Step st, long el, int x, int y, int w, int h) {
+    void caption(GuiGraphics g, Ponder.Step st, long el, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, 0xFF1C2128);
         g.fill(x, y, x + 2, y + h, 0xFF40A0E0);
         float a = clamp01(el / 250f);
@@ -932,10 +853,10 @@ final class PonderScreen extends Screen {
     }
 
     // Words in captions drawn as key caps.
-    private static final Set<String> CAPTION_KEYS = Set.of("Shift", "C", "R", "X", "H", "F", "G", "Tab", "Del", "Backspace", "Esc", "PgUp", "PgDn", "Alt-click");
+    static final Set<String> CAPTION_KEYS = Set.of("Shift", "C", "R", "X", "H", "F", "G", "Tab", "Del", "Backspace", "Esc", "PgUp", "PgDn", "Alt-click");
 
     /** One segment per step: done ones full, the current one filling, all clickable. */
-    private void timeline(GuiGraphics g, int mx, int my, float t, int x, int y, int w, int n) {
+    void timeline(GuiGraphics g, int mx, int my, float t, int x, int y, int w, int n) {
         int gap = 3, segW = (w - (n - 1) * gap) / n;
         for (int i = 0; i < n; i++) {
             int sx = x + i * (segW + gap), fi = i;
@@ -949,7 +870,7 @@ final class PonderScreen extends Screen {
     }
 
     /** Back, play / pause, next, replay as icon buttons; Tips and Close as text buttons, right. */
-    private void controls(GuiGraphics g, int mx, int my, int x, int y, int w) {
+    void controls(GuiGraphics g, int mx, int my, int x, int y, int w) {
         String[] icons = {"back", paused ? "play" : "pause", "next", "again"};
         for (int i = 0; i < icons.length; i++) {
             int bx = x + i * 22, fi = i;
@@ -969,7 +890,7 @@ final class PonderScreen extends Screen {
         }
     }
 
-    private void button(int i) {
+    void button(int i) {
         switch (i) {
             case 0 -> go(topic, step - 1);
             case 1 -> {
@@ -989,62 +910,13 @@ final class PonderScreen extends Screen {
         }
     }
 
-    /** A {@link Ponder#ICONS} icon, {@code px} GUI pixels per icon pixel. */
-    static void icon(GuiGraphics g, String id, int x, int y, int px) {
-        String[] rows = Ponder.ICONS.get(id);
-        if (rows == null) return;
-        for (int r = 0; r < rows.length; r++)
-            for (int c = 0; c < rows[r].length(); c++) {
-                int col = Ponder.iconColor(rows[r].charAt(c));
-                if (col != 0) g.fill(x + c * px, y + r * px, x + c * px + px, y + r * px + px, col);
-            }
-    }
-
-    private int longest() {
+    int longest() {
         String tool = topic().tool() != null ? topic().tool() : LineView.tool != null ? LineView.tool : "wall";
         String fam = family(tool);
         if (fam == null) return 5;
         int lg = 0;
         for (int l : PieceCatalog.runLengths(new Plan.Line(tool, 0, 0, 30, 0, pack, fam, LineView.level, LineView.variant, false, false))) lg = Math.max(lg, l);
         return Math.max(1, lg);
-    }
-
-    private static void diamond(GuiGraphics g, int x, int y, int r, float a) {
-        for (int d = -r; d <= r; d++) {
-            int half = r - Math.abs(d);
-            g.fill(x - half - 1, y + d, x + half + 2, y + d + 1, alpha(0xFF202020, a));
-            if (half > 0) g.fill(x - half, y + d, x + half + 1, y + d + 1, alpha(0xFFF0A020, a));
-        }
-    }
-
-    private static void ring(GuiGraphics g, int cx, int cy, int r, int c) {
-        for (int i = 0; i < 32; i++) {
-            double an = i * Math.PI / 16;
-            int px = cx + (int) Math.round(Math.cos(an) * r), py = cy + (int) Math.round(Math.sin(an) * r);
-            g.fill(px, py, px + 1, py + 1, c);
-        }
-    }
-
-    /** A {@link Ponder#CURSORS} pointer, 1 GUI pixel per pixel, its top left (the tip) at (x, y). */
-    private static void pointer(GuiGraphics g, String kind, int x, int y) {
-        icon(g, Ponder.CURSORS.get(kind), x, y);
-    }
-
-    /** Pixel art rows ({@link Ponder#iconColor}), 1 GUI pixel per pixel, top left at (x, y). */
-    private static void icon(GuiGraphics g, String[] rows, int x, int y) {
-        for (int r = 0; r < rows.length; r++)
-            for (int c = 0; c < rows[r].length(); c++) {
-                int col = Ponder.iconColor(rows[r].charAt(c));
-                if (col != 0) g.fill(x + c, y + r, x + c + 1, y + r + 1, col);
-            }
-    }
-
-    private static void line(GuiGraphics g, int x0, int y0, int x1, int y1, int c) {
-        int n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-        for (int i = 0; i <= n; i++) {
-            int px = x0 + (x1 - x0) * i / Math.max(1, n), py = y0 + (y1 - y0) * i / Math.max(1, n);
-            g.fill(px, py, px + 1, py + 1, c);
-        }
     }
 
     // ---- input ----
