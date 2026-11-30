@@ -1116,7 +1116,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   first / last segment never leave / arrive along an arm already there (`Plan.arms`). Refused: ends farther apart than
   `routeMaxLength` (Manhattan), ends whose road squares overlap with no straight between them (`touching`, `Route.touching`: off line,
   or in line but shorter than the offsets plus the shortest straight; a pulled door cell on the street it is beside,
-  whose only route was a loop round the hut), an end on an obstacle, no way within the length.
+  whose only route was a loop round the hut), an end on an obstacle, no way within the length, and a short hop the
+  long way round (`too_close`, `Route.tooClose`: ends under `SHORT_HOP` (16) apart, Manhattan, whose best route is over
+  `DETOUR` (3) times that; "draw it by hand or use Single piece"). Longer detours are only shown (the player accepts or not).
 - Preview: the route's segments (`LineView.next`, the panel's options) laid out with the plan, its ends split as the
   drop will, as the live ghosts (`LineView.showPreview`, so the roads it joins are drawn from the same layout), a cyan
   centreline, the label "Route: N blocks · M turns" and a floating Accept / Try another / Cancel bar under its end.

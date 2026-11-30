@@ -4087,6 +4087,12 @@ public final class SelfCheck {
         check("cancelled".equals(Route.find(huge, routeParams(new int[]{10, 10}, new int[]{390, 10}, 1024, false, List.of(), java.util.Set.of()), () -> true).fail()),
                 "route: a cancelled search stops");
         check(java.util.Arrays.equals(Route.box(new int[]{10, 5}, new int[]{0, 20}, 4), new int[]{-4, 1, 19, 24}), "route box");
+        // Short hops: a wall between two ends 6 apart forces a long way round, refused.
+        Route.Grid hop = routeGrid();
+        for (int x = 10; x <= 40; x++) hop.flags()[hop.at(x, 13)] = Route.BLOCKED;
+        check("too_close".equals(route(hop, new int[]{25, 10}, new int[]{25, 16}).fail()), "route: a short hop the long way round is refused");
+        check(Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 19) && !Route.tooClose(new int[]{0, 0}, new int[]{6, 0}, 18)
+                && !Route.tooClose(new int[]{0, 0}, new int[]{20, 0}, 84), "route: too close = under 16 apart and over 3x the distance");
         check(Route.margin(new int[]{0, 0}, new int[]{200, 0}, 256, 48) == 32 && Route.margin(new int[]{0, 0}, new int[]{10, 0}, 256, 48) == 48, "route margin");
     }
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Route: two points a few blocks apart whose only route is a long way round (over 3x their distance, under 16 blocks
+  apart) are refused with "Too close to route: draw it by hand or use Single piece" instead of showing a 60-block
+  detour.
 - Materials panel: the "Have = ..." footer wraps onto two lines instead of being cut, and every cut text in the panel
   (summary, item names, tabs) shows in full on hover. Route: a hut's door cell already on the street it is beside is
   refused as "Already joined" instead of looping ~60 blocks round the hut.

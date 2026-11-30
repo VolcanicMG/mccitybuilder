@@ -2,7 +2,7 @@
 # Route (the road tool's auto-route) smoke steps, sourced by tools/smoke.sh; standalone against a running bridge client:
 #   bash tools/smoke_route.sh            (the planner open; prints PASS / FAIL, exits non-zero on a failure)
 # Steps: a route between two points (preview, Try another differs, Cancel leaves the plan, Accept adds its segments,
-# Undo removes them), then around a planned wall. Screenshots route-preview / -accepted / -detour (bridge screenshots dir).
+# Undo removes them), then around a planned wall, and a short hop across it refused (too close). Screenshots route-preview / -accepted / -detour (bridge screenshots dir).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
   fails=0; passes=0; failed=()
@@ -266,6 +266,11 @@ else
       done
     else cross=9; fi
     [ "${walls1:-0}" -gt "${walls0:-0}" ] && [[ "$rs" == preview* ]] && [ "$n" -ge 3 ] && [ $cross = 0 ] && step "route: around a planned wall ($pd)" ok || step "route: around a planned wall" fail "walls $walls0 -> $walls1 ($wl, crossing=$cross); $rs"
+    # A short hop across the wall's middle (14 apart, clear of its width): the only way is round its end, so it is refused as too close.
+    B route cancel >/dev/null; B route cancel >/dev/null
+    B route "at $((rx - 7)) $rz" >/dev/null; B route "at $((rx + 7)) $rz" >/dev/null; route_wait
+    [[ "$rs" == failed*fail=too_close*msg=Too_close_to_route* ]] && step "route: a short hop round a wall is refused as too close" ok \
+      || step "route: a short hop round a wall is refused as too close" fail "$rs"
     B route cancel >/dev/null
     B route off >/dev/null; B tool off >/dev/null; B tool wall >/dev/null; B clearlines >/dev/null; sleep 1
   fi

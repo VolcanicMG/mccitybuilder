@@ -96,10 +96,22 @@ public final class Route {
     /**
      * @param cancelled polled now and then: true stops the search ("cancelled")
      * @return the cheapest route, or a failure: {@code too_far} (straight-line distance over the maximum), {@code blocked}
-     * (an end on an obstacle), {@code touching} (the ends' road squares overlap), {@code no_route}, {@code cancelled}
+     * (an end on an obstacle), {@code touching} (the ends' road squares overlap), {@code too_close} (a short hop whose
+     * only route is a long way round, {@link #tooClose}), {@code no_route}, {@code cancelled}
      */
     public static Result find(Grid g, Params p, BooleanSupplier cancelled) {
-        return find(g, p, cancelled, 0);
+        Result r = find(g, p, cancelled, 0);
+        if (r.fail() == null && tooClose(p.start(), p.end(), r.length())) return Result.failed("too_close");
+        return r;
+    }
+
+    /** Ends closer than {@code SHORT_HOP} (Manhattan) whose route is over {@code DETOUR} times that are refused: draw it by hand. */
+    public static final int DETOUR = 3, SHORT_HOP = 16;
+
+    /** @return true when a and b are a short hop apart and the route of {@code length} blocks between them is a long way round */
+    public static boolean tooClose(int[] a, int[] b, int length) {
+        int d = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+        return d < SHORT_HOP && length > DETOUR * d;
     }
 
     // The retry's weight per block: far above any route's real cost, so length decides first and the real cost breaks ties.
