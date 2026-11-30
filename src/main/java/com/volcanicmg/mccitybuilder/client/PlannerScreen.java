@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
 import org.lwjgl.glfw.GLFW;
 import static com.volcanicmg.mccitybuilder.client.MarkerOverlay.*;
+import static com.volcanicmg.mccitybuilder.client.MaterialsPanel.*;
 
 /**
  * The planner's screen: no background (the world shows through from the overhead camera), the hut palette on the
@@ -150,6 +151,8 @@ final class PlannerScreen extends Screen {
     }
 
     final MarkerOverlay markerOverlay = new MarkerOverlay(this);
+
+    final MaterialsPanel materialsPanel = new MaterialsPanel(this);
 
     PlannerScreen() {
         super(Component.translatable("mccitybuilder.title"));
@@ -352,8 +355,6 @@ final class PlannerScreen extends Screen {
     // ---- overlays ----
 
 
-    // The line panel's "Needs" row (height with its gap), and the Materials panel's height without its item rows.
-    static final int MAT_ROW = 16, MAT_FIXED = PAD * 2 + 22 + 12 + 18 + 12 + 4 + 22, MAT_RH = 18;
     // The Pieces panel's height without its role rows.
     static final int PIECES_FIXED = PAD * 2 + 20 + 2 + 12 + 6 + 12 + 20;
     static final PieceSets.Role[] EDIT_ROLES = {PieceSets.Role.STRAIGHT, PieceSets.Role.CORNER, PieceSets.Role.TEE,
@@ -577,8 +578,8 @@ final class PlannerScreen extends Screen {
         piecesBox = null;
         singleBox = null;
         roleBox = null;
-        matListBox = null;
-        matBlock = null;
+        materialsPanel.matListBox = null;
+        materialsPanel.matBlock = null;
         bigDrawnPrev = bigDrawn;
         bigDrawn = null;
         lineBlock = bigBlock = null;
@@ -622,7 +623,7 @@ final class PlannerScreen extends Screen {
         int rs = Math.max(18, Math.min(22, (height - 8 - PIECES_FIXED) / EDIT_ROLES.length)), eh = PIECES_FIXED + EDIT_ROLES.length * rs;
         // One side panel at a time: Materials, else Pieces.
         boolean matOn = MaterialsView.open && MaterialsView.shown() && status == null;
-        int mh = matHeight();
+        int mh = materialsPanel.matHeight();
         if (matOn) piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - mh, height - 4 - mh)), w, mh};
         else if (editorOpen && fam != null && status == null) piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - eh, height - 4 - eh)), w, eh};
         else if (singleOpen && fam != null && status == null && sel == null) {
@@ -893,7 +894,7 @@ final class PlannerScreen extends Screen {
             if (pickMode) iy = buildModePicker(g, ix, iy, iw, mx, my, Component.translatable("mccitybuilder.line.mode_label").getString());
             if (pickBuilder) iy = builderPicker(g, ix, iy, iw, mx, my, true, Component.translatable("mccitybuilder.line.builder_label").getString());
         }
-        if (MaterialsView.shown()) iy = materialsRow(g, ix, iy, iw, mx, my);
+        if (MaterialsView.shown()) iy = materialsPanel.materialsRow(g, ix, iy, iw, mx, my);
         boolean server = Planner.serverInstant();
         String[] bkeys = {"undo", "remove", "clear", "done", "build"};
         boolean canRemove = LineView.hoverLine >= 0 || sel != null || !LineEdit.sel.isEmpty();
@@ -924,7 +925,7 @@ final class PlannerScreen extends Screen {
         // A little over the line panel (it draws after this and would show through), but under the tooltips (z 400): the panel's item icons (+150) stay below them.
         g.pose().pushPose();
         g.pose().translate(0, 0, SIDE_LIFT);
-        if (piecesBox != null && matOn) materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
+        if (piecesBox != null && matOn) materialsPanel.materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
         else if (piecesBox != null && editorOpen) {
             piecesPanel(g, piecesBox[0], piecesBox[1], w, eh, pk, fam, tool, mx, my, jc);
             if (roleOpen != null) {
@@ -937,170 +938,6 @@ final class PlannerScreen extends Screen {
         }
         else if (piecesBox != null) singlePanel(g, piecesBox[0], piecesBox[1], w, piecesBox[3], pk, fam, tool, mx, my);
         g.pose().popPose();
-    }
-
-    /** @return the Materials panel's height: its rows (3 to 9) as the screen allows */
-    int matHeight() {
-        int mrows = Math.max(2, Math.min(9, (height - 8 - MAT_FIXED) / MAT_RH));
-        return MAT_FIXED + MAT_RH * Math.max(3, Math.min(mrows, MaterialsView.view(MaterialsView.tab).rows().size()));
-    }
-
-    static String num(int n) {
-        return String.format(java.util.Locale.ROOT, "%,d", n);
-    }
-
-    /** The amber / green ink of a shortfall line: bright on the dark row slot, dark on the panel grey. */
-    static int shortInk(int missing, boolean dark) {
-        return missing > 0 ? dark ? 0xFFFFB030 : 0xFFB36B00 : dark ? 0xFF55DD55 : 0xFF2E7D32;
-    }
-
-    /** The line panel's "Needs 2,140 items · short 340" row above the footer: amber when short, green when covered; a click opens the Materials panel. @return the y below it */
-    int materialsRow(GuiGraphics g, int x, int y, int w, int mx, int my) {
-        Materials.View v = MaterialsView.view(Materials.Tab.ALL);
-        String t = v.need() == 0 ? Component.translatable(MaterialsView.loading() ? "mccitybuilder.materials.loading" : "mccitybuilder.materials.row_none").getString()
-                : Component.translatable(v.missing() > 0 ? "mccitybuilder.materials.row_short" : "mccitybuilder.materials.row_ok", num(v.need()), num(v.missing())).getString()
-                + (MaterialsView.loading() ? " …" : "");
-        boolean over = mx >= x && mx < x + w && my >= y && my < y + 14;
-        VanillaUi.slot(g, x, y, w, 14);
-        if (over || MaterialsView.open) g.fill(x + 1, y + 1, x + w - 1, y + 13, over ? 0x40FFFFFF : 0x20FFFFFF);
-        g.drawString(font, fit(t, x + 4, y + 2, w - 16), x + 4, y + 3, v.need() == 0 ? 0xFFB0B0B0 : shortInk(v.missing(), true), false);
-        g.drawString(font, MaterialsView.open ? "<" : ">", x + w - 10, y + 3, 0xFF555555, false);
-        anchor("materials", x, y, w, 14);
-        hits.add(new Hit(x, y, w, 14, () -> {
-            click();
-            MaterialsView.open = !MaterialsView.open;
-            if (MaterialsView.open) {
-                editorOpen = false;
-                closeSingle();
-            }
-        }, Component.translatable("mccitybuilder.materials.row.tip")));
-        return y + MAT_ROW;
-    }
-
-    /**
-     * The Materials panel (beside the line panel, where the Pieces panel opens): tabs All / Roads and walls / Huts, a
-     * row per item with its icon, need, have and short (red), scrolling with the wheel, and a refresh button. Its hits go
-     * to the front of {@code hits} (it is drawn over the line panel) behind a blocker over the whole panel.
-     */
-    void materialsPanel(GuiGraphics g, int x, int y, int w, int h, int mx, int my) {
-        int before = hits.size();
-        panels.add(new int[]{x, y, w, h});
-        VanillaUi.panel(g, x, y, w, h);
-        int ix = x + PAD, iw = w - 2 * PAD, hy = y + PAD;
-        PanelIcons.draw(g, "hammer", ix, hy + 2, 1, false);
-        g.drawString(font, fit(Component.translatable("mccitybuilder.materials.title").getString(), ix + 20, hy + 5, iw - 20 - 44 - 2), ix + 20, hy + 6, VanillaUi.LABEL, false);
-        int cx = ix + iw - 20, rx = cx - 22;
-        VanillaUi.button(g, cx, hy, 20, 20, false, false, mx >= cx && mx < cx + 20 && my >= hy && my < hy + 20);
-        g.drawString(font, "x", cx + 7, hy + 6, 0xFFFFFFFF, true);
-        anchor("materials_close", cx, hy, 20, 20);
-        hits.add(new Hit(cx, hy, 20, 20, () -> {
-            click();
-            MaterialsView.open = false;
-        }, Component.translatable("mccitybuilder.materials.close.tip")));
-        boolean canAsk = MaterialsView.serverKnows();
-        VanillaUi.button(g, rx, hy, 20, 20, false, !canAsk, canAsk && mx >= rx && mx < rx + 20 && my >= hy && my < hy + 20);
-        PanelIcons.draw(g, "refresh", rx + 2, hy + 2, 1, !canAsk);
-        anchor("materials_refresh", rx, hy, 20, 20);
-        hits.add(new Hit(rx, hy, 20, 20, () -> {
-            if (!canAsk) return;
-            click();
-            MaterialsView.forceRefresh();
-        }, Component.translatable("mccitybuilder.materials.refresh.tip")));
-        Materials.View v = MaterialsView.view(MaterialsView.tab);
-        int iy = hy + 22;
-        String sum = v.need() == 0 ? Component.translatable(MaterialsView.loading() ? "mccitybuilder.materials.loading" : "mccitybuilder.materials.row_none").getString()
-                : Component.translatable(v.missing() > 0 ? "mccitybuilder.materials.row_short" : "mccitybuilder.materials.row_ok", num(v.need()), num(v.missing())).getString();
-        g.drawString(font, fit(sum, ix + 1, iy, iw - 2), ix + 1, iy + 1, v.need() == 0 ? 0xFF6A6A6A : shortInk(v.missing(), false), false);
-        iy += 12;
-        // Tabs: All, Roads & walls, Huts (the chosen one an inset).
-        Materials.Tab[] tabs = Materials.Tab.values();
-        int[] tw = {44, iw - 44 - 52 - 4, 52};
-        int tx = ix;
-        for (int i = 0; i < tabs.length; i++) {
-            Materials.Tab t = tabs[i];
-            boolean on = MaterialsView.tab == t;
-            VanillaUi.button(g, tx, iy, tw[i], 16, on, false, mx >= tx && mx < tx + tw[i] && my >= iy && my < iy + 16);
-            String tl = Component.translatable("mccitybuilder.materials.tab." + t.name().toLowerCase(java.util.Locale.ROOT)).getString();
-            VanillaUi.buttonLabel(g, font, tl, tx, iy, tw[i], 16, VanillaUi.ink(on, false));
-            anchor("materials_tab_" + t.name().toLowerCase(java.util.Locale.ROOT), tx, iy, tw[i], 16);
-            hits.add(new Hit(tx, iy, tw[i], 16, () -> {
-                click();
-                MaterialsView.tab = t;
-                MaterialsView.scroll = 0;
-            }, font.width(tl) > tw[i] - 4 ? Component.literal(tl) : null));
-            tx += tw[i] + 2;
-        }
-        iy += 18;
-        // Columns: right edges of Short, Have, Need (a scroll bar takes the last 6 units).
-        int colW = 38, shortR = ix + iw - 8, haveR = shortR - colW, needR = haveR - colW, nameX = ix + 22;
-        String[] heads = {"item", "need", "have", "short"};
-        int[] hr = {nameX + font.width(Component.translatable("mccitybuilder.materials.col.item")), needR, haveR, shortR};
-        for (int i = 0; i < heads.length; i++) {
-            String t = Component.translatable("mccitybuilder.materials.col." + heads[i]).getString();
-            g.drawString(font, t, hr[i] - font.width(t), iy, 0xFF6A6A6A, false);
-        }
-        g.fill(ix, iy + 10, ix + iw, iy + 11, 0xFF8B8B8B);
-        iy += 12;
-        int vis = (y + h - 4 - 22 - iy) / MAT_RH;
-        List<Materials.Row> rows = v.rows();
-        MaterialsView.scroll = Math.max(0, Math.min(MaterialsView.scroll, rows.size() - vis));
-        matListBox = new int[]{ix, iy, iw, vis * MAT_RH};
-        if (rows.isEmpty()) g.drawString(font, fit(Component.translatable("mccitybuilder.materials.empty").getString(), ix + 1, iy + 3, iw - 2), ix + 1, iy + 4, 0xFF6A6A6A, false);
-        for (int i = 0; i < vis && i + MaterialsView.scroll < rows.size(); i++) {
-            Materials.Row r = rows.get(i + MaterialsView.scroll);
-            int ry = iy + i * MAT_RH;
-            ItemStack st = new ItemStack(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(r.item())));
-            g.renderItem(st, ix + 1, ry + 1);
-            if (my >= ry && my < ry + MAT_RH && mx >= ix && mx < ix + iw) g.fill(ix, ry, ix + iw - 7, ry + MAT_RH, 0x30FFFFFF);
-            g.drawString(font, fit(st.getHoverName().getString(), nameX, ry + 4, needR - font.width(num(r.need())) - nameX - 4), nameX, ry + 5, VanillaUi.LABEL, false);
-            int[] vals = {r.need(), r.have(), r.missing()}, rights = {needR, haveR, shortR};
-            // Hovering Have: where it comes from (you · warehouse · builders), each source once.
-            String breakdown = com.volcanicmg.mccitybuilder.planner.Materials.breakdown(Component.translatable("mccitybuilder.materials.breakdown").getString(), MaterialsView.have(r.item()));
-            if (i == 0) anchor("materials_have_0", haveR - colW + 2, ry, colW - 2, MAT_RH);
-            hits.add(new Hit(haveR - colW + 2, ry, colW - 2, MAT_RH, () -> {
-            }, Component.literal(breakdown + (MaterialsView.buildersCounted() || !MaterialsView.serverKnows() ? "" : "  (" + Component.translatable("mccitybuilder.materials.no_builders").getString() + ")"))));
-            for (int k = 0; k < 3; k++) {
-                String t = k == 2 && vals[k] == 0 ? "-" : num(vals[k]);
-                // Too wide for the column: "1.2M", the whole number on hover (the Have cell's tooltip also lists the sources).
-                if (font.width(t) > colW - 4) t = com.volcanicmg.mccitybuilder.planner.Materials.compact(vals[k], 0);
-                g.drawString(font, t, rights[k] - font.width(t), ry + 5, k == 2 ? vals[k] > 0 ? 0xFFB02020 : 0xFF6A6A6A : k == 1 && vals[k] < r.need() ? 0xFF555555 : 0xFF404040, false);
-            }
-        }
-        if (rows.size() > vis && vis > 0) {
-            int th = Math.max(8, vis * MAT_RH * vis / rows.size()), ty = iy + (vis * MAT_RH - th) * MaterialsView.scroll / (rows.size() - vis);
-            VanillaUi.scroller(g, ix + iw - 6, iy, vis * MAT_RH, ty, th);
-        }
-        // Hint: what "have" counts (and what it doesn't), wrapped on up to two lines; a third is cut, whole on hover.
-        int hint = y + h - PAD - 20;
-        String hintKey = !MaterialsView.serverKnows() ? "hint_nostock" : MaterialsView.serverCountsBuilders() ? "hint" : "hint_wh";
-        anchor("materials_hint", ix, hint, iw, 20);
-        List<String> hl = LineHelp.wrap(Component.translatable("mccitybuilder.materials." + hintKey).getString(), iw - 2, font::width);
-        for (int i = 0; i < Math.min(2, hl.size()); i++) {
-            int ly = hl.size() == 1 ? hint + 5 : hint + 1 + 10 * i;
-            String line = i == 1 ? String.join(" ", hl.subList(1, hl.size())) : hl.get(0);
-            g.drawString(font, fit(line, ix + 1, ly - 1, iw - 2), ix + 1, ly, 0xFF555555, false);
-        }
-        List<Hit> mine = new ArrayList<>(hits.subList(before, hits.size()));
-        hits.subList(before, hits.size()).clear();
-        matBlock = new Hit(x, y, w, h, BLOCK, null);
-        hits.add(0, matBlock);
-        hits.addAll(0, mine);
-    }
-
-    // The Materials panel's item list box this frame (the wheel scrolls there), or null.
-    int[] matListBox;
-    Hit matBlock;
-
-    /** @return the selected segment's flat level from the layout, or MIN_VALUE */
-    static int selectedFlatY() {
-        int i = PlanView.selectedLine;
-        return i >= 0 && i < PlanView.lineHeights.size() ? PlanView.lineHeights.get(i)[0] : Integer.MIN_VALUE;
-    }
-
-    /** @return the piece's blocks as "12 x 6 x 5" (longest side first), "" while it loads */
-    static String sizeText(com.ldtteam.structurize.blueprints.v1.Blueprint bp) {
-        return bp == null ? "" : Component.translatable("mccitybuilder.line.card.size", Math.max(bp.getSizeX(), bp.getSizeZ()), Math.min(bp.getSizeX(), bp.getSizeZ()),
-                bp.getSizeY()).getString();
     }
 
     /**
@@ -2056,11 +1893,11 @@ final class PlannerScreen extends Screen {
             }, Component.translatable("mccitybuilder.materials.row.tip")));
             // No line panel showing a side panel: it goes left of this one, with the same blocker and bottom edge.
             if (MaterialsView.open && piecesBox == null) {
-                int mh = matHeight();
+                int mh = materialsPanel.matHeight();
                 piecesBox = new int[]{Math.max(4, x - 4 - w), Math.max(4, Math.min(y + h - mh, height - 4 - mh)), w, mh};
                 g.pose().pushPose();
                 g.pose().translate(0, 0, SIDE_LIFT);
-                materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
+                materialsPanel.materialsPanel(g, piecesBox[0], piecesBox[1], w, mh, mx, my);
                 g.pose().popPose();
             }
         }
@@ -3629,8 +3466,8 @@ final class PlannerScreen extends Screen {
         }
         // A panel over the preview (the Pieces panel, the joint menu, a tip) takes the wheel.
         Hit blocker = blockerAt(mx, my);
-        if (blocker != null && blocker != lineBlock && blocker != bigBlock && blocker != matBlock) return true;
-        if (matListBox != null && mx >= matListBox[0] && mx < matListBox[0] + matListBox[2] && my >= matListBox[1] && my < matListBox[1] + matListBox[3]) {
+        if (blocker != null && blocker != lineBlock && blocker != bigBlock && blocker != materialsPanel.matBlock) return true;
+        if (materialsPanel.matListBox != null && mx >= materialsPanel.matListBox[0] && mx < materialsPanel.matListBox[0] + materialsPanel.matListBox[2] && my >= materialsPanel.matListBox[1] && my < materialsPanel.matListBox[1] + materialsPanel.matListBox[3]) {
             MaterialsView.scroll = Math.max(0, MaterialsView.scroll - (int) Math.signum(sy));
             return true;
         }
