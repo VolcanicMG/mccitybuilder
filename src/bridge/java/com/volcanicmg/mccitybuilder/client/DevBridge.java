@@ -171,7 +171,7 @@ public final class DevBridge {
             });
             // The Decor tab's decorations (after "tab deco", optional "search <text>"): "path WxHxD" per line, for /deco.
             case "/decolist" -> client(() -> {
-                var m = PlannerScreen.class.getDeclaredMethod("decos");
+                var m = PalettePanel.class.getDeclaredMethod("decos");
                 m.setAccessible(true);
                 StringBuilder sb = new StringBuilder();
                 for (Object o : (java.util.List<?>) m.invoke(null)) {
@@ -1290,9 +1290,7 @@ public final class DevBridge {
                         if (ndc == null) return "behind camera";
                         long sx = Math.round((ndc[0] + 1) / 2 * s.width), sy = Math.round((1 - ndc[1]) / 2 * s.height);
                         // Snap to the nearest marker as last drawn (the projection here can be off by a frame's movement).
-                        var f = s.getClass().getDeclaredField("drawnMarkers");
-                        f.setAccessible(true);
-                        @SuppressWarnings("unchecked") java.util.List<int[]> drawn = (java.util.List<int[]>) f.get(s);
+                        java.util.List<int[]> drawn = ((PlannerScreen) s).markerOverlay.drawnMarkers;
                         long best = Long.MAX_VALUE, bx = sx, by = sy;
                         for (int[] d : drawn) {
                             long dd = (d[1] - sx) * (d[1] - sx) + (d[2] - sy) * (d[2] - sy);
@@ -1356,7 +1354,7 @@ public final class DevBridge {
                 var w = Minecraft.getInstance().getWindow();
                 return d[0] + " " + d[1] + " " + d[2] + " " + d[3] + " " + d[4] + " " + d[5] + " " + d[6] + " gui=" + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight();
             case "preview": {
-                var pf = PlannerScreen.class.getDeclaredField("previewRole");
+                var pf = PiecesPanel.class.getDeclaredField("previewRole");
                 pf.setAccessible(true);
                 return String.valueOf(pf.get(null));
             }
@@ -1381,21 +1379,29 @@ public final class DevBridge {
 
     /** Sets a private static of the planner screen (its palette / panel state). */
     private static void setPlanner(String name, Object v) throws ReflectiveOperationException {
-        var f = PlannerScreen.class.getDeclaredField(name);
+        java.lang.reflect.Field f = null;
+        for (Class<?> c : new Class<?>[]{PlannerScreen.class, PalettePanel.class, MarkerOverlay.class, PiecesPanel.class}) {
+            try {
+                f = c.getDeclaredField(name);
+                break;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        if (f == null) throw new NoSuchFieldException(name);
         f.setAccessible(true);
         f.set(null, v);
     }
 
     /** @return the palette's tab, search, item count and first names, read from the screen's own lists */
     private static String palette() throws ReflectiveOperationException {
-        var df = PlannerScreen.class.getDeclaredMethod("decoFolder");
+        var df = PalettePanel.class.getDeclaredMethod("decoFolder");
         df.setAccessible(true);
         boolean deco = df.invoke(null) != null;
-        var lm = PlannerScreen.class.getDeclaredMethod(deco ? "decos" : "huts");
+        var lm = PalettePanel.class.getDeclaredMethod(deco ? "decos" : "huts");
         lm.setAccessible(true);
-        var sf = PlannerScreen.class.getDeclaredField("search");
+        var sf = PalettePanel.class.getDeclaredField("search");
         sf.setAccessible(true);
-        var of = PlannerScreen.class.getDeclaredField("otherTab");
+        var of = PalettePanel.class.getDeclaredField("otherTab");
         of.setAccessible(true);
         java.util.List<String> names = new java.util.ArrayList<>();
         for (Object o : (java.util.List<?>) lm.invoke(null))
