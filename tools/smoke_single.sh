@@ -75,7 +75,7 @@ else
   B key r >/dev/null; sleep 0.5; p1=$(si_planned); B route undo >/dev/null; sleep 0.5; p2=$(si_planned)
   [[ "$p1" != "$p0" && "${p2% sel}" == "${p0% sel}" ]] && step "single edit: R turns it, Undo turns it back ($p1)" ok || step "single edit: R + undo" fail "$p0 / $p1 / $p2"
   at=$(si_hover $ax $az); B mouse "click $at" >/dev/null; sleep 0.5
-  B key page.up >/dev/null; sleep 0.5; p1=$(si_planned); B route undo >/dev/null; sleep 0.5; p2=$(si_planned)
+  B key key.keyboard.page.up >/dev/null; sleep 0.5; p1=$(si_planned); B route undo >/dev/null; sleep 0.5; p2=$(si_planned)
   IFS=, read -r _ y1 _ <<< "${p1%% *}"
   [[ "$y1" == $((ay + 1)) && "${p2%% *}" == "${p0%% *}" ]] && step "single edit: PgUp raises it, Undo lowers it ($y1)" ok || step "single edit: PgUp + undo" fail "$p0 / $p1 / $p2"
   at=$(si_hover $ax $az); B mouse "click $at" >/dev/null; sleep 0.5
@@ -83,13 +83,17 @@ else
   [[ "$n2" == $((n1 - 1)) && "$n3" == "$n1" ]] && step "single edit: Del removes it, Undo brings it back" ok || step "single edit: Del + undo" fail "$n1 / $n2 / $n3"
   # A drag: pressed on it, let go 8 cells along x.
   at=$(si_hover $ax $az); to=$(si_hover $((ax + 8)) $az)
-  B mouse "press $at" >/dev/null; sleep 0.3; B mouse "drag $to" >/dev/null; sleep 1; B mouse "drag $to" >/dev/null; sleep 1; B mouse "release $to" >/dev/null; sleep 1
+  si_drag() { B mouse "press $at" >/dev/null; sleep 0.3; B mouse "drag $to" >/dev/null; sleep 1; B mouse "drag $to" >/dev/null; sleep 1; B mouse "release $to" >/dev/null; sleep 1; }
+  si_drag
   p1=$(si_planned); IFS=, read -r x1 _ _ <<< "${p1%% *}"
   [[ -n "$x1" && "$x1" != "$ax" ]] && step "single edit: a drag moves it (${p0%% *} -> ${p1%% *})" ok || step "single edit: a drag moves it" fail "$p0 / $p1 / $(B single info)"
-  B planreload "" >/dev/null; sleep 2
-  [[ "$(si_planned)" == "${p1%% *}"* ]] && step "single edit: the moved one is saved (kept over a reload)" ok || step "single edit: moved one saved" fail "${p1} / $(si_planned)"
   B route undo >/dev/null; sleep 0.5
   [[ "$(si_planned)" == "${p0%% *}"* ]] && step "single edit: Undo puts the dragged one back" ok || step "single edit: undo the drag" fail "$p0 / $(si_planned)"
+  # Dragged again, then the plan read back from its file (a reload also starts a fresh undo history).
+  si_drag; p1=$(si_planned)
+  B planreload "" >/dev/null; sleep 2
+  [[ "$(si_planned)" == "${p1%% *}"* ]] && step "single edit: the moved one is saved (kept over a reload)" ok || step "single edit: moved one saved" fail "${p1} / $(si_planned)"
+  IFS=, read -r ax ay az <<< "$(si_planned | cut -d' ' -f1)"; p0=$(si_planned)
   # Onto a road: a segment beside it, then the single moved over it with the arrows (whichever moves it toward the road).
   B key x >/dev/null; sleep 0.3
   B drawline "road $((ax - 12)),$((az + 6)) $((ax + 12)),$((az + 6))" >/dev/null; sleep 4
@@ -99,7 +103,9 @@ else
   if [ "$zz" -lt "$az" ]; then B route undo >/dev/null; sleep 0.3; at=$(si_hover $ax $az); B mouse "click $at" >/dev/null; sleep 0.3; dirk=up; fi
   for _ in $(seq 10); do [[ "$(si_planned)" == *bad* ]] && break; B key $dirk >/dev/null; sleep 0.6; done
   [[ "$(si_planned)" == *bad* ]] && step "single edit: moved onto a road it shows red" ok || step "single edit: moved onto a road it shows red" fail "$(si_planned)"
+  # Back off the road (the moves were one undo step each; the road stays).
   for _ in $(seq 12); do [[ "$(si_planned)" == "${p0%% *}"* ]] && break; B route undo >/dev/null; sleep 0.3; done
+  B key x >/dev/null; sleep 0.3; B key x >/dev/null; sleep 0.3
   # Hand steps in Edit: Shift + wheel on the hovered road steps it; Undo restores it.
   rx=$((ax + 4)); rz=$((az + 6)); B mouse "move $(B project "$rx.5 $(B ground "$rx $rz").02 $rz.5")" >/dev/null; sleep 0.8
   s0=$(B stepstate | sed -n 's/.* dy=\([^ ]*\) .*/\1/p'); s1=$(B step "whole 1" | sed -n 's/.* dy=\([^ ]*\) .*/\1/p')

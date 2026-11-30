@@ -1803,7 +1803,7 @@ final class PlannerScreen extends Screen {
     /**
      * The part picker: the choices the row's arrows step through (auto, none, every piece group of the family) as
      * small 3D views, the current one framed white; a click sets the part the way the arrows do. Beside the Pieces
-     * panel (left of it, else over the line panel); rows that don't fit scroll with the wheel.
+     * panel (left of it, else over it); rows that don't fit scroll with the wheel.
      */
     private void rolePicker(GuiGraphics g, int[] pieces, int w, String pk, String famKey, String tool, int mx, int my) {
         PieceSets.Family f = PieceCatalog.familyOf(pk, famKey);
@@ -1815,7 +1815,8 @@ final class PlannerScreen extends Screen {
         for (var gr : PieceCatalog.allGroups(f)) choices.add(gr.base());
         int t = singleTile(w), rowsN = (choices.size() + SINGLE_COLS - 1) / SINGLE_COLS;
         int h = Math.min(height - 8, PAD + 24 + rowsN * (t + SINGLE_GAP) + PAD);
-        int x = pieces[0] - 4 - w >= 4 ? pieces[0] - 4 - w : Math.max(4, Math.min(width - 4 - w, pieces[0] + w + 4)), y = Math.max(4, Math.min(pieces[1], height - 4 - h));
+        // Left of the Pieces panel; with no room there, over it (never over the line panel, whose 3D preview would show through).
+        int x = pieces[0] - 4 - w >= 4 ? pieces[0] - 4 - w : pieces[0], y = Math.max(4, Math.min(pieces[1], height - 4 - h));
         int before = hits.size();
         panels.add(new int[]{x, y, w, h});
         roleBox = new int[]{x, y, w, h};
@@ -2252,7 +2253,8 @@ final class PlannerScreen extends Screen {
             int w = 0;
             for (String r : rows) w = Math.max(w, font.width(r));
             w += 8;
-            int cx = left + (room - w) / 2, y = 48;
+            // Under Edit's own bar (the mode and Tab line) when it shows.
+            int cx = left + (room - w) / 2, y = LineView.edit ? 64 : 48;
             g.fill(cx, y, cx + w, y + 2 + 10 * rows.size(), 0xC0000000);
             for (int k = 0; k < rows.size(); k++) g.drawString(font, rows.get(k), cx + 4, y + 2 + 10 * k, 0xFFFFD040, false);
         }
