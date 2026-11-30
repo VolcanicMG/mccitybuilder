@@ -210,8 +210,8 @@ public final class DevBridge {
                 var f = PieceCatalog.familyOf(pk, LineView.family());
                 if (f == null) return "no family";
                 String key = f.tool() + ":" + f.key();
-                var ref = JointEditorScreen.reference(pk, key, LineView.level);
-                var pr = new JointEditorScreen.Probe(pk, key, LineView.level);
+                var ref = JointTuning.reference(pk, key, LineView.level);
+                var pr = new JointTuning.Probe(pk, key, LineView.level);
                 com.volcanicmg.mccitybuilder.planner.JointCount.Result r = null;
                 for (int i = 0; i < 200 && !pr.finished(); i++) r = pr.step();
                 if (r == null) r = pr.step();
@@ -228,12 +228,12 @@ public final class DevBridge {
                 if (PieceCatalog.families(pk) == null) return "loading";
                 if (p[0].equals("count")) {
                     // The strict count (real + minor problems) first: the ratchet keeps tuning from regressing on either; then the split.
-                    var r = JointEditorScreen.reference(pk, p[1], Integer.parseInt(p[2]));
-                    return (r.bad() + r.minor()) + "/" + r.total() + (r.done() ? "" : "+" + r.pending()) + " real=" + r.bad() + " minor=" + r.minor() + " oldreal=" + JointEditorScreen.legacyReal(pk, p[1], Integer.parseInt(p[2])) + " " + r.failing() + r.minorNames();
+                    var r = JointTuning.reference(pk, p[1], Integer.parseInt(p[2]));
+                    return (r.bad() + r.minor()) + "/" + r.total() + (r.done() ? "" : "+" + r.pending()) + " real=" + r.bad() + " minor=" + r.minor() + " oldreal=" + JointTuning.legacyReal(pk, p[1], Integer.parseInt(p[2])) + " " + r.failing() + r.minorNames();
                 }
-                if (p[0].equals("issues")) return JointEditorScreen.issuesDump(pk, p[1], Integer.parseInt(p[2]));
-                if (p[0].equals("open")) return JointEditorScreen.openOn(pk, p[1], Integer.parseInt(p[2]), p[3]) ? "ok" : "no such case";
-                if (p[0].equals("tune")) return String.join("\n", JointEditorScreen.tune(pk, p[1], Integer.parseInt(p[2]), p.length > 3 ? Double.parseDouble(p[3]) : 0.6));
+                if (p[0].equals("issues")) return JointTuning.issuesDump(pk, p[1], Integer.parseInt(p[2]));
+                if (p[0].equals("open")) return JointTuning.openOn(pk, p[1], Integer.parseInt(p[2]), p[3]) ? "ok" : "no such case";
+                if (p[0].equals("tune")) return String.join("\n", JointTuning.tune(pk, p[1], Integer.parseInt(p[2]), p.length > 3 ? Double.parseDouble(p[3]) : 0.6));
                 StringBuilder sb = new StringBuilder();
                 for (String t : new String[]{"road", "wall"})
                     for (String key : PieceCatalog.familyKeys(pk, t)) {
