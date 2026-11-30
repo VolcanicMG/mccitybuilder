@@ -490,7 +490,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   pack (hut anchors are refused per piece); the open-orders cap counts orders a batch made (`BuiltRecords.markPiece`,
   saved) besides MineColonies' road / wall folders. `Crops.straightsOf` classifies with the built-in set-up and the
   pieces' shapes, so a straight only the player's set-up names can't be cropped (Fill gaps). Client side a piece is
-  `Planner.linePiece`: MineColonies' folders (the 0.2 rule), or this player's built line pieces in a set folder; a
+  `PlannerDecos.linePiece`: MineColonies' folders (the 0.2 rule), or this player's built line pieces in a set folder; a
   standalone decoration there keeps its decoration ground offset and removal path.
 - Completeness (`PieceSets.slots / missing`): roads straight / corner / T / crossing / end cap, walls also gate and
   tower; each missing one has a plain-words line (`mccitybuilder.sets.missing.<role>`: butt joint, no cap, no gate).
@@ -516,7 +516,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   ghost (top ground block + the blueprint's ground anchor offset - 1). Planned pieces show as Structurize ghosts with
   footprint outlines (red: outside the claims or into an existing building).
 - Smart slopes (height option "Follow ground (slopes)", off by default; saved as `S lineKey` rows so older builds load
-  plain Follow; Flat / Flat chain / Smooth never use slopes). Measure, don't trust names: `PieceLayout.analyse` reads a
+  plain Follow; Flat / Flat chain / Smooth never use slopes). Measure, don't trust names: `PieceLayoutSlopes.analyse` reads a
   SLOPE piece's unturned blocks (its axis, else both) in half blocks (bottom slabs from the client's `halves`): per
   slice the walkable deck (lamps, rails, stubs ignored), width, rise, the end surfaces and faces. `autoFit` keeps it
   only when its deck only climbs by whole blocks, it is as wide as the straight, its low end's surface is the
@@ -621,7 +621,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   - Remove on a built branch: its joint where two or more other built segments end (a T or cross in a through road)
     stays, handed to one of them (`Plan.sharedJoints`), so the through road keeps no hole; the T stays a T (a new branch onto that
     two-armed T is refused like any built joint for now).
-- Overlap rule (`PieceLayout.destructive`, grids keep air apart from substitution): a run reaches into the joint's
+- Overlap rule (`PieceLayoutJoints.destructive`, grids keep air apart from substitution): a run reaches into the joint's
   trim only as far as no cell would clear or replace a block of the other piece in EITHER build order (air pasted
   clears the world; substitution leaves it; survival builders work in any order); otherwise it stops at the joint's
   box (centred, with a cosmetic gap). The medievaloak tower's ring holds air next to the parapet, so runs meet the
@@ -629,7 +629,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   / cross / tower in every turn against its main straight both ways round: no destructive overlap; it prints which
   families meet the body exactly and which keep a gap. Planned and live pieces that would clear or replace each
   other's blocks (crossing segments, a road through a wall) are drawn red (`PieceCatalog.clash`, all pairs).
-- Heights (`PieceLayout.levels`, per segment, saved): follow the ground (each piece at its centre's ground, as
+- Heights (`PieceLayoutHeights.levels`, per segment, saved): follow the ground (each piece at its centre's ground, as
   before), flat (every piece at the highest ground under any of its pieces), flat chain (the chain's shared level:
   `chainBase`, the highest ground of its segments so far; a higher segment lifts the earlier ones), smooth (raised so
   neighbours differ by at most 1, never below their ground); plus `dy` blocks (PgUp / PgDn). One Y at every seam: a
@@ -639,9 +639,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   vertical one at the corner). Roads in Follow ground (either kind; walls and the other modes unchanged) never step
   more than 1 block at a seam a slope doesn't cover (a player jumps one): after the joints have levelled the runs' ends
   (`PieceCatalog.climb`), two segments meeting with no joint piece get the lower end raised to within one of the other,
-  then each run goes through `PieceLayout.clampClimb` (pure): seams a slope covers count their rise as flat, the end
+  then each run goes through `PieceLayoutHeights.clampClimb` (pure): seams a slope covers count their rise as flat, the end
   tiles at a joint / another segment (and a cap against a slope) are pinned, and the rest take the midpoint of the raised envelope (an
-  embankment) and the cut one (into the hill), ties raised, each only as far as the piece allows: `PieceLayout.cover`
+  embankment) and the cut one (into the hill), ties raised, each only as far as the piece allows: `PieceLayoutHeights.cover`
   measures a piece's grid (cached per path / turn): raised, the lowest block of every deck column must still rest on
   the land (a one-layer piece: 1); cut, the layers above its ground layer must paste in every deck column (air or
   blocks replace the hill; substitution leaves it on the deck; a one-layer piece: 0). The bounds are taken from where
@@ -727,13 +727,13 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   makes a four-way joint (auto: the cross piece); a segment along an arm already there is refused (`Plan.arms`), and
   so is a new arm at a joint of built or sending segments. Hovering a T with the line tool shows its open side (cyan).
 - Snap feedback: shown by its result, no marker of its own. Before a start, a snap onto an end, joint or piece held
-  `LineView.PROBE_MS` (300 ms) lays out the click's result as the live ghost (`probe`: a short run out of the snapped
+  `LineSnapView.PROBE_MS` (300 ms) lays out the click's result as the live ghost (`probe`: a short run out of the snapped
   cell, in line from an open end, else to the free side nearest the cursor; the touched segments drawn from that
   layout, so the joint replaces the piece there); nothing is drawn over the plan before the hold (the plain hover
   piece used to sit on the snapped piece and read as a red clash). A result that would be red isn't shown: the label
-  says why (`probeWhy`). `LineView.renderSnap` outlines the target (the joint piece, the segment a T splits, seam
-  ticks for a whole-pieces length). The label is a badge (`PlannerScreen.snapBadge`): the Pieces panel's icon of the
-  joint it makes (`LineView.snapIcon`), a short text ("End · continue or turn", "T · middle of piece", "In line"), a
+  says why (`probeWhy`). `LineRender.renderSnap` outlines the target (the joint piece, the segment a T splits, seam
+  ticks for a whole-pieces length). The label is a badge (`CursorLabels.snapBadge`): the Pieces panel's icon of the
+  joint it makes (`LineSnapView.snapIcon`), a short text ("End · continue or turn", "T · middle of piece", "In line"), a
   thin border and text in the state's colour (cyan snapped, green its result shown / fits, amber / red a problem,
   saying it), a border glow on a new target; two lines at most, kept on screen.
 - Direction-free joints (`PieceLayout.frameRot`, `rotBox`, `fitBack`): a joint is laid out in its configuration's own
@@ -765,7 +765,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   Save). Saved per pack in `mccitybuilder/piecesets/<pack>.txt` as `align|<joint path>|<joint turn - d>|<straight
   path>|<straight turn - d>` -> `shift,depth` (keyed relative to the run's direction, so it holds for every
   orientation of the shape; the family and role are implied by the joint piece). The stored shift is the run box's
-  right-hand edge (looking along the run) less the joint box's (`PieceLayout.worldShift` / `alignShift`): a world
+  right-hand edge (looking along the run) less the joint box's (`PieceLayoutAlign.worldShift` / `alignShift`): a world
   shift would land differently once the shape turns, as the boxes' centring isn't symmetric. Files are written with a
   `#v2` first line; a file without it (`PieceSets.loadOverrides`) holds world shifts, so its alignments are marked
   `shift,depth,w` and `fit` uses them as world shifts (exactly what the player saw) until the editor re-saves them. `PieceLayout.fit` asks the
@@ -778,11 +778,11 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   screen's "Check joints" and by the editor's own button): lays out every joint case the family has (corner and inner
   corner in both hands, T, cross, tower, end cap) against its main straight with `layout(role, case, flipped, turn)`
   (the same code as the editor, so saved and drafted alignments count) and lists each as OK or with its problems:
-  overlap (`PieceLayout.destructiveAt` on the laid-out fit), no fit (no contact or a Jaccard match under 0.3),
+  overlap (`PieceLayoutAlign.destructiveAt` on the laid-out fit), no fit (no contact or a Jaccard match under 0.3),
   off-centre (a run's lateral centre more than a cell from the joint box's). Fix opens the editor on that case with the
   first no-fit run selected. The editor's case list shows the same verdicts with Prev / Next. Auto-align removes the
   saved alignments of the case's runs and its `joint|` setting (a built-in one still applies; the note says so). Try
-  next best steps the selected run through `PieceLayout.ranked` (the automatic pick, then every safe {shift, contact
+  next best steps the selected run through `PieceLayoutJoints.ranked` (the automatic pick, then every safe {shift, contact
   layer} by match, depth, |shift|; an unsaved draft). Arrow keys nudge shift (left / right) and depth (up shallower /
   down deeper), R turns the joint piece. Copy to mirrored case (L-left <-> L-right of a corner / inner corner) saves
   each run's alignment with its gaps to the joint box swapped to the other side (a reflection swaps left and right),
@@ -790,9 +790,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Built-in joint settings (`src/main/resources/mccitybuilder/alignments/<pack name>.txt`, `PieceSets.builtIn`, the
   overrides file format; the pack name as the game knows it, `[^A-Za-z0-9._-]` -> `_`): hand-checked fixes for
   joints the search lays out badly. One line per configuration, `joint|<joint path>|<out:straight path:straight
-  turns>,...` (every line's out and straight relative to the rotation whose key sorts first, `PieceLayout.jointKey`)
+  turns>,...` (every line's out and straight relative to the rotation whose key sorts first, `PieceLayoutAlign.jointKey`)
   -> `<turn> <out>:<shift>,<depth> ...` (the joint's turn and each run's alignment in that rotation). It applies to
-  that exact configuration only (`PieceLayout.jointFix`): the turn replaces the turn search and each run's setting
+  that exact configuration only (`PieceLayoutAlign.jointFix`): the turn replaces the turn search and each run's setting
   goes to `fit` after a player's alignment and before the search; nothing reaches other joints or their turn
   scores. A player's saved override of the configuration key wins (`PieceCatalog.jointLookup`), and a player's
   `align|` alignment (saved or drafted) for one of the configuration's runs under some turn keeps that turn, the
@@ -810,7 +810,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Shipped set tuning (the built-ins hold what was already tested, so a player never redoes it; their own saves still win):
   the files `alignments/<pack>.txt` are produced in the dev client, not by hand. Per pack and family / level, the bridge's
   `inv count|<family>|<level>` is the Fix joints badge (the check list's verdicts) and `inv tune|<family>|<level>[|<min
-  match>]` runs `JointEditorScreen.tune`: for each failing case the editor's Auto-fix, else `deepFix` (the best total
+  match>]` runs `JointTuning.tune`: for each failing case the editor's Auto-fix, else `deepFix` (the best total
   match over all eight joint orientations and every safe run alignment whose run touches, is centred and matches at
   least `min match`, default 0.6), then Save; a case that doesn't lay out clean (overlap, no fit, off-centre) with every
   run at that match keeps the automatic layout, nothing broken or sloppy is saved. Role picks that detection misread
@@ -856,7 +856,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   on a mirror. A first cut used the RotationMirror ordinal itself (4-7 = mirrored) and every flipped line heading the
   back way (sturn 4 / 5) laid out, ghosted and pasted mirrored straights (review); `sturn` now also wraps to 0-3
   (`PieceLayout.straightTurns`, SelfCheck drives it for both axes x 4 directions x flip x frame turns). `orient` adds
-  turns keeping the mirror; `ordinal` / `fromOrdinal` convert at the edges (`PieceCatalog.rotation`, `Planner.turns`,
+  turns keeping the mirror; `ordinal` / `fromOrdinal` convert at the edges (`PieceCatalog.rotation`, `PlannerDecos.turns`,
   the joint editor's picker). `Grid.mirrored` / `oriented` = Mirror.FRONT_BACK, x to sx-1-x, then the turns.
   `PieceCatalog.rotation / rotated / grid`, `Placed.turns`, ghosts, batches and the server carry it (the wire takes the
   RotationMirror ordinal 0-7, as before). Built records (`P` rows) write a mirrored turn as `2m`; a plain number reads
@@ -907,7 +907,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Towers: a run stops at a tower's box when the ring beside the body is air (an overlap would clear it in either
   build order); the edit-mode joint label says "1-block gap (the joint's ring holds air ...)" (`jointGapAir`). A
   thin wall on a wide tower is centred to half a block (shift 0 on ties: walls stay straight through a tower).
-  Dormant: `PieceLayout.jointFirst` + `destructiveAfter` (only a run's air over a joint block counts, so a run may
+  Dormant: `PieceLayoutJoints.jointFirst` + `destructiveAfter` (only a run's air over a joint block counts, so a run may
   fill the ring: 127 of 162 tower cases would reach the body, medievaloak included; 35 still stop). It is OFF
   (`PlanView` sets it false) because nothing guarantees the paste order the rule assumes: the server pastes in
   the order it receives, a refused or timed-out batch drops only its own segment's rest while other segments' runs
@@ -923,7 +923,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Clear asks "Click Clear again to remove all N planned wall segments" (3 s), then removes every planned segment of
   the tool at once (the chain ends, the plan is laid out again) and says what stayed: "N built or sending walls kept
   (Remove deletes built ones)".
-- Joint menu (edit mode, a click on a joint node; `LineView.openJointMenu`, `Plan.menuTypes`): the types that mean
+- Joint menu (edit mode, a click on a joint node; `LineJointMenu.openJointMenu`, `Plan.menuTypes`): the types that mean
   something for the node's shape (a free end: auto = its cap, end cap, tower standing at the wall's end, none; an L:
   auto, corner, inner corner, tower, none; a T: auto, T, tower, none; a cross: auto, cross, tower, none; straight
   on: auto, tower, none), the panel saying "This end" / "This joint"; an end's type is saved per cell like a joint's
@@ -998,9 +998,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   on hover. Dev bridge: `citizenstock x y z item n`, `hire x y z`, `materials` rows end in `you= wh= bu=`. Hidden when nothing is consumed: `Planner.instant()` (creative + Instant) or `Planner.funded()`
   (creative + Builders (free) on a City Builder server). Not reachable from the plan panel (its row would need its own
   placement rule); huts show in the line panel's All and Huts tabs. Dev bridge: `materials [open|close|all|roads|huts|refresh|mode X]`.
-- Joint count (`client/JointCheck`, `JointEditorScreen.Probe`, pure tally in `planner/JointCount`): the Pieces button's amber badge and
-  "Fix joints (N)" count the family's cases with a REAL problem: `overlap` (`PieceLayout.destructiveAt`: blocks would break) or
-  `opening` (`PieceLayout.openingAt`: a whole slice across the run's axis, between the joint's last block toward the run and the run's
+- Joint count (`client/JointCheck`, `JointTuning.Probe`, pure tally in `planner/JointCount`): the Pieces button's amber badge and
+  "Fix joints (N)" count the family's cases with a REAL problem: `overlap` (`PieceLayoutAlign.destructiveAt`: blocks would break) or
+  `opening` (`PieceLayoutAlign.openingAt`: a whole slice across the run's axis, between the joint's last block toward the run and the run's
   first, with no block at all: for a wall air base to top across its thickness, for a road the surface band `y -2..1` around the ground).
   `nofit` (a gap or poor match that leaves blocks in every slice: trim, berm, kerb, parapet) and `offcentre` are MINOR (`JointCount.stateOf`), and so is an opening at a TOWER joint, reported as `towergap` (a 1-2 block slit where the parapet ring meets a wall end; it reads as the stakes' own rhythm in game):
   no badge, a grey "(N minor)" and a grey heading in the hover. The dev bridge's `inv count` still leads with the strict count (real +
@@ -1041,7 +1041,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   time-stamped, and a request releases only its own (a stuck piece finishing late can't clear a newer mark). Survival is checked when ordered: builders later replace what is there
   when they build.
 
-### Single pieces (`PlannerScreen.singlePanel`, `Planner.single`, `PieceLayout.snapFlush`)
+### Single pieces (`SinglePicker.singlePanel`, `PlannerPlacing.single`, `PieceLayout.snapFlush`)
 
 - The road / wall panel's Single piece button (beside Edit) opens a picker where the Pieces panel opens: the family's
   groups at the line's level / variant, grouped Straights / Joints / Slopes / Ends & more (every SLOPE piece; a set
@@ -1053,15 +1053,15 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Singles are entries, so Build sends them like decorations (server part DECO / DECO_ORDER), Materials counts them with
   the roads and walls, and they render whenever plan mode or a line tool is on. Saved as `SP` + the entry's 14 fields
   (older builds read only 14-field rows: they skip them). They never take part in joints or layouts.
-- Editing (`PlanView.singleSelected / singleAt`, `LineView.press / singleDrag / singleRelease`): with the road / wall
+- Editing (`PlanView.singleSelected / singleAt`, `LineEdit.press / singleDrag / singleRelease`): with the road / wall
   tool's Edit on, a single under the cursor wins the click over a segment (outlined while hovered, white when
-  selected) and takes the plan-entry keys (`PlannerScreen.entryKeys`: arrows, PgUp / PgDn, R, M, Del; Backspace stays
-  Undo; `[ ]` stay the tool's level). A drag lifts it out of the plan into the Single piece ghost (`Planner.liftSingle`,
+  selected) and takes the plan-entry keys (`GuideCoach.entryKeys`: arrows, PgUp / PgDn, R, M, Del; Backspace stays
+  Undo; `[ ]` stay the tool's level). A drag lifts it out of the plan into the Single piece ghost (`PlannerPlacing.liftSingle`,
   its turn kept), so it snaps flush like placement; the release plans it there (no second undo step), Esc puts it back.
   Every single edit is one LineView undo step (entries included), saves and re-runs the clash pass; one in the entry
   queue (being built) is refused with a flash. Built singles leave the plan, so there is nothing to edit. Plan mode
   selects singles too (its edits are now undo steps for singles).
-- Hand steps in Edit: `LineView.scrollStep` runs in Edit (not during a drag or a lifted single). The thing under the
+- Hand steps in Edit: `LineWheel.scrollStep` runs in Edit (not during a drag or a lifted single). The thing under the
   cursor wins: a hovered single takes Shift / Ctrl + wheel as raise / lower, else a hovered segment steps; a selected
   single takes Shift + wheel with nothing under the cursor. A planned segment hovered 0.7 s shows the wheel keys by the
   cursor (two rows at most).
@@ -1086,7 +1086,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Dev bridge: `ponder <topic> <step> [t]` opens the guide at a topic index and step (1-based), held at fraction t of the step (omitted: playing);
   `ponder dump` prints the step's layout.
 
-### Stepping planned segments and pieces by hand (`planner/ScrollStep`, `client/LineView.scrollStep`)
+### Stepping planned segments and pieces by hand (`planner/ScrollStep`, `client/LineWheel.scrollStep`)
 
 - Shift + wheel on a hovered planned segment (road / wall tool on, not drawing, not editing) changes its `dy` (the PgUp / PgDn offset);
   Ctrl + wheel changes `PlanView.pieceDy` for the hovered piece (key: `Plan.pieceKey` = tool + the piece's box corner, not the segment's own key, which changes on a split / join, so steps survive a branch start, a T, drawing across and their Undo; `prunePieceDy` drops keys whose corner lies inside no same-tool segment any more). A hut ghost keeps Shift + wheel,
@@ -1100,7 +1100,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Saved as `O tool x z dy` rows (`Plan.write` / `readPieceDy` / `prunePieceDy`; older builds skip the row type, old plans load unchanged; rows
   without a line from the first draft are dropped); the undo snapshot carries them and an undo assigns them without saving (its `setLines` saves
   once, against the restored lines). The file write is held while a gesture runs (`PlanView.holdSave`) and written when it pauses, or at once when the planner closes or another plan loads (`flushSave`); the flat Y /
-  "Y nn" label is the segment's own level, not a stepped first piece's. The wheel accumulator resets when the hovered segment or piece changes. "Y 72 (+3)" is `LineView.stepText()` at the cursor; the amber air under raised pieces is the existing
+  "Y nn" label is the segment's own level, not a stepped first piece's. The wheel accumulator resets when the hovered segment or piece changes. "Y 72 (+3)" is `LineWheel.stepText()` at the cursor; the amber air under raised pieces is the existing
   `PlanView.floating`. Dev bridge: `step whole|piece delta`, `stepstate`.
 
 ### Snap-endpoint markers (`client/EndMarkers`, `planner/EndMark`)
@@ -1108,15 +1108,15 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Drawing only; the snapping is `LineView`'s and unchanged. Every open end of the tool's own kind (`endCount == 1`; built ends too) is a
   marker, cached per `layoutVersion` / lines / tool. No circles: at each end the END FACE of the segment's last piece (its real width x
   height on the open side, from `PlanView.linePieces`) glows (a translucent quad in `EndMarkers.QUADS`, drawn in its own pass after the lines
-  batch from `Planner.renderWorld`), crisp corner brackets (short L-shaped line pairs, ~0.45 block per leg) frame its four corners, and
+  batch from `PlannerBorder.renderWorld`), crisp corner brackets (short L-shaped line pairs, ~0.45 block per leg) frame its four corners, and
   two small solid chevrons (filled arrowheads) lie flat just past the end pointing the way a new segment continues. Brackets and chevrons
   grow with the camera height (`EndMark.scale`).
 - State per frame: faint (idle, or not near: faint cyan face, brackets, chevrons), near (drawing, cursor within 3 capture radii, not under
   Shift: the face pulses, brackets opaque, chevrons march outward one after the other, a thin dashed pull line from the cursor to the face),
-  snapped (`LineView.snappedTo`, which also covers a free end that moves, `join_moved`: solid green face and brackets, chevrons hidden, the
+  snapped (`LineSnapView.snappedTo`, which also covers a free end that moves, `join_moved`: solid green face and brackets, chevrons hidden, the
   badge) or blocked (an arm already runs that way, or the set has no piece for the joint: amber face and brackets, an X on the face and the
   reason in the badge).
-- Badge (`PlannerScreen.endBadges`, billboarded, sized to its text, wrapped onto at most two 180 px rows, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
+- Badge (`CursorLabels.endBadges`, billboarded, sized to its text, wrapped onto at most two 180 px rows, flipped to the other side of the end when it would run off the screen): the joint word (L, T, Cross, Tower from
   `EndMark.joint`) and the verdict from the live layout's `jointMatch` / `jointGapAir` (`EndMark.verdict`: gap -> problem, amber; below
   90% -> minor, grey; else fits, green). Dev bridge: `endmarks`.
 
@@ -1254,11 +1254,27 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
 | Package | Minecraft? | What |
 |---|---|---|
 | `planner` | no | `DroneCamera` (the camera model; `step` = turn + move with the pivot carried along), `PlacementState` (follow / adjust), `CameraMath` (ray, pan, ease, clamp), `ColonyGeometry` (claims, footprint, border, bounds, building pick), `Costs` (material list), `Materials` (plan totals, shortfall), `QueueOrder` (priorities, stage progress), `QueueIcons`, `HutCatalog` (palette categories, level paths), `Hints` (controls guide) |
-| `client` | yes | `Planner` (state, camera, placement, selection), `PlannerScreen` (UI + input), `Blueprints` (hut blueprint lookup), `VanillaUi`, `PlannerClient` (key, events) |
+| `client` | yes | `Planner` (state, selection, confirm) with `PlannerCamera` / `PlannerPlacing` / `PlannerDecos` / `PlannerBuilders` / `PlannerBorder`, `PlannerScreen` (UI shell) with its panels and `PlannerInput`, `Blueprints` (hut blueprint lookup), `VanillaUi`, `PlannerClient` (key, events) |
+
+### Where the big classes' code lives
+
+The large client / planner classes are split by area; each helper owns its static state. The helper classes of the
+screens (`PlannerScreen`, `JointEditorScreen`, `PonderScreen`) hold their screen as `ui` and are created by it
+(`PlannerScreen.markerOverlay`, `.linePanel`, ...); the statics-only ones (`LineView`, `Planner`, `PieceLayout` families)
+call each other through plain static imports. A name you can't find in the old file is in one of these:
+
+| Old class | Stays in it | Split out |
+|---|---|---|
+| `PlannerScreen` | frame loop, toolbar / banner / plan panel, shared widgets (`fit`, `stackLabel`, `picker`, `iconButton`), pack choice | `LinePanel` (road / wall panel, tiers), `PiecesPanel` (role rows, preview card, 3D tip), `RolePicker`, `SinglePicker`, `MaterialsPanel`, `PalettePanel` (huts, decos, Other, search), `QueuePanel`, `SelectionPanel` (upgrade / repair / remove), `CursorLabels` (length readout, badges, edit overlay), `MarkerOverlay` (citizen markers, joint menu), `GuideCoach` (guide, coach tips, key bars), `PlannerInput` (clicks, drags, wheel, keys) |
+| `LineView` | chain state, `aim` (live preview), `click` / `drop`, routing glue | `LineSnapView` (snapping, auto-connect, probe), `LineEdit` (edit mode, drags), `LineSingle` (single-piece edit), `LineJointMenu` (joint types, menu), `LineUndo`, `LineOptions`, `LineWheel` (Shift / Ctrl + wheel), `LineActions` (raise, fill gaps, remove, clear, gate), `LineRender` (world outlines) |
+| `PieceLayout` | tiling, `Grid` / `Fit`, joint squares, run starts | `PieceLayoutJoints` (joint fit, face scores, turn choice, memo), `PieceLayoutAlign` (alignments, override keys, `JointFix`), `PieceLayoutHeights` (levels, smoothing, climb clamp), `PieceLayoutSlopes`, `PieceLayoutGround`, `PieceLayoutCrops` |
+| `Planner` | active / enter / exit / tick, selection, confirm and the creative actions | `PlannerCamera` (drone, zoom, picking), `PlannerPlacing` (ghost, rotate, drop, validate), `PlannerDecos` (decoration / other-pieces sync), `PlannerBuilders`, `PlannerBorder` (border, world render) |
+| `JointEditorScreen` | state, layout, saving, input | `JointTuning` (check / auto-fix engine), `JointEditorDraw` |
+| `PonderScreen` | topic / step state, input | `PonderStage` (3D scene), `PonderOverlays` (captions, timeline, controls), `PonderDraw` (easing, icons) |
 
 ## Flow
 
-Place: palette click → `Planner.startPlacing(hut)` → ghost follows the cursor (`RenderingCache`) → click →
+Place: palette click → `PlannerPlacing.startPlacing(hut)` → ghost follows the cursor (`RenderingCache`) → click →
 `BuildToolPlacementMessage` (Survival, "minecolonies") → when the hut's building view appears in the colony view
 (≤ 15 s) → `BuildRequestMessage(BUILD)` creates the builder work order.
 
