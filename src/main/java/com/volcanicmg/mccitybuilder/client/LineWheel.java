@@ -2,6 +2,7 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
 import static com.volcanicmg.mccitybuilder.client.LineRender.*;
 import static com.volcanicmg.mccitybuilder.client.LineView.*;
 import static com.volcanicmg.mccitybuilder.client.LineOptions.*;
@@ -45,7 +46,7 @@ final class LineWheel {
         }
         PieceCatalog.Placed p = hoverPiece;
         // Another segment or piece under the cursor: nothing gathered or merged carries over.
-        String target = hoverLine + (whole ? "|whole" : "|" + (p == null ? "-" : Plan.pieceKey(l, p.box()[0], p.box()[1])));
+        String target = hoverLine + (whole ? "|whole" : "|" + (p == null ? "-" : PlanText.pieceKey(l, p.box()[0], p.box()[1])));
         if (!target.equals(stepTarget)) {
             wheel.reset();
             stepTarget = target;
@@ -71,7 +72,7 @@ final class LineWheel {
         stepLine = hoverLine;
         stepWhole = whole;
         stepUntil = now + 1800;
-        if (p != null) stepKey = Plan.pieceKey(l, p.box()[0], p.box()[1]);
+        if (p != null) stepKey = PlanText.pieceKey(l, p.box()[0], p.box()[1]);
         if (whole) PlanLines.replaceLine(l, l.withHeight(l.height(), com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(l.dy(), d, 0), l.base()));
         else {
             java.util.Map<String, Integer> m = new java.util.HashMap<>(PlanView.pieceDy);
@@ -90,7 +91,7 @@ final class LineWheel {
         // The piece stepped (Ctrl), else the segment's flat level or its first straight.
         for (PieceCatalog.Placed q : PlanView.linePieces.get(stepLine)) {
             if (q.joint()) continue;
-            if (!stepWhole && Plan.pieceKey(PlanView.lines.get(stepLine), q.box()[0], q.box()[1]).equals(stepKey)) level = q.level();
+            if (!stepWhole && PlanText.pieceKey(PlanView.lines.get(stepLine), q.box()[0], q.box()[1]).equals(stepKey)) level = q.level();
             else if (stepWhole && level == Integer.MIN_VALUE) level = q.level();
         }
         if (stepWhole && stepLine < PlanView.lineHeights.size() && PlanView.lineHeights.get(stepLine)[0] != Integer.MIN_VALUE) level = PlanView.lineHeights.get(stepLine)[0];

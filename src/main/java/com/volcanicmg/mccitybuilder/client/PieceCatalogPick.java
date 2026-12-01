@@ -7,6 +7,7 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -137,7 +138,7 @@ final class PieceCatalogPick {
             int[] bx = p.box();
             lens[q] = dir % 2 == 0 ? bx[2] - bx[0] + 1 : bx[3] - bx[1] + 1;
             boolean special = p.role() != PieceSets.Role.STRAIGHT;
-            locked[q] |= special || PieceLayoutCrops.cropOf(p.path()) != null || pieceDy.getOrDefault(Plan.pieceKey(l, bx[0], bx[1]), 0) != 0;
+            locked[q] |= special || PieceLayoutCrops.cropOf(p.path()) != null || pieceDy.getOrDefault(PlanText.pieceKey(l, bx[0], bx[1]), 0) != 0;
             // A gate's seam neighbours share its level; a cap's may slope away from it (shareSeams left them level with it).
             if (p.role() == PieceSets.Role.GATE) {
                 if (q > 0) locked[q - 1] = true;

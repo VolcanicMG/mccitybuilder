@@ -2,6 +2,8 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.List;
 import static com.volcanicmg.mccitybuilder.client.LineRender.*;
@@ -70,13 +72,13 @@ final class LineJointMenu {
         java.util.Map<Long, Integer> trial = Plan.withJoint(PlanView.jointTypes, k, t);
         // A type that costs a run a straight: runs with a free end grow to fit; a run fixed at both ends refuses it.
         PieceCatalog.Layout lay = PieceCatalog.layout(base, trial);
-        List<Plan.Line> ls = Plan.refitFree(base, at, lay.offs(), lensAll(), PlanLines::locked, 12);
+        List<Plan.Line> ls = PlanMove.refitFree(base, at, lay.offs(), lensAll(), PlanLines::locked, 12);
         PieceCatalog.Layout lay2 = PieceCatalog.layout(ls, trial);
         double match = PieceCatalog.jointMatch.getOrDefault(k, t == Plan.J_NONE ? 1.0 : 0.0);
         int short2 = 0;
         for (int i : at) {
             int before = straights(PlanView.linePieces, i), after = straights(lay2.lines(), i);
-            int avail = Plan.cells(ls.get(i)) - lay2.offs().get(i)[0] - lay2.offs().get(i)[1];
+            int avail = PlanMove.cells(ls.get(i)) - lay2.offs().get(i)[0] - lay2.offs().get(i)[1];
             if (after < before) short2 = Math.max(short2, Math.max(1, before * minRun(i) - avail));
         }
         return new Trial(trial, ls, short2, match, flips);
@@ -171,7 +173,7 @@ final class LineJointMenu {
         Plan.Line l = PlanView.lines.get(at.get(0));
         var f = PieceCatalog.familyOf(l.pack(), l.family());
         int degree = at.size();
-        boolean collinear = degree == 2 && Plan.collinearAt(PlanView.lines, at.get(0), at.get(1));
+        boolean collinear = degree == 2 && PlanRoute.collinearAt(PlanView.lines, at.get(0), at.get(1));
         List<Integer> types = Plan.menuTypes(degree, collinear);
         // Auto's piece for an L follows the walls' outside (inner corner when they face out into the bend).
         List<Plan.Line> ls = new ArrayList<>();

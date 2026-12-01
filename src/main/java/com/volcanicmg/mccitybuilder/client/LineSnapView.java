@@ -6,6 +6,8 @@ import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.List;
 import static com.volcanicmg.mccitybuilder.client.LineRender.*;
@@ -271,14 +273,14 @@ final class LineSnapView {
     }
 
     /**
-     * @return the elbow reaching end {@code e} from the start ({@link Plan#elbows}), inside the claims: the one continuing
+     * @return the elbow reaching end {@code e} from the start ({@link PlanRoute#elbows}), inside the claims: the one continuing
      * the live segment's last direction (else turning off the previous segment) first, the other with R; null for none
      */
     static int[] elbow(int[] e) {
         int pref = lastDir;
         if (pref < 0 && prevDir != null) pref = prevDir[0] == 0 ? (e[0] > start[0] ? 0 : 2) : (e[1] > start[1] ? 1 : 3);
         List<int[]> els = new ArrayList<>();
-        for (int[] el : Plan.elbows(PlanView.lines, tool, start, e, pref)) if (!outside(next(start, el)) && !outside(next(el, e))) els.add(el);
+        for (int[] el : PlanRoute.elbows(PlanView.lines, tool, start, e, pref)) if (!outside(next(start, el)) && !outside(next(el, e))) els.add(el);
         if (els.isEmpty()) return null;
         return els.get(elbowAlt && els.size() > 1 ? 1 : 0);
     }
@@ -334,7 +336,7 @@ final class LineSnapView {
         int[] lens = PieceCatalogPick.runLengths(prev);
         int reach = PieceCatalogPick.reachOf(prev, role), max = reach;
         for (int l : lens) max = Math.max(max, l + reach);
-        int d = LineSnap.extension(Plan.cells(prev), PlanView.lineOffs.get(idx)[0], reach, lens, max);
+        int d = LineSnap.extension(PlanMove.cells(prev), PlanView.lineOffs.get(idx)[0], reach, lens, max);
         if (d <= 0) return null;
         int sx = Integer.signum(start[0] - prev.x0()), sz = Integer.signum(start[1] - prev.z0());
         return new int[]{sx * d, sz * d};
@@ -361,7 +363,7 @@ final class LineSnapView {
         List<Integer> lost = new ArrayList<>();
         for (int i : at) if (i < before.size() && straights(lay.lines(), i) < straights(before, i)) lost.add(i);
         if (lost.isEmpty()) return;
-        List<Plan.Line> ls = Plan.refitFree(PlanView.lines, lost, lay.offs(), lensAll(), PlanLines::locked, 12);
+        List<Plan.Line> ls = PlanMove.refitFree(PlanView.lines, lost, lay.offs(), lensAll(), PlanLines::locked, 12);
         PieceCatalog.Layout lay2 = PieceCatalog.layout(ls, PlanView.jointTypes);
         for (int i : lost)
             if (straights(lay2.lines(), i) < straights(before, i)) {
@@ -401,7 +403,7 @@ final class LineSnapView {
      * null when every side is taken
      */
     static int[] probeDir(int[] c, double cx, double cz) {
-        java.util.Set<Integer> arms = new java.util.HashSet<>(Plan.arms(PlanView.lines, c));
+        java.util.Set<Integer> arms = new java.util.HashSet<>(PlanRoute.arms(PlanView.lines, c));
         boolean body = false;
         for (Plan.Line l : PlanView.lines)
             if (onLine(l, c) && !(l.x0() == c[0] && l.z0() == c[1]) && !(l.x1() == c[0] && l.z1() == c[1])) {
@@ -438,7 +440,7 @@ final class LineSnapView {
             case "connect" -> PieceSets.Role.CORNER;
             default -> {
                 int[] c = start == null ? hover : end;
-                int n = c == null ? 2 : Plan.arms(PlanView.lines, c).size() + 1;
+                int n = c == null ? 2 : PlanRoute.arms(PlanView.lines, c).size() + 1;
                 yield n >= 4 ? PieceSets.Role.CROSS : n == 3 ? PieceSets.Role.TEE : PieceSets.Role.CORNER;
             }
         };

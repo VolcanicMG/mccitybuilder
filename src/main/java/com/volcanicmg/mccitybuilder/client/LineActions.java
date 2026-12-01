@@ -1,6 +1,7 @@
 package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.List;
 import static com.volcanicmg.mccitybuilder.client.LineRender.*;
@@ -151,7 +152,7 @@ final class LineActions {
      * tool's segments are untouched). The first click arms it for 3 s; Undo brings them all back.
      */
     static void clearTool() {
-        List<Plan.Line> keep = Plan.clearTool(PlanView.lines, tool, PlanLines::locked);
+        List<Plan.Line> keep = PlanMove.clearTool(PlanView.lines, tool, PlanLines::locked);
         int n = PlanView.lines.size() - keep.size();
         if (n == 0) return;
         long now = System.currentTimeMillis();

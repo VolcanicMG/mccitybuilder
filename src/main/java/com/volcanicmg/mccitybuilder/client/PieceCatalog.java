@@ -13,6 +13,8 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
 import com.volcanicmg.mccitybuilder.server.Crops;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -267,7 +269,7 @@ final class PieceCatalog {
      * exactly at the joint's face (no overlap, no gap); free ends get an end cap; a gate goes in the middle when
      * asked; straights fill the rest, and what can't be covered is left at a free end and reported.
      */
-    /** The built segments' pieces as built (keyed by {@link Plan#lineKey}): fixed inputs, never laid out again. Set by PlanView. */
+    /** The built segments' pieces as built (keyed by {@link PlanBuilt#lineKey}): fixed inputs, never laid out again. Set by PlanView. */
     static Map<String, List<Plan.BuiltPiece>> builtPieces = Map.of();
 
     /** Single planned pieces stepped up or down by hand (cell of the piece's box corner to blocks), added after the line's own heights. Set by PlanView. */
@@ -355,7 +357,7 @@ final class PieceCatalog {
         Map<Long, Object[]> upgraded = new HashMap<>();
         for (int i = 0; i < lines.size(); i++) {
             Plan.Line l = lines.get(i);
-            List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1())) : null;
+            List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1())) : null;
             if (stored == null || stored.isEmpty()) continue;
             List<Placed> ps = new ArrayList<>();
             boolean loading = false;
@@ -798,7 +800,7 @@ final class PieceCatalog {
             if (!pieceDy.isEmpty() && !l.built() && groundOverride == null)
                 for (int q = 0; q < run.size(); q++) {
                     int[] bx = placed.get(run.get(q)).box();
-                    lv[q] += pieceDy.getOrDefault(Plan.pieceKey(l, bx[0], bx[1]), 0);
+                    lv[q] += pieceDy.getOrDefault(PlanText.pieceKey(l, bx[0], bx[1]), 0);
                 }
             for (int q = 0; q < run.size(); q++) placed.set(run.get(q), relevel(l.pack(), placed.get(run.get(q)), lv[q]));
             lineRun.put(i, run);

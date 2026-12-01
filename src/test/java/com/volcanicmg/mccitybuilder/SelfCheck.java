@@ -24,6 +24,11 @@ import com.volcanicmg.mccitybuilder.planner.JointCount;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
+import com.volcanicmg.mccitybuilder.planner.PlanFacing;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import com.volcanicmg.mccitybuilder.planner.Route;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -894,23 +899,23 @@ public final class SelfCheck {
         var a = new com.volcanicmg.mccitybuilder.planner.Plan.Entry("minecolonies:blockhutbaker", "birch", "craftsmanship/luxury/baker2.blueprint", 2,
                 10, 64, 10, 1, 5, 64, 5, 14, 72, 15);
         var b = new com.volcanicmg.mccitybuilder.planner.Plan.Entry(null, "birch", "decorations/misc/well.blueprint", 0, 40, 64, 40, 0, 38, 64, 38, 42, 68, 42);
-        String text = com.volcanicmg.mccitybuilder.planner.Plan.write(List.of(a, b));
-        var back = com.volcanicmg.mccitybuilder.planner.Plan.read(text + "garbage\tline\n");
+        String text = com.volcanicmg.mccitybuilder.planner.PlanText.write(List.of(a, b));
+        var back = com.volcanicmg.mccitybuilder.planner.PlanText.read(text + "garbage\tline\n");
         check(back.equals(List.of(a, b)), "plan round trip: " + back);
-        check(com.volcanicmg.mccitybuilder.planner.Plan.read("not a plan\n" + text.substring(text.indexOf('\n') + 1)).isEmpty(), "wrong header = empty plan");
+        check(com.volcanicmg.mccitybuilder.planner.PlanText.read("not a plan\n" + text.substring(text.indexOf('\n') + 1)).isEmpty(), "wrong header = empty plan");
         check(a.moved(1, 0, -2).minX() == 6 && a.moved(1, 0, -2).z() == 8, "moving moves the box");
         // Level targets: their own rows, invisible to the entry / line readers.
-        String withT = Plan.write(List.of(a), List.of(), Map.of(), Map.of(), List.of(new int[]{10, 64, 10, 3}, new int[]{1, 2, 3, 99}));
-        var ts = Plan.readTargets(withT + "T\tx\t1\t2\t3\n");
+        String withT = PlanText.write(List.of(a), List.of(), Map.of(), Map.of(), List.of(new int[]{10, 64, 10, 3}, new int[]{1, 2, 3, 99}));
+        var ts = PlanText.readTargets(withT + "T\tx\t1\t2\t3\n");
         check(ts.size() == 1 && java.util.Arrays.equals(ts.get(0), new int[]{10, 64, 10, 3, 0, 0, 0}), "targets round trip, bad levels and rows skipped");
         // A target's builder: its own TB row (older builds keep the T row and skip it); older files read as any builder.
-        String withB = Plan.write(List.of(a), List.of(), Map.of(), Map.of(), List.of(new int[]{10, 64, 10, 3, 20, 65, -4}, new int[]{30, 64, 30, 2, 0, 0, 0}));
-        var tb = Plan.readTargets(withB + "TB\t30\t64\t30\tx\t1\t1\n");
+        String withB = PlanText.write(List.of(a), List.of(), Map.of(), Map.of(), List.of(new int[]{10, 64, 10, 3, 20, 65, -4}, new int[]{30, 64, 30, 2, 0, 0, 0}));
+        var tb = PlanText.readTargets(withB + "TB\t30\t64\t30\tx\t1\t1\n");
         check(tb.size() == 2 && java.util.Arrays.equals(tb.get(0), new int[]{10, 64, 10, 3, 20, 65, -4}) && java.util.Arrays.equals(tb.get(1), new int[]{30, 64, 30, 2, 0, 0, 0})
                 && withB.split("\nTB\t", -1).length == 2, "target builders round trip, any builder writes no TB row, a damaged TB row is skipped");
         check(withB.lines().filter(l -> l.startsWith("T\t")).allMatch(l -> l.split("\t").length == 5), "T rows keep 5 fields (older builds still read them)");
-        check(Plan.read(withT).equals(List.of(a)) && Plan.readLines(withT).isEmpty(), "target rows don't disturb entries or lines");
-        check(Plan.readTargets("not a plan\nT\t1\t2\t3\t4\n").isEmpty(), "targets need the plan header");
+        check(PlanText.read(withT).equals(List.of(a)) && PlanText.readLines(withT).isEmpty(), "target rows don't disturb entries or lines");
+        check(PlanText.readTargets("not a plan\nT\t1\t2\t3\t4\n").isEmpty(), "targets need the plan header");
         // Shared plans: what a server keeps from a client.
         check(Plan.shareable(a, 0, 0, 200, -64, 320) && Plan.shareable(b, 0, 0, 200, -64, 320), "plain entries are shareable");
         check(!Plan.shareable(a, 1000, 0, 200, -64, 320), "an entry far from the colony isn't");
@@ -965,30 +970,30 @@ public final class SelfCheck {
         List<Plan.Line> u = List.of(w.apply(new int[]{0, 0}, new int[]{20, 0}), w.apply(new int[]{0, 0}, new int[]{0, 15}));
         int[] start = {0, 15}, target = {20, 0};
         // Going north first would run back along the left side: only the bottom-right elbow.
-        List<int[]> els = Plan.elbows(u, "wall", start, target, -1);
+        List<int[]> els = PlanRoute.elbows(u, "wall", start, target, -1);
         check(els.size() == 1 && els.get(0)[0] == 20 && els.get(0)[1] == 15, "U closes through the bottom-right elbow: " + els.stream().map(java.util.Arrays::toString).toList());
-        check(Plan.elbows(u, "road", start, target, -1).size() == 2, "another tool's lines don't block an elbow");
+        check(PlanRoute.elbows(u, "road", start, target, -1).size() == 2, "another tool's lines don't block an elbow");
         // Collinear (or the same cell): no route, plain end snapping.
-        check(Plan.elbows(u, "wall", new int[]{0, 15}, new int[]{0, 0}, -1).isEmpty() && Plan.elbows(u, "wall", new int[]{5, 15}, new int[]{20, 15}, -1).isEmpty(), "collinear target: no elbow");
+        check(PlanRoute.elbows(u, "wall", new int[]{0, 15}, new int[]{0, 0}, -1).isEmpty() && PlanRoute.elbows(u, "wall", new int[]{5, 15}, new int[]{20, 15}, -1).isEmpty(), "collinear target: no elbow");
         // Free field: both elbows, the preferred direction first.
         List<Plan.Line> one = List.of(w.apply(new int[]{20, 0}, new int[]{30, 0}));
-        List<int[]> two = Plan.elbows(one, "wall", new int[]{0, 10}, new int[]{20, 0}, 3);
+        List<int[]> two = PlanRoute.elbows(one, "wall", new int[]{0, 10}, new int[]{20, 0}, 3);
         check(two.size() == 2 && two.get(0)[0] == 0 && two.get(0)[1] == 0, "preferred first segment north: elbow (0,0) first");
-        two = Plan.elbows(one, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
+        two = PlanRoute.elbows(one, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
         check(two.size() == 2 && two.get(0)[0] == 20 && two.get(0)[1] == 10, "preferred first segment east: elbow (20,10) first");
         // The target's own arm: entering it along its line is refused (that elbow lies on it anyway).
-        List<int[]> e3 = Plan.elbows(List.of(w.apply(new int[]{10, 0}, new int[]{20, 0})), "wall", new int[]{0, 10}, new int[]{20, 0}, -1);
+        List<int[]> e3 = PlanRoute.elbows(List.of(w.apply(new int[]{10, 0}, new int[]{20, 0})), "wall", new int[]{0, 10}, new int[]{20, 0}, -1);
         check(e3.size() == 1 && e3.get(0)[0] == 20 && e3.get(0)[1] == 10, "never along the target's arm: " + e3.stream().map(java.util.Arrays::toString).toList());
         // A leg crossing a wall: rejected.
         List<Plan.Line> wall = List.of(w.apply(new int[]{10, -5}, new int[]{10, 20}), w.apply(new int[]{20, 0}, new int[]{25, 0}));
-        check(Plan.elbows(wall, "wall", new int[]{0, 10}, new int[]{20, 0}, -1).isEmpty(), "both routes cross the wall at x 10: none");
+        check(PlanRoute.elbows(wall, "wall", new int[]{0, 10}, new int[]{20, 0}, -1).isEmpty(), "both routes cross the wall at x 10: none");
         // A leg lying along a wall: rejected.
         List<Plan.Line> along = List.of(w.apply(new int[]{20, 0}, new int[]{30, 0}), w.apply(new int[]{3, 10}, new int[]{12, 10}));
-        List<int[]> e4 = Plan.elbows(along, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
+        List<int[]> e4 = PlanRoute.elbows(along, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
         check(e4.size() == 1 && e4.get(0)[0] == 0 && e4.get(0)[1] == 0, "the east-first route overlaps the wall on z 10: only (0,0)");
         // A diagonal wall through a route's cell blocks that route.
         List<Plan.Line> diag = List.of(w.apply(new int[]{20, 0}, new int[]{30, 0}), w.apply(new int[]{5, 5}, new int[]{15, 15}));
-        List<int[]> e5 = Plan.elbows(diag, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
+        List<int[]> e5 = PlanRoute.elbows(diag, "wall", new int[]{0, 10}, new int[]{20, 0}, 0);
         check(e5.size() == 1 && e5.get(0)[0] == 0 && e5.get(0)[1] == 0, "the diagonal crosses z 10 at x 10: only (0,0)");
         // Anywhere over an open end's piece (a 5-wide road's end tile, x 10..13, z 0..4) snaps to that end, its side edges too.
         List<int[]> endBoxes = List.of(new int[]{30, 30, 33, 34}, new int[]{10, 0, 13, 4});
@@ -1073,8 +1078,8 @@ public final class SelfCheck {
                 && Plan.addressKey("2001:db8::1").equals("2001:db8::1:25565") && Plan.addressKey("host:bad").equals("host:25565"), "plan address keys");
         // The flag: written only when set (older builds read 17 fields), read back either way.
         Plan.Line l = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, 0, false, false), lf = l.between(0, 5, 20, 5).withFill(true);
-        String txt = Plan.write(List.of(), List.of(l, lf));
-        check(Plan.readLines(txt).equals(List.of(l, lf)), "fill flag round-trips");
+        String txt = PlanText.write(List.of(), List.of(l, lf));
+        check(PlanText.readLines(txt).equals(List.of(l, lf)), "fill flag round-trips");
         // An older build reads only L3 rows of exactly 17 fields and skips unknown rows: it must keep every line.
         check(txt.lines().filter(x -> x.startsWith("L3") && x.split("\t").length == 17).count() == 2, "old parsers keep filled lines (the flag is an F row)");
         check(txt.lines().anyMatch(x -> x.equals("F\t0\t5\t20\t5")), "the fill flag is its own row");
@@ -1101,7 +1106,7 @@ public final class SelfCheck {
     }
 
     /**
-     * Walls face out on their own ({@link Plan#outwardFlip}): a loop out of what it encloses whichever way it was drawn,
+     * Walls face out on their own ({@link PlanFacing#outwardFlip}): a loop out of what it encloses whichever way it was drawn,
      * an open chain away from the town hall (on both sides of it), a branch on from the wall it joins; a chain the
      * player flipped in part is left alone.
      */
@@ -1115,45 +1120,45 @@ public final class SelfCheck {
         List<Plan.Line> none = List.of();
         // A loop: the town hall doesn't matter (inside, outside or unknown).
         for (int[] th : new int[][]{null, {10, 5}, {100, 100}}) {
-            check(Boolean.FALSE.equals(Plan.outwardFlip(chain.apply(ccw), none, th)), "a loop drawn counter-clockwise already faces out");
-            check(Boolean.TRUE.equals(Plan.outwardFlip(chain.apply(cw), none, th)), "a loop drawn clockwise flips to face out");
+            check(Boolean.FALSE.equals(PlanFacing.outwardFlip(chain.apply(ccw), none, th)), "a loop drawn counter-clockwise already faces out");
+            check(Boolean.TRUE.equals(PlanFacing.outwardFlip(chain.apply(cw), none, th)), "a loop drawn clockwise flips to face out");
         }
         // An L-shaped loop (a concave corner): still out of what it encloses.
         int[][] ell = {{0, 0}, {20, 0}, {20, 10}, {10, 10}, {10, 20}, {0, 20}, {0, 0}};
-        check(Boolean.TRUE.equals(Plan.outwardFlip(chain.apply(ell), none, null)), "an L-shaped loop drawn clockwise flips");
+        check(Boolean.TRUE.equals(PlanFacing.outwardFlip(chain.apply(ell), none, null)), "an L-shaped loop drawn clockwise flips");
         // Open: away from the town hall, on either side; none known: the default stays.
         int[][] open = {{0, 0}, {20, 0}, {20, 10}};
-        check(Boolean.TRUE.equals(Plan.outwardFlip(chain.apply(open), none, new int[]{10, 5})), "an open chain around the town hall on its right flips");
-        check(Boolean.FALSE.equals(Plan.outwardFlip(chain.apply(open), none, new int[]{30, -10})), "an open chain with the town hall on its left already faces out");
-        check(Boolean.FALSE.equals(Plan.outwardFlip(chain.apply(new int[][]{{0, 0}, {20, 0}}), none, new int[]{10, -6})), "a straight wall south of the town hall faces south");
-        check(Boolean.TRUE.equals(Plan.outwardFlip(chain.apply(new int[][]{{0, 0}, {20, 0}}), none, new int[]{10, 6})), "a straight wall north of the town hall faces north");
-        check(Plan.outwardFlip(chain.apply(open), none, null) == null && Plan.outwardFlip(chain.apply(new int[][]{{0, 0}, {20, 0}}), none, new int[]{30, 0}) == null,
+        check(Boolean.TRUE.equals(PlanFacing.outwardFlip(chain.apply(open), none, new int[]{10, 5})), "an open chain around the town hall on its right flips");
+        check(Boolean.FALSE.equals(PlanFacing.outwardFlip(chain.apply(open), none, new int[]{30, -10})), "an open chain with the town hall on its left already faces out");
+        check(Boolean.FALSE.equals(PlanFacing.outwardFlip(chain.apply(new int[][]{{0, 0}, {20, 0}}), none, new int[]{10, -6})), "a straight wall south of the town hall faces south");
+        check(Boolean.TRUE.equals(PlanFacing.outwardFlip(chain.apply(new int[][]{{0, 0}, {20, 0}}), none, new int[]{10, 6})), "a straight wall north of the town hall faces north");
+        check(PlanFacing.outwardFlip(chain.apply(open), none, null) == null && PlanFacing.outwardFlip(chain.apply(new int[][]{{0, 0}, {20, 0}}), none, new int[]{30, 0}) == null,
                 "no town hall, or the town hall on the wall's line: the default stays");
         // Joining another wall: its outside carries on through the joint, whatever the town hall says.
         Plan.Line wall = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, 0, false, false);
         for (boolean f : new boolean[]{false, true}) {
             Plan.Line w = wall.withFlip(f);
-            check(Boolean.valueOf(f).equals(Plan.outwardFlip(chain.apply(new int[][]{{20, 0}, {20, 10}}), List.of(w), new int[]{25, 5})), "on from a wall's end: its flip");
-            check(Boolean.valueOf(!f).equals(Plan.outwardFlip(chain.apply(new int[][]{{0, 0}, {0, 10}}), List.of(w), new int[]{5, 5})), "off a wall's start: the other flip");
-            check(Boolean.valueOf(f).equals(Plan.outwardFlip(chain.apply(new int[][]{{0, 10}, {0, 0}}), List.of(w), new int[]{5, 5})), "into a wall's start: its flip");
+            check(Boolean.valueOf(f).equals(PlanFacing.outwardFlip(chain.apply(new int[][]{{20, 0}, {20, 10}}), List.of(w), new int[]{25, 5})), "on from a wall's end: its flip");
+            check(Boolean.valueOf(!f).equals(PlanFacing.outwardFlip(chain.apply(new int[][]{{0, 0}, {0, 10}}), List.of(w), new int[]{5, 5})), "off a wall's start: the other flip");
+            check(Boolean.valueOf(f).equals(PlanFacing.outwardFlip(chain.apply(new int[][]{{0, 10}, {0, 0}}), List.of(w), new int[]{5, 5})), "into a wall's start: its flip");
             // A T branch (the wall split at the branch, or not yet): continues the half arriving at the joint.
             List<Plan.Line> split = List.of(w.between(0, 0, 10, 0), w.between(10, 0, 20, 0));
             for (List<Plan.Line> ls : List.of(split, List.of(w)))
                 for (int[][] br : new int[][][]{{{10, 0}, {10, 10}}, {{10, 0}, {10, -10}}, {{10, 10}, {10, 0}}})
-                    check(Boolean.valueOf(f).equals(Plan.outwardFlip(chain.apply(br), ls, new int[]{3, 3})), "a T branch follows the wall it joins");
+                    check(Boolean.valueOf(f).equals(PlanFacing.outwardFlip(chain.apply(br), ls, new int[]{3, 3})), "a T branch follows the wall it joins");
         }
         // The player's flip: a chain flipped in part is left alone.
         List<Plan.Line> mixed = new java.util.ArrayList<>(chain.apply(cw));
         mixed.set(1, mixed.get(1).withFlip(true));
-        check(Plan.outwardFlip(mixed, none, null) == null, "a loop the player flipped in part is left alone");
-        check(Plan.outwardFlip(List.of(new Plan.Line("road", 0, 0, 20, 0, "p", "f", 1, 0, false, false)), none, new int[]{10, 6}) == null, "roads have no outside");
+        check(PlanFacing.outwardFlip(mixed, none, null) == null, "a loop the player flipped in part is left alone");
+        check(PlanFacing.outwardFlip(List.of(new Plan.Line("road", 0, 0, 20, 0, "p", "f", 1, 0, false, false)), none, new int[]{10, 6}) == null, "roads have no outside");
     }
 
     /**
      * One click of the wall tool as LineView.drop makes it, with the plan's own calls: the segment's side
-     * (LineView.flipFor: {@link Plan#autoFlip} with it added), a free end joined from across moved (LineView.moveEnd =
-     * {@link Plan.Line#between}), an end on a wall's body split there ({@link Plan#split}, PlanLines.splitAt), the
-     * segment added, the walls it passes split ({@link Plan#splitThrough}), then {@link Plan#faceChain} (LineView.faceOut).
+     * (LineView.flipFor: {@link PlanFacing#autoFlip} with it added), a free end joined from across moved (LineView.moveEnd =
+     * {@link Plan.Line#between}), an end on a wall's body split there ({@link PlanRoute#split}, PlanLines.splitAt), the
+     * segment added, the walls it passes split ({@link PlanRoute#splitThrough}), then {@link PlanFacing#faceChain} (LineView.faceOut).
      * Left out (they don't change which walls a chain holds or how they face): the drop's straight-on merge and corner
      * grow, the T-cell split of a passed free end, the crossing code's own swap of the new segment's parts (faceChain
      * finds them again anyway), refitAround's length refits; and the side is picked before the free-end move and end
@@ -1161,34 +1166,34 @@ public final class SelfCheck {
      *
      * @param adjust {line index, end, x, z} of a free end joined from across, or null
      */
-    private static Plan.Faced click(List<Plan.Line> lines, List<Plan.Line> chain, int[] hall, int[] a, int[] b, int[] adjust) {
+    private static PlanFacing.Faced click(List<Plan.Line> lines, List<Plan.Line> chain, int[] hall, int[] a, int[] b, int[] adjust) {
         List<Plan.Line> ls = new java.util.ArrayList<>(lines), ch = new java.util.ArrayList<>(chain);
         Plan.Line l = new Plan.Line("wall", a[0], a[1], b[0], b[1], "p", "f", 1, 0, false, false);
         List<Plan.Line> with = new java.util.ArrayList<>(ch);
         with.add(l);
-        Boolean f = Plan.autoFlip(with, ls, hall);
+        Boolean f = PlanFacing.autoFlip(with, ls, hall);
         l = l.faced(f != null ? f : !ch.isEmpty() && ch.get(0).flip());
         if (adjust != null) {
             Plan.Line o = ls.get(adjust[0]);
             ls.set(adjust[0], adjust[1] == 0 ? o.between(adjust[2], adjust[3], o.x1(), o.z1()) : o.between(o.x0(), o.z0(), adjust[2], adjust[3]));
         }
-        Plan.split(ls, b, x -> false);
+        PlanRoute.split(ls, b, x -> false);
         ls.add(l);
         ch.add(l);
-        Plan.splitThrough(ls, l, x -> false);
-        return Plan.faceChain(ls, ch, hall, x -> false, true);
+        PlanRoute.splitThrough(ls, l, x -> false);
+        return PlanFacing.faceChain(ls, ch, hall, x -> false, true);
     }
 
     /** @return the plan after drawing one chain through {@code pts} on {@code lines} */
     private static List<Plan.Line> drawChain(List<Plan.Line> lines, int[] hall, int[]... pts) {
-        Plan.Faced r = new Plan.Faced(lines, List.of());
+        PlanFacing.Faced r = new PlanFacing.Faced(lines, List.of());
         for (int k = 0; k + 1 < pts.length; k++) r = click(r.lines(), r.chain(), hall, pts[k], pts[k + 1], null);
         return r.lines();
     }
 
-    /** @return true when the single loop through segment i faces out of what it encloses (every wall as {@link Plan#loopFlips} wants) */
+    /** @return true when the single loop through segment i faces out of what it encloses (every wall as {@link PlanFacing#loopFlips} wants) */
     private static boolean loopOut(List<Plan.Line> lines, int i) {
-        var m = Plan.loopFlips(lines, i);
+        var m = PlanFacing.loopFlips(lines, i);
         return m != null && m.entrySet().stream().allMatch(e -> lines.get(e.getKey()).flip() == e.getValue());
     }
 
@@ -1211,7 +1216,7 @@ public final class SelfCheck {
         }
         // An open chain whose side of the town hall changes as it grows: one side for all of it, the final chain's.
         List<Plan.Line> g = drawChain(List.of(), new int[]{5, 5}, new int[]{0, 0}, new int[]{10, 0}, new int[]{10, -20}, new int[]{40, -20}, new int[]{40, 30});
-        check(sides.apply(g).size() == 1 && Boolean.valueOf(g.get(0).flip()).equals(Plan.autoFlip(g, g, new int[]{5, 5})), "a growing open chain stays one side");
+        check(sides.apply(g).size() == 1 && Boolean.valueOf(g.get(0).flip()).equals(PlanFacing.autoFlip(g, g, new int[]{5, 5})), "a growing open chain stays one side");
         // The town hall north-west: the open chains face the other way until their loop closes.
         int[] far = {-50, -50};
         // A lasso: the chain ends on its own first wall (split there); the ring and its tail face out of the ring.
@@ -1226,7 +1231,7 @@ public final class SelfCheck {
         check(loopOut(tee, tee.size() - 1), "a ring closed by a T onto another chain faces out of it");
         // ... closed by joining the first chain's free end from across (that end moves onto the line).
         List<Plan.Line> b = drawChain(List.of(), far, new int[]{2, 0}, new int[]{20, 0}, new int[]{20, 10});
-        Plan.Faced j = click(b, List.of(), far, new int[]{20, 10}, new int[]{0, 10}, null);
+        PlanFacing.Faced j = click(b, List.of(), far, new int[]{20, 10}, new int[]{0, 10}, null);
         j = click(j.lines(), j.chain(), far, new int[]{0, 10}, new int[]{0, 0}, new int[]{0, 0, 0, 0});
         check(loopOut(j.lines(), j.lines().size() - 1), "a ring closed by joining a free end from across faces out of it");
         // ... but a wall the player flipped since stays as it is (withFlip: the player's side).
@@ -1236,23 +1241,23 @@ public final class SelfCheck {
         check(drawChain(pf, far, new int[]{20, 10}, new int[]{0, 10}, new int[]{0, 0}).get(0).flip() == kept && !pf.get(0).faced(),
                 "a wall the player flipped stays when a loop closes");
         // Undo of a loop closure, then the same click again: the same plan (sides and faced marks travel in the lines).
-        Plan.Faced half = new Plan.Faced(List.of(), List.of());
+        PlanFacing.Faced half = new PlanFacing.Faced(List.of(), List.of());
         for (int k = 0; k < 3; k++) half = click(half.lines(), half.chain(), far, cw[k], cw[k + 1], null);
-        Plan.Faced closed = click(half.lines(), half.chain(), far, cw[3], cw[4], null);
-        Plan.Faced again = click(half.lines(), half.chain(), far, cw[3], cw[4], null);
+        PlanFacing.Faced closed = click(half.lines(), half.chain(), far, cw[3], cw[4], null);
+        PlanFacing.Faced again = click(half.lines(), half.chain(), far, cw[3], cw[4], null);
         check(closed.lines().equals(again.lines()) && closed.lines().stream().allMatch(Plan.Line::faced), "undo then redraw closes the loop the same way");
         // A chain holding a locked (sending) segment isn't turned: it stays one side.
         List<Plan.Line> open = drawChain(List.of(), new int[]{10, 5}, new int[]{0, 0}, new int[]{20, 0});
         Plan.Line sending = open.get(0);
-        Plan.Faced held = Plan.faceChain(open, open, new int[]{10, -5}, l -> l.equals(sending), true);
+        PlanFacing.Faced held = PlanFacing.faceChain(open, open, new int[]{10, -5}, l -> l.equals(sending), true);
         check(held.lines().equals(open), "a chain with a sending segment isn't turned");
         // A chord makes no single loop.
         List<Plan.Line> chord = new java.util.ArrayList<>(drawChain(List.of(), null, cw));
         chord.add(new Plan.Line("wall", 0, 0, 20, 10, "p", "f", 1, 0, false, false));
-        check(Plan.loopFlips(chord, 0) == null, "a chord: no single loop");
+        check(PlanFacing.loopFlips(chord, 0) == null, "a chord: no single loop");
         // Saved and read back, the planner's sides stay the planner's; a line saved without the mark is the player's.
-        String txt = Plan.write(List.of(), closed.lines(), java.util.Map.of(), java.util.Map.of(), List.of());
-        check(Plan.readLines(txt).equals(closed.lines()) && !Plan.readLines(txt.replaceAll("(?m)^A\t.*\n", "")).get(0).faced(), "faced marks are saved");
+        String txt = PlanText.write(List.of(), closed.lines(), java.util.Map.of(), java.util.Map.of(), List.of());
+        check(PlanText.readLines(txt).equals(closed.lines()) && !PlanText.readLines(txt.replaceAll("(?m)^A\t.*\n", "")).get(0).faced(), "faced marks are saved");
     }
 
     /**
@@ -1272,8 +1277,8 @@ public final class SelfCheck {
     private static void builtNodes() {
         Plan.Line built = new Plan.Line("wall", 0, 0, 10, 0, "p", "f", 1, 0, false, false).asBuilt(), plan = new Plan.Line("wall", 10, 0, 10, 10, "p", "f", 1, 0, false, false);
         List<Plan.Line> ls = List.of(built, plan);
-        check(!Plan.nodeMovable(ls, new int[]{0, 0}, Plan.Line::built) && !Plan.nodeMovable(ls, new int[]{10, 0}, Plan.Line::built), "built ends and shared joints don't drag");
-        check(Plan.nodeMovable(ls, new int[]{10, 10}, Plan.Line::built), "a planned segment's free end drags");
+        check(!PlanRoute.nodeMovable(ls, new int[]{0, 0}, Plan.Line::built) && !PlanRoute.nodeMovable(ls, new int[]{10, 0}, Plan.Line::built), "built ends and shared joints don't drag");
+        check(PlanRoute.nodeMovable(ls, new int[]{10, 10}, Plan.Line::built), "a planned segment's free end drags");
     }
 
     private static void lines() throws Exception {
@@ -1323,9 +1328,9 @@ public final class SelfCheck {
         alignments();
         // Saved lines round trip; hostile rows (huge segments, old vanilla rows) are skipped.
         var line = new com.volcanicmg.mccitybuilder.planner.Plan.Line("wall", 1, 2, 30, 2, "medievaloak", "wall:walls/segment", 3, -1, true, true);
-        String text = com.volcanicmg.mccitybuilder.planner.Plan.write(List.of(), List.of(line));
-        check(com.volcanicmg.mccitybuilder.planner.Plan.readLines(text).equals(List.of(line)), "plan lines round trip");
-        check(com.volcanicmg.mccitybuilder.planner.Plan.readLines(text + "L2\twall\t0\t0\t99999\t0\tp\tf\t1\t-1\tfalse\tfalse\nL\troad\t0\t0\t5\t0\t3\t0\tfalse\tfalse\tfalse\tfalse\tminecraft:gravel\n")
+        String text = com.volcanicmg.mccitybuilder.planner.PlanText.write(List.of(), List.of(line));
+        check(com.volcanicmg.mccitybuilder.planner.PlanText.readLines(text).equals(List.of(line)), "plan lines round trip");
+        check(com.volcanicmg.mccitybuilder.planner.PlanText.readLines(text + "L2\twall\t0\t0\t99999\t0\tp\tf\t1\t-1\tfalse\tfalse\nL\troad\t0\t0\t5\t0\t3\t0\tfalse\tfalse\tfalse\tfalse\tminecraft:gravel\n")
                 .size() == 1, "huge and old rows skipped");
     }
 
@@ -1646,26 +1651,26 @@ public final class SelfCheck {
                 "built record keys");
         // Built pieces round trip and stay as built (a new run meeting a built joint takes them as they are).
         var bp = new Plan.BuiltPiece(0, 0, 20, 0, "walls/corner/corner5.blueprint", 3, 23, 71, 2, 17, -3, 23, 3, "CORNER");
-        var built = Plan.readBuilt(Plan.write(List.of(), List.of(new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 5, -1, false, false).asBuilt()), java.util.Map.of(), java.util.Map.of(bp.key(), List.of(bp))));
-        check(built.get(Plan.lineKey(0, 0, 20, 0)).equals(List.of(bp)), "built pieces round trip");
+        var built = PlanText.readBuilt(PlanText.write(List.of(), List.of(new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 5, -1, false, false).asBuilt()), java.util.Map.of(), java.util.Map.of(bp.key(), List.of(bp))));
+        check(built.get(PlanBuilt.lineKey(0, 0, 20, 0)).equals(List.of(bp)), "built pieces round trip");
         var pruned = new java.util.HashMap<>(built);
-        Plan.pruneBuilt(pruned, List.of());
+        PlanBuilt.pruneBuilt(pruned, List.of());
         check(pruned.isEmpty(), "built pieces go with their segment");
         // Sloped ground under a run with a cap at its start: the cap and the first straight meet at one level.
         check(java.util.Arrays.equals(PieceLayoutHeights.shareSeams(new int[]{64, 66, 67, 69}, new boolean[]{true, false, false, false}), new int[]{66, 66, 67, 69})
                 && java.util.Arrays.equals(PieceLayoutHeights.shareSeams(new int[]{64, 66, 70, 67}, new boolean[]{false, false, true, false}), new int[]{64, 70, 70, 70}),
                 "a cap / gate and its neighbours share a level");
         var l = new Plan.Line("wall", 0, 0, 20, 0, "medievaloak", "wall:walls/segment", 5, -1, true, false, true, Plan.CHAIN, -3, 74, true);
-        String text = Plan.write(List.of(), List.of(l, new Plan.Line("road", 0, 0, 0, 9, "birch", "road:x", 1, -1, false, false)));
-        var back = Plan.readLines(text);
+        String text = PlanText.write(List.of(), List.of(l, new Plan.Line("road", 0, 0, 0, 9, "birch", "road:x", 1, -1, false, false)));
+        var back = PlanText.readLines(text);
         check(back.size() == 2 && back.get(0).equals(l) && back.get(0).built() && back.get(0).flip(), "height, flip and built records round trip: " + back);
-        check(Plan.readLines("mccitybuilder-plan\t1\nL2\twall\t0\t0\t9\t0\tp\tf\t1\t-1\tfalse\tfalse\n").get(0).height() == Plan.FOLLOW, "old L2 rows read");
-        check(Plan.readLines("mccitybuilder-plan\t1\nL3\twall\t0\t0\t9\t0\tp\tf\t1\t-1\tfalse\tfalse\tfalse\t9\t0\t0\tfalse\n").isEmpty(), "bad height mode skipped");
+        check(PlanText.readLines("mccitybuilder-plan\t1\nL2\twall\t0\t0\t9\t0\tp\tf\t1\t-1\tfalse\tfalse\n").get(0).height() == Plan.FOLLOW, "old L2 rows read");
+        check(PlanText.readLines("mccitybuilder-plan\t1\nL3\twall\t0\t0\t9\t0\tp\tf\t1\t-1\tfalse\tfalse\tfalse\t9\t0\t0\tfalse\n").isEmpty(), "bad height mode skipped");
         var lines = new java.util.ArrayList<>(List.of(new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, true).asBuilt(),
                 new Plan.Line("wall", 0, 5, 20, 5, "p", "f", 1, -1, false, true)));
-        check(Plan.split(lines, new int[]{8, 0}, Plan.Line::built) == -1 && lines.size() == 2, "built records are never split");
-        check(Plan.split(lines, new int[]{8, 5}, Plan.Line::built) == 1 && lines.size() == 3 && lines.get(1).x1() == 8 && !lines.get(1).gate() && lines.get(2).gate(), "split at a cell: the gate stays with the middle");
-        check(Plan.readLines("mccitybuilder-plan\t1\nL3\twall\t0\t0\t9\t0\tp\tf\t1\t-1\tfalse\tfalse\tfalse\t2\t0\t99999\tfalse\n").isEmpty(), "hostile base skipped");
+        check(PlanRoute.split(lines, new int[]{8, 0}, Plan.Line::built) == -1 && lines.size() == 2, "built records are never split");
+        check(PlanRoute.split(lines, new int[]{8, 5}, Plan.Line::built) == 1 && lines.size() == 3 && lines.get(1).x1() == 8 && !lines.get(1).gate() && lines.get(2).gate(), "split at a cell: the gate stays with the middle");
+        check(PlanText.readLines("mccitybuilder-plan\t1\nL3\twall\t0\t0\t9\t0\tp\tf\t1\t-1\tfalse\tfalse\tfalse\t2\t0\t99999\tfalse\n").isEmpty(), "hostile base skipped");
     }
 
     /** Snapping: exact lengths for real families, the T crossing, axes and seam grid, the zoom radius, browse order. */
@@ -1809,7 +1814,7 @@ public final class SelfCheck {
                 new Plan.Line("wall", 20, 0, 20, 20, "p", "f", 5, -1, false, false)));
         List<Plan.Line> before = new java.util.ArrayList<>(ring);
         for (int[][] add : new int[][][]{{{20, 0}, {40, 0}}, {{20, 0}, {20, -20}}, {{20, 20}, {0, 20}}, {{0, 20}, {0, 0}}}) {
-            check(Plan.split(ring, add[0], Plan.Line::built) == -1 && Plan.split(ring, add[1], Plan.Line::built) == -1, "ends at joints never split");
+            check(PlanRoute.split(ring, add[0], Plan.Line::built) == -1 && PlanRoute.split(ring, add[1], Plan.Line::built) == -1, "ends at joints never split");
             ring.add(new Plan.Line("wall", add[0][0], add[0][1], add[1][0], add[1][1], "p", "f", 5, -1, false, false));
         }
         check(ring.containsAll(before) && ring.size() == 6, "no wall removed or shortened: " + ring.size());
@@ -1841,34 +1846,34 @@ public final class SelfCheck {
     /** Edit mode moves: an end drag, a joint drag (one wall longer, the other shifted), a body drag; locked and reversing moves refused. */
     private static void editing() {
         Plan.Line h = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, false), v = new Plan.Line("wall", 20, 0, 20, 20, "p", "f", 1, -1, false, false);
-        var m = Plan.move(List.of(h, v), List.of(new int[]{0, 0}), -5, 0, l -> false);
+        var m = PlanMove.move(List.of(h, v), List.of(new int[]{0, 0}), -5, 0, l -> false);
         check(m != null && m.get(0).x0() == -5 && m.get(1).equals(v), "end drag lengthens");
         // The corner moves east 3 and south 2: the horizontal wall grows, the vertical one shifts (its far end is free).
-        m = Plan.move(List.of(h, v), List.of(new int[]{20, 0}), 3, 2, l -> false);
+        m = PlanMove.move(List.of(h, v), List.of(new int[]{20, 0}), 3, 2, l -> false);
         check(m != null && m.get(0).x1() == 23 && m.get(0).z1() == 2 && m.get(0).z0() == 2 && m.get(1).x0() == 23 && m.get(1).x1() == 23 && m.get(1).z1() == 20,
                 "joint drag: both ends follow " + m);
         // The horizontal wall's far end is shared with a third wall: it can't shift across, only along.
         Plan.Line w = new Plan.Line("wall", 0, 0, 0, -20, "p", "f", 1, -1, false, false);
-        m = Plan.move(List.of(h, v, w), List.of(new int[]{20, 0}), 3, 2, l -> false);
+        m = PlanMove.move(List.of(h, v, w), List.of(new int[]{20, 0}), 3, 2, l -> false);
         check(m != null && m.get(0).z1() == 0 && m.get(0).x1() == 23 && m.get(1).x0() == 23 && m.get(2).equals(w), "shared far end: only the free component moves " + m);
-        m = Plan.move(List.of(h, v), List.of(h.ends()), 0, 4, l -> false);
+        m = PlanMove.move(List.of(h, v), List.of(h.ends()), 0, 4, l -> false);
         check(m != null && m.get(0).z0() == 4 && m.get(1).z0() == 4 && m.get(1).z1() == 20, "body drag: the neighbour stretches");
-        check(Plan.move(List.of(h, v), List.of(new int[]{0, 0}), 25, 0, l -> false) == null, "an end can't pass the other");
-        check(Plan.move(List.of(h.asBuilt(), v), List.of(new int[]{20, 0}), 1, 0, Plan.Line::built) == null, "built walls don't move");
+        check(PlanMove.move(List.of(h, v), List.of(new int[]{0, 0}), 25, 0, l -> false) == null, "an end can't pass the other");
+        check(PlanMove.move(List.of(h.asBuilt(), v), List.of(new int[]{20, 0}), 1, 0, Plan.Line::built) == null, "built walls don't move");
         // A batch answer arriving mid-drag: the release moves from the plan as it is then, so the built wall stays
         // built and unmoved; a line added mid-drag doesn't break it either.
         List<int[]> pts = List.of(new int[]{20, 0});
-        var preview = Plan.move(List.of(h, v), pts, 3, 0, l -> false);
+        var preview = PlanMove.move(List.of(h, v), pts, 3, 0, l -> false);
         var now = List.of(h.asBuilt(), v, new Plan.Line("wall", 50, 50, 60, 50, "p", "f", 1, -1, false, false));
-        check(preview != null && Plan.move(now, pts, 3, 0, Plan.Line::built) == null, "answer mid-drag: the built wall isn't moved back to unbuilt");
-        var later = Plan.move(List.of(h, v, now.get(2)), pts, 3, 0, Plan.Line::built);
-        check(later != null && later.size() == 3 && Plan.moved(List.of(h, v, now.get(2)), later, pts).get(Plan.cell(20, 0))[0] == 23, "count change mid-drag");
+        check(preview != null && PlanMove.move(now, pts, 3, 0, Plan.Line::built) == null, "answer mid-drag: the built wall isn't moved back to unbuilt");
+        var later = PlanMove.move(List.of(h, v, now.get(2)), pts, 3, 0, Plan.Line::built);
+        check(later != null && later.size() == 3 && PlanMove.moved(List.of(h, v, now.get(2)), later, pts).get(Plan.cell(20, 0))[0] == 23, "count change mid-drag");
         // M2: moving another wall's free end onto the line must leave it a straight.
         check(LineSnap.joinKeeps(14, 0, 4, new int[]{9}) && !LineSnap.joinKeeps(12, 0, 4, new int[]{9}) && !LineSnap.joinKeeps(30, 0, 4, new int[]{}), "join keeps a straight");
         java.util.Map<Long, Integer> jt = new java.util.HashMap<>(java.util.Map.of(Plan.cell(20, 0), Plan.J_TEE, Plan.cell(99, 99), Plan.J_TOWER));
-        Plan.pruneJoints(jt, List.of(h, v));
+        PlanMove.pruneJoints(jt, List.of(h, v));
         check(jt.size() == 1 && jt.containsKey(Plan.cell(20, 0)), "joint types of vanished joints pruned");
-        var t = Plan.readJoints(Plan.write(List.of(), List.of(h), java.util.Map.of(Plan.cell(20, 0), Plan.J_INNER, Plan.cell(-3, 7), Plan.J_TOWER)));
+        var t = PlanText.readJoints(PlanText.write(List.of(), List.of(h), java.util.Map.of(Plan.cell(20, 0), Plan.J_INNER, Plan.cell(-3, 7), Plan.J_TOWER)));
         check(t.get(Plan.cell(20, 0)) == Plan.J_INNER && t.get(Plan.cell(-3, 7)) == Plan.J_TOWER && t.size() == 2, "joint types round trip");
     }
 
@@ -2005,7 +2010,7 @@ public final class SelfCheck {
      * @return the defects, per "joint cell run direction"
      */
     static List<String> planJointDefects(String text) throws Exception {
-        List<Plan.Line> lines = Plan.readLines(text);
+        List<Plan.Line> lines = PlanText.readLines(text);
         Map<String, Integer> at = new java.util.HashMap<>();
         List<String> bad = new java.util.ArrayList<>();
         for (var cs : JointCases.fromPlan(text)) {
@@ -2026,7 +2031,7 @@ public final class SelfCheck {
                     int[][] e = l.ends();
                     for (int k = 0; k < 2; k++) {
                         if (e[k][0] != c[0] || e[k][1] != c[1] || PieceLayout.dir(e[k], e[1 - k]) != d) continue;
-                        Integer seen = at.put(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), c[lat] + b[lat]);
+                        Integer seen = at.put(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), c[lat] + b[lat]);
                         if (seen != null && seen != c[lat] + b[lat]) bad.add(cs.name() + " " + "ESWN".charAt(d) + " off its line by " + (c[lat] + b[lat] - seen));
                     }
                 }
@@ -2346,7 +2351,7 @@ public final class SelfCheck {
         for (int[] c : sq) {
             int ends = 0;
             for (Plan.Line l : ring) for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) ends++;
-            check(ends == 2 && Plan.split(new java.util.ArrayList<>(ring), c, l -> false) == -1, "ring corner " + c[0] + "," + c[1] + " is a joint of two walls");
+            check(ends == 2 && PlanRoute.split(new java.util.ArrayList<>(ring), c, l -> false) == -1, "ring corner " + c[0] + "," + c[1] + " is a joint of two walls");
             check(PieceLayout.jointRoles(Plan.J_AUTO, 2, false, true).get(0) == PieceSets.Role.TOWER, "a towered ring gets towers at its corners");
         }
         // A T into a long wall with an unrelated free end 8 cells away still T-snaps; the ring's own start closes.
@@ -2368,11 +2373,11 @@ public final class SelfCheck {
         // One confirmed Clear leaves no planned segment of the tool; built and sending ones and the other tool stay.
         List<Plan.Line> clearMix = List.of(new Plan.Line("wall", 0, 0, 9, 0, "p", "f", 1, -1, false, false), new Plan.Line("wall", 9, 0, 9, 9, "p", "f", 1, -1, false, false).asBuilt(),
                 new Plan.Line("road", 0, 5, 9, 5, "p", "r", 1, -1, false, false), new Plan.Line("wall", 20, 0, 29, 0, "p", "f", 1, -1, false, false));
-        List<Plan.Line> left = Plan.clearTool(clearMix, "wall", Plan.Line::built);
+        List<Plan.Line> left = PlanMove.clearTool(clearMix, "wall", Plan.Line::built);
         check(left.size() == 2 && left.stream().noneMatch(l -> l.tool().equals("wall") && !l.built()), "one Clear removes every planned wall");
         List<Plan.Line> tri = List.of(new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, false), new Plan.Line("wall", 20, 0, 20, 20, "p", "f", 1, -1, false, false),
                 new Plan.Line("wall", 20, 20, 0, 20, "p", "f", 1, -1, false, false), new Plan.Line("wall", 0, 20, 0, 0, "p", "f", 1, -1, false, false));
-        check(Plan.connected(tri, 0).size() == 4, "a closed loop is one wall");
+        check(PlanMove.connected(tri, 0).size() == 4, "a closed loop is one wall");
         // Auto: an L gets the outer corner, the inner one when the walls face out into its bend; T, cross and straight on by count.
         check(PieceLayout.autoRole(2, false, false) == PieceLayout.CORNER && PieceLayout.autoRole(2, false, true) == PieceLayout.INNER, "an L's corner follows the walls' outside");
         check(PieceLayout.jointRoles(Plan.J_AUTO, 2, false, false, true).equals(List.of(PieceSets.Role.INNER, PieceSets.Role.CORNER))
@@ -2388,7 +2393,7 @@ public final class SelfCheck {
                 && PieceLayout.jointRoles(Plan.J_AUTO, 1, false, true).equals(List.of(PieceSets.Role.END)) && PieceLayout.jointRoles(Plan.J_NONE, 1, false, false).isEmpty(),
                 "free end roles: tower when chosen, else the cap, none removes it");
         java.util.Map<Long, Integer> endTypes = new java.util.HashMap<>(java.util.Map.of(Plan.cell(20, 0), Plan.J_TOWER, Plan.cell(50, 50), Plan.J_CAP));
-        Plan.pruneJoints(endTypes, List.of(new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, false)));
+        PlanMove.pruneJoints(endTypes, List.of(new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, false)));
         check(endTypes.containsKey(Plan.cell(20, 0)) && !endTypes.containsKey(Plan.cell(50, 50)), "end types kept while the end exists, dropped with it");
         // Stand-ins: an inner corner pick falls back to the corner, a T or cross to a tower, none / straight on = butt.
         check(PieceLayout.jointRoles(Plan.J_INNER, 2, false, false).equals(List.of(PieceSets.Role.INNER, PieceSets.Role.CORNER))
@@ -2403,25 +2408,25 @@ public final class SelfCheck {
         List<Plan.Line> w = new java.util.ArrayList<>();
         int[][][] segs = {{{0, 0}, {10, 0}}, {{10, 0}, {10, 10}}, {{10, 10}, {0, 10}}, {{0, 10}, {0, 0}}, {{10, 0}, {20, 0}}, {{20, 0}, {20, -5}}, {{50, 50}, {60, 50}}};
         for (int[][] sg : segs) w.add(new Plan.Line("wall", sg[0][0], sg[0][1], sg[1][0], sg[1][1], "p", "f", 1, -1, false, false));
-        check(Plan.connected(w, 2).equals(List.of(0, 1, 2, 3, 4, 5)) && Plan.connected(w, 6).equals(List.of(6)), "connected wall: " + Plan.connected(w, 2));
+        check(PlanMove.connected(w, 2).equals(List.of(0, 1, 2, 3, 4, 5)) && PlanMove.connected(w, 6).equals(List.of(6)), "connected wall: " + PlanMove.connected(w, 2));
         // A run fixed at both ends (towers both sides, 9-long straights, joints taking 4 each): a drag of the far
         // joint snaps only to lengths that keep whole straights; the near wall's free end then re-fits.
         List<Plan.Line> two = List.of(new Plan.Line("wall", 0, 0, 25, 0, "p", "f", 1, -1, false, false), new Plan.Line("wall", 25, 0, 25, 30, "p", "f", 1, -1, false, false),
                 new Plan.Line("wall", 0, 0, 0, 20, "p", "f", 1, -1, false, false));
         List<int[]> offs = List.of(new int[]{4, 4}, new int[]{4, 0}, new int[]{4, 0}), lens = List.of(new int[]{9}, new int[]{9}, new int[]{9});
-        int[] f = Plan.fitMove(two, List.of(new int[]{25, 0}), 2, 0, l -> false, offs, lens, 9);
-        check(f != null && LineSnap.exact(Plan.cells(Plan.move(two, List.of(new int[]{25, 0}), f[0], f[1], l -> false).get(0)), 4, 4, new int[]{9}), "drag snaps to a fitting length " + java.util.Arrays.toString(f));
-        check(Plan.fitMove(two, List.of(new int[]{25, 0}), 2, 0, l -> false, offs, lens, 0) == null, "no fitting position within reach: none");
+        int[] f = PlanMove.fitMove(two, List.of(new int[]{25, 0}), 2, 0, l -> false, offs, lens, 9);
+        check(f != null && LineSnap.exact(PlanMove.cells(PlanMove.move(two, List.of(new int[]{25, 0}), f[0], f[1], l -> false).get(0)), 4, 4, new int[]{9}), "drag snaps to a fitting length " + java.util.Arrays.toString(f));
+        check(PlanMove.fitMove(two, List.of(new int[]{25, 0}), 2, 0, l -> false, offs, lens, 0) == null, "no fitting position within reach: none");
         // The screenshot: a tower (reach 5) replaces a corner (4) between fixed joints: no free end, so nothing re-fits
         // (the type change is refused); with a free end, the wall grows to fit.
-        var fixed = Plan.refitFree(two, List.of(0), List.of(new int[]{5, 5}, new int[]{4, 0}, new int[]{4, 0}), lens, l -> false, 12);
+        var fixed = PlanMove.refitFree(two, List.of(0), List.of(new int[]{5, 5}, new int[]{4, 0}, new int[]{4, 0}), lens, l -> false, 12);
         check(fixed.get(0).equals(two.get(0)), "a run fixed at both ends isn't moved (the change is refused instead)");
-        var free = Plan.refitFree(List.of(new Plan.Line("wall", 0, 0, 16, 0, "p", "f", 1, -1, false, false)), List.of(0), List.of(new int[]{5, 0}), List.of(new int[]{9}), l -> false, 12);
-        check(Plan.cells(free.get(0)) == 23 && free.get(0).x0() == 0, "a free end grows to fit: " + free.get(0));
+        var free = PlanMove.refitFree(List.of(new Plan.Line("wall", 0, 0, 16, 0, "p", "f", 1, -1, false, false)), List.of(0), List.of(new int[]{5, 0}), List.of(new int[]{9}), l -> false, 12);
+        check(PlanMove.cells(free.get(0)) == 23 && free.get(0).x0() == 0, "a free end grows to fit: " + free.get(0));
         // The tools' Clear: walls only, not built or sending ones, not roads.
         var mixed = List.of(new Plan.Line("wall", 0, 0, 9, 0, "p", "f", 1, -1, false, false), new Plan.Line("road", 0, 5, 9, 5, "p", "f", 1, -1, false, false),
                 new Plan.Line("wall", 0, 9, 9, 9, "p", "f", 1, -1, false, false).asBuilt());
-        var kept = Plan.clearTool(mixed, "wall", Plan.Line::built);
+        var kept = PlanMove.clearTool(mixed, "wall", Plan.Line::built);
         check(kept.size() == 2 && kept.get(0).tool().equals("road") && kept.get(1).built(), "clearing walls leaves roads and built walls");
     }
 
@@ -2434,69 +2439,69 @@ public final class SelfCheck {
         // A chain started on a segment's body splits it; ending the chain with nothing drawn merges it back.
         Plan.Line whole = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, true);
         List<Plan.Line> sp = new java.util.ArrayList<>(List.of(whole));
-        Plan.split(sp, new int[]{8, 0}, l -> false);
-        var back = Plan.unsplit(sp, new int[]{8, 0});
+        PlanRoute.split(sp, new int[]{8, 0}, l -> false);
+        var back = PlanMove.unsplit(sp, new int[]{8, 0});
         check(back.size() == 1 && back.get(0).x0() == 0 && back.get(0).x1() == 20 && back.get(0).gate(), "an unused branch start merges the split back");
         List<Plan.Line> tj = new java.util.ArrayList<>(sp);
         tj.add(new Plan.Line("wall", 8, 0, 8, 9, "p", "f", 1, -1, false, false));
-        check(Plan.unsplit(tj, new int[]{8, 0}) == tj, "a real joint stays");
+        check(PlanMove.unsplit(tj, new int[]{8, 0}) == tj, "a real joint stays");
         Plan.Line h = new Plan.Line("wall", -10, 0, 10, 0, "p", "f", 1, -1, false, false), run = new Plan.Line("wall", 0, -10, 0, 10, "p", "f", 1, -1, false, true);
         List<Plan.Line> ls = new java.util.ArrayList<>(List.of(h, run));
-        var cs = Plan.crossings(ls, run, l -> false);
+        var cs = PlanRoute.crossings(ls, run, l -> false);
         check(cs.size() == 1 && cs.get(0)[0] == 0 && cs.get(0)[1] == 0 && cs.get(0)[2] == 0, "a run through a segment crosses it once: " + cs.size());
-        var parts = Plan.splitThrough(ls, run, l -> false);
+        var parts = PlanRoute.splitThrough(ls, run, l -> false);
         int atCross = 0;
         for (Plan.Line l : ls) for (int[] e : l.ends()) if (e[0] == 0 && e[1] == 0) atCross++;
         check(ls.size() == 4 && parts.size() == 2 && atCross == 4 && parts.get(0).z0() == -10 && parts.get(1).z1() == 10 && !parts.get(1).gate(),
                 "an intersection: both split, four ends at the cross, one gate kept");
         // A built segment stays whole (the crossing is reported, the drop refused as before); an end on it is a T, not a cross.
         List<Plan.Line> lk = new java.util.ArrayList<>(List.of(h, run));
-        check(Plan.crossings(lk, run, l -> l == h).get(0)[2] == 1 && Plan.splitThrough(lk, run, l -> l == h).size() == 1 && lk.size() == 2, "a locked segment isn't split");
+        check(PlanRoute.crossings(lk, run, l -> l == h).get(0)[2] == 1 && PlanRoute.splitThrough(lk, run, l -> l == h).size() == 1 && lk.size() == 2, "a locked segment isn't split");
         Plan.Line toT = new Plan.Line("wall", 0, -10, 0, 0, "p", "f", 1, -1, false, false);
-        check(Plan.crossings(List.of(h, toT), toT, l -> false).isEmpty(), "ending on a segment isn't a crossing");
+        check(PlanRoute.crossings(List.of(h, toT), toT, l -> false).isEmpty(), "ending on a segment isn't a crossing");
         Plan.Line road = new Plan.Line("road", 0, -10, 0, 10, "p", "f", 1, -1, false, false), par = new Plan.Line("wall", -10, 2, 10, 2, "p", "f", 1, -1, false, false);
-        check(Plan.crossings(List.of(h, road), road, l -> false).isEmpty() && Plan.crossings(List.of(h, par), par, l -> false).isEmpty(), "other tools and parallel segments don't cross");
+        check(PlanRoute.crossings(List.of(h, road), road, l -> false).isEmpty() && PlanRoute.crossings(List.of(h, par), par, l -> false).isEmpty(), "other tools and parallel segments don't cross");
         Plan.Line h2 = new Plan.Line("wall", -10, 6, 10, 6, "p", "f", 1, -1, false, false);
         List<Plan.Line> two = new java.util.ArrayList<>(List.of(h2, h, run));
-        var p2 = Plan.splitThrough(two, run, l -> false);
+        var p2 = PlanRoute.splitThrough(two, run, l -> false);
         check(p2.size() == 3 && p2.get(0).z1() == 0 && p2.get(1).z1() == 6 && two.size() == 7, "two crossings in order along the run");
         // Through an existing joint (Ethan's road through the T at (-3502,-4583)): only the run splits; the joint gains arms.
         Plan.Line tw = new Plan.Line("road", -3510, -4583, -3502, -4583, "p", "f", 1, 0, false, false), te = new Plan.Line("road", -3502, -4583, -3463, -4583, "p", "f", 1, 0, false, false),
                 ts = new Plan.Line("road", -3502, -4583, -3502, -4560, "p", "f", 1, 0, false, false), thru = new Plan.Line("road", -3502, -4600, -3502, -4570, "p", "f", 1, 0, false, false);
         // A T whose south arm lies along the run: refused (the run would overlap it).
-        check(Plan.crossings(List.of(tw, te, ts, thru), thru, l -> false).get(0)[2] == 2, "through a T along its arm: refused");
+        check(PlanRoute.crossings(List.of(tw, te, ts, thru), thru, l -> false).get(0)[2] == 2, "through a T along its arm: refused");
         // An L (west + east halves of a road meeting, plus nothing on the run's line): the run through it makes a cross.
         Plan.Line run2 = new Plan.Line("road", -3502, -4595, -3502, -4570, "p", "f", 1, 0, false, false);
         List<Plan.Line> t2 = new java.util.ArrayList<>(List.of(tw, te, run2));
-        var c2 = Plan.crossings(t2, run2, l -> false);
-        var p3 = Plan.splitThrough(t2, run2, l -> false);
-        check(c2.size() == 1 && c2.get(0)[2] == 0 && c2.get(0)[3] == 1 && p3.size() == 2 && t2.size() == 4 && Plan.arms(t2, new int[]{-3502, -4583}).size() == 4,
+        var c2 = PlanRoute.crossings(t2, run2, l -> false);
+        var p3 = PlanRoute.splitThrough(t2, run2, l -> false);
+        check(c2.size() == 1 && c2.get(0)[2] == 0 && c2.get(0)[3] == 1 && p3.size() == 2 && t2.size() == 4 && PlanRoute.arms(t2, new int[]{-3502, -4583}).size() == 4,
                 "through a joint of two segments: the run splits there, four arms (a cross)");
         Plan.Line lw = new Plan.Line("wall", -10, 0, 0, 0, "p", "f", 1, -1, false, false), ln = new Plan.Line("wall", 0, 0, 0, -10, "p", "f", 1, -1, false, false),
                 lrun = new Plan.Line("wall", -5, 0, 5, 0, "p", "f", 1, -1, false, false);
         List<Plan.Line> lcase = new java.util.ArrayList<>(List.of(lw, ln, lrun));
-        check(Plan.crossings(lcase, lrun, l -> false).get(0)[2] == 2, "through an L along its west arm: refused");
+        check(PlanRoute.crossings(lcase, lrun, l -> false).get(0)[2] == 2, "through an L along its west arm: refused");
         Plan.Line lrun2 = new Plan.Line("wall", 0, -5, 0, 5, "p", "f", 1, -1, false, false), le = new Plan.Line("wall", 0, 0, 10, 0, "p", "f", 1, -1, false, false);
         List<Plan.Line> lcase2 = new java.util.ArrayList<>(List.of(lw, le, new Plan.Line("wall", 0, 3, 0, 9, "p", "f", 1, -1, false, false)));
         Plan.Line endRun = new Plan.Line("wall", 0, -6, 0, 2, "p", "f", 1, -1, false, false);
         lcase2.add(endRun);
-        check(Plan.crossings(lcase2, endRun, l -> false).get(0)[3] == 1, "through a straight joint of two segments (an end on the run): a crossing");
+        check(PlanRoute.crossings(lcase2, endRun, l -> false).get(0)[3] == 1, "through a straight joint of two segments (an end on the run): a crossing");
         // A plain end lying across the run (an L forms mid-run): the run splits there, a T.
         List<Plan.Line> pe = new java.util.ArrayList<>(List.of(lw, lrun2));
-        Plan.splitThrough(pe, lrun2, l -> false);
-        check(pe.size() == 3 && Plan.arms(pe, new int[]{0, 0}).size() == 3, "through a segment's free end: a T");
+        PlanRoute.splitThrough(pe, lrun2, l -> false);
+        check(pe.size() == 3 && PlanRoute.arms(pe, new int[]{0, 0}).size() == 3, "through a segment's free end: a T");
         // A diagonal segment's end on the run isn't a crossing; a cell where a built joint stands isn't split.
         Plan.Line dg = new Plan.Line("wall", -5, -5, 0, 0, "p", "f", 1, -1, false, false);
-        check(Plan.crossings(List.of(dg, lrun), lrun, l -> false).isEmpty(), "a diagonal segment's end isn't crossed");
+        check(PlanRoute.crossings(List.of(dg, lrun), lrun, l -> false).isEmpty(), "a diagonal segment's end isn't crossed");
         List<Plan.Line> fx = new java.util.ArrayList<>(List.of(lw, lrun2));
-        check(Plan.splitThrough(fx, lrun2, l -> false, cc -> cc[0] == 0 && cc[1] == 0).size() == 1 && fx.size() == 2, "no split where a built joint stands");
+        check(PlanRoute.splitThrough(fx, lrun2, l -> false, cc -> cc[0] == 0 && cc[1] == 0).size() == 1 && fx.size() == 2, "no split where a built joint stands");
         // Two segments crossing at one cell: one split there, no zero-length half (issue #2).
         List<Plan.Line> dup = new java.util.ArrayList<>(List.of(h, new Plan.Line("wall", -10, 0, 10, 0, "p", "f", 1, -1, false, false), run));
-        var pd = Plan.splitThrough(dup, run, l -> false);
+        var pd = PlanRoute.splitThrough(dup, run, l -> false);
         check(pd.size() == 2 && dup.stream().noneMatch(l -> l.x0() == l.x1() && l.z0() == l.z1()), "a duplicate crossing makes no zero-length part");
         // A run not in the list: nothing split, no exception.
         List<Plan.Line> without = new java.util.ArrayList<>(List.of(h));
-        check(Plan.splitThrough(without, run, l -> false).size() == 1, "a run missing from the list isn't split");
+        check(PlanRoute.splitThrough(without, run, l -> false).size() == 1, "a run missing from the list isn't split");
         // Auto-connect: the grown elbow must leave the second leg pointing at the end.
         int[] el0 = {5, 0}, target = {5, 5};
         check(!LineSnap.connectPassed(el0, el0, target) && !LineSnap.connectPassed(el0, new int[]{5, 2}, target), "a connect leg toward the end is valid");
@@ -2504,7 +2509,7 @@ public final class SelfCheck {
                 && LineSnap.connectPassed(el0, new int[]{5, 7}, target), "a zero-length or reversed connect leg is refused");
         // A built joint piece there: the drop refuses it (the crossing cell is under a built T piece).
         var builtTee = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-3510, -4583, -3502, -4583, "roads/t.blueprint", 0, -3502, 64, -4583, -3506, -4587, -3498, -4579, "TEE")));
-        check(Plan.builtJointAt(builtTee.values(), c2.get(0)), "through a built joint: refused");
+        check(PlanBuilt.builtJointAt(builtTee.values(), c2.get(0)), "through a built joint: refused");
         // A new joint on a built segment's plain end overlaps its frozen end piece by design (exempt); anything else clashes.
         Plan.Line bl = new Plan.Line("road", -20, 0, 0, 0, "p", "f", 1, -1, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, true);
         Plan.Line nl = new Plan.Line("road", 0, 0, 0, 12, "p", "f", 1, -1, false, false);
@@ -2512,45 +2517,45 @@ public final class SelfCheck {
         var noBuilt = java.util.Map.<String, List<Plan.BuiltPiece>>of();
         var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 64, 0, -2, -2, 2, 2, "CORNER")));
         var nb = noBuilt.values();
-        check(Plan.builtEndExempt(nl, true, jbox, 5, bl, true, 5, nb), "joint over a built plain end: exempt");
-        check(!Plan.builtEndExempt(nl, true, jbox, 5, bl, true, 5, jointAtEnd.values()), "joint over a built joint piece: clash");
-        check(!Plan.builtEndExempt(nl, true, jbox, 5, bl, false, 5, nb), "joint over a built joint piece (frozen piece is one): clash");
-        check(!Plan.builtEndExempt(nl, false, jbox, 5, bl, true, 5, nb), "straight over a built piece: clash");
-        check(!Plan.builtEndExempt(nl, true, farBox, 5, bl, true, 5, nb), "joint mid-segment, off the end cells: clash");
-        check(!Plan.builtEndExempt(nl, true, jbox, 5, nl, true, 5, nb) && !Plan.builtEndExempt(bl, true, jbox, 5, bl, true, 5, nb),
+        check(PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, true, 5, nb), "joint over a built plain end: exempt");
+        check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, true, 5, jointAtEnd.values()), "joint over a built joint piece: clash");
+        check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, false, 5, nb), "joint over a built joint piece (frozen piece is one): clash");
+        check(!PlanBuilt.builtEndExempt(nl, false, jbox, 5, bl, true, 5, nb), "straight over a built piece: clash");
+        check(!PlanBuilt.builtEndExempt(nl, true, farBox, 5, bl, true, 5, nb), "joint mid-segment, off the end cells: clash");
+        check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, nl, true, 5, nb) && !PlanBuilt.builtEndExempt(bl, true, jbox, 5, bl, true, 5, nb),
                 "an unbuilt partner is unaffected (no built segment, or the joint's own segment is built)");
         Plan.Line wallNew = new Plan.Line("wall", 0, 0, 0, 12, "p", "f", 1, -1, false, false);
-        check(!Plan.builtEndExempt(wallNew, true, jbox, 5, bl, true, 5, nb), "joint of another tool over a built end: clash");
+        check(!PlanBuilt.builtEndExempt(wallNew, true, jbox, 5, bl, true, 5, nb), "joint of another tool over a built end: clash");
         Plan.Line elsewhere = new Plan.Line("road", 1, 5, 1, 17, "p", "f", 1, -1, false, false);
-        check(!Plan.builtEndExempt(elsewhere, true, jbox, 5, bl, true, 5, nb), "joint whose segment doesn't end at the built end: clash");
-        check(!Plan.builtEndExempt(nl, true, jbox, 6, bl, true, 5, nb), "joint raised above the built end's deck: clash");
+        check(!PlanBuilt.builtEndExempt(elsewhere, true, jbox, 5, bl, true, 5, nb), "joint whose segment doesn't end at the built end: clash");
+        check(!PlanBuilt.builtEndExempt(nl, true, jbox, 6, bl, true, 5, nb), "joint raised above the built end's deck: clash");
         // A diagonal run crosses nothing (no shared cell on both axes); a road through the cell isn't split by a wall.
         Plan.Line diag = new Plan.Line("wall", -5, -5, 5, 5, "p", "f", 1, -1, false, false);
-        check(Plan.crossings(List.of(h, diag), diag, l -> false).isEmpty(), "a diagonal run makes no intersection");
+        check(PlanRoute.crossings(List.of(h, diag), diag, l -> false).isEmpty(), "a diagonal run makes no intersection");
         Plan.Line roadX = new Plan.Line("road", -10, 0, 10, 0, "p", "f", 1, -1, false, false);
         List<Plan.Line> mix = new java.util.ArrayList<>(List.of(roadX, h, run));
-        Plan.splitThrough(mix, run, l -> false);
+        PlanRoute.splitThrough(mix, run, l -> false);
         check(mix.contains(roadX) && mix.size() == 5, "only the crossed segment of the run's tool splits");
         // The gate stays with the half holding the segment's middle.
         Plan.Line gated = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 1, -1, false, true);
         List<Plan.Line> g1 = new java.util.ArrayList<>(List.of(gated));
-        Plan.split(g1, new int[]{4, 0}, l -> false);
+        PlanRoute.split(g1, new int[]{4, 0}, l -> false);
         check(!g1.get(0).gate() && g1.get(1).gate(), "a split keeps the gate on the half with the middle");
         // A T turns into a cross: a segment out of the joint's open side gives four arms (the cross piece's menu), along an
         // arm already there is refused; the T itself offers the cross piece as a type.
         Plan.Line w = new Plan.Line("wall", -10, 0, 0, 0, "p", "f", 1, -1, false, false), e = new Plan.Line("wall", 0, 0, 10, 0, "p", "f", 1, -1, false, false),
                 s0 = new Plan.Line("wall", 0, 0, 0, 10, "p", "f", 1, -1, false, false);
         List<Plan.Line> tee = new java.util.ArrayList<>(List.of(w, e, s0));
-        check(Plan.arms(tee, new int[]{0, 0}).equals(java.util.Set.of(0, 1, 2)) && !Plan.arms(tee, new int[]{0, 0}).contains(3)
+        check(PlanRoute.arms(tee, new int[]{0, 0}).equals(java.util.Set.of(0, 1, 2)) && !PlanRoute.arms(tee, new int[]{0, 0}).contains(3)
                 && Plan.menuTypes(3, false).contains(Plan.J_CROSS), "a T: three arms, the north side open, cross offered");
         tee.add(new Plan.Line("wall", 0, 0, 0, -10, "p", "f", 1, -1, false, false));
-        check(Plan.arms(tee, new int[]{0, 0}).size() == 4 && Plan.menuTypes(4, false).contains(Plan.J_CROSS)
+        check(PlanRoute.arms(tee, new int[]{0, 0}).size() == 4 && Plan.menuTypes(4, false).contains(Plan.J_CROSS)
                 && PieceLayout.jointRoles(Plan.J_AUTO, 4, false, false).get(0) == com.volcanicmg.mccitybuilder.planner.PieceSets.Role.CROSS, "drawn out of the open side: a cross, auto picks the cross piece");
         // A branch at a built segment's plain end (its pieces: straights only) is allowed; where a built joint piece
         // stands (a corner covering the cell) it is refused.
         var builtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(0, 0, 20, 0, "walls/long1.blueprint", 0, 5, 64, 1, 0, -1, 17, 1, "STRAIGHT")));
         var builtCorner = java.util.Map.of("k", List.of(new Plan.BuiltPiece(0, 0, 20, 0, "walls/outer_corner1.blueprint", 0, 20, 64, 0, 17, -3, 23, 3, "CORNER")));
-        check(!Plan.builtJointAt(builtEnd.values(), new int[]{20, 0}) && Plan.builtJointAt(builtCorner.values(), new int[]{20, 0}),
+        check(!PlanBuilt.builtJointAt(builtEnd.values(), new int[]{20, 0}) && PlanBuilt.builtJointAt(builtCorner.values(), new int[]{20, 0}),
                 "branch at a built segment's end: allowed without a built joint piece, refused on one");
     }
 
@@ -2792,13 +2797,13 @@ public final class SelfCheck {
         java.util.Set<Plan.Line> sending = java.util.Set.of(a);
         java.util.function.Predicate<Plan.Line> locked = l -> l.built() || sending.contains(l);
         // Snapshot: a (now sending), c (its cells now under built b), gone (built, taken down since).
-        List<Plan.Line> r = Plan.restore(List.of(a, c, gone), List.of(a, builtB), locked, l -> l.equals(gone));
+        List<Plan.Line> r = PlanMove.restore(List.of(a, c, gone), List.of(a, builtB), locked, l -> l.equals(gone));
         check(r.equals(List.of(a, gone.asPlanned(), builtB)), "undo restore: " + r);
-        check(Plan.restore(List.of(gone), List.of(), locked, l -> false).equals(List.of(gone)), "built record dropped without a removal: back as built");
+        check(PlanMove.restore(List.of(gone), List.of(), locked, l -> false).equals(List.of(gone)), "built record dropped without a removal: back as built");
         // Touching a built wall at one joint cell is fine; a run along it is not.
         Plan.Line touch = new Plan.Line("wall", 10, 8, 20, 8, "p", "f", 1, 0, false, false);
-        check(Plan.restore(List.of(touch), List.of(builtB), locked, l -> false).contains(touch), "joint cell shared: kept");
-        check(Plan.sharedCells(c, builtB) == 5 && Plan.sharedCells(touch, builtB) == 1, "shared cells");
+        check(PlanMove.restore(List.of(touch), List.of(builtB), locked, l -> false).contains(touch), "joint cell shared: kept");
+        check(PlanMove.sharedCells(c, builtB) == 5 && PlanMove.sharedCells(touch, builtB) == 1, "shared cells");
     }
 
     private static void snapshots() {
@@ -3031,21 +3036,21 @@ public final class SelfCheck {
         check(com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(40, 1, 0) == 40 && com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(40, -1, 0) == 39, "scroll: one already outside may only move back");
         // The plan keeps them.
         var l = new Plan.Line("wall", 0, 0, 20, 0, "p", "f", 5, -1, false, false);
-        java.util.Map<String, Integer> dy = new java.util.HashMap<>(java.util.Map.of(Plan.pieceKey(l, 3, 4), 2, "wall@-30,0", -5, "road@3,4", 1));
-        String text = Plan.write(List.of(), List.of(l), java.util.Map.of(), java.util.Map.of(), List.of(), dy);
-        check(Plan.readPieceDy(text).equals(dy), "piece steps round-trip through the plan text");
-        check(Plan.readLines(text).equals(List.of(l)) && Plan.readPieceDy(Plan.write(List.of(), List.of(l))).isEmpty(), "old plans load with no piece steps, lines unchanged");
-        check(Plan.readPieceDy("mccitybuilder-plan\t1\nO\tk\tx\t1\t2\nO\tk\t1\t2\t0\nO\tk\t1\t2\t99\nO\tk\t1\t2\t-2147483648\nO\t1\t2\t3\nO\tk\t5\t6\t3\n").equals(java.util.Map.of("k@5,6", 3)),
+        java.util.Map<String, Integer> dy = new java.util.HashMap<>(java.util.Map.of(PlanText.pieceKey(l, 3, 4), 2, "wall@-30,0", -5, "road@3,4", 1));
+        String text = PlanText.write(List.of(), List.of(l), java.util.Map.of(), java.util.Map.of(), List.of(), dy);
+        check(PlanText.readPieceDy(text).equals(dy), "piece steps round-trip through the plan text");
+        check(PlanText.readLines(text).equals(List.of(l)) && PlanText.readPieceDy(PlanText.write(List.of(), List.of(l))).isEmpty(), "old plans load with no piece steps, lines unchanged");
+        check(PlanText.readPieceDy("mccitybuilder-plan\t1\nO\tk\tx\t1\t2\nO\tk\t1\t2\t0\nO\tk\t1\t2\t99\nO\tk\t1\t2\t-2147483648\nO\t1\t2\t3\nO\tk\t5\t6\t3\n").equals(java.util.Map.of("k@5,6", 3)),
                 "damaged, zero, out-of-range (MIN_VALUE too) and old line-less piece steps are skipped");
         Plan.prunePieceDy(dy, List.of(l));
-        check(dy.size() == 1 && dy.containsKey(Plan.pieceKey(l, 3, 4)), "piece steps whose corner lies in no segment of their tool are dropped (an end dragged away, a removed segment, another tool)");
+        check(dy.size() == 1 && dy.containsKey(PlanText.pieceKey(l, 3, 4)), "piece steps whose corner lies in no segment of their tool are dropped (an end dragged away, a removed segment, another tool)");
         // After a complete layout, steps that match no unbuilt piece are stale (a deleted stepped wall's steps must not appear on a new wall there).
         java.util.Map<String, Integer> dy3 = new java.util.HashMap<>(java.util.Map.of("wall@3,4", 2, "wall@9,9", 1));
         check(Plan.retainPieceDy(dy3, java.util.Set.of("wall@3,4")) && dy3.equals(java.util.Map.of("wall@3,4", 2)) && !Plan.retainPieceDy(dy3, java.util.Set.of("wall@3,4")), "stale piece steps are dropped after a complete layout, live ones stay");
         // A split, a join again and a pass across keep them: the key is the tool and the corner, not the segment's own key.
         var left = l.between(0, 0, 10, 0);
-        check(Plan.pieceKey(left, 3, 4).equals(Plan.pieceKey(l, 3, 4)), "a piece step survives its segment being split (branch start, T, drawing across it) and joined again");
-        java.util.Map<String, Integer> dy2 = new java.util.HashMap<>(java.util.Map.of(Plan.pieceKey(l, 3, 4), 2));
+        check(PlanText.pieceKey(left, 3, 4).equals(PlanText.pieceKey(l, 3, 4)), "a piece step survives its segment being split (branch start, T, drawing across it) and joined again");
+        java.util.Map<String, Integer> dy2 = new java.util.HashMap<>(java.util.Map.of(PlanText.pieceKey(l, 3, 4), 2));
         Plan.prunePieceDy(dy2, List.of(left, l.between(10, 0, 20, 0)));
         check(dy2.size() == 1, "...and the pruning that follows a split keeps it");
         Plan.prunePieceDy(dy2, List.of(l.between(40, 0, 60, 0)));
@@ -3474,18 +3479,18 @@ public final class SelfCheck {
         // Per joint in the plan: the type and an orientation in one value; old rows load as they were.
         long c = Plan.cell(4, -7);
         Map<Long, Integer> js = Plan.withOrient(Plan.withJoint(Map.of(), c, Plan.J_CORNER), c, PieceLayout.MIRROR | 2);
-        Map<Long, Integer> back = Plan.readJoints(Plan.write(List.of(), List.of(), js));
+        Map<Long, Integer> back = PlanText.readJoints(PlanText.write(List.of(), List.of(), js));
         check(Plan.jointType(back.get(c)) == Plan.J_CORNER && Plan.jointOrient(back.get(c)) == (PieceLayout.MIRROR | 2)
-                        && Plan.jointOrient(Plan.readJoints("J\t4\t-7\t3\n").get(c)) == -1 && Plan.jointType(Plan.readJoints("J\t4\t-7\t3\n").get(c)) == Plan.J_INNER
+                        && Plan.jointOrient(PlanText.readJoints("J\t4\t-7\t3\n").get(c)) == -1 && Plan.jointType(PlanText.readJoints("J\t4\t-7\t3\n").get(c)) == Plan.J_INNER
                         && Plan.jointType(Plan.withOrient(Map.of(), c, 1).get(c)) == Plan.J_AUTO && Plan.withOrient(Plan.withOrient(Map.of(), c, 1), c, -1).isEmpty()
-                        && Plan.jointOrient(Plan.withJoint(js, c, Plan.J_TOWER).get(c)) == -1 && Plan.readJoints("J\t0\t0\t300\n").isEmpty(),
+                        && Plan.jointOrient(Plan.withJoint(js, c, Plan.J_TOWER).get(c)) == -1 && PlanText.readJoints("J\t0\t0\t300\n").isEmpty(),
                 "per-joint turn / mirror in the plan");
         // Built pieces: a mirrored one is written "2m"; a plain number is turns mod 4 (0.3.1 wrote 4 / 5 for flipped straights).
         var bp = new Plan.BuiltPiece(0, 0, 9, 0, "walls/c.blueprint", PieceLayout.MIRROR | 2, 1, 2, 3, 0, 0, 4, 4, "CORNER");
         var bs = new Plan.BuiltPiece(0, 0, 9, 0, "walls/s.blueprint", 1, 1, 2, 3, 0, 0, 4, 4, "STRAIGHT");
-        String txt = Plan.write(List.of(), List.of(), Map.of(), Map.of(bp.key(), List.of(bp, bs)));
-        var rb = Plan.readBuilt(txt).get(bp.key());
-        var old = Plan.readBuilt(txt.replace("\twalls/s.blueprint\t1\t", "\twalls/s.blueprint\t5\t")).get(bp.key());
+        String txt = PlanText.write(List.of(), List.of(), Map.of(), Map.of(bp.key(), List.of(bp, bs)));
+        var rb = PlanText.readBuilt(txt).get(bp.key());
+        var old = PlanText.readBuilt(txt.replace("\twalls/s.blueprint\t1\t", "\twalls/s.blueprint\t5\t")).get(bp.key());
         check(txt.contains("\t2m\t") && rb != null && rb.get(0).turns() == (PieceLayout.MIRROR | 2) && rb.get(1).turns() == 1 && old != null && old.get(1).turns() == 1,
                 "built pieces keep a mirror explicitly; old turns 4 / 5 load plain");
         // Run axis: with a square straight and a square joint as wide, the shared side is the width (Byzantine avenues).
@@ -3545,18 +3550,18 @@ public final class SelfCheck {
     private static void singles() {
         Plan.Entry deco = new Plan.Entry(null, "p", "decos/well.blueprint", 0, 1, 64, 1, 0, 0, 64, 0, 2, 66, 2);
         Plan.Entry one = new Plan.Entry(null, "p", "infrastructure/roads/fancy/straight.blueprint", 0, 10, 65, 4, 1, 8, 64, 2, 12, 65, 6, true);
-        String text = Plan.write(List.of(deco, one));
-        check(Plan.read(text).equals(List.of(deco, one)) && text.contains("SP\t-\tp\tinfrastructure"), "singles: SP rows round trip " + Plan.read(text));
-        check(Plan.read(text).get(1).moved(1, 0, 0).single() && Plan.read(text).get(1).with("x", 0, 2, one.box()).single(), "singles: moving or turning keeps a single one");
+        String text = PlanText.write(List.of(deco, one));
+        check(PlanText.read(text).equals(List.of(deco, one)) && text.contains("SP\t-\tp\tinfrastructure"), "singles: SP rows round trip " + PlanText.read(text));
+        check(PlanText.read(text).get(1).moved(1, 0, 0).single() && PlanText.read(text).get(1).with("x", 0, 2, one.box()).single(), "singles: moving or turning keeps a single one");
         // An older build reads a row of 14 fields only: the SP row (15) is skipped, the decoration kept.
         long old = java.util.Arrays.stream(text.split("\n")).skip(1).filter(r -> r.split("\t").length == 14).count();
         check(old == 1, "singles: older builds skip SP rows");
-        check(Plan.readLines(text).isEmpty() && Plan.readBuilt(text).isEmpty(), "singles: SP rows are no lines or built pieces");
+        check(PlanText.readLines(text).isEmpty() && PlanText.readBuilt(text).isEmpty(), "singles: SP rows are no lines or built pieces");
         // Follow ground (slopes): an S row per line, kept by every copy; without the row (an older build) plain Follow.
         Plan.Line sl = new Plan.Line("road", 0, 0, 20, 0, "p", "road:r", 1, -1, false, false).withSlopes(true);
-        String lt = Plan.write(List.of(), List.of(sl, new Plan.Line("road", 0, 5, 20, 5, "p", "road:r", 1, -1, false, false)));
-        check(lt.contains("S\t0,0,20,0\n") && Plan.readLines(lt).get(0).slopes() && !Plan.readLines(lt).get(1).slopes(), "slopes: S rows round trip");
-        check(!Plan.readLines(lt.replace("S\t0,0,20,0\n", "")).get(0).slopes() && sl.between(0, 0, 9, 0).slopes() && sl.faced(true).slopes() && sl.asBuilt().slopes()
+        String lt = PlanText.write(List.of(), List.of(sl, new Plan.Line("road", 0, 5, 20, 5, "p", "road:r", 1, -1, false, false)));
+        check(lt.contains("S\t0,0,20,0\n") && PlanText.readLines(lt).get(0).slopes() && !PlanText.readLines(lt).get(1).slopes(), "slopes: S rows round trip");
+        check(!PlanText.readLines(lt.replace("S\t0,0,20,0\n", "")).get(0).slopes() && sl.between(0, 0, 9, 0).slopes() && sl.faced(true).slopes() && sl.asBuilt().slopes()
                 && sl.followSlopes() && !sl.withHeight(Plan.FLAT, 0, Plan.NO_BASE).followSlopes(), "slopes: copies keep it; only Follow ground uses it");
         // Flush snap: a ghost 1 off a straight's east face moves onto it and lines up with its sides.
         List<int[]> boxes = List.of(new int[]{0, 0, 4, 2});
@@ -4111,38 +4116,38 @@ public final class SelfCheck {
         Plan.Line road = new Plan.Line("road", 0, 0, 19, 0, "p", "f", 1, -1, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, true);
         List<Plan.BuiltPiece> ps = new java.util.ArrayList<>();
         for (int k = 0; k < 4; k++) ps.add(new Plan.BuiltPiece(0, 0, 19, 0, "roads/s.blueprint", 0, 5 * k + 2, 64, 0, 5 * k, -2, 5 * k + 4, 2, "STRAIGHT"));
-        java.util.Map<String, List<Plan.BuiltPiece>> built = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps));
+        java.util.Map<String, List<Plan.BuiltPiece>> built = new java.util.HashMap<>(java.util.Map.of(PlanBuilt.lineKey(0, 0, 19, 0), ps));
         List<Plan.Line> lines = new java.util.ArrayList<>(List.of(road));
-        check(Plan.builtThrough(lines, new int[]{12, 0}, "road") == 0 && Plan.builtThrough(lines, new int[]{12, 0}, "wall") < 0
-                && Plan.builtThrough(lines, new int[]{19, 0}, "road") < 0, "built T: a built body is found (not its end, not another tool)");
-        check(Plan.splitBuilt(new java.util.ArrayList<>(lines), new java.util.HashMap<>(built), new int[]{12, 0}, l -> !l.tool().equals("road")) < 0, "built T: a refused segment isn't split");
+        check(PlanBuilt.builtThrough(lines, new int[]{12, 0}, "road") == 0 && PlanBuilt.builtThrough(lines, new int[]{12, 0}, "wall") < 0
+                && PlanBuilt.builtThrough(lines, new int[]{19, 0}, "road") < 0, "built T: a built body is found (not its end, not another tool)");
+        check(PlanBuilt.splitBuilt(new java.util.ArrayList<>(lines), new java.util.HashMap<>(built), new int[]{12, 0}, l -> !l.tool().equals("road")) < 0, "built T: a refused segment isn't split");
         // Split at 12 (inside the third piece): both halves stay built, the pieces go by their centre, re-keyed.
-        check(Plan.splitBuilt(lines, built, new int[]{12, 0}, l -> true) == 0, "built T: the body splits");
+        check(PlanBuilt.splitBuilt(lines, built, new int[]{12, 0}, l -> true) == 0, "built T: the body splits");
         check(lines.size() == 2 && lines.get(0).built() && lines.get(1).built() && lines.get(0).x1() == 12 && lines.get(1).x0() == 12, "built T: two built halves meet at the T");
-        List<Plan.BuiltPiece> a = built.get(Plan.lineKey(0, 0, 12, 0)), b = built.get(Plan.lineKey(12, 0, 19, 0));
-        check(a != null && b != null && a.size() == 3 && b.size() == 1 && !built.containsKey(Plan.lineKey(0, 0, 19, 0))
+        List<Plan.BuiltPiece> a = built.get(PlanBuilt.lineKey(0, 0, 12, 0)), b = built.get(PlanBuilt.lineKey(12, 0, 19, 0));
+        check(a != null && b != null && a.size() == 3 && b.size() == 1 && !built.containsKey(PlanBuilt.lineKey(0, 0, 19, 0))
                 && a.stream().allMatch(q -> q.x1() == 12) && b.get(0).bx0() == 15, "built T: each half keeps its pieces (" + a + " / " + b + ")");
         // Written and read back.
-        java.util.Map<String, List<Plan.BuiltPiece>> back = Plan.readBuilt(Plan.write(List.of(), lines, java.util.Map.of(), built));
-        check(back.get(Plan.lineKey(0, 0, 12, 0)).size() == 3 && back.get(Plan.lineKey(12, 0, 19, 0)).size() == 1, "built T: halves saved");
+        java.util.Map<String, List<Plan.BuiltPiece>> back = PlanText.readBuilt(PlanText.write(List.of(), lines, java.util.Map.of(), built));
+        check(back.get(PlanBuilt.lineKey(0, 0, 12, 0)).size() == 3 && back.get(PlanBuilt.lineKey(12, 0, 19, 0)).size() == 1, "built T: halves saved");
         // Never a half without pieces: a T in the last piece takes that piece to its side; one piece only: no T.
-        java.util.Map<String, List<Plan.BuiltPiece>> b3 = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps));
+        java.util.Map<String, List<Plan.BuiltPiece>> b3 = new java.util.HashMap<>(java.util.Map.of(PlanBuilt.lineKey(0, 0, 19, 0), ps));
         List<Plan.Line> l3 = new java.util.ArrayList<>(List.of(road));
-        check(Plan.splitBuilt(l3, b3, new int[]{17, 0}, l -> true) == 0 && b3.get(Plan.lineKey(0, 0, 17, 0)).size() == 3
-                && b3.get(Plan.lineKey(17, 0, 19, 0)).size() == 1, "built T: in the last piece, that piece goes to the short half");
-        java.util.Map<String, List<Plan.BuiltPiece>> b4 = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps.subList(0, 1)));
-        check(Plan.splitBuilt(new java.util.ArrayList<>(List.of(road)), b4, new int[]{2, 0}, l -> true) < 0, "built T: a one-piece road isn't split");
+        check(PlanBuilt.splitBuilt(l3, b3, new int[]{17, 0}, l -> true) == 0 && b3.get(PlanBuilt.lineKey(0, 0, 17, 0)).size() == 3
+                && b3.get(PlanBuilt.lineKey(17, 0, 19, 0)).size() == 1, "built T: in the last piece, that piece goes to the short half");
+        java.util.Map<String, List<Plan.BuiltPiece>> b4 = new java.util.HashMap<>(java.util.Map.of(PlanBuilt.lineKey(0, 0, 19, 0), ps.subList(0, 1)));
+        check(PlanBuilt.splitBuilt(new java.util.ArrayList<>(List.of(road)), b4, new int[]{2, 0}, l -> true) < 0, "built T: a one-piece road isn't split");
         // A built joint piece at the cell: no split.
-        java.util.Map<String, List<Plan.BuiltPiece>> withJoint = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), List.of(new Plan.BuiltPiece(0, 0, 19, 0, "roads/t.blueprint", 0, 7, 64, 0, 5, -2, 9, 2, "TEE"))));
-        check(Plan.splitBuilt(new java.util.ArrayList<>(List.of(road)), withJoint, new int[]{7, 0}, l -> true) < 0, "built T: never through a built joint piece");
+        java.util.Map<String, List<Plan.BuiltPiece>> withJoint = new java.util.HashMap<>(java.util.Map.of(PlanBuilt.lineKey(0, 0, 19, 0), List.of(new Plan.BuiltPiece(0, 0, 19, 0, "roads/t.blueprint", 0, 7, 64, 0, 5, -2, 9, 2, "TEE"))));
+        check(PlanBuilt.splitBuilt(new java.util.ArrayList<>(List.of(road)), withJoint, new int[]{7, 0}, l -> true) < 0, "built T: never through a built joint piece");
         // Undo: the halves become the whole again while their pieces are unchanged; not once a piece was replaced.
-        List<Plan.Line> undone = Plan.rejoinBuilt(lines, built, road, ps);
-        check(undone.size() == 1 && undone.get(0).equals(road) && built.get(Plan.lineKey(0, 0, 19, 0)) == ps && built.size() == 1, "built T: undo rejoins the halves");
+        List<Plan.Line> undone = PlanBuilt.rejoinBuilt(lines, built, road, ps);
+        check(undone.size() == 1 && undone.get(0).equals(road) && built.get(PlanBuilt.lineKey(0, 0, 19, 0)) == ps && built.size() == 1, "built T: undo rejoins the halves");
         List<Plan.Line> again = new java.util.ArrayList<>(List.of(road));
-        java.util.Map<String, List<Plan.BuiltPiece>> b2 = new java.util.HashMap<>(java.util.Map.of(Plan.lineKey(0, 0, 19, 0), ps));
-        Plan.splitBuilt(again, b2, new int[]{12, 0}, l -> true);
-        b2.put(Plan.lineKey(0, 0, 12, 0), b2.get(Plan.lineKey(0, 0, 12, 0)).subList(0, 2));
-        check(Plan.rejoinBuilt(again, b2, road, ps) == again, "built T: a half that lost a piece (built T) stays split");
+        java.util.Map<String, List<Plan.BuiltPiece>> b2 = new java.util.HashMap<>(java.util.Map.of(PlanBuilt.lineKey(0, 0, 19, 0), ps));
+        PlanBuilt.splitBuilt(again, b2, new int[]{12, 0}, l -> true);
+        b2.put(PlanBuilt.lineKey(0, 0, 12, 0), b2.get(PlanBuilt.lineKey(0, 0, 12, 0)).subList(0, 2));
+        check(PlanBuilt.rejoinBuilt(again, b2, road, ps) == again, "built T: a half that lost a piece (built T) stays split");
         // The refill: whole straights, the rest one crop; nothing left over, never a crop as long as a straight.
         for (int[] lens : new int[][]{{5}, {5, 3}, {9, 5}, {4}})
             for (int g = 1; g <= 12; g++) {
@@ -4155,28 +4160,28 @@ public final class SelfCheck {
         check(java.util.Arrays.equals(PieceLayout.refill(10, new int[]{5}), new int[]{5, 5, 0}) && java.util.Arrays.equals(PieceLayout.refill(2, new int[]{5}), new int[]{2}),
                 "built T: refill 10 = two straights, 2 = a crop");
         // The exemption: a T (two built arms, one new) or a cross (a built T and one new), one tool, one level; nothing else.
-        check(Plan.replacesBuilt("TEE", 2, 1, true, true) && Plan.replacesBuilt("CROSS", 3, 1, true, true), "built T: T into a body and T made a cross replace");
-        check(!Plan.replacesBuilt("TEE", 2, 1, false, true), "built T: another tool clashes");
-        check(!Plan.replacesBuilt("TEE", 2, 1, true, false), "built T: another level clashes");
-        check(!Plan.replacesBuilt("CORNER", 1, 1, true, true) && !Plan.replacesBuilt("TEE", 1, 2, true, true), "built T: a built end's joint keeps the end rule");
-        check(!Plan.replacesBuilt("CROSS", 2, 2, true, true) && !Plan.replacesBuilt("TOWER", 2, 1, true, true), "built T: a straight across, a tower: clash");
+        check(PlanBuilt.replacesBuilt("TEE", 2, 1, true, true) && PlanBuilt.replacesBuilt("CROSS", 3, 1, true, true), "built T: T into a body and T made a cross replace");
+        check(!PlanBuilt.replacesBuilt("TEE", 2, 1, false, true), "built T: another tool clashes");
+        check(!PlanBuilt.replacesBuilt("TEE", 2, 1, true, false), "built T: another level clashes");
+        check(!PlanBuilt.replacesBuilt("CORNER", 1, 1, true, true) && !PlanBuilt.replacesBuilt("TEE", 1, 2, true, true), "built T: a built end's joint keeps the end rule");
+        check(!PlanBuilt.replacesBuilt("CROSS", 2, 2, true, true) && !PlanBuilt.replacesBuilt("TOWER", 2, 1, true, true), "built T: a straight across, a tower: clash");
         // T made a cross: three built arms at a built T piece; any new or other arm there, or no T piece: not that.
         Plan.Line s1 = road.between(0, 0, 12, 0), s2 = road.between(12, 0, 19, 0), n = new Plan.Line("road", 12, 0, 12, 12, "p", "f", 1, -1, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, true);
         var tee = List.of(List.of(new Plan.BuiltPiece(12, 0, 12, 12, "roads/t.blueprint", 0, 12, 64, 0, 10, -2, 14, 2, "TEE")));
         var cross = List.of(List.of(new Plan.BuiltPiece(12, 0, 12, 12, "roads/x.blueprint", 0, 12, 64, 0, 10, -2, 14, 2, "CROSS")));
         int[] c = {12, 0};
-        check(Plan.teeUpgrade(List.of(s1, s2, n), tee, c, "road"), "built T: a built T takes a fourth arm");
-        check(!Plan.teeUpgrade(List.of(s1, s2, n), cross, c, "road") && !Plan.teeUpgrade(List.of(s1, s2), tee, c, "road")
-                && !Plan.teeUpgrade(List.of(s1, s2, n), tee, c, "wall")
-                && !Plan.teeUpgrade(List.of(s1, s2, n, new Plan.Line("road", 12, 0, 12, -9, "p", "f", 1, -1, false, false)), tee, c, "road"),
+        check(PlanBuilt.teeUpgrade(List.of(s1, s2, n), tee, c, "road"), "built T: a built T takes a fourth arm");
+        check(!PlanBuilt.teeUpgrade(List.of(s1, s2, n), cross, c, "road") && !PlanBuilt.teeUpgrade(List.of(s1, s2), tee, c, "road")
+                && !PlanBuilt.teeUpgrade(List.of(s1, s2, n), tee, c, "wall")
+                && !PlanBuilt.teeUpgrade(List.of(s1, s2, n, new Plan.Line("road", 12, 0, 12, -9, "p", "f", 1, -1, false, false)), tee, c, "road"),
                 "built T: not a cross, not two arms, not another tool, not a fifth arm");
         // Removing the built branch: its T stays with the through road (two built halves end there); an L's corner goes.
         var nPieces = List.of(new Plan.BuiltPiece(12, 0, 12, 12, "roads/t.blueprint", 0, 12, 64, 0, 10, -2, 14, 2, "TEE"),
                 new Plan.BuiltPiece(12, 0, 12, 12, "roads/s.blueprint", 0, 12, 64, 8, 10, 3, 14, 12, "STRAIGHT"));
-        var kept = Plan.sharedJoints(List.of(s1, s2, n), n, nPieces);
+        var kept = PlanBuilt.sharedJoints(List.of(s1, s2, n), n, nPieces);
         check(kept.size() == 1 && kept.containsKey(nPieces.get(0)) && (kept.get(nPieces.get(0)).equals(s1) || kept.get(nPieces.get(0)).equals(s2)),
                 "built T: removing the branch keeps its T on the through road");
-        check(Plan.sharedJoints(List.of(s1, n), n, nPieces).isEmpty(), "built T: an L's corner goes with its leg");
+        check(PlanBuilt.sharedJoints(List.of(s1, n), n, nPieces).isEmpty(), "built T: an L's corner goes with its leg");
         // Any build mode; too many pieces for one batch: kept.
         check(Plan.decideReplace(true, 17, 16) == Plan.Build.REPLACE_TOO_BIG && Plan.decideReplace(true, 6, 16) == Plan.Build.SEND
                 && Plan.decideReplace(false, 40, 16) == Plan.Build.SEND, "built T: any mode, one batch");
@@ -4230,7 +4235,7 @@ public final class SelfCheck {
      * past it, leftover cells go to a free end the way {@link PieceLayout#runStart} puts them.
      */
     private static List<List<Adopt.Out>> fakeLayout(List<Plan.Line> lines, Map<Long, Integer> types) {
-        Map<Long, Integer> deg = Plan.endCounts(lines);
+        Map<Long, Integer> deg = PlanMove.endCounts(lines);
         java.util.Set<Long> placed = new java.util.HashSet<>();
         List<List<Adopt.Out>> out = new java.util.ArrayList<>();
         for (Plan.Line l : lines) {
@@ -4277,7 +4282,7 @@ public final class SelfCheck {
         check(r.lines().size() == 1 && r.lines().get(0).built() && r.built().values().iterator().next().size() == 3 && !r.loading(),
                 "adopt: a straight run is one built segment " + r.lines());
         check(r.lines().get(0).x0() == 0 && r.lines().get(0).x1() == 14, "adopt: its free end as far out as the same pieces allow (0..14) " + r.lines());
-        check(fakeLayout(r.lines(), r.joints()).get(0).size() == 3 && r.built().get(Plan.lineKey(r.lines().get(0).x0(), 0, r.lines().get(0).x1(), 0)) != null,
+        check(fakeLayout(r.lines(), r.joints()).get(0).size() == 3 && r.built().get(PlanBuilt.lineKey(r.lines().get(0).x0(), 0, r.lines().get(0).x1(), 0)) != null,
                 "adopt: its pieces under its key");
         // Drawn the other way (flipped straights): found too.
         List<Adopt.Rec> back = fakeRecs(List.of(like.between(13, 4, 0, 4).withFlip(true)), Map.of(), like);
@@ -4286,11 +4291,11 @@ public final class SelfCheck {
         List<Plan.Line> ell = List.of(like.between(0, 0, 14, 0), like.between(14, 0, 14, 14));
         Adopt.Result rl = Adopt.adopt(fakeRecs(ell, Map.of(), like), SelfCheck::fakeLayout, failed);
         long corners = rl.built().values().stream().flatMap(List::stream).filter(b -> b.role().equals("CORNER")).count();
-        check(rl.lines().size() == 2 && corners == 1 && Plan.endCounts(rl.lines()).getOrDefault(Plan.cell(14, 0), 0) == 2, "adopt: a corner joins two segments at its cell " + rl.lines());
+        check(rl.lines().size() == 2 && corners == 1 && PlanMove.endCounts(rl.lines()).getOrDefault(Plan.cell(14, 0), 0) == 2, "adopt: a corner joins two segments at its cell " + rl.lines());
         // A T: three segments at one cell, its piece once.
         List<Plan.Line> tee = List.of(like.between(0, 0, 14, 0), like.between(14, 0, 30, 0), like.between(14, 0, 14, 14));
         Adopt.Result rt = Adopt.adopt(fakeRecs(tee, Map.of(), like), SelfCheck::fakeLayout, failed);
-        check(rt.lines().size() == 3 && Plan.endCounts(rt.lines()).getOrDefault(Plan.cell(14, 0), 0) == 3
+        check(rt.lines().size() == 3 && PlanMove.endCounts(rt.lines()).getOrDefault(Plan.cell(14, 0), 0) == 3
                 && rt.built().values().stream().flatMap(List::stream).filter(b -> b.role().equals("TEE")).count() == 1, "adopt: a T is three segments " + rt.lines());
         // A T whose stem is gone (the layout can't make a T of two arms): the arms are adopted, the T stays as it is.
         List<Adopt.Rec> stemless = new java.util.ArrayList<>(fakeRecs(tee, Map.of(), like));
@@ -4322,8 +4327,8 @@ public final class SelfCheck {
         check(Adopt.uncovered(tr, rt.built().values()).isEmpty() && Adopt.uncovered(tr, List.of()).size() == tr.size(), "adopt: adopted pieces are covered");
         check(Adopt.adopt(Adopt.uncovered(tr, rt.built().values()), SelfCheck::fakeLayout, failed).lines().isEmpty(), "adopt: a second pass adds nothing");
         // Saved and read back: the same built segments and pieces.
-        String text = Plan.write(List.of(), rt.lines(), rt.joints(), rt.built());
-        check(Plan.readLines(text).equals(rt.lines()) && Plan.readBuilt(text).equals(rt.built()), "adopt: survives save and load");
+        String text = PlanText.write(List.of(), rt.lines(), rt.joints(), rt.built());
+        check(PlanText.readLines(text).equals(rt.lines()) && PlanText.readBuilt(text).equals(rt.built()), "adopt: survives save and load");
     }
 
     private static void check(boolean ok, String what) {

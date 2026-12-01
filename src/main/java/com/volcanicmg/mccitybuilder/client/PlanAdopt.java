@@ -5,6 +5,8 @@ import com.volcanicmg.mccitybuilder.planner.Adopt;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -138,7 +140,7 @@ final class PlanAdopt {
             // Never over a segment the plan has (its key, or two cells of it): that group stays as it is.
             boolean clash = false;
             for (Plan.Line l : r.lines())
-                for (Plan.Line o : PlanView.lines) clash |= Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(Plan.lineKey(o.x0(), o.z0(), o.x1(), o.z1())) || Plan.sharedCells(l, o) >= 2;
+                for (Plan.Line o : PlanView.lines) clash |= PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(PlanBuilt.lineKey(o.x0(), o.z0(), o.x1(), o.z1())) || PlanMove.sharedCells(l, o) >= 2;
             if (clash) continue;
             add.addAll(r.lines());
             built.putAll(r.built());

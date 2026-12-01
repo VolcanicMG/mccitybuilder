@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.permissions.Action;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
 import com.volcanicmg.mccitybuilder.planner.PasteRules;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
@@ -345,7 +346,7 @@ public final class PlanShare {
             if (p != from && p.connection.hasChannel(msg.type()) && member(c, p)) PacketDistributor.sendToPlayer(p, msg);
     }
 
-    /** The dimension's shared plans, per colony and owner, saved as plan text ({@link Plan#write}). */
+    /** The dimension's shared plans, per colony and owner, saved as plan text ({@link PlanText#write}). */
     static final class Store extends SavedData {
         private static final String NAME = "mccitybuilder_plans";
         private final Map<Integer, Map<UUID, Shared>> byColony = new HashMap<>();
@@ -361,8 +362,8 @@ public final class PlanShare {
                 if (!c.hasUUID("owner")) continue;
                 String text = c.getString("plan");
                 // Re-checked and capped as when it came in (saved data from an older build may hold anything).
-                List<Plan.Entry> es = Plan.read(text).stream().filter(Plan::wellFormed).limit(MAX_ENTRIES).toList();
-                List<Plan.Line> ls = Plan.readLines(text).stream().filter(Plan::wellFormed).limit(MAX_LINES).toList();
+                List<Plan.Entry> es = PlanText.read(text).stream().filter(Plan::wellFormed).limit(MAX_ENTRIES).toList();
+                List<Plan.Line> ls = PlanText.readLines(text).stream().filter(Plan::wellFormed).limit(MAX_LINES).toList();
                 String name = c.getString("name");
                 if (!es.isEmpty() || !ls.isEmpty())
                     s.byColony.computeIfAbsent(c.getInt("colony"), k -> new HashMap<>()).put(c.getUUID("owner"),
@@ -379,7 +380,7 @@ public final class PlanShare {
                 c.putInt("colony", s.colony);
                 c.putUUID("owner", s.owner);
                 c.putString("name", s.name);
-                c.putString("plan", Plan.write(s.entries, s.lines));
+                c.putString("plan", PlanText.write(s.entries, s.lines));
                 l.add(c);
             }));
             tag.put("plans", l);

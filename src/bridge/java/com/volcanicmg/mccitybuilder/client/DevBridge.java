@@ -584,7 +584,7 @@ public final class DevBridge {
                     int[] v = {Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])};
                     var l = new com.volcanicmg.mccitybuilder.planner.Plan.Line("road", v[0], v[1], v[2], v[3], "no such pack", "road:x", 1, 0, false, false).asBuilt();
                     ls.add(l);
-                    PlanView.builtPieces.put(com.volcanicmg.mccitybuilder.planner.Plan.lineKey(v[0], v[1], v[2], v[3]), java.util.List.of(new com.volcanicmg.mccitybuilder.planner.Plan.BuiltPiece(v[0], v[1], v[2], v[3],
+                    PlanView.builtPieces.put(com.volcanicmg.mccitybuilder.planner.PlanBuilt.lineKey(v[0], v[1], v[2], v[3]), java.util.List.of(new com.volcanicmg.mccitybuilder.planner.Plan.BuiltPiece(v[0], v[1], v[2], v[3],
                             "infrastructure/roads/x.blueprint", 0, v[0], 70, v[1], v[0], v[1], v[0] + 2, v[1] + 2, "STRAIGHT")));
                     PlanView.builtVersion++;
                 }

@@ -2,7 +2,6 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.LineHelp;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
-import com.volcanicmg.mccitybuilder.planner.Plan;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
@@ -255,7 +254,7 @@ final class CursorLabels {
         // other nodes at built segments open the joint menu but don't drag.
         for (var l : ls)
             for (int[] e : l.ends())
-                if (seen.add(com.volcanicmg.mccitybuilder.planner.Plan.cell(e[0], e[1])) && !com.volcanicmg.mccitybuilder.planner.Plan.builtJointAt(PlanView.builtPieces.values(), e)) {
+                if (seen.add(com.volcanicmg.mccitybuilder.planner.Plan.cell(e[0], e[1])) && !com.volcanicmg.mccitybuilder.planner.PlanBuilt.builtJointAt(PlanView.builtPieces.values(), e)) {
                     double[] p = ui.screen(e[0], e[1], 1.5);
                     if (p != null) {
                         hs.add(new double[]{p[0], p[1], 0});
@@ -315,9 +314,9 @@ final class CursorLabels {
         // The selection's label.
         if (!LineEdit.sel.isEmpty() && LineEdit.sel.get(0) < ls.size()) {
             var first = ls.get(LineEdit.sel.get(0));
-            var wall = com.volcanicmg.mccitybuilder.planner.Plan.connected(ls, LineEdit.sel.get(0));
+            var wall = com.volcanicmg.mccitybuilder.planner.PlanMove.connected(ls, LineEdit.sel.get(0));
             int blocks = 0;
-            for (int i : LineEdit.sel) if (i < ls.size()) blocks += com.volcanicmg.mccitybuilder.planner.Plan.cells(ls.get(i));
+            for (int i : LineEdit.sel) if (i < ls.size()) blocks += com.volcanicmg.mccitybuilder.planner.PlanMove.cells(ls.get(i));
             String t = LineEdit.selWhole ? Component.translatable("mccitybuilder.edit.whole", LineEdit.sel.size(), blocks).getString()
                     : Component.translatable("mccitybuilder.edit.segment", wall.indexOf(LineEdit.sel.get(0)) + 1, wall.size(), blocks).getString();
             double[] p = ui.screen((first.x0() + first.x1()) / 2, (first.z0() + first.z1()) / 2, 8);

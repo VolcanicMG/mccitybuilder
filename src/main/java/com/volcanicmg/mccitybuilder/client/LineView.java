@@ -5,6 +5,10 @@ import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
+import com.volcanicmg.mccitybuilder.planner.PlanFacing;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -107,7 +111,7 @@ final class LineView {
 
     /** A built segment split by a branch that wasn't drawn (or was undone): whole again with its pieces, when they are unchanged. */
     static void rejoin(Plan.Line whole, List<Plan.BuiltPiece> pieces) {
-        List<Plan.Line> m = Plan.rejoinBuilt(PlanView.lines, PlanView.builtPieces, whole, pieces);
+        List<Plan.Line> m = PlanBuilt.rejoinBuilt(PlanView.lines, PlanView.builtPieces, whole, pieces);
         if (m == PlanView.lines) return;
         PlanView.builtVersion++;
         PlanLines.setLines(m);
@@ -116,7 +120,7 @@ final class LineView {
     /** The preview's split of a built body at c (a segment of this tool, across {@code dir} unless -1), in a copy of the built pieces. */
     static java.util.Map<String, List<Plan.BuiltPiece>> splitBuiltPreview(List<Plan.Line> all, int[] c, java.util.Map<String, List<Plan.BuiltPiece>> pv, int dir) {
         java.util.Map<String, List<Plan.BuiltPiece>> m = pv != null ? pv : new java.util.HashMap<>(PlanView.builtPieces);
-        return Plan.splitBuilt(all, m, c, l -> l.tool().equals(tool) && !PlanBatches.removing(l) && (dir < 0 || (l.z0() == l.z1()) != (dir % 2 == 0))) >= 0 ? m : pv;
+        return PlanBuilt.splitBuilt(all, m, c, l -> l.tool().equals(tool) && !PlanBatches.removing(l) && (dir < 0 || (l.z0() == l.z1()) != (dir % 2 == 0))) >= 0 ? m : pv;
     }
 
     static int dirOf(int[] a, int[] b) {
@@ -126,7 +130,7 @@ final class LineView {
     static void endChain() {
         // Nothing drawn from a branch start: the segment it split is whole again.
         if (chain.isEmpty() && startSplit != null) {
-            List<Plan.Line> m = Plan.unsplit(PlanView.lines, startSplit);
+            List<Plan.Line> m = PlanMove.unsplit(PlanView.lines, startSplit);
             if (m != PlanView.lines) PlanLines.setLines(m);
         }
         if (chain.isEmpty() && startWhole != null) rejoin(startWhole, startWholePieces);
@@ -146,13 +150,13 @@ final class LineView {
 
     /**
      * After every drop and when the chain ends (in that drop's undo step): the chain found again in the plan after
-     * splits and moves, and its walls faced out as one ({@link Plan#faceChain}: out of a closed loop, also one closed
+     * splits and moves, and its walls faced out as one ({@link PlanFacing#faceChain}: out of a closed loop, also one closed
      * through other walls or onto the chain's own earlier wall, on from a wall they join, else away from the town hall).
      * Not when the player chose the side (Flip on, or R while drawing).
      */
     static void faceOut() {
         if (chain.isEmpty()) return;
-        Plan.Faced r = Plan.faceChain(PlanView.lines, chain, centre(), PlanLines::locked, autoSide());
+        PlanFacing.Faced r = PlanFacing.faceChain(PlanView.lines, chain, centre(), PlanLines::locked, autoSide());
         chain.clear();
         chain.addAll(r.chain());
         if (!r.lines().equals(PlanView.lines)) PlanLines.setLines(r.lines());
@@ -170,7 +174,7 @@ final class LineView {
         boolean now = !chain.isEmpty() && chain.get(0).flip();
         List<Plan.Line> c = new ArrayList<>(chain);
         c.add(new Plan.Line(tool, a[0], a[1], b[0], b[1], "", "", 0, 0, false, false));
-        Boolean f = Plan.autoFlip(c, PlanView.lines, centre());
+        Boolean f = PlanFacing.autoFlip(c, PlanView.lines, centre());
         return f != null ? f : now;
     }
 
@@ -376,13 +380,13 @@ final class LineView {
             // Ending on a segment: preview it split there (the click splits it for real), so the T shows.
             // A built segment's body splits too (in a copy of the built pieces): the T replacing its pieces shows.
             java.util.Map<String, List<Plan.BuiltPiece>> pv = null;
-            if (tee && Plan.split(all, b, PlanLines::locked) < 0) pv = splitBuiltPreview(all, b, pv, dirOf(a, b));
+            if (tee && PlanRoute.split(all, b, PlanLines::locked) < 0) pv = splitBuiltPreview(all, b, pv, dirOf(a, b));
             // Starting on a segment's body: split there too (a T).
-            if (probe && Plan.split(all, a, PlanLines::locked) < 0) pv = splitBuiltPreview(all, a, pv, -1);
+            if (probe && PlanRoute.split(all, a, PlanLines::locked) < 0) pv = splitBuiltPreview(all, a, pv, -1);
             // Passing a wall's free end: the live run itself is split there.
             if (teeCell != null && !merge) {
                 List<Plan.Line> one = new ArrayList<>(List.of(nl));
-                if (Plan.split(one, teeCell, l -> false) == 0) {
+                if (PlanRoute.split(one, teeCell, l -> false) == 0) {
                     all.add(one.get(0));
                     nl = one.get(1);
                 }
@@ -404,9 +408,9 @@ final class LineView {
             all.add(nl);
             // Passing through a segment: both split there (an intersection), as the click will.
             List<int[]> cs = new ArrayList<>();
-            for (int[] c : Plan.crossings(all, nl, PlanLines::locked)) if (c[2] == 0 && !Plan.builtJointAt(PlanView.builtPieces.values(), c)) cs.add(c);
+            for (int[] c : PlanRoute.crossings(all, nl, PlanLines::locked)) if (c[2] == 0 && !PlanBuilt.builtJointAt(PlanView.builtPieces.values(), c)) cs.add(c);
             liveCross = cs;
-            List<Plan.Line> parts = Plan.splitThrough(all, nl, PlanLines::locked, c -> Plan.builtJointAt(PlanView.builtPieces.values(), c));
+            List<Plan.Line> parts = PlanRoute.splitThrough(all, nl, PlanLines::locked, c -> PlanBuilt.builtJointAt(PlanView.builtPieces.values(), c));
             all.remove(parts.get(parts.size() - 1));
             all.add(parts.get(parts.size() - 1));
             java.util.Map<String, List<Plan.BuiltPiece>> real = PieceCatalog.builtPieces;
@@ -598,9 +602,9 @@ final class LineView {
             int before = PlanView.lines.size();
             PlanLines.splitAt(start);
             startSplit = PlanView.lines.size() > before ? start.clone() : null;
-            int bi = startSplit == null ? Plan.builtThrough(PlanView.lines, start, tool) : -1;
+            int bi = startSplit == null ? PlanBuilt.builtThrough(PlanView.lines, start, tool) : -1;
             Plan.Line whole = bi < 0 ? null : PlanView.lines.get(bi);
-            List<Plan.BuiltPiece> wholePieces = whole == null ? null : PlanView.builtPieces.get(Plan.lineKey(whole.x0(), whole.z0(), whole.x1(), whole.z1()));
+            List<Plan.BuiltPiece> wholePieces = whole == null ? null : PlanView.builtPieces.get(PlanBuilt.lineKey(whole.x0(), whole.z0(), whole.x1(), whole.z1()));
             if (whole != null && PlanLines.splitBuiltAt(start, tool)) {
                 startWhole = whole;
                 startWholePieces = wholePieces;
@@ -645,7 +649,7 @@ final class LineView {
         }
         PlanLines.splitAt(end);
         // Ending across a built segment's body: a T laid into it (its pieces under the T replaced on Build).
-        int bt = Plan.builtThrough(PlanView.lines, end, tool);
+        int bt = PlanBuilt.builtThrough(PlanView.lines, end, tool);
         if (bt >= 0 && dirOf(start, end) >= 0 && (PlanView.lines.get(bt).z0() == PlanView.lines.get(bt).z1()) != (dirOf(start, end) % 2 == 0))
             PlanLines.splitBuiltAt(end, tool);
         if (heightMode == Plan.CHAIN) {
@@ -722,8 +726,8 @@ final class LineView {
         }
         // Through a built or sending segment, or a built joint piece: no intersection there (it can't change); along a
         // segment already there: it would overlap.
-        for (int[] c : Plan.crossings(PlanView.lines, next(s, e), PlanLines::locked))
-            if (c[2] != 0 || Plan.builtJointAt(PlanView.builtPieces.values(), c)) {
+        for (int[] c : PlanRoute.crossings(PlanView.lines, next(s, e), PlanLines::locked))
+            if (c[2] != 0 || PlanBuilt.builtJointAt(PlanView.builtPieces.values(), c)) {
                 flash = c[2] == 2 ? "mccitybuilder.line.on_arm" : "mccitybuilder.line.cross_built." + (wall() ? "wall" : "road");
                 flashUntil = System.currentTimeMillis() + 2500;
                 return true;
@@ -731,7 +735,7 @@ final class LineView {
         // A new arm where a built joint piece already stands would need another piece there: refused (a built T on its
         // open side becomes a cross). A built segment's plain end has none: the new joint is placed at its level.
         for (int[] c : new int[][]{s, e}) {
-            if (Plan.builtJointAt(PlanView.builtPieces.values(), c) && !Plan.teeUpgrade(PlanView.lines, PlanView.builtPieces.values(), c, tool)) {
+            if (PlanBuilt.builtJointAt(PlanView.builtPieces.values(), c) && !PlanBuilt.teeUpgrade(PlanView.lines, PlanView.builtPieces.values(), c, tool)) {
                 flash = "mccitybuilder.line.joint_built";
                 flashUntil = System.currentTimeMillis() + 2500;
                 return true;
@@ -739,7 +743,7 @@ final class LineView {
         }
         // Out of (or into) a joint: only on an open side, never along an arm already there.
         int sd = com.volcanicmg.mccitybuilder.planner.PieceLayout.dir(s, e);
-        if (Plan.arms(PlanView.lines, s).contains(sd) || Plan.arms(PlanView.lines, e).contains((sd + 2) % 4)) {
+        if (PlanRoute.arms(PlanView.lines, s).contains(sd) || PlanRoute.arms(PlanView.lines, e).contains((sd + 2) % 4)) {
             flash = "mccitybuilder.line.on_arm";
             flashUntil = System.currentTimeMillis() + 2000;
             return true;

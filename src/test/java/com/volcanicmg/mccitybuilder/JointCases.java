@@ -5,6 +5,8 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,7 +55,7 @@ final class JointCases {
     /**
      * The shapes: L turning left and right (both flips; the plain corner, then the inner corner when chosen), a T, a
      * cross, an L with the tower, a free end with a cap, and a T made the way the game makes one: a branch drawn onto
-     * a wall's body ({@link LineSnap#crossing}, {@link Plan#split}).
+     * a wall's body ({@link LineSnap#crossing}, {@link PlanRoute#split}).
      */
     static final Map<String, int[]> SHAPES = new LinkedHashMap<>();
 
@@ -139,11 +141,11 @@ final class JointCases {
      * A saved plan's joints laid out as the planner would (real directions, lengths and end cells): every cell where two
      * or more segments of one family end, with the plan's joint type there. Named "x,z".
      *
-     * @param text a plan file ({@link Plan#readLines}, {@link Plan#readJoints})
+     * @param text a plan file ({@link PlanText#readLines}, {@link PlanText#readJoints})
      */
     static List<Case> fromPlan(String text) throws Exception {
-        List<Plan.Line> lines = Plan.readLines(text);
-        Map<Long, Integer> types = Plan.readJoints(text);
+        List<Plan.Line> lines = PlanText.readLines(text);
+        Map<Long, Integer> types = PlanText.readJoints(text);
         Map<String, String> folders = new HashMap<>();
         for (String f : packs().keySet()) folders.put(PackPieces.packName(f), f);
         Map<String, List<Plan.Line>> at = new TreeMap<>();
@@ -217,7 +219,7 @@ final class JointCases {
 
     /**
      * A T the way the game makes one: a wall along X is planned, a branch is drawn from the south heading north; the
-     * end snaps onto the wall's body ({@link LineSnap#crossing}) and the click splits it there ({@link Plan#split}).
+     * end snaps onto the wall's body ({@link LineSnap#crossing}) and the click splits it there ({@link PlanRoute#split}).
      * The joint cell then has three line ends; the layout's outs, straights and role come from those lines. With no T
      * piece (nor tower) it is a butt joint: the first half runs through the square, the other half and the branch
      * stop at its face ({@link PieceLayout#square}, {@link PieceLayout#owner}, {@link PieceLayout#offset}).
@@ -228,7 +230,7 @@ final class JointCases {
         int[] start = {0, 30};
         int cells = LineSnap.crossing(start, 3, 30, List.<int[][]>of(lines.get(0).ends()), 3);
         int[] c = {start[0], start[1] - cells};
-        int i = Plan.split(lines, c, l -> false);
+        int i = PlanRoute.split(lines, c, l -> false);
         if (cells != 30 || c[0] != 0 || c[1] != 0 || i != 0 || lines.size() != 2) throw new AssertionError("T snap / split: " + cells + " " + i);
         lines.add(new Plan.Line("wall", start[0], start[1], c[0], c[1], pack, famKey, st.number(), -1, false, false, flip, Plan.FOLLOW, 0, Plan.NO_BASE, false));
         // The layout: each line's direction out of the joint cell (end 0: its direction; end 1: back) and its own travel.

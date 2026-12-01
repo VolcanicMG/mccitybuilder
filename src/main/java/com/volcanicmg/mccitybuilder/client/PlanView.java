@@ -9,6 +9,9 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.volcanicmg.mccitybuilder.CityBuilder;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanText;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -52,7 +55,7 @@ final class PlanView {
     static Map<Long, Integer> jointTypes = new HashMap<>();
     /** Single planned pieces stepped by hand (cell of the piece's box corner to blocks); saved with the plan, never moves a built piece. */
     static Map<String, Integer> pieceDy = new HashMap<>();
-    /** Built segments' pieces as built ({@link Plan#lineKey}); built segments without them (older plans) are laid out once and frozen. */
+    /** Built segments' pieces as built ({@link PlanBuilt#lineKey}); built segments without them (older plans) are laid out once and frozen. */
     static Map<String, List<Plan.BuiltPiece>> builtPieces = new HashMap<>();
     /** Bumped whenever {@link #builtPieces} changes (what is derived from it is worked out again only then). */
     static int builtVersion;
@@ -114,14 +117,14 @@ final class PlanView {
         try {
             Path from = Files.exists(file) ? file : sibling != null ? sibling : !sp && Files.exists(seedFile) ? seedFile : !sp && Files.exists(typedFile) ? typedFile : Files.exists(old) ? old : null;
             String text = from != null ? Files.readString(from) : null;
-            entries = new ArrayList<>(Plan.read(text));
-            lines = new ArrayList<>(Plan.readLines(text));
-            jointTypes = new java.util.HashMap<>(Plan.readJoints(text));
-            pieceDy = new java.util.HashMap<>(Plan.readPieceDy(text));
-            builtPieces = new HashMap<>(Plan.readBuilt(text));
+            entries = new ArrayList<>(PlanText.read(text));
+            lines = new ArrayList<>(PlanText.readLines(text));
+            jointTypes = new java.util.HashMap<>(PlanText.readJoints(text));
+            pieceDy = new java.util.HashMap<>(PlanText.readPieceDy(text));
+            builtPieces = new HashMap<>(PlanText.readBuilt(text));
             targets = new HashMap<>();
             targetBuilders = new HashMap<>();
-            for (int[] t : Plan.readTargets(text)) {
+            for (int[] t : PlanText.readTargets(text)) {
                 BlockPos at = new BlockPos(t[0], t[1], t[2]);
                 targets.put(at, t[3]);
                 if (t[4] != 0 || t[5] != 0 || t[6] != 0) targetBuilders.put(at, new BlockPos(t[4], t[5], t[6]));
@@ -230,17 +233,17 @@ final class PlanView {
         try {
             Files.createDirectories(file.getParent());
             // Joint types of joints that no longer exist (removed, moved, replaced segments) go.
-            Plan.pruneJoints(jointTypes, lines);
+            PlanMove.pruneJoints(jointTypes, lines);
             Plan.prunePieceDy(pieceDy, lines);
             int had = builtPieces.size();
-            Plan.pruneBuilt(builtPieces, lines);
+            PlanBuilt.pruneBuilt(builtPieces, lines);
             if (builtPieces.size() != had) builtVersion++;
             List<int[]> ts = new ArrayList<>();
             targets.forEach((p, lv) -> {
                 BlockPos b = targetBuilders.getOrDefault(p, BlockPos.ZERO);
                 ts.add(new int[]{p.getX(), p.getY(), p.getZ(), lv, b.getX(), b.getY(), b.getZ()});
             });
-            Files.writeString(file, Plan.write(entries, lines, jointTypes, builtPieces, ts, pieceDy));
+            Files.writeString(file, PlanText.write(entries, lines, jointTypes, builtPieces, ts, pieceDy));
         } catch (Exception e) {
             CityBuilder.LOGGER.warn("CityBuilder: can't save plan {}", file, e);
         }
@@ -284,7 +287,7 @@ final class PlanView {
         boolean froze = false;
         for (int i = 0; i < lines.size() && i < linePieces.size(); i++) {
             Plan.Line l = lines.get(i);
-            String k = Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
+            String k = PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
             if (l.built() && !builtPieces.containsKey(k) && lay.lineComplete().get(i) && !linePieces.get(i).isEmpty()) {
                 builtPieces.put(k, PieceCatalog.freeze(l, linePieces.get(i)));
                 builtVersion++;
@@ -406,7 +409,7 @@ final class PlanView {
                 boolean any = false;
                 if (i < linePieces.size())
                     for (PieceCatalog.Placed p : linePieces.get(i))
-                        if (!p.joint()) { live.add(Plan.pieceKey(lines.get(i), p.box()[0], p.box()[1])); any = true; }
+                        if (!p.joint()) { live.add(PlanText.pieceKey(lines.get(i), p.box()[0], p.box()[1])); any = true; }
                 // A segment that laid no pieces (its set lost its straight, a blueprint failed): keep every step, its pieces may come back.
                 if (!any || i >= lineComplete.size() || !lineComplete.get(i)) every = false;
             }

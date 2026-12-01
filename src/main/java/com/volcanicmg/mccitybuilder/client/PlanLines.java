@@ -1,6 +1,8 @@
 package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
 import com.volcanicmg.mccitybuilder.server.InstantBuild;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,7 +65,7 @@ final class PlanLines {
 
     /** Branching: a chain started in the middle of a planned segment splits it there, so the start is a joint. */
     static void splitAt(int[] c) {
-        int i = Plan.split(lines, c, PlanLines::locked);
+        int i = PlanRoute.split(lines, c, PlanLines::locked);
         if (i < 0) return;
         if (selectedLine > i) selectedLine++;
         save();
@@ -72,15 +74,15 @@ final class PlanLines {
 
     /**
      * Intersections: the dropped segment {@code l} and every unlocked segment it passes through are split at their
-     * crossings ({@link Plan#splitThrough}); the cross joints form there.
+     * crossings ({@link PlanRoute#splitThrough}); the cross joints form there.
      *
      * @return the crossing cells split
      */
     static List<int[]> splitThrough(Plan.Line l) {
         List<int[]> cs = new ArrayList<>();
-        for (int[] c : Plan.crossings(lines, l, PlanLines::locked)) if (c[2] == 0) cs.add(c);
+        for (int[] c : PlanRoute.crossings(lines, l, PlanLines::locked)) if (c[2] == 0) cs.add(c);
         if (cs.isEmpty()) return cs;
-        Plan.splitThrough(lines, l, PlanLines::locked);
+        PlanRoute.splitThrough(lines, l, PlanLines::locked);
         // Draw mode keeps no selection; indices moved.
         selectedLine = -1;
         save();
@@ -178,7 +180,7 @@ final class PlanLines {
      * blueprints at once, survival orders a builder to remove them. @return false without the server part or pieces
      */
     static boolean sendRemoval(Plan.Line l) {
-        List<Plan.BuiltPiece> ps = builtPieces.get(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
+        List<Plan.BuiltPiece> ps = builtPieces.get(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
         if (!Planner.serverInstant() || ps == null || ps.isEmpty()) return false;
         ps = keepSharedJoints(l, ps);
         List<InstantBuild.Piece> batch = new ArrayList<>();
@@ -216,7 +218,7 @@ final class PlanLines {
         for (var k : taken.keySet())
             if (builtPieces.get(k).isEmpty()) {
                 builtPieces.remove(k);
-                for (Plan.Line l : lines) if (l.built() && Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(k)) dropped.add(l);
+                for (Plan.Line l : lines) if (l.built() && PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(k)) dropped.add(l);
                 lines.removeAll(dropped);
             }
         return taken;
@@ -241,7 +243,7 @@ final class PlanLines {
             for (Plan.BuiltPiece b : en.getValue())
                 if (b.ax() == x && b.ay() == y && b.az() == z) {
                     if (!builtPieces.containsKey(en.getKey())) {
-                        Plan.Line back = dropped.stream().filter(l -> Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(en.getKey())).findFirst().orElse(null);
+                        Plan.Line back = dropped.stream().filter(l -> PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(en.getKey())).findFirst().orElse(null);
                         if (back == null) return false;
                         if (!lines.contains(back)) lines.add(back);
                         builtPieces.put(en.getKey(), List.of());
@@ -256,10 +258,10 @@ final class PlanLines {
 
     /**
      * A T into a built segment's body at c (one of {@code tool}, not on its way to the server): split into two built
-     * halves keeping their pieces ({@link Plan#splitBuilt}). @return true when one was split
+     * halves keeping their pieces ({@link PlanBuilt#splitBuilt}). @return true when one was split
      */
     static boolean splitBuiltAt(int[] c, String tool) {
-        int i = Plan.splitBuilt(lines, builtPieces, c, l -> l.tool().equals(tool) && !removing(l));
+        int i = PlanBuilt.splitBuilt(lines, builtPieces, c, l -> l.tool().equals(tool) && !removing(l));
         if (i < 0) return false;
         builtVersion++;
         if (selectedLine > i) selectedLine++;
@@ -276,18 +278,18 @@ final class PlanLines {
      */
     private static List<Plan.BuiltPiece> keepSharedJoints(Plan.Line l, List<Plan.BuiltPiece> ps) {
         List<Plan.BuiltPiece> out = new ArrayList<>(ps);
-        for (var en : Plan.sharedJoints(lines, l, ps).entrySet()) {
+        for (var en : PlanBuilt.sharedJoints(lines, l, ps).entrySet()) {
             out.remove(en.getKey());
             Plan.Line to = en.getValue();
-            String k = Plan.lineKey(to.x0(), to.z0(), to.x1(), to.z1());
+            String k = PlanBuilt.lineKey(to.x0(), to.z0(), to.x1(), to.z1());
             List<Plan.BuiltPiece> theirs = new ArrayList<>(builtPieces.getOrDefault(k, List.of()));
-            for (Plan.BuiltPiece b : Plan.rekey(List.of(en.getKey()), to)) if (!theirs.contains(b)) theirs.add(b);
+            for (Plan.BuiltPiece b : PlanBuilt.rekey(List.of(en.getKey()), to)) if (!theirs.contains(b)) theirs.add(b);
             builtPieces.put(k, theirs);
             // The through road's pieces changed: layouts and the others-list must see it.
             builtVersion++;
         }
         // The joints now belong to the through road only, so a refused removal can't leave one listed under both.
-        if (out.size() != ps.size() && !out.isEmpty()) builtPieces.put(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
+        if (out.size() != ps.size() && !out.isEmpty()) builtPieces.put(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
         return out;
     }
 

@@ -10,6 +10,7 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
 import com.volcanicmg.mccitybuilder.planner.Roads;
 import com.volcanicmg.mccitybuilder.planner.Route;
 import java.util.ArrayList;
@@ -301,9 +302,9 @@ final class RouteView {
         if (st == null || lens.length == 0) return null;
         // The ends as the line tool would split them (a road's body: a T), for their arms and offsets.
         List<Plan.Line> split = new ArrayList<>(PlanView.lines);
-        Plan.split(split, from, PlanLines::locked);
-        Plan.split(split, to, PlanLines::locked);
-        java.util.Set<Integer> armsFrom = Plan.arms(split, from), armsTo = Plan.arms(split, to), banEnd = new java.util.HashSet<>();
+        PlanRoute.split(split, from, PlanLines::locked);
+        PlanRoute.split(split, to, PlanLines::locked);
+        java.util.Set<Integer> armsFrom = PlanRoute.arms(split, from), armsTo = PlanRoute.arms(split, to), banEnd = new java.util.HashSet<>();
         for (int a : armsTo) banEnd.add((a + 2) % 4);
         int corner = PieceCatalogPick.expectedReach(probe, LineJointMenu.jointDefault), cap = PieceCatalogPick.reachOf(probe, PieceSets.Role.END);
         int offFrom = armsFrom.isEmpty() ? cap : PieceCatalogPick.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
@@ -434,8 +435,8 @@ final class RouteView {
      */
     private static Laid laid(List<int[]> pts) {
         List<Plan.Line> all = new ArrayList<>(PlanView.lines);
-        Plan.split(all, pts.get(0), PlanLines::locked);
-        Plan.split(all, pts.get(pts.size() - 1), PlanLines::locked);
+        PlanRoute.split(all, pts.get(0), PlanLines::locked);
+        PlanRoute.split(all, pts.get(pts.size() - 1), PlanLines::locked);
         int first = all.size();
         for (int k = 0; k + 1 < pts.size(); k++) all.add(fills(k, pts.size() - 1) ? LineView.next(pts.get(k), pts.get(k + 1)).withFill(true) : LineView.next(pts.get(k), pts.get(k + 1)));
         PieceCatalog.Layout lay = PieceCatalog.layout(all, PlanView.jointTypes);

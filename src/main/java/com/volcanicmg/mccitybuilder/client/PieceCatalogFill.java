@@ -5,6 +5,7 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,7 +41,7 @@ final class PieceCatalogFill {
     }
 
     /**
-     * A new T laid into a built road's body, or a built T made a cross ({@link Plan#replacesBuilt}): the built pieces
+     * A new T laid into a built road's body, or a built T made a cross ({@link PlanBuilt#replacesBuilt}): the built pieces
      * under the new joint leave the built segments' layouts, and the cells between the joint and their remaining pieces
      * are refilled with straights and a Fill gaps crop ({@link PieceLayout#refill}) at the level of the pieces they replace, owned by the new
      * arm (sent and frozen with it). Anything that doesn't qualify keeps its overlap (red).
@@ -89,7 +90,7 @@ final class PieceCatalogFill {
                 for (int[] x : sup) w.append(' ').append(out.get(x[0]).get(x[1]).level());
                 replaceWhy = w.toString();
             }
-            if (c == null || !Plan.replacesBuilt(j.role().name(), nb, nn, same, level)) continue;
+            if (c == null || !PlanBuilt.replacesBuilt(j.role().name(), nb, nn, same, level)) continue;
             Object[] up = upgraded.get(en.getKey());
             if (up != null) {
                 usedUpgrade.add(en.getKey());

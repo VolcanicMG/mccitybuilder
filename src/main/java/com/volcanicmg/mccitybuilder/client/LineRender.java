@@ -3,6 +3,7 @@ package com.volcanicmg.mccitybuilder.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -76,7 +77,7 @@ final class LineRender {
         int[] c = start == null ? hover : end;
         if (snap == null || c == null) return;
         // A T's open side (a segment drawn out of it makes a cross): a short cyan line that way.
-        java.util.Set<Integer> arms = Plan.arms(PlanView.lines, c);
+        java.util.Set<Integer> arms = PlanRoute.arms(PlanView.lines, c);
         if (arms.size() == 3)
             for (int d = 0; d < 4; d++)
                 if (!arms.contains(d)) {

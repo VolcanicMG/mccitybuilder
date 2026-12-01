@@ -1,6 +1,8 @@
 package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -85,7 +87,7 @@ final class LineUndo {
 
     /**
      * Backspace / Undo: back to the last checkpoint (one that changes nothing is skipped). Built and in-flight segments
-     * stay as they are now ({@link Plan#restore}); right after a click the chain goes on from the previous end.
+     * stay as they are now ({@link PlanMove#restore}); right after a click the chain goes on from the previous end.
      */
     static void undo() {
         while (!undos.isEmpty()) {
@@ -94,11 +96,11 @@ final class LineUndo {
             List<Plan.Line> cur = PlanView.lines;
             for (Plan.Line w : s.lines())
                 if (w.built() && !cur.contains(w)) {
-                    List<Plan.Line> m = Plan.rejoinBuilt(cur, PlanView.builtPieces, w, s.built().get(Plan.lineKey(w.x0(), w.z0(), w.x1(), w.z1())));
+                    List<Plan.Line> m = PlanBuilt.rejoinBuilt(cur, PlanView.builtPieces, w, s.built().get(PlanBuilt.lineKey(w.x0(), w.z0(), w.x1(), w.z1())));
                     if (m != cur) PlanView.builtVersion++;
                     cur = m;
                 }
-            List<Plan.Line> ls = Plan.restore(s.lines(), cur, PlanLines::locked, takenDown::contains);
+            List<Plan.Line> ls = PlanMove.restore(s.lines(), cur, PlanLines::locked, takenDown::contains);
             List<Plan.Line> ch = new ArrayList<>(s.chain());
             ch.retainAll(ls);
             // Entries back from a clear, but none built since (their answer came after the clear).
@@ -118,7 +120,7 @@ final class LineUndo {
             PlanLines.assignPieceDy(s.pieceDy());
             // Restored built records keep the pieces they were frozen with (save prunes the rest).
             for (Plan.Line l : ls) {
-                String k = Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
+                String k = PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
                 if (l.built() && !PlanView.builtPieces.containsKey(k) && s.built().containsKey(k)) PlanView.builtPieces.put(k, s.built().get(k));
             }
             // Assigned without a save: setLines below saves once, against the restored lines.

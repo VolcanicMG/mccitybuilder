@@ -2,6 +2,8 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
+import com.volcanicmg.mccitybuilder.planner.PlanMove;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.phys.BlockHitResult;
@@ -74,7 +76,7 @@ final class LineEdit {
     static List<Integer> hoverPreview(boolean alt) {
         int i = hoverMid >= 0 ? hoverMid : hoverLine;
         if (!edit || hoverJoint != null || i < 0) return List.of();
-        return wholeMode || alt ? Plan.connected(PlanView.lines, i) : List.of(i);
+        return wholeMode || alt ? PlanMove.connected(PlanView.lines, i) : List.of(i);
     }
 
     static void select(List<Integer> ls, boolean whole) {
@@ -113,7 +115,7 @@ final class LineEdit {
             selectedJoint = hoverJoint.clone();
             openJointMenu();
             // A node a built segment ends at opens the menu but never drags (that end can't move).
-            if (from != null && Plan.nodeMovable(PlanView.lines, selectedJoint, PlanLines::locked)) startDrag(2, List.of(selectedJoint), from);
+            if (from != null && PlanRoute.nodeMovable(PlanView.lines, selectedJoint, PlanLines::locked)) startDrag(2, List.of(selectedJoint), from);
             return;
         }
         if (line < 0) {
@@ -121,7 +123,7 @@ final class LineEdit {
             return;
         }
         boolean whole = wholeMode || alt || dbl;
-        if (!sel.contains(line) || whole && !selWhole || dbl) select(whole ? Plan.connected(PlanView.lines, line) : List.of(line), whole);
+        if (!sel.contains(line) || whole && !selWhole || dbl) select(whole ? PlanMove.connected(PlanView.lines, line) : List.of(line), whole);
         else if (hoverMid < 0 && !sel.contains(body)) return;
         // A built segment is selected (Del / Remove), never dragged.
         if (from == null || sel.stream().anyMatch(i -> i < PlanView.lines.size() && PlanLines.locked(PlanView.lines.get(i)))) return;
@@ -156,7 +158,7 @@ final class LineEdit {
     /**
      * While dragging: the plan as the move would leave it. A single point snaps onto another segment's end; without
      * Shift the move snaps to the nearest position where every run with joints at both ends stays whole
-     * ({@link Plan#fitMove}); with Shift it goes where the cursor is, and the status says if a piece is lost.
+     * ({@link PlanMove#fitMove}); with Shift it goes where the cursor is, and the status says if a piece is lost.
      */
     static void dragTo(BlockHitResult hit, boolean free) {
         if (dragKind < 0 || hit == null) return;
@@ -174,7 +176,7 @@ final class LineEdit {
         int dx = c[0] - dragFrom[0], dz = c[1] - dragFrom[1];
         List<int[]> lens = lensAll();
         if (!free) {
-            int[] f = Plan.fitMove(PlanView.lines, dragPoints, dx, dz, PlanLines::locked, PlanView.lineOffs, lens, 9);
+            int[] f = PlanMove.fitMove(PlanView.lines, dragPoints, dx, dz, PlanLines::locked, PlanView.lineOffs, lens, 9);
             if (f != null) {
                 dx = f[0];
                 dz = f[1];
@@ -183,8 +185,8 @@ final class LineEdit {
         dragDelta = new int[]{dx, dz};
         // A real drag is a move, not a menu pick.
         if (dx != 0 || dz != 0) closeJointMenu(false);
-        dragPreview = Plan.move(PlanView.lines, dragPoints, dx, dz, PlanLines::locked);
-        dragFits = dragPreview != null && Plan.allFit(PlanView.lines, dragPreview, PlanView.lineOffs, lens);
+        dragPreview = PlanMove.move(PlanView.lines, dragPoints, dx, dz, PlanLines::locked);
+        dragFits = dragPreview != null && PlanMove.allFit(PlanView.lines, dragPreview, PlanView.lineOffs, lens);
         boolean out = dragPreview != null && movesOut(PlanView.lines, dragPreview);
         if (out) dragFits = false;
         dragStatus = net.minecraft.network.chat.Component.translatable(out ? "mccitybuilder.edit.cant_outside" : dragPreview == null ? "mccitybuilder.edit.cant_move"
@@ -226,7 +228,7 @@ final class LineEdit {
         dragPreview = null;
         dragStatus = null;
         if (dragDelta == null || dragDelta[0] == 0 && dragDelta[1] == 0) return;
-        List<Plan.Line> before = PlanView.lines, moved = Plan.move(before, dragPoints, dragDelta[0], dragDelta[1], PlanLines::locked);
+        List<Plan.Line> before = PlanView.lines, moved = PlanMove.move(before, dragPoints, dragDelta[0], dragDelta[1], PlanLines::locked);
         dragDelta = null;
         flashUntil = System.currentTimeMillis() + 1500;
         if (moved == null) {
@@ -238,13 +240,13 @@ final class LineEdit {
         }
         java.util.Set<Integer> changed = new java.util.HashSet<>();
         for (int i = 0; i < moved.size(); i++) if (!moved.get(i).equals(before.get(i))) changed.add(i);
-        moved = Plan.refitFree(moved, changed, PlanView.lineOffs, lensAll(), PlanLines::locked, 12);
+        moved = PlanMove.refitFree(moved, changed, PlanView.lineOffs, lensAll(), PlanLines::locked, 12);
         if (movesOut(before, moved)) {
             flash = "mccitybuilder.edit.cant_outside_flash";
             return;
         }
         checkpoint();
-        java.util.Map<Long, int[]> to = Plan.moved(before, moved, dragPoints);
+        java.util.Map<Long, int[]> to = PlanMove.moved(before, moved, dragPoints);
         java.util.Map<Long, Integer> types = new java.util.HashMap<>();
         for (var en : to.entrySet()) {
             Integer t = PlanView.jointTypes.remove(en.getKey());

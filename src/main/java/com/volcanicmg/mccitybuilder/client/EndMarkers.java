@@ -6,6 +6,7 @@ import com.volcanicmg.mccitybuilder.planner.EndMark;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanRoute;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -69,7 +70,7 @@ final class EndMarkers {
 
     /** @return the roles the joint there would use, for the arms it would have (empty for a plain continuation) */
     private static List<PieceSets.Role> roles(Marker m, int in) {
-        Set<Integer> arms = Plan.arms(PlanView.lines, new int[]{m.x(), m.z()});
+        Set<Integer> arms = PlanRoute.arms(PlanView.lines, new int[]{m.x(), m.z()});
         String joint = EndMark.joint(arms, in, m.line().towers());
         if (joint.equals("straight") || joint.equals("end")) return List.of();
         return PieceLayout.jointRoles(Plan.J_AUTO, arms.size() + 1, false, m.line().towers());
@@ -78,14 +79,14 @@ final class EndMarkers {
     /** @return the joint word the new segment makes at the end (see {@link EndMark#joint}), or null when not drawing */
     static String joint(Marker m) {
         int in = incoming(m);
-        return in < 0 ? null : EndMark.joint(Plan.arms(PlanView.lines, new int[]{m.x(), m.z()}), in, m.line().towers());
+        return in < 0 ? null : EndMark.joint(PlanRoute.arms(PlanView.lines, new int[]{m.x(), m.z()}), in, m.line().towers());
     }
 
     /** @return the reason the end can't take the segment (lang text), or null when it can (or nothing is being drawn) */
     static String blocked(Marker m) {
         int in = incoming(m);
         if (in < 0) return null;
-        Set<Integer> arms = Plan.arms(PlanView.lines, new int[]{m.x(), m.z()});
+        Set<Integer> arms = PlanRoute.arms(PlanView.lines, new int[]{m.x(), m.z()});
         if (arms.contains(in)) return net.minecraft.network.chat.Component.translatable("mccitybuilder.line.on_arm").getString();
         List<PieceSets.Role> rs = roles(m, in);
         if (!rs.isEmpty() && !PieceCatalogSetup.hasPiece(m.line(), rs)) {

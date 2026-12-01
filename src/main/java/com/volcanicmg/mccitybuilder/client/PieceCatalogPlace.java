@@ -5,6 +5,7 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayout;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
 import net.minecraft.core.BlockPos;
 import static com.volcanicmg.mccitybuilder.client.PieceCatalog.*;
 import static com.volcanicmg.mccitybuilder.client.PieceCatalogSetup.*;
@@ -34,11 +35,11 @@ final class PieceCatalogPlace {
 
     /**
      * @return true for the designed overlap of a new joint with a built segment's plain end piece (see
-     * {@link Plan#builtEndExempt}); {@code la} / {@code lb} are the segments the pieces belong to (null: unknown, never exempt)
+     * {@link PlanBuilt#builtEndExempt}); {@code la} / {@code lb} are the segments the pieces belong to (null: unknown, never exempt)
      */
     static boolean endExempt(Placed a, Plan.Line la, Placed b, Plan.Line lb) {
-        return Plan.builtEndExempt(la, a.joint(), a.box(), a.level(), lb, !b.joint(), b.level(), builtPieces.values())
-                || Plan.builtEndExempt(lb, b.joint(), b.box(), b.level(), la, !a.joint(), a.level(), builtPieces.values());
+        return PlanBuilt.builtEndExempt(la, a.joint(), a.box(), a.level(), lb, !b.joint(), b.level(), builtPieces.values())
+                || PlanBuilt.builtEndExempt(lb, b.joint(), b.box(), b.level(), la, !a.joint(), a.level(), builtPieces.values());
     }
 
     /** @return {@link #clash}, but true while either piece's blocks are unknown (a run never reaches into what it can't check) */
