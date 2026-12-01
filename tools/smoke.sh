@@ -54,24 +54,25 @@ ground_at() {
 click_at() { B mouse "move $1" >/dev/null; sleep 0.3; B mouse "click $1" >/dev/null; }
 # wait_lines <n>: up to 5 s for the plan to hold more than n lines.
 wait_lines() { local i; for i in $(seq 25); do [ "$(lines_now)" -gt "$1" ] && return 0; sleep 0.2; done; return 1; }
+# wait_family: up to 20 s for the tool's family (its pieces) to load; clicks before that draw nothing.
+wait_family() { local i; for i in $(seq 40); do B state | grep -q 'family=null' || return 0; sleep 0.5; done; return 1; }
 
 # crossing <x y z>: two straight road segments crossing at the player's block, clicked at their ground points, chains ended.
 # <half> is the segments' half length: the caller retries longer when a pack's straights don't fit (Sword and
 # Kingdom's 5-lane roads need 15+ cells), short first since longer ones reach into the colony's buildings.
-# Each segment is drawn until the plan gains a line (up to 3 tries; a click that didn't take is drawn again).
+# Waits for the family to load, then repeats each segment's end click (up to 3 times) until the plan gains a line;
+# one Escape per segment as before (a second would put the tool away, a third close the planner).
 crossing() {
   local px=$1 py=$2 pz=$3 h=$4 seg try n a b
+  wait_family
   B camera "$px $pz $((py + 45)) 0 80" >/dev/null; sleep 1
   for seg in "-$h 0 $h 0" "0 -$h 0 $h"; do
     set -- $seg
-    for try in 1 2 3; do
-      n=$(lines_now)
-      a=$(ground_at "$(echo "$px + $1 + 0.5" | bc)" "$py" "$(echo "$pz + $2 + 0.5" | bc)")
-      b=$(ground_at "$(echo "$px + $3 + 0.5" | bc)" "$py" "$(echo "$pz + $4 + 0.5" | bc)")
-      click_at "$a"; sleep 0.5; click_at "$b"
-      wait_lines "${n:-0}" && break
-      B key escape >/dev/null; sleep 0.5
-    done
+    n=$(lines_now)
+    a=$(ground_at "$(echo "$px + $1 + 0.5" | bc)" "$py" "$(echo "$pz + $2 + 0.5" | bc)")
+    b=$(ground_at "$(echo "$px + $3 + 0.5" | bc)" "$py" "$(echo "$pz + $4 + 0.5" | bc)")
+    click_at "$a"; sleep 0.5
+    for try in 1 2 3; do click_at "$b"; wait_lines "${n:-0}" && break; done
     B key escape >/dev/null; sleep 0.5
   done
 }
@@ -80,6 +81,7 @@ crossing() {
 # Every click after the first waits for the plan to gain its segment (clicked again up to 3 times).
 chain() {
   local px=$1 py=$2 pz=$3 pt n try first=1; shift 3
+  wait_family
   B camera "$px $pz $((py + 45)) 0 80" >/dev/null; sleep 1
   while [ $# -ge 2 ]; do
     pt=$(ground_at "$(echo "$px + $1 + 0.5" | bc)" "$py" "$(echo "$pz + $2 + 0.5" | bc)"); shift 2
