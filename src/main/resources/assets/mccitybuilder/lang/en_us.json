@@ -475,7 +475,7 @@
   "mccitybuilder.line.gate": "Gate",
   "mccitybuilder.line.gate.tip": "A gate in the middle of the selected wall segment, or of the next one you draw (G)",
   "mccitybuilder.line.undo": "Undo",
-  "mccitybuilder.line.undo.tip": "Take back the last segment, or bring back a removed one (Backspace)",
+  "mccitybuilder.line.undo.tip": "Take back the last segment, or bring back a removed one (Backspace or Ctrl+Z)",
   "mccitybuilder.line.build": "Build",
   "mccitybuilder.line.build.tip": "Build all planned segments from the style's pieces (creative: at once; survival: one builder work order per piece)",
   "mccitybuilder.line.needs_server": "Roads and walls need City Builder on the server",

@@ -323,6 +323,11 @@ final class PlannerInput {
             else Planner.exit(null);
             return true;
         }
+        // Ctrl+Z: Undo, like Backspace, also while a single piece is picked (Undo takes back the last one placed).
+        if (key == GLFW.GLFW_KEY_Z && hasControlDown() && (LineView.active() || PlanView.selectedLine() != null)) {
+            LineUndo.undo();
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_V) {
             PlannerCamera.togglePitch();
             return true;
