@@ -1283,7 +1283,7 @@ final class PlanView {
             builtPieces.put(k, theirs);
         }
         // The joints now belong to the through road only, so a refused removal can't leave one listed under both.
-        if (out.size() != ps.size()) {
+        if (out.size() != ps.size() && !out.isEmpty()) {
             builtPieces.put(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
             builtVersion++;
         }
