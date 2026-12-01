@@ -79,7 +79,7 @@ final class LineView {
     static int ghosts;
     // A short hint at the cursor (a refused click).
     static String flash;
-    static int flashArg;
+    static Object flashArg = 0;
     static long flashUntil;
 
     private LineView() {

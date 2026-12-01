@@ -575,6 +575,8 @@ recover "built T: start on the planner"
 . "$SELF/tools/smoke_builtt.sh"
 recover "builder T: start on the planner"
 . "$SELF/tools/smoke_builtt_builders.sh"
+recover "fill: start on the planner"
+. "$SELF/tools/smoke_fill.sh"
 # Smart slopes, then single pieces (both on a test hill / pad they fill inside the colony): their own files too.
 recover "slopes: start on the planner"
 . "$SELF/tools/smoke_slopes.sh"

@@ -623,6 +623,7 @@ final class PieceCatalog {
         jointMatch.clear();
         jointGapAir.clear();
         jointFixes.clear();
+        fillWhy.clear();
         jointRots.clear();
         jointOuts.clear();
         List<List<Placed>> out = new ArrayList<>();
@@ -970,7 +971,10 @@ final class PieceCatalog {
             // (nothing overlaps), its window picked so its edges continue the neighbours' pattern.
             int fillAt = -1;
             String fillPath = null;
+            if (l.fill() && left > 0 && !gates.isEmpty()) fillWhy.put(i, "gate");
             if (l.fill() && left > 0 && gates.isEmpty() && start0 == Integer.MIN_VALUE) {
+                // Why it stays open if nothing fits: a piece still loading (transient) beats one failed for good beats no source.
+                String why = null;
                 boolean alongX = dir % 2 == 0, up = dir < 2;
                 int m = tiles.size();
                 // Between two pieces of the run (their faces were made to meet); with fewer, at either end.
@@ -987,14 +991,19 @@ final class PieceCatalog {
                     PieceLayout.Grid gs = grid(l.pack(), src.path(), st);
                     Blueprint bp0 = rotated(l.pack(), src.path(), 0);
                     if (gs == null || bp0 == null) {
-                        ok &= failed(l.pack(), src.path());
+                        boolean gone = failed(l.pack(), src.path());
+                        ok &= gone;
+                        why = gone ? (why == null || why.startsWith("failed") ? "failed " + src.path() : why) : "loading";
                         continue;
                     }
                     for (int k0 : ats) {
                         PieceSets.Piece pv = k0 > 0 ? tilePieces.get(k0 - 1) : null, nx = k0 < m ? tilePieces.get(k0) : null;
                         PieceLayout.Grid gp = pv == null ? null : grid(l.pack(), pv.path(), sturn(pv, dir, l.flip())), gn = nx == null ? null : grid(l.pack(), nx.path(), sturn(nx, dir, l.flip()));
                         if (pv != null && gp == null || nx != null && gn == null) {
-                            ok &= failed(l.pack(), (pv != null && gp == null ? pv : nx).path());
+                            String bad = (pv != null && gp == null ? pv : nx).path();
+                            boolean gone = failed(l.pack(), bad);
+                            ok &= gone;
+                            why = gone ? (why == null || why.startsWith("failed") ? "failed " + bad : why) : "loading";
                             continue;
                         }
                         int r = left;
@@ -1013,6 +1022,7 @@ final class PieceCatalog {
                         fillSrc = src;
                     }
                 }
+                if (fillAt < 0) fillWhy.put(i, why != null ? why : srcs.isEmpty() ? "no_source" : "no_window");
                 if (fillAt >= 0) {
                     tiles.add(fillAt, left);
                     tilePieces.add(fillAt, fillSrc);
@@ -1189,6 +1199,11 @@ final class PieceCatalog {
      */
     /** The last joint over built pieces the layout weighed: its role, arms, levels (the dev bridge's lineinfo). */
     static String replaceWhy = "-";
+    /**
+     * Per line of the last layout whose Fill gaps left cells open, why: "loading" (a piece still loading: try again),
+     * "failed &lt;path&gt;" (a piece that never loads), "no_source" (no straight longer than the gap), "no_window", "gate".
+     */
+    static final Map<Integer, String> fillWhy = new HashMap<>();
 
     private static List<Swap> replaceBuilt(List<Plan.Line> lines, List<List<Placed>> out, Map<Long, List<int[]>> at, Map<Long, int[]> jointAt,
                                                    Map<Integer, List<Placed>> frozenLines, Map<Long, Object[]> upgraded, List<Boolean> lineComplete) {

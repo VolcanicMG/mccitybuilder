@@ -4195,6 +4195,14 @@ public final class SelfCheck {
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, cells) && com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, stray)
                 && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, begun) && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, new int[99])
                 && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(null, cells), "built T: untouched within 2 %, a begun build is not");
+        // Fill gaps' hint: plural / singular, and loading only when a piece really is still loading.
+        var FM = (java.util.function.Function<Object[], String>) o -> String.join("|", com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.fillMessage(
+                (int) o[0], (int) o[1], (boolean) o[2], (String) o[3], (int) o[4]));
+        check(FM.apply(new Object[]{1, 0, false, null, 0}).equals("mccitybuilder.line.filled_one|1") && FM.apply(new Object[]{4, 0, false, null, 0}).equals("mccitybuilder.line.filled|4")
+                && FM.apply(new Object[]{4, 1, true, null, 1}).equals("mccitybuilder.line.fill_stuck_one|1") && FM.apply(new Object[]{4, 2, true, "walls/long2.blueprint", 1}).startsWith("mccitybuilder.line.fill_stuck|")
+                && FM.apply(new Object[]{4, 1, false, "walls/long2.blueprint", 1}).equals("mccitybuilder.line.fill_failed|long2")
+                && FM.apply(new Object[]{4, 1, false, null, 1}).equals("mccitybuilder.line.fill_none_one|1") && FM.apply(new Object[]{4, 2, false, null, 2}).equals("mccitybuilder.line.fill_none|2"),
+                "fill gaps: the hint names the real reason, singular or plural");
         // Builder modes: a replacement order's watch.
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(true, true, false, false, 0).name().equals("WAIT"), "built T: an open order waits");
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, true, false, 0).name().equals("DONE")

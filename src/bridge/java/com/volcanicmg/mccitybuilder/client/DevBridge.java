@@ -727,6 +727,11 @@ public final class DevBridge {
                     }
                 return sb.toString();
             });
+            // Fill gaps as the F key does it: the hint it leaves (key, argument) and, per line left open, why.
+            case "/fillgaps" -> client(() -> {
+                boolean any = LineActions.fillGaps();
+                return "any=" + any + " flash=" + LineView.flash + " arg=" + LineView.flashArg + " why=" + PieceCatalog.fillWhy + " lineShort=" + PlanView.lineShort;
+            });
             // <id> clear|full|cancel|start|unstart: stands in for a builder on a decoration BUILD order. clear = its CLEAR stage (every
             // non-air block that differs from the blueprint, placeholders left, taken out: a builder stopped there leaves
             // that); full = clear, then every blueprint block placed and the order finished (removed, as complete() does);
