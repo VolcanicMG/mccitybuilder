@@ -63,7 +63,7 @@ final class PlanAdopt {
             left.entrySet().removeIf(e -> now - e.getValue() > LEFT_MS || !listed.contains(e.getKey()));
         }
         List<Object> key = List.of(PlannerDecos.decosVersion, Planner.colony.getID(), String.valueOf(mc.level.dimension()), PlanView.builtVersion,
-                PieceCatalog.setupVersion, PlanView.lines.size());
+                PieceCatalogSetup.setupVersion, PlanView.lines.size());
         // Blueprints still loading: again every 2 s, every 30 s after five tries; a change starts over.
         if (key.equals(doneFor) && !(waiting && now - lastTry > (waits > 5 ? 30_000 : 2000))) return;
         waits = key.equals(doneFor) ? waits + 1 : 0;
@@ -99,7 +99,7 @@ final class PlanAdopt {
                 for (PieceSets.Role r : PieceSets.Role.values()) {
                     PieceSets.Family f = fe.getValue();
                     if (r == PieceSets.Role.OTHER) continue;
-                    for (PieceSets.Group g : PieceCatalog.groups(d.pack(), f, r))
+                    for (PieceSets.Group g : PieceCatalogSetup.groups(d.pack(), f, r))
                         for (PieceSets.Piece pc : g.pieces()) {
                             if (!pc.path().equals(base) || crop && r != PieceSets.Role.STRAIGHT) continue;
                             int[] b = p.box();
@@ -132,7 +132,7 @@ final class PlanAdopt {
         Map<Long, Integer> joints = new HashMap<>();
         for (var en : by.entrySet()) {
             String pack = en.getKey().substring(0, en.getKey().indexOf('|'));
-            Adopt.Result r = Adopt.adopt(en.getValue(), layout, failed.computeIfAbsent(pack + "|" + PieceCatalog.setup(pack).hashCode(), k -> new java.util.HashSet<>()));
+            Adopt.Result r = Adopt.adopt(en.getValue(), layout, failed.computeIfAbsent(pack + "|" + PieceCatalogSetup.setup(pack).hashCode(), k -> new java.util.HashSet<>()));
             waiting |= r.loading();
             for (String w : r.why()) CityBuilder.LOGGER.info("CityBuilder: recorded pieces kept as they are (no segment reproduces them): {}", w);
             // Never over a segment the plan has (its key, or two cells of it): that group stays as it is.
@@ -152,12 +152,12 @@ final class PlanAdopt {
         CityBuilder.LOGGER.info("CityBuilder: adopted {} built segments ({} of {} recorded pieces outside the plan)", add.size(), pieces, seen);
         PlanView.adopt(add, built, joints);
         doneFor = List.of(PlannerDecos.decosVersion, Planner.colony.getID(), String.valueOf(mc.level.dimension()), PlanView.builtVersion,
-                PieceCatalog.setupVersion, PlanView.lines.size());
+                PieceCatalogSetup.setupVersion, PlanView.lines.size());
     }
 
     // The segment a straight belongs to: its family (by the key lines name it with), and its number as the level (levels) or variant (variants).
     private static Plan.Line like(String pack, String key, PieceSets.Family f, PieceSets.Piece pc) {
-        List<PieceSets.Group> st = PieceCatalog.groups(pack, f, PieceSets.Role.STRAIGHT);
+        List<PieceSets.Group> st = PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT);
         if (st.isEmpty()) return null;
         PieceSets.Group g0 = st.get(0);
         int level = 1, variant = 0;

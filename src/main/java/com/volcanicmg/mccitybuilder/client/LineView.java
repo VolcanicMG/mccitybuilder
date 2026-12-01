@@ -70,7 +70,7 @@ final class LineView {
     static int liveShort, liveLen, liveNeed = Integer.MAX_VALUE;
     // A live piece would clear or replace a planned one (crossing without a joint).
     static boolean liveClash;
-    /** The live preview clashes with a piece of a built segment (a joint on its end is exempt, see {@link PieceCatalog#endExempt}). */
+    /** The live preview clashes with a piece of a built segment (a joint on its end is exempt, see {@link PieceCatalogPlace#endExempt}). */
     static boolean liveEndHit;
     // The segment each live piece belongs to (in the layout of the plan with the live segment).
     static java.util.IdentityHashMap<PieceCatalog.Placed, Plan.Line> liveOwner = new java.util.IdentityHashMap<>();
@@ -289,14 +289,14 @@ final class LineView {
             return;
         }
         if (held) {
-            PieceSets.Piece p = PieceCatalog.primary(next(hover, hover), 0);
+            PieceSets.Piece p = PieceCatalogPick.primary(next(hover, hover), 0);
             // Out to one straight past the joint: the joint and the first piece, no further.
             int n = p == null ? 6 : p.run() + p.across() / 2 + 1;
             a = hover;
             b = new int[]{hover[0] + pd[0] * n, hover[1] + pd[1] * n};
         } else if (start == null) {
             // One straight, lying across the screen, centred on the cursor.
-            PieceSets.Piece p = PieceCatalog.primary(next(hover, hover), 0);
+            PieceSets.Piece p = PieceCatalogPick.primary(next(hover, hover), 0);
             int run = p == null ? 1 : p.run();
             float yaw = PlannerCamera.drone == null ? 0 : PlannerCamera.drone.yaw;
             boolean alongX = Math.abs(Math.cos(Math.toRadians(yaw))) >= Math.abs(Math.sin(Math.toRadians(yaw)));
@@ -336,7 +336,7 @@ final class LineView {
             liveA = liveB = null;
             liveCross = List.of();
             relayoutIfTouchedChanged();
-            PieceCatalog.Placed p = PieceCatalog.preview(nl);
+            PieceCatalog.Placed p = PieceCatalogPick.preview(nl);
             live = p == null ? List.of() : List.of(p);
             liveGap = null;
             liveSteep = null;
@@ -462,14 +462,14 @@ final class LineView {
                 // pieces move): their current pieces don't count.
                 if ((start != null || probe) && (onLine(PlanView.lines.get(k), a) || onLine(PlanView.lines.get(k), b) || crossed(PlanView.lines.get(k)))) continue;
                 for (PieceCatalog.Placed q : PlanView.linePieces.get(k))
-                    if (PieceCatalog.clash(pk, p, PlanView.lines.get(k).pack(), q)) {
+                    if (PieceCatalogPlace.clash(pk, p, PlanView.lines.get(k).pack(), q)) {
                         red = true;
                         hitBuilt |= PlanView.lines.get(k).built();
                     }
             }
             for (PieceCatalog.Placed q : live) {
                 // A joint on a built segment's plain end replaces that end by design: not a clash.
-                if (q == p || PieceCatalog.endExempt(p, liveOwner.get(p), q, liveOwner.get(q)) || !PieceCatalog.clash(pk, p, pk, q)) continue;
+                if (q == p || PieceCatalogPlace.endExempt(p, liveOwner.get(p), q, liveOwner.get(q)) || !PieceCatalogPlace.clash(pk, p, pk, q)) continue;
                 red = true;
                 hitBuilt |= built(liveOwner.get(p)) || built(liveOwner.get(q));
             }
@@ -801,8 +801,8 @@ final class LineView {
             Plan.Line a = PlanView.lines.get(i);
             int k = a.x0() == c[0] && a.z0() == c[1] ? 0 : a.x1() == c[0] && a.z1() == c[1] ? 1 : -1;
             if (k < 0 || PlanView.locked(a)) continue;
-            int[] lens = PieceCatalog.runLengths(a);
-            int reach = PieceCatalog.expectedReach(a, jointDefault), other = i < PlanView.lineOffs.size() ? PlanView.lineOffs.get(i)[1 - k] : 0;
+            int[] lens = PieceCatalogPick.runLengths(a);
+            int reach = PieceCatalogPick.expectedReach(a, jointDefault), other = i < PlanView.lineOffs.size() ? PlanView.lineOffs.get(i)[1 - k] : 0;
             int cells = LineSnap.length(new int[]{a.x0(), a.z0()}, new int[]{a.x1(), a.z1()}) + 1, max = reach;
             for (int l : lens) max = Math.max(max, l + reach);
             int d = LineSnap.extension(cells, other, reach, lens, max);
@@ -855,9 +855,9 @@ final class LineView {
     /** @return the piece the next segments are built from (or the selected segment's): its main straight, or null */
     static PieceSets.Piece current() {
         Plan.Line s = PlanView.selectedLine();
-        if (s != null) return PieceCatalog.primary(s, 0);
+        if (s != null) return PieceCatalogPick.primary(s, 0);
         if (!active() || family() == null) return null;
-        return PieceCatalog.primary(next(new int[]{0, 0}, new int[]{0, 0}), 0);
+        return PieceCatalogPick.primary(next(new int[]{0, 0}, new int[]{0, 0}), 0);
     }
 
     /** @return the role groups of the family used by the panel's level / variant picker: {max, levels?1:0} */
@@ -866,7 +866,7 @@ final class LineView {
         String pack = s != null ? s.pack() : PlannerScreen.pack(), fam = s != null ? s.family() : family();
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
         if (f == null) return new int[]{1, 1};
-        List<PieceSets.Group> st = PieceCatalog.groups(pack, f, PieceSets.Role.STRAIGHT);
+        List<PieceSets.Group> st = PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT);
         if (st.isEmpty()) return new int[]{1, 1};
         PieceSets.Group g = st.get(0);
         return g.levels() ? new int[]{g.pieces().get(g.pieces().size() - 1).number(), 1} : new int[]{g.pieces().size(), 0};

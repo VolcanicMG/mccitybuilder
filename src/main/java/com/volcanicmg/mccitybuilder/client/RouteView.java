@@ -296,8 +296,8 @@ final class RouteView {
     /** @return the search's parameters from the road family the tool draws with (null while its pieces load) */
     private static Route.Params params() {
         Plan.Line probe = LineView.next(from, to);
-        PieceSets.Piece st = PieceCatalog.primary(probe, 0);
-        int[] lens = PieceCatalog.runLengths(probe);
+        PieceSets.Piece st = PieceCatalogPick.primary(probe, 0);
+        int[] lens = PieceCatalogPick.runLengths(probe);
         if (st == null || lens.length == 0) return null;
         // The ends as the line tool would split them (a road's body: a T), for their arms and offsets.
         List<Plan.Line> split = new ArrayList<>(PlanView.lines);
@@ -305,9 +305,9 @@ final class RouteView {
         Plan.split(split, to, PlanView::locked);
         java.util.Set<Integer> armsFrom = Plan.arms(split, from), armsTo = Plan.arms(split, to), banEnd = new java.util.HashSet<>();
         for (int a : armsTo) banEnd.add((a + 2) % 4);
-        int corner = PieceCatalog.expectedReach(probe, LineJointMenu.jointDefault), cap = PieceCatalog.reachOf(probe, PieceSets.Role.END);
-        int offFrom = armsFrom.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
-        int offTo = armsTo.isEmpty() ? cap : PieceCatalog.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
+        int corner = PieceCatalogPick.expectedReach(probe, LineJointMenu.jointDefault), cap = PieceCatalogPick.reachOf(probe, PieceSets.Role.END);
+        int offFrom = armsFrom.isEmpty() ? cap : PieceCatalogPick.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
+        int offTo = armsTo.isEmpty() ? cap : PieceCatalogPick.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
         return new Route.Params(from, to, st.across() / 2, lens, offFrom, offTo, corner, Config.ROUTE_MAX_LENGTH.get(), Config.ROUTE_TURN_COST.get(),
                 Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(), Route.AVOID, armsFrom, banEnd, armsFrom.isEmpty(), armsTo.isEmpty(),
                 pulledFrom, pulledTo);
@@ -508,7 +508,7 @@ final class RouteView {
 
     // The road's half width the tool would draw at c.
     private static int half(int[] c) {
-        PieceSets.Piece st = PieceCatalog.primary(LineView.next(c, c), 0);
+        PieceSets.Piece st = PieceCatalogPick.primary(LineView.next(c, c), 0);
         return st == null ? 2 : st.across() / 2;
     }
 

@@ -63,7 +63,7 @@ final class PiecesPanel {
         for (PieceSets.Role r : new PieceSets.Role[]{PieceSets.Role.STRAIGHT, PieceSets.Role.CORNER, PieceSets.Role.INNER, PieceSets.Role.TEE, PieceSets.Role.CROSS,
                 PieceSets.Role.TOWER, PieceSets.Role.END, PieceSets.Role.GATE}) {
             boolean core = r == PieceSets.Role.STRAIGHT || r == PieceSets.Role.CORNER || r == PieceSets.Role.TOWER || r == PieceSets.Role.END || r == PieceSets.Role.GATE;
-            if (core || f != null && !PieceCatalog.groups(pk, f, r).isEmpty()) out.add(r);
+            if (core || f != null && !PieceCatalogSetup.groups(pk, f, r).isEmpty()) out.add(r);
         }
         return out;
     }
@@ -270,11 +270,11 @@ final class PiecesPanel {
         int iy = hy + 22;
         g.drawString(ui.font(), ui.font().plainSubstrByWidth(Component.translatable("mccitybuilder.line.editor_sub").getString(), iw), ix + 1, iy, 0xFF555555, false);
         iy += 12;
-        java.util.List<PieceSets.Group> all = PieceCatalog.allGroups(f);
+        java.util.List<PieceSets.Group> all = PieceCatalogSetup.allGroups(f);
         int rs = (h - PIECES_FIXED) / EDIT_ROLES.length;
         for (var role : EDIT_ROLES) {
-            String cur = PieceCatalog.overrides(pk).get(fam + "|" + role.name());
-            var used = PieceCatalog.groups(pk, f, role);
+            String cur = PieceCatalogSetup.overrides(pk).get(fam + "|" + role.name());
+            var used = PieceCatalogSetup.groups(pk, f, role);
             boolean has = !used.isEmpty();
             String piece = cur == null ? has ? used.get(0).base() + (used.size() > 1 ? " +" + (used.size() - 1) : "") : "-" : cur.equals("-") ? Component.translatable("mccitybuilder.line.role_none").getString() : cur;
             int sq = Math.min(20, rs);
@@ -307,14 +307,14 @@ final class PiecesPanel {
                 anchor((s == 0 ? "role_prev_" : "role_next_") + role.name(), bx, by, 16, 16);
                 String target = choices.get(Math.floorMod(k + d, choices.size()));
                 ui.hits.add(new Hit(bx, by, 16, 16, () -> {
-                    PieceCatalog.override(pk, fam, role, target);
+                    PieceCatalogSetup.override(pk, fam, role, target);
                     PlanView.linesChanged();
                     click();
                 }, null));
                 if (over && !ui.linePanel.covered(mx, my, true)) {
                     // What the pick would resolve to: auto = the built-in set-up, none = nothing, else that group.
                     var gs = "-".equals(target) ? List.<PieceSets.Group>of()
-                            : PieceCatalog.groups(pk, f, role, target == null ? PieceSets.builtIn(pk).get(fam + "|" + role.name()) : target);
+                            : PieceCatalogSetup.groups(pk, f, role, target == null ? PieceSets.builtIn(pk).get(fam + "|" + role.name()) : target);
                     String nm = target == null ? Component.translatable("mccitybuilder.line.role_auto").getString()
                             : target.equals("-") ? Component.translatable("mccitybuilder.line.role_none").getString() : target;
                     PieceSets.Piece pc = gs.isEmpty() ? null : gs.get(0).first();

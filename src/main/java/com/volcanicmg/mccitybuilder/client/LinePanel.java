@@ -156,7 +156,7 @@ final class LinePanel {
         if (f == null) return per;
         for (PieceSets.Role r : PieceSets.BROWSE) {
             List<PieceSets.Piece> ps = new ArrayList<>();
-            for (PieceSets.Group g : PieceCatalog.groups(pk, f, r)) {
+            for (PieceSets.Group g : PieceCatalogSetup.groups(pk, f, r)) {
                 ps.add(g.pick(g.levels() ? l.level() : Math.max(0, l.variant()), 0));
                 if (r != PieceSets.Role.STRAIGHT) break;
             }
@@ -380,7 +380,7 @@ final class LinePanel {
         int flatY = sel != null ? selectedFlatY() : LineView.liveY;
         // Follow ground (slopes): greyed, its tooltip saying why, when the set's slopes can't be used.
         boolean slopesOn = (sel != null ? sel.slopes() : LineOptions.slopes) && mode == Plan.FOLLOW;
-        String slopesWhy = slopesOn ? PieceCatalog.slopesMissing(pk, fam) : null;
+        String slopesWhy = slopesOn ? PieceCatalogPick.slopesMissing(pk, fam) : null;
         Component hTip = Component.translatable(slopesWhy != null ? slopesWhy : slopesOn ? "mccitybuilder.line.height.slopes.tip" : "mccitybuilder.line.height.tip");
         String hText = (slopesWhy != null ? "§7" : "") + Component.translatable(slopesOn ? "mccitybuilder.line.height_s.slopes" : "mccitybuilder.line.height_s." + mode).getString()
                 + (flatY != Integer.MIN_VALUE ? "  " + Component.translatable("mccitybuilder.line.height.y", flatY, (hdy >= 0 ? "+" : "") + hdy).getString()

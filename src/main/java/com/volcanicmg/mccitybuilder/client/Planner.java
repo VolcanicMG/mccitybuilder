@@ -262,7 +262,7 @@ public final class Planner {
         if (previousCameraType != null) mc.options.setCameraType(previousCameraType);
         // The planner's screens close with it (the joint editor drops its unsaved drafts when removed).
         if (mc.screen instanceof PlannerScreen || mc.screen instanceof JointEditorScreen) mc.setScreen(null);
-        PieceCatalog.clearDrafts();
+        PieceCatalogSetup.clearDrafts();
         camera = null;
         drone = null;
         colony = null;

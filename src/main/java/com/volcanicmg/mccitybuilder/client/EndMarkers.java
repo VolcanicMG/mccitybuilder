@@ -88,7 +88,7 @@ final class EndMarkers {
         Set<Integer> arms = Plan.arms(PlanView.lines, new int[]{m.x(), m.z()});
         if (arms.contains(in)) return net.minecraft.network.chat.Component.translatable("mccitybuilder.line.on_arm").getString();
         List<PieceSets.Role> rs = roles(m, in);
-        if (!rs.isEmpty() && !PieceCatalog.hasPiece(m.line(), rs)) {
+        if (!rs.isEmpty() && !PieceCatalogSetup.hasPiece(m.line(), rs)) {
             String w = net.minecraft.network.chat.Component.translatable("mccitybuilder.endpoint.word." + joint(m)).getString();
             return net.minecraft.network.chat.Component.translatable("mccitybuilder.endpoint.no_piece", w.length() > 1 ? w.toLowerCase(java.util.Locale.ROOT) : w).getString();
         }

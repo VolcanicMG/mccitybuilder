@@ -198,7 +198,7 @@ final class PlannerPlacing {
         int g = grounds.get(snap[2]);
         // Against a slope's high end: its deck there (the rise above its level).
         PieceCatalog.Placed sp = slopes.get(snap[2]);
-        com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid sg = sp == null ? null : PieceCatalog.gridFor(slopePacks.get(snap[2]), sp.path(), sp.turns());
+        com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid sg = sp == null ? null : PieceCatalogGrids.gridFor(slopePacks.get(snap[2]), sp.path(), sp.turns());
         if (sg != null) g += com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.faceRise(sg, snap[3]);
         place.follow(ground.getX() + snap[0], g + rise, ground.getZ() + snap[1]);
         // The face met: the piece's side the ghost now touches, over the part they share.
@@ -220,7 +220,7 @@ final class PlannerPlacing {
         // A decoration placed on its own keeps the 0.2 rule: only MineColonies' road / wall folders sit like pieces.
         // A single piece always sits like the line tools' pieces.
         if (single == null && (deco == null || com.volcanicmg.mccitybuilder.planner.PieceSets.mineColoniesTool(h.path()) == null)) return tag;
-        Integer o = PieceCatalog.groundOffset(h.pack(), h.path());
+        Integer o = PieceCatalogGrids.groundOffset(h.pack(), h.path());
         return (o != null ? o : tag) - 1;
     }
 

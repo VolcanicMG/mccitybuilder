@@ -158,7 +158,7 @@ final class JointEditorScreen extends Screen {
     @Override
     public void removed() {
         // However the screen goes (Esc, the planner ending, death, another screen), unsaved drafts don't stay.
-        PieceCatalog.clearDrafts();
+        PieceCatalogSetup.clearDrafts();
     }
 
     @Override
@@ -274,7 +274,7 @@ final class JointEditorScreen extends Screen {
             fam = null;
             status = null;
             drafts.clear();
-            PieceCatalog.clearDrafts();
+            PieceCatalogSetup.clearDrafts();
         }));
         List<String> fams = new ArrayList<>();
         boolean keysLoading = false;
@@ -293,7 +293,7 @@ final class JointEditorScreen extends Screen {
             if (!fams.isEmpty()) fam = fams.get(Math.floorMod(fams.indexOf(fam) + d, fams.size()));
             status = null;
             drafts.clear();
-            PieceCatalog.clearDrafts();
+            PieceCatalogSetup.clearDrafts();
         }));
         return iy;
     }
@@ -356,7 +356,7 @@ final class JointEditorScreen extends Screen {
     Layout layout(int role, int kase, boolean flipped, int turn) {
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
         if (f == null) return null;
-        List<PieceSets.Group> st = PieceCatalog.groups(pack, f, PieceSets.Role.STRAIGHT), js = PieceCatalog.groups(pack, f, ROLES[role]);
+        List<PieceSets.Group> st = PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT), js = PieceCatalogSetup.groups(pack, f, ROLES[role]);
         if (st.isEmpty() || js.isEmpty()) return null;
         int level = Math.max(1, lvl >= 0 ? lvl : LineView.level);
         PieceSets.Piece sp = st.get(0).pick(st.get(0).levels() ? level : 0, 0), jp = js.get(0).pickAs(sp, level, 0);
@@ -372,18 +372,18 @@ final class JointEditorScreen extends Screen {
         }
         // The configuration's built-in setting holds for its own turn only.
         boolean[] sym = new boolean[outs.length];
-        java.util.Arrays.fill(sym, PieceCatalog.symmetric(pack, sp.path()));
-        PieceLayoutAlign.JointFix fix = PieceLayoutAlign.jointFix(PieceCatalog.jointLookup(pack), PieceCatalog.playerAligned(pack), jp.path(), outs, sps, sts, sym);
+        java.util.Arrays.fill(sym, PieceCatalogJoints.symmetric(pack, sp.path()));
+        PieceLayoutAlign.JointFix fix = PieceLayoutAlign.jointFix(PieceCatalogJoints.jointLookup(pack), PieceCatalogJoints.playerAligned(pack), jp.path(), outs, sps, sts, sym);
         if (t < 0 && fix != null) t = fix.turn();
         if (fix != null && fix.turn() != t) fix = null;
         if (t < 0) {
             double bs = -1;
             for (int k = 0; k < 4; k++) {
-                PieceLayout.Grid jg = PieceCatalog.gridFor(pack, jp.path(), k);
+                PieceLayout.Grid jg = PieceCatalogGrids.gridFor(pack, jp.path(), k);
                 if (jg == null) return null;
                 double sc = 0;
                 for (int q = 0; q < outs.length; q++) {
-                    PieceLayout.Grid sg = PieceCatalog.gridFor(pack, sp.path(), sturn(sp, outs, q, flipped));
+                    PieceLayout.Grid sg = PieceCatalogGrids.gridFor(pack, sp.path(), sturn(sp, outs, q, flipped));
                     if (sg == null) return null;
                     sc += PieceLayoutJoints.faceScore(c, outs[q], PieceLayout.centred(c, jg.sx(), jg.sz()), jg, sg, width, run);
                 }
@@ -393,14 +393,14 @@ final class JointEditorScreen extends Screen {
                 }
             }
         }
-        PieceLayout.Grid jg = PieceCatalog.gridFor(pack, jp.path(), t);
+        PieceLayout.Grid jg = PieceCatalogGrids.gridFor(pack, jp.path(), t);
         Blueprint jbp = PieceCatalog.rotated(pack, jp.path(), t);
         if (jg == null || jbp == null) return null;
         int[] jb = PieceLayout.centred(c, jg.sx(), jg.sz());
         List<Run> runs = new ArrayList<>();
         for (int q = 0; q < outs.length; q++) {
             int o = outs[q], stt = sturn(sp, outs, q, flipped);
-            PieceLayout.Grid sg = PieceCatalog.gridFor(pack, sp.path(), stt);
+            PieceLayout.Grid sg = PieceCatalogGrids.gridFor(pack, sp.path(), stt);
             if (sg == null) return null;
             String key = PieceLayoutAlign.alignKey(jp.path(), t, sp.path(), stt, o);
             int[] dr = drafts.get(key);
@@ -408,7 +408,7 @@ final class JointEditorScreen extends Screen {
                     // As the planner places it: a legacy world shift converted on this joint.
                     PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jg, sg, o), c, o, jb, width), fix == null ? null : fix.runs()[q]);
             boolean bad = dr != null && PieceLayoutAlign.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]);
-            runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalog.overrides(pack).containsKey(key)));
+            runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalogSetup.overrides(pack).containsKey(key)));
         }
         PieceLayoutAlign.JointKey jk = PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym);
         return new Layout(jp.path(), t, jbp, jg, jb, width, run, runs, jk.key(), jk.rot(), ROLES[role] == PieceSets.Role.TOWER);
@@ -432,7 +432,7 @@ final class JointEditorScreen extends Screen {
         status = null;
         Layout lay = layout();
         boolean bad = lay != null && lay.runs.stream().anyMatch(x -> x.key().equals(r.key()) && x.bad());
-        PieceCatalog.draftAlignment(pack, r.key(), bad || lay == null ? null : stored(lay, r, n));
+        PieceCatalogSetup.draftAlignment(pack, r.key(), bad || lay == null ? null : stored(lay, r, n));
     }
 
     /** @return a run's {world shift, depth} as stored (the shift relative to the joint box, {@link PieceLayout#alignShift}) */
@@ -447,7 +447,7 @@ final class JointEditorScreen extends Screen {
     void dropDrafts() {
         status = null;
         drafts.clear();
-        PieceCatalog.clearDrafts();
+        PieceCatalogSetup.clearDrafts();
     }
 
     /** Save: every adjusted run except those that would clear or replace blocks (they stay unsaved drafts, and the note says how many). */
@@ -455,15 +455,15 @@ final class JointEditorScreen extends Screen {
         java.util.Set<String> bad = new java.util.HashSet<>();
         for (Run r : lay.runs) if (r.bad()) bad.add(r.key());
         Map<String, int[]> ok = PieceSets.saveable(drafts, bad);
-        for (Run r : lay.runs) if (ok.containsKey(r.key())) PieceCatalog.setAlignment(pack, r.key(), stored(lay, r, ok.get(r.key())));
+        for (Run r : lay.runs) if (ok.containsKey(r.key())) PieceCatalogSetup.setAlignment(pack, r.key(), stored(lay, r, ok.get(r.key())));
         // A turn chosen here (Auto-fix, Turn joint piece) is the joint's setting: the planner keeps it, and the other
         // turns' alignments go. Auto leaves a saved turn alone (Auto-align / Reset remove it).
         if (turn >= 0) {
             List<String> others = new ArrayList<>();
             for (Run r : lay.runs)
                 for (int t : PieceLayout.ORIENTS) if (t != turn) others.add(PieceLayoutAlign.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
-            PieceCatalog.clearAlignments(pack, com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(others, usedByOtherCases()));
-            PieceCatalog.setOverride(pack, lay.jkey(), PieceLayoutAlign.jointValue(turn, lay.jrot()));
+            PieceCatalogSetup.clearAlignments(pack, com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(others, usedByOtherCases()));
+            PieceCatalogSetup.setOverride(pack, lay.jkey(), PieceLayoutAlign.jointValue(turn, lay.jrot()));
         }
         int skipped = drafts.size() - ok.size();
         drafts.keySet().retainAll(bad);
@@ -484,8 +484,8 @@ final class JointEditorScreen extends Screen {
     void reset(Run r) {
         status = null;
         drafts.remove(r.key());
-        PieceCatalog.draftAlignment(pack, r.key(), null);
-        PieceCatalog.setAlignment(pack, r.key(), null);
+        PieceCatalogSetup.draftAlignment(pack, r.key(), null);
+        PieceCatalogSetup.setAlignment(pack, r.key(), null);
     }
 
     // ---- auto-align, next best, mirrored copy ----
@@ -498,10 +498,10 @@ final class JointEditorScreen extends Screen {
         List<String> keys = new ArrayList<>(List.of(lay.jkey()));
         keys.addAll(com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(runKeys, usedByOtherCases()));
         drafts.keySet().removeAll(keys);
-        PieceCatalog.clearAlignments(pack, keys);
+        PieceCatalogSetup.clearAlignments(pack, keys);
         status = null;
         turn = -1;
-        boolean builtIn = PieceCatalog.jointLookup(pack).apply(lay.jkey()) != null;
+        boolean builtIn = PieceCatalogJoints.jointLookup(pack).apply(lay.jkey()) != null;
         say(Component.translatable(builtIn ? "mccitybuilder.align.autodone.builtin" : "mccitybuilder.align.autodone").getString());
     }
 
@@ -568,7 +568,7 @@ final class JointEditorScreen extends Screen {
         turn = -1;
         runSel = 0;
         drafts.putAll(copies);
-        asStored.forEach((k, v) -> PieceCatalog.draftAlignment(pack, k, v));
+        asStored.forEach((k, v) -> PieceCatalogSetup.draftAlignment(pack, k, v));
         status = null;
         say(Component.translatable("mccitybuilder.align.mirrored", done, lay.runs.size(), caseLabel(new Case(role, mk))).getString());
     }
@@ -584,9 +584,9 @@ final class JointEditorScreen extends Screen {
     List<Case> cases() {
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
         List<Case> out = new ArrayList<>();
-        if (f == null || PieceCatalog.groups(pack, f, PieceSets.Role.STRAIGHT).isEmpty()) return out;
+        if (f == null || PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT).isEmpty()) return out;
         for (int r = 0; r < ROLES.length; r++) {
-            if (PieceCatalog.groups(pack, f, ROLES[r]).isEmpty()) continue;
+            if (PieceCatalogSetup.groups(pack, f, ROLES[r]).isEmpty()) continue;
             switch (ROLES[r]) {
                 case CORNER, INNER -> {
                     out.add(new Case(r, 0));
@@ -632,7 +632,7 @@ final class JointEditorScreen extends Screen {
     /** @return true when the set has a piece for the joint role */
     boolean hasRole(int r) {
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
-        return f != null && !PieceCatalog.groups(pack, f, ROLES[r]).isEmpty();
+        return f != null && !PieceCatalogSetup.groups(pack, f, ROLES[r]).isEmpty();
     }
 
     // Set when the loaded set has no joint pieces at all (walls just meet end to end).

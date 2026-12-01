@@ -85,7 +85,7 @@ final class LineSnapView {
             boolean alongX = l.z0() == l.z1();
             int across = alongX ? l.z0() : l.x0();
             // Anywhere across the road's width (a T off its side), not only near its centreline.
-            PieceSets.Piece st = PieceCatalog.primary(l, 0);
+            PieceSets.Piece st = PieceCatalogPick.primary(l, 0);
             if (Math.abs((alongX ? cz : cx) - (across + 0.5)) > Math.max(r, st == null ? 0 : st.across() / 2 + 0.5)) continue;
             int lo = alongX ? Math.min(l.x0(), l.x1()) : Math.min(l.z0(), l.z1()), hi = alongX ? Math.max(l.x0(), l.x1()) : Math.max(l.z0(), l.z1());
             double v = alongX ? cx : cz;
@@ -102,7 +102,7 @@ final class LineSnapView {
             return alongX ? new int[]{m, across} : new int[]{across, m};
         }
         // Free: onto nearby segments' axes and their seam grid, with a small fixed radius (a nudge, not a magnet).
-        PieceSets.Piece p = PieceCatalog.primary(next(new int[]{0, 0}, new int[]{0, 0}), 0);
+        PieceSets.Piece p = PieceCatalogPick.primary(next(new int[]{0, 0}, new int[]{0, 0}), 0);
         List<List<Integer>> ax = LineSnap.axes(LineSnap.near(segs, cx, cz, 32), p == null ? 0 : p.run(), 3);
         double ar = Math.min(r, LineSnap.RADIUS);
         int x = LineSnap.nearest(cx, ax.get(0), ar), z = LineSnap.nearest(cz, ax.get(1), ar);
@@ -160,7 +160,7 @@ final class LineSnapView {
                 int ad = com.volcanicmg.mccitybuilder.planner.PieceLayout.dir(new int[]{a.x0(), a.z0()}, new int[]{a.x1(), a.z1()}),
                         ld = com.volcanicmg.mccitybuilder.planner.PieceLayout.dir(start, new int[]{j[0], j[1]});
                 boolean concave = !a.built() && com.volcanicmg.mccitybuilder.planner.PieceLayout.concave(List.of(a, live), List.of(bestK == 0 ? ad : (ad + 2) % 4, (ld + 2) % 4));
-                if (!LineSnap.joinKeeps(cells, other, PieceCatalog.expectedReach(a, jointDefault, concave), PieceCatalog.runLengths(a))) j = null;
+                if (!LineSnap.joinKeeps(cells, other, PieceCatalogPick.expectedReach(a, jointDefault, concave), PieceCatalogPick.runLengths(a))) j = null;
             }
             if (viaUnder && j != null && (j[2] != e[0] || j[3] != e[1])) j = null;
             if (j != null) {
@@ -244,7 +244,7 @@ final class LineSnapView {
         }
         lastDir = dir;
         Plan.Line nl = next(start, raw);
-        int[] lens = PieceCatalog.runLengths(nl);
+        int[] lens = PieceCatalogPick.runLengths(nl);
         if (liveOffs != null && lens.length > 0 && !net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
             // The free end tiles exactly (its cap if any); the joint a next segment brings grows this one then.
             int off1 = liveOffs[1];
@@ -331,8 +331,8 @@ final class LineSnapView {
         boolean concave = prev.isWall() && com.volcanicmg.mccitybuilder.planner.PieceLayout.outside(pdir, prev.flip()) == ldir;
         List<PieceSets.Role> roles = com.volcanicmg.mccitybuilder.planner.PieceLayout.jointRoles(type, 2, false, prev.towers(), concave);
         PieceSets.Role role = roles.isEmpty() ? null : roles.get(0);
-        int[] lens = PieceCatalog.runLengths(prev);
-        int reach = PieceCatalog.reachOf(prev, role), max = reach;
+        int[] lens = PieceCatalogPick.runLengths(prev);
+        int reach = PieceCatalogPick.reachOf(prev, role), max = reach;
         for (int l : lens) max = Math.max(max, l + reach);
         int d = LineSnap.extension(Plan.cells(prev), PlanView.lineOffs.get(idx)[0], reach, lens, max);
         if (d <= 0) return null;

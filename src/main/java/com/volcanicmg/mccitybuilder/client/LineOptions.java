@@ -101,7 +101,7 @@ final class LineOptions {
         int pos = mode == Plan.FOLLOW ? sl ? 1 : 0 : mode == Plan.FLAT ? 2 : mode == Plan.CHAIN ? 3 : 4;
         pos = Math.floorMod(pos + d, 5);
         if (pos == 1) {
-            String why = PieceCatalog.slopesMissing(s != null ? s.pack() : PlannerScreen.pack(), s != null ? s.family() : family());
+            String why = PieceCatalogPick.slopesMissing(s != null ? s.pack() : PlannerScreen.pack(), s != null ? s.family() : family());
             if (why != null) {
                 flash = why;
                 flashUntil = System.currentTimeMillis() + 2500;

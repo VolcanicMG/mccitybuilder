@@ -52,7 +52,7 @@ final class SinglePicker {
         for (int i = 0; i < SINGLE_GROUPS.length; i++) out.add(new ArrayList<>());
         PieceSets.Family f = PieceCatalog.familyOf(pk, fam);
         if (f == null) return out;
-        for (PieceSets.Group gr : PieceCatalog.allGroups(f)) {
+        for (PieceSets.Group gr : PieceCatalogSetup.allGroups(f)) {
             int k = switch (gr.role()) {
                 case STRAIGHT -> 0;
                 case CORNER, INNER, TEE, CROSS, TOWER -> 1;
@@ -149,7 +149,7 @@ final class SinglePicker {
             boolean over = mx >= ix && mx < ix + iw && my >= fy - 1 && my < fy + 10;
             g.drawString(ui.font(), ui.fit(hint, ix + 1, fy, iw - 2), ix + 1, fy, over ? 0xFF2050A0 : 0xFF555555, false);
             anchor("single_no_slopes", ix, fy - 1, iw, 11);
-            String setFolder = PieceCatalog.allGroups(f).isEmpty() ? fam.substring(fam.indexOf(':') + 1) : PieceSets.folder(PieceCatalog.allGroups(f).get(0).first().path());
+            String setFolder = PieceCatalogSetup.allGroups(f).isEmpty() ? fam.substring(fam.indexOf(':') + 1) : PieceSets.folder(PieceCatalogSetup.allGroups(f).get(0).first().path());
             ui.hits.add(new Hit(ix, fy - 1, iw, 11, () -> {
                 click();
                 ui.minecraft().setScreen(new PieceSetScreen(pk, setFolder, f.tool() + ":" + f.key()));
@@ -188,7 +188,7 @@ final class SinglePicker {
         g.drawString(ui.font(), shown, x + 2, y + t - 10, 0xFFE0E0E0, false);
         g.pose().popPose();
         anchor(anchorName, x, y, t, t);
-        String size = bp == null ? "" : sizeText(bp) + " · " + Component.translatable("mccitybuilder.single.blocks", PieceCatalog.blocks(pk, path)).getString();
+        String size = bp == null ? "" : sizeText(bp) + " · " + Component.translatable("mccitybuilder.single.blocks", PieceCatalogGrids.blocks(pk, path)).getString();
         Component tip = Component.literal(label).append(Component.literal(path == null ? "" : "\n" + path).withStyle(net.minecraft.ChatFormatting.GRAY))
                 .append(Component.literal(size.isEmpty() ? "" : "\n" + size).withStyle(net.minecraft.ChatFormatting.GRAY))
                 .append(Component.literal("\n").append(action));

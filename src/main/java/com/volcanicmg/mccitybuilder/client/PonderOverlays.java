@@ -267,7 +267,7 @@ final class PonderOverlays {
         String fam = ui.family(tool);
         if (fam == null) return 5;
         int lg = 0;
-        for (int l : PieceCatalog.runLengths(new Plan.Line(tool, 0, 0, 30, 0, ui.pack, fam, LineView.level, LineView.variant, false, false))) lg = Math.max(lg, l);
+        for (int l : PieceCatalogPick.runLengths(new Plan.Line(tool, 0, 0, 30, 0, ui.pack, fam, LineView.level, LineView.variant, false, false))) lg = Math.max(lg, l);
         return Math.max(1, lg);
     }
 }

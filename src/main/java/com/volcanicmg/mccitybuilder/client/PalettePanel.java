@@ -76,7 +76,7 @@ final class PalettePanel {
      */
     static List<Blueprints.Hut> decorations(String folder) {
         // Worked out once per pack, tab, set-up and piece loads (the palette asks every frame, per folder).
-        List<Object> stamp = List.of(pack(), otherTab, PieceCatalog.setupVersion, PieceCatalog.loadVersion, Blueprints.generation);
+        List<Object> stamp = List.of(pack(), otherTab, PieceCatalogSetup.setupVersion, PieceCatalog.loadVersion, Blueprints.generation);
         if (!stamp.equals(decoStamp)) {
             decoCache.clear();
             decoStamp = stamp;
@@ -97,10 +97,10 @@ final class PalettePanel {
         if (all == null) return List.of();
         List<Blueprints.Hut> out = new ArrayList<>();
         if (otherTab) {
-            for (Blueprints.Hut h : all) if (PieceCatalog.other(pack(), h.path())) out.add(h);
+            for (Blueprints.Hut h : all) if (PieceCatalogSetup.other(pack(), h.path())) out.add(h);
             return out;
         }
-        for (Blueprints.Hut h : all) if (PieceCatalog.toolOf(pack(), h.path()) == null) out.add(h);
+        for (Blueprints.Hut h : all) if (PieceCatalogSetup.toolOf(pack(), h.path()) == null) out.add(h);
         return out.isEmpty() ? all : out;
     }
 

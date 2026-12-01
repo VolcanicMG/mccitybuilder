@@ -210,7 +210,7 @@ final class LineEdit {
     /** @return each segment's straight lengths (for fitting) */
     static List<int[]> lensAll() {
         List<int[]> out = new ArrayList<>();
-        for (Plan.Line l : PlanView.lines) out.add(PieceCatalog.runLengths(l));
+        for (Plan.Line l : PlanView.lines) out.add(PieceCatalogPick.runLengths(l));
         return out;
     }
 

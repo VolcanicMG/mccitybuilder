@@ -188,14 +188,14 @@ final class LineJointMenu {
         for (int t : types) {
             PieceSets.Piece piece = null;
             for (PieceSets.Role r : com.volcanicmg.mccitybuilder.planner.PieceLayout.jointRoles(t, degree, collinear, l.towers(), concave)) {
-                var gs = f == null ? List.<PieceSets.Group>of() : PieceCatalog.groups(l.pack(), f, r);
+                var gs = f == null ? List.<PieceSets.Group>of() : PieceCatalogSetup.groups(l.pack(), f, r);
                 if (!gs.isEmpty()) {
-                    piece = gs.get(0).pickAs(PieceCatalog.primary(l, 0), l.level(), 0);
+                    piece = gs.get(0).pickAs(PieceCatalogPick.primary(l, 0), l.level(), 0);
                     break;
                 }
             }
             // A T offers the cross only when the family has a cross piece (not the tower standing in for it).
-            if (t == Plan.J_CROSS && degree == 3 && (f == null || PieceCatalog.groups(l.pack(), f, PieceSets.Role.CROSS).isEmpty())) continue;
+            if (t == Plan.J_CROSS && degree == 3 && (f == null || PieceCatalogSetup.groups(l.pack(), f, PieceSets.Role.CROSS).isEmpty())) continue;
             // A chosen role the family lacks is a stand-in for another option: skip it (auto and none always count).
             if (piece == null && t != Plan.J_AUTO && t != Plan.J_NONE) continue;
             final PieceSets.Piece pc = piece;
@@ -243,7 +243,7 @@ final class LineJointMenu {
 
     static int minRun(int i) {
         int m = Integer.MAX_VALUE;
-        for (int l : PieceCatalog.runLengths(PlanView.lines.get(i))) m = Math.min(m, l);
+        for (int l : PieceCatalogPick.runLengths(PlanView.lines.get(i))) m = Math.min(m, l);
         return m == Integer.MAX_VALUE ? 1 : m;
     }
 }

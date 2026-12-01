@@ -238,14 +238,14 @@ public final class DevBridge {
                 for (String t : new String[]{"road", "wall"})
                     for (String key : PieceCatalog.familyKeys(pk, t)) {
                         var f = PieceCatalog.familyOf(pk, key);
-                        var main = PieceCatalog.groups(pk, f, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.STRAIGHT).get(0);
+                        var main = PieceCatalogSetup.groups(pk, f, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.STRAIGHT).get(0);
                         var lv = new java.util.TreeSet<Integer>();
                         if (main.levels()) for (var pc : main.pieces()) lv.add(Math.max(1, pc.number()));
                         else lv.add(1);
                         sb.append(key).append("\tlevels=").append(lv).append("\troles=");
                         for (var r : com.volcanicmg.mccitybuilder.planner.PieceSets.Role.values()) {
                             var all = f.of(r);
-                            var chosen = PieceCatalog.groups(pk, f, r);
+                            var chosen = PieceCatalogSetup.groups(pk, f, r);
                             if (all.isEmpty()) continue;
                             sb.append(r).append('=');
                             for (var g : chosen) sb.append(g.base()).append('(').append(g.pieces().size()).append(')').append('/');
@@ -1023,7 +1023,7 @@ public final class DevBridge {
                 return n + sb.toString();
             });
             case "/lineinfo" -> client(() -> {
-                StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + " replaceWhy=" + PieceCatalog.replaceWhy.replace(' ', '_') + "\n");
+                StringBuilder sb = new StringBuilder("liveClash=" + LineView.liveClash + " liveEndHit=" + LineView.liveEndHit + " replaceWhy=" + PieceCatalogFill.replaceWhy.replace(' ', '_') + "\n");
                 for (int i = 0; i < PlanView.lines.size(); i++) {
                     var l = PlanView.lines.get(i);
                     boolean bad = i < PlanView.lineBad.size() && PlanView.lineBad.get(i), done = i < PlanView.lineComplete.size() && PlanView.lineComplete.get(i);
@@ -1070,7 +1070,7 @@ public final class DevBridge {
                     PlanView.linesChanged();
                     return "family=" + LineView.family();
                 }
-                String why = PieceCatalog.slopesMissing(PlannerScreen.pack(), LineView.family());
+                String why = PieceCatalogPick.slopesMissing(PlannerScreen.pack(), LineView.family());
                 if (a[0].equals("on") || a[0].equals("off")) {
                     if (a[0].equals("on") && why != null) return "refused " + why;
                     LineView.heightMode = com.volcanicmg.mccitybuilder.planner.Plan.FOLLOW;
@@ -1080,15 +1080,15 @@ public final class DevBridge {
                 StringBuilder sb = new StringBuilder("usable=" + (why == null ? "ok" : why) + " family=" + LineView.family() + "\n");
                 var fam = LineView.family() == null ? null : PieceCatalog.familyOf(PlannerScreen.pack(), LineView.family());
                 var st = fam == null ? java.util.List.<com.volcanicmg.mccitybuilder.planner.PieceSets.Group>of()
-                        : PieceCatalog.groups(PlannerScreen.pack(), fam, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.STRAIGHT);
+                        : PieceCatalogSetup.groups(PlannerScreen.pack(), fam, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.STRAIGHT);
                 if (!st.isEmpty()) {
-                    var fits = PieceCatalog.slopeFits(PlannerScreen.pack(), fam, st.get(0).pick(st.get(0).levels() ? LineView.level : 0, 0));
+                    var fits = PieceCatalogPick.slopeFits(PlannerScreen.pack(), fam, st.get(0).pick(st.get(0).levels() ? LineView.level : 0, 0));
                     sb.append("fits=").append(fits == null ? "loading" : fits.stream().map(f -> f.piece().path() + ":" + f.shape().rise() + "/" + f.shape().length() + (f.fit() == 1 ? "m" : "")).toList()).append('\n');
                     // Every slope's measurement against the straight (why one doesn't fit).
-                    var sg = PieceCatalog.gridFor(PlannerScreen.pack(), st.get(0).first().path(), 0);
-                    for (var gr : PieceCatalog.groups(PlannerScreen.pack(), fam, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.SLOPE))
+                    var sg = PieceCatalogGrids.gridFor(PlannerScreen.pack(), st.get(0).first().path(), 0);
+                    for (var gr : PieceCatalogSetup.groups(PlannerScreen.pack(), fam, com.volcanicmg.mccitybuilder.planner.PieceSets.Role.SLOPE))
                         for (var p : gr.pieces()) {
-                            var g = PieceCatalog.gridFor(PlannerScreen.pack(), p.path(), 0);
+                            var g = PieceCatalogGrids.gridFor(PlannerScreen.pack(), p.path(), 0);
                             if (g == null || sg == null) continue;
                             for (int ax = 0; ax < 2; ax++) {
                             var s = com.volcanicmg.mccitybuilder.planner.PieceLayoutSlopes.analyse(g, ax);
@@ -1473,16 +1473,16 @@ public final class DevBridge {
             }
             case "has":
                 if (role == null) return "usage: panelstate has <ROLE>";
-                return String.valueOf(f != null && !PieceCatalog.groups(pk, f, role).isEmpty());
+                return String.valueOf(f != null && !PieceCatalogSetup.groups(pk, f, role).isEmpty());
             case "role": {
                 if (role == null || key == null) return "no family or role";
-                var o = PieceCatalog.overrides(pk).get(key + "|" + role.name());
+                var o = PieceCatalogSetup.overrides(pk).get(key + "|" + role.name());
                 return "role=" + a[1] + " pick=" + (o == null ? "auto" : o);
             }
             case "setrole":
                 // a[2]: "auto" clears the pick, anything else is the group base name or "-"
                 if (role == null || key == null || a.length < 3) return "usage: panelstate setrole <ROLE> <auto|value>";
-                PieceCatalog.override(pk, key, role, a[2].equals("auto") ? null : a[2]);
+                PieceCatalogSetup.override(pk, key, role, a[2].equals("auto") ? null : a[2]);
                 PlanView.linesChanged();
                 return "ok";
             default:

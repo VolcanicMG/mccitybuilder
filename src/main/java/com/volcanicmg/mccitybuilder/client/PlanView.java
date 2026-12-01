@@ -298,7 +298,7 @@ final class PlanView {
         List<int[]> out = new ArrayList<>();
         for (Plan.Entry e : entries)
             if (e.single()) {
-                Integer o = PieceCatalog.groundOffset(e.pack(), e.path());
+                Integer o = PieceCatalogGrids.groundOffset(e.pack(), e.path());
                 out.add(new int[]{e.minX(), e.minZ(), e.maxX(), e.maxZ(), e.y() - ((o != null ? o : 1) - 1)});
             }
         return out;
@@ -590,7 +590,7 @@ final class PlanView {
     }
 
     static void hide() {
-        PieceCatalog.clearDrafts();
+        PieceCatalogSetup.clearDrafts();
         LineJointMenu.closeJointMenu(false);
         RouteView.reset();
         LineView.clearLive();
@@ -900,8 +900,8 @@ final class PlanView {
                     // Built records never change: a pair of them isn't a problem to fix.
                     if (lines.get(i).built() && lines.get(j).built()) continue;
                     for (int m = j == i ? k + 1 : 0; m < linePieces.get(j).size(); m++)
-                        if (!PieceCatalog.endExempt(linePieces.get(i).get(k), lines.get(i), linePieces.get(j).get(m), lines.get(j))
-                                && PieceCatalog.clash(lines.get(i).pack(), linePieces.get(i).get(k), lines.get(j).pack(), linePieces.get(j).get(m))) {
+                        if (!PieceCatalogPlace.endExempt(linePieces.get(i).get(k), lines.get(i), linePieces.get(j).get(m), lines.get(j))
+                                && PieceCatalogPlace.clash(lines.get(i).pack(), linePieces.get(i).get(k), lines.get(j).pack(), linePieces.get(j).get(m))) {
                             pieceBad.get(i).set(k, true);
                             pieceBad.get(j).set(m, true);
                         }
@@ -939,7 +939,7 @@ final class PlanView {
                     for (int cx = b[0] >> 4; cx <= b[2] >> 4 && !pieceBad.get(i).get(k); cx++)
                         for (int cz = b[1] >> 4; cz <= b[3] >> 4; cz++)
                             for (int o : otherByChunk.getOrDefault(net.minecraft.world.level.ChunkPos.asLong(cx, cz), List.of()))
-                                if (PieceCatalog.clash(lines.get(i).pack(), linePieces.get(i).get(k), otherPacks.get(o), otherPlaced.get(o))) pieceBad.get(i).set(k, true);
+                                if (PieceCatalogPlace.clash(lines.get(i).pack(), linePieces.get(i).get(k), otherPacks.get(o), otherPlaced.get(o))) pieceBad.get(i).set(k, true);
                 }
         for (List<Boolean> bs : pieceBad) lineBad.add(bs.contains(true));
         // Single pieces over a planned, built or other player's piece (they'd clear or replace its blocks): red, not sent.
@@ -951,11 +951,11 @@ final class PlanView {
             boolean bad = false;
             for (int i = 0; i < linePieces.size() && i < lines.size() && !bad; i++)
                 for (PieceCatalog.Placed q : linePieces.get(i))
-                    if (PieceCatalog.clash(e.pack(), sp, lines.get(i).pack(), q)) {
+                    if (PieceCatalogPlace.clash(e.pack(), sp, lines.get(i).pack(), q)) {
                         bad = true;
                         break;
                     }
-            for (int o = 0; o < otherPlaced.size() && !bad; o++) bad = PieceCatalog.clash(e.pack(), sp, otherPacks.get(o), otherPlaced.get(o));
+            for (int o = 0; o < otherPlaced.size() && !bad; o++) bad = PieceCatalogPlace.clash(e.pack(), sp, otherPacks.get(o), otherPlaced.get(o));
             if (bad) sb.add(e);
         }
         singleBad = sb;

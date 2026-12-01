@@ -182,7 +182,7 @@ final class PonderScreen extends Screen {
         String fam = family(tool);
         if (fam == null) return null;
         Plan.Line probe = new Plan.Line(tool, 0, 0, 30, 0, pack, fam, LineView.level, LineView.variant, false, false);
-        int[] lens = PieceCatalog.runLengths(probe);
+        int[] lens = PieceCatalogPick.runLengths(probe);
         if (lens.length == 0) return null;
         int longest = 0;
         for (int l : lens) longest = Math.max(longest, l);
@@ -221,7 +221,7 @@ final class PonderScreen extends Screen {
         boolean uses = false;
         for (Ponder.Step st : topic().steps()) for (String l : st.lines) uses |= l.contains("W") || l.contains("H");
         if (!uses) return true;
-        PieceCatalog.groundOverride = (x, z) -> 0;
+        PieceCatalogPlace.groundOverride = (x, z) -> 0;
         try {
             // The closed loop's sides: W first, then H (the open chain's end caps are closed by Fill gaps).
             for (int w = 2 * longest; w <= 4 * longest; w++) {
@@ -241,7 +241,7 @@ final class PonderScreen extends Screen {
                 }
             }
         } finally {
-            PieceCatalog.groundOverride = null;
+            PieceCatalogPlace.groundOverride = null;
         }
         return true;
     }

@@ -1,0 +1,111 @@
+package com.volcanicmg.mccitybuilder.client;
+
+import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
+import com.volcanicmg.mccitybuilder.planner.PieceSets;
+import com.volcanicmg.mccitybuilder.planner.Plan;
+import net.minecraft.core.BlockPos;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalog.*;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalogSetup.*;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalogGrids.*;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalogFill.*;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalogClimb.*;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalogPick.*;
+import static com.volcanicmg.mccitybuilder.client.PieceCatalogJoints.*;
+
+/**
+ * Placing a piece on the ground (anchor, level, footprint) and testing placed pieces against each other.
+ */
+final class PieceCatalogPlace {
+    private PieceCatalogPlace() {
+    }
+
+    /**
+     * @return true when the two placed pieces overlap destructively: pasting either after the other would clear or
+     * replace a block of the first (see {@link PieceLayout#destructive}); false while either loads
+     */
+    static boolean clash(String packA, Placed a, String packB, Placed b) {
+        int[] x = a.box(), y = b.box();
+        if (x[0] > y[2] || y[0] > x[2] || x[1] > y[3] || y[1] > x[3] || a.y0() + a.h() <= b.y0() || b.y0() + b.h() <= a.y0()) return false;
+        PieceLayout.Grid ga = grid(packA, a.path(), a.turns()), gb = grid(packB, b.path(), b.turns());
+        return ga != null && gb != null && PieceLayoutJoints.destructive(ga, x[0], a.y0(), x[1], gb, y[0], b.y0(), y[1]);
+    }
+
+    /**
+     * @return true for the designed overlap of a new joint with a built segment's plain end piece (see
+     * {@link Plan#builtEndExempt}); {@code la} / {@code lb} are the segments the pieces belong to (null: unknown, never exempt)
+     */
+    static boolean endExempt(Placed a, Plan.Line la, Placed b, Plan.Line lb) {
+        return Plan.builtEndExempt(la, a.joint(), a.box(), a.level(), lb, !b.joint(), b.level(), builtPieces.values())
+                || Plan.builtEndExempt(lb, b.joint(), b.box(), b.level(), la, !a.joint(), a.level(), builtPieces.values());
+    }
+
+    /** @return {@link #clash}, but true while either piece's blocks are unknown (a run never reaches into what it can't check) */
+    static boolean clashOrUnknown(String packA, Placed a, String packB, Placed b) {
+        int[] x = a.box(), y = b.box();
+        if (x[0] > y[2] || y[0] > x[2] || x[1] > y[3] || y[1] > x[3] || a.y0() + a.h() <= b.y0() || b.y0() + b.h() <= a.y0()) return false;
+        return grid(packA, a.path(), a.turns()) == null || grid(packB, b.path(), b.turns()) == null || clash(packA, a, packB, b);
+    }
+
+    static boolean overlaps(int[] x, int[] y) {
+        return x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3];
+    }
+
+    /** @return the piece with its anchor on the ground at the box's centre (stepped per piece), or null while it loads */
+    static Placed place(String pack, String path, int turns, int[] box, PieceSets.Role role) {
+        return placeAt(pack, path, turns, box, role, ground((box[0] + box[2]) / 2, (box[1] + box[3]) / 2));
+    }
+
+    /** @return the piece standing on ground level {@code level} (the first layer above the ground), or null while it loads */
+    static Placed placeAt(String pack, String path, int turns, int[] box, PieceSets.Role role, int level) {
+        Blueprint bp = rotated(pack, path, turns);
+        if (bp == null) return null;
+        BlockPos o = bp.getPrimaryBlockOffset();
+        PieceLayout.Grid gr = grid(pack, path, turns);
+        if (gr == null) return null;
+        int y = level - 1 + (o.getY() - gr.ground()) - 1;
+        int[] g = under(box);
+        return new Placed(path, turns, new BlockPos(box[0] + o.getX(), y, box[1] + o.getZ()), box, role, blocks(pack, path), y - o.getY(), bp.getSizeY(), level, g[0]);
+    }
+
+    /** The help scenes' plate instead of the world's ground while they lay out (null: the world). */
+    static java.util.function.IntBinaryOperator groundOverride;
+
+    private static int ground(int x, int z) {
+        if (groundOverride != null) return groundOverride.applyAsInt(x, z);
+        Integer g = Planner.groundAt(x, z);
+        return g == null ? 64 : g;
+    }
+
+    /** @return {lowest, highest} ground level under a footprint (corners and centre) */
+    static int[] under(int[] b) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int[] p : new int[][]{{b[0], b[1]}, {b[2], b[1]}, {b[0], b[3]}, {b[2], b[3]}, {(b[0] + b[2]) / 2, (b[1] + b[3]) / 2}}) {
+            int g = ground(p[0], p[1]);
+            lo = Math.min(lo, g);
+            hi = Math.max(hi, g);
+        }
+        return new int[]{lo, hi};
+    }
+
+    static Placed relevel(String pack, Placed p, int level) {
+        if (p.level() == level) return p;
+        Placed q = placeAt(pack, p.path(), p.turns(), p.box(), p.role(), level);
+        return q == null ? p : q;
+    }
+
+    /** @return a box's position along a run direction (for ordering pieces from the run's start) */
+    static int along(int[] box, int dir) {
+        return switch (dir) {
+            case 0 -> box[0];
+            case 2 -> -box[2];
+            case 1 -> box[1];
+            default -> -box[3];
+        };
+    }
+
+    static long key(int x, int z) {
+        return (long) x << 32 ^ (z & 0xFFFFFFFFL);
+    }
+}

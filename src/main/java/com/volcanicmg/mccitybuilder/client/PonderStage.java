@@ -43,7 +43,7 @@ final class PonderStage {
             types.put(Plan.cell(Ponder.coord(c[0], longest, ui.loopW, ui.loopH), Ponder.coord(c[1], longest, ui.loopW, ui.loopH)), en.getValue());
         }
         String ground = st.ground;
-        PieceCatalog.groundOverride = (x, z) -> Ponder.ground(ground, x, z);
+        PieceCatalogPlace.groundOverride = (x, z) -> Ponder.ground(ground, x, z);
         try {
             // "gap": the far end moves out a cell at a time until some cells stay uncovered (laid out without Fill gaps).
             for (int i = 0; i < segs.size(); i++) {
@@ -117,7 +117,7 @@ final class PonderStage {
             }
             return new Scene(parts, boxes, lines, ground, lay.complete());
         } finally {
-            PieceCatalog.groundOverride = null;
+            PieceCatalogPlace.groundOverride = null;
         }
     }
 

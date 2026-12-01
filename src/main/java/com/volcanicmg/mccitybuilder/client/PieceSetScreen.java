@@ -117,7 +117,7 @@ final class PieceSetScreen extends Screen {
     }
 
     private Map<String, String> setup() {
-        Map<String, String> m = new LinkedHashMap<>(PieceCatalog.setup(pack));
+        Map<String, String> m = new LinkedHashMap<>(PieceCatalogSetup.setup(pack));
         changes.forEach((k, v) -> {
             if (v == null) m.remove(k);
             else m.put(k, v);
@@ -138,7 +138,7 @@ final class PieceSetScreen extends Screen {
     }
 
     private Integer shapeOf(String path, String tool) {
-        return PieceCatalog.shape(pack, path, "road".equals(tool));
+        return PieceCatalogGrids.shape(pack, path, "road".equals(tool));
     }
 
     /** @return the families the folder's pieces make with the unsaved changes */
@@ -699,7 +699,7 @@ final class PieceSetScreen extends Screen {
     }
 
     private void save() {
-        if (!changes.isEmpty()) PieceCatalog.setSetup(pack, changes);
+        if (!changes.isEmpty()) PieceCatalogSetup.setSetup(pack, changes);
         changes.clear();
         saved = true;
     }
@@ -709,7 +709,7 @@ final class PieceSetScreen extends Screen {
         var now = PieceCatalog.families(pack);
         List<Blueprints.Hut> hs = huts();
         if (now == null || hs == null) return 0;
-        Map<String, String> before = new LinkedHashMap<>(PieceCatalog.setup(pack));
+        Map<String, String> before = new LinkedHashMap<>(PieceCatalogSetup.setup(pack));
         java.util.Set<String> mine = preview(hs, before).keySet(), after = new java.util.HashSet<>(now.keySet());
         after.removeAll(mine);
         after.addAll(preview(hs, setup()).keySet());

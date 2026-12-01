@@ -1338,6 +1338,7 @@ call each other through plain static imports. A name you can't find in the old f
 | `PieceLayout` | tiling, `Grid` / `Fit`, joint squares, run starts | `PieceLayoutJoints` (joint fit, face scores, turn choice, memo), `PieceLayoutAlign` (alignments, override keys, `JointFix`), `PieceLayoutHeights` (levels, smoothing, climb clamp), `PieceLayoutSlopes`, `PieceLayoutGround`, `PieceLayoutCrops` |
 | `Planner` | active / enter / exit / tick, selection, confirm and the creative actions | `PlannerCamera` (drone, zoom, picking), `PlannerPlacing` (ghost, rotate, drop, validate), `PlannerDecos` (decoration / other-pieces sync), `PlannerBuilders`, `PlannerBorder` (border, world render) |
 | `JointEditorScreen` | state, layout, saving, input | `JointTuning` (check / auto-fix engine), `JointEditorDraw` |
+| `PieceCatalog` | `Placed`, pack caches (blueprints, families, load state), `layout` itself, the joint / fill state it writes | `PieceCatalogSetup` (set-up, overrides, alignment drafts), `PieceCatalogGrids` (profile grids, bodies, ground offsets, block counts), `PieceCatalogFill` (built pieces a new joint replaces), `PieceCatalogClimb` (cut / raise limits, climb levels), `PieceCatalogPick` (reaches, run lengths, primary straight, slope fits, preview), `PieceCatalogJoints` (joint piece choice, joint configs), `PieceCatalogPlace` (placing on ground, clash tests) |
 | `PonderScreen` | topic / step state, input | `PonderStage` (3D scene), `PonderOverlays` (captions, timeline, controls), `PonderDraw` (easing, icons) |
 
 ## Flow

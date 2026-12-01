@@ -29,7 +29,7 @@ final class JointCheck {
      * @return the last finished tally of this family (or the one in progress when there is none yet), or null while its pieces are loading
      */
     static JointCount.Result of(String pack, String fam, int level) {
-        List<Object> now = List.of(pack, fam, PieceCatalog.setupVersion, PieceCatalog.loadVersion, PieceCatalog.overrides(pack).hashCode(), level);
+        List<Object> now = List.of(pack, fam, PieceCatalogSetup.setupVersion, PieceCatalog.loadVersion, PieceCatalogSetup.overrides(pack).hashCode(), level);
         if (!now.equals(stamp)) {
             stamp = now;
             probe = new JointTuning.Probe(pack, fam, level);

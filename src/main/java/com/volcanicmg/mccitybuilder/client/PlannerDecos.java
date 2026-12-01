@@ -33,12 +33,12 @@ final class PlannerDecos {
     static boolean linePiece(String pack, String path, BlockPos pos) {
         String base = com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.cropBase(path);
         if (com.volcanicmg.mccitybuilder.planner.PieceSets.mineColoniesTool(base) != null) return true;
-        if (PieceCatalog.toolOf(pack, base) == null) return false;
-        if (linePiecesFor != PlanView.builtVersion * 31 + PieceCatalog.setupVersion) {
+        if (PieceCatalogSetup.toolOf(pack, base) == null) return false;
+        if (linePiecesFor != PlanView.builtVersion * 31 + PieceCatalogSetup.setupVersion) {
             java.util.Set<String> s = new java.util.HashSet<>();
             for (var ps : PlanView.builtPieces.values()) for (var b : ps) s.add(b.path() + "|" + b.ax() + "|" + b.ay() + "|" + b.az());
             linePieces = s;
-            linePiecesFor = PlanView.builtVersion * 31 + PieceCatalog.setupVersion;
+            linePiecesFor = PlanView.builtVersion * 31 + PieceCatalogSetup.setupVersion;
         }
         return linePieces.contains(path + "|" + pos.getX() + "|" + pos.getY() + "|" + pos.getZ());
     }
@@ -101,7 +101,7 @@ final class PlannerDecos {
         var built = PlanView.builtPieces;
         Minecraft mc = Minecraft.getInstance();
         java.util.List<Object> now = java.util.List.of(decosVersion, colony.getID(), String.valueOf(mc.level == null ? null : mc.level.dimension()), PlanView.builtVersion,
-                PieceCatalog.setupVersion);
+                PieceCatalogSetup.setupVersion);
         if (now.equals(othersFor)) return others;
         java.util.Set<String> mine = new java.util.HashSet<>();
         for (var ps : built.values()) for (var b : ps) mine.add(b.path() + "|" + b.ax() + "|" + b.ay() + "|" + b.az());
@@ -162,7 +162,7 @@ final class PlannerDecos {
     /** @return the colony's known decorations, one per anchor (a server record wins over a controller) */
     static java.util.Collection<Deco> decos() {
         java.util.List<Deco> os = otherPieces();
-        java.util.List<Object> now = java.util.Arrays.asList(System.identityHashCode(os), System.identityHashCode(controllerDecos), decosVersion, PieceCatalog.setupVersion);
+        java.util.List<Object> now = java.util.Arrays.asList(System.identityHashCode(os), System.identityHashCode(controllerDecos), decosVersion, PieceCatalogSetup.setupVersion);
         if (now.equals(decosFor)) return allDecos;
         java.util.Map<BlockPos, Deco> by = new java.util.LinkedHashMap<>();
         for (Deco d : controllerDecos) by.put(d.pos(), d);

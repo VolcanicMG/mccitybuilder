@@ -226,8 +226,8 @@ final class JointTuning {
         PieceSets.Family f = PieceCatalog.familyOf(ui.pack, ui.fam);
         if (f == null) return false;
         // The pieces layout() picks: the main straight and the joint piece of its level.
-        var st = PieceCatalog.groups(ui.pack, f, PieceSets.Role.STRAIGHT);
-        var js = PieceCatalog.groups(ui.pack, f, ROLES[c.role()]);
+        var st = PieceCatalogSetup.groups(ui.pack, f, PieceSets.Role.STRAIGHT);
+        var js = PieceCatalogSetup.groups(ui.pack, f, ROLES[c.role()]);
         if (st.isEmpty() || js.isEmpty()) return false;
         int level = Math.max(1, ui.lvl >= 0 ? ui.lvl : LineView.level);
         PieceSets.Piece sp = st.get(0).pick(st.get(0).levels() ? level : 0, 0), jp = js.get(0).pickAs(sp, level, 0);

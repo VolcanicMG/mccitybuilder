@@ -54,9 +54,9 @@ final class RolePicker {
             return;
         }
         PieceSets.Role role = roleOpen;
-        String cur = PieceCatalog.overrides(pk).get(fam + "|" + role.name());
+        String cur = PieceCatalogSetup.overrides(pk).get(fam + "|" + role.name());
         List<String> choices = new ArrayList<>(java.util.Arrays.asList(null, "-"));
-        for (var gr : PieceCatalog.allGroups(f)) choices.add(gr.base());
+        for (var gr : PieceCatalogSetup.allGroups(f)) choices.add(gr.base());
         int t = singleTile(w), rowsN = (choices.size() + SINGLE_COLS - 1) / SINGLE_COLS;
         int h = Math.min(ui.height - 8, PAD + 24 + rowsN * (t + SINGLE_GAP) + PAD);
         // Left of the Pieces panel; with no room there, over it (never over the line panel, whose 3D preview would show through).
@@ -85,13 +85,13 @@ final class RolePicker {
                 String target = choices.get(k);
                 // What the choice resolves to (auto: the built-in set-up; none: nothing), as the arrows' preview shows.
                 var gs = "-".equals(target) ? List.<PieceSets.Group>of()
-                        : PieceCatalog.groups(pk, f, role, target == null ? PieceSets.builtIn(pk).get(fam + "|" + role.name()) : target);
+                        : PieceCatalogSetup.groups(pk, f, role, target == null ? PieceSets.builtIn(pk).get(fam + "|" + role.name()) : target);
                 PieceSets.Piece pc = gs.isEmpty() ? null : gs.get(0).first();
                 String label = target == null ? Component.translatable("mccitybuilder.line.role_auto").getString()
                         : target.equals("-") ? Component.translatable("mccitybuilder.line.role_none").getString() : target;
                 ui.singlePicker.tileAt(g, ix + c * (t + SINGLE_GAP), top + (r - roleScroll) * (t + SINGLE_GAP), t, pk, pc == null ? null : pc.path(), label,
                         "role_choice_" + k, java.util.Objects.equals(cur, target), mx, my, Component.translatable("mccitybuilder.line.role_pick.set"), () -> {
-                            PieceCatalog.override(pk, fam, role, target);
+                            PieceCatalogSetup.override(pk, fam, role, target);
                             PlanView.linesChanged();
                         });
             }
