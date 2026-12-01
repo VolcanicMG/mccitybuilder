@@ -260,6 +260,8 @@ final class JointEditorDraw {
     }
 
     static final int[] STATE_COLOUR = {0xFF40C040, 0xFFE0A020, 0xFFFF4040};
+    // The same states as a tab's label (bright, over a grey button) and as text on the panel (dark).
+    static final int[] TAB_STATE = {0xFF7CFF7C, 0xFFFFCC40, 0xFFFF6060}, TEXT_STATE = {0xFF1F7A1F, 0xFFA05A00, 0xFFC02020};
 
     /**
      * The plain fixing mode: the family's joint cases (click one), whether this one's walls touch, Auto-fix, the wall to
@@ -319,7 +321,7 @@ final class JointEditorDraw {
         int n = lay.runs().size(), tw = (iw - 2 * (n - 1)) / n;
         for (int r = 0; r < n; r++) {
             int bx = ix + r * (tw + 2), bw = r == n - 1 ? iw - r * (tw + 2) : tw, fr = r;
-            ui.button(g, bx, iy, bw, 16, tr("mccitybuilder.fix.dir." + lay.runs().get(r).out()), r == ui.runSel, false, r == ui.runSel ? 0 : STATE_COLOUR[st[r]], mx, my,
+            ui.button(g, bx, iy, bw, 16, tr("mccitybuilder.fix.dir." + lay.runs().get(r).out()), r == ui.runSel, false, r == ui.runSel ? 0 : TAB_STATE[st[r]], mx, my,
                     () -> ui.runSel = fr);
             if (in(mx, my, bx, iy, bw, 16) && ui.hoverTip == null) ui.hoverTip = tr(ui.word("mccitybuilder.fix.wall"));
         }
@@ -327,7 +329,7 @@ final class JointEditorDraw {
         Run sel = lay.runs().get(ui.runSel);
         String arm = Component.translatable(ui.word("mccitybuilder.fix.arm"), Component.translatable("mccitybuilder.fix.dir." + sel.out()),
                 Component.translatable("mccitybuilder.fix.arm." + st[ui.runSel])).getString();
-        g.drawString(ui.font(), ui.fit(arm, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, STATE_COLOUR[st[ui.runSel]], false);
+        g.drawString(ui.font(), ui.fit(arm, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, TEXT_STATE[st[ui.runSel]], false);
         iy += 12;
         int right = com.volcanicmg.mccitybuilder.planner.JointHelp.rightShift(sel.out());
         ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.left"), false, false, 0, mx, my, () -> ui.adjust(sel, -right, 0));
