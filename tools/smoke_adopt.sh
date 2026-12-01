@@ -47,9 +47,15 @@ else
     set -- $off; cx=$((px + $1)); cz=$((pz + $2))
     [ "$(B openarea "$((cx - 22)) $((cz - 22)) $((cx + 22)) $((cz + 22))")" = open ] || continue
     a="$((cx - 18)),$cz"; b="$((cx + 18)),$cz"
-    ans=$(B drawline "road $a $b"); sleep 1.5
-    k=$(ad_index road "$a" "$b")
-    [ -n "$k" ] && [ "$(ad_field "$k" bad)" = false ] && { site="$cx $cz"; break; }
+    # The road, and (planned only, then taken off again) the corner off its east end and the T's branch (a stub short
+    # of the road, so it isn't split): none flagged.
+    ans=$(B drawline "road $a $b"); B drawline "road $b $((cx + 18)),$((cz + 16))" >/dev/null; B drawline "road $cx,$((cz - 16)) $cx,$((cz - 7))" >/dev/null; sleep 2
+    clear=1
+    for seg in "$a $b" "$b $((cx + 18)),$((cz + 16))" "$cx,$((cz - 16)) $cx,$((cz - 7))"; do
+      set -- $seg; ks=$(ad_index road "$1" "$2"); [ -n "$ks" ] && [ "$(ad_field "$ks" bad)" = false ] || clear=0
+    done
+    for seg in "$((cx + 18)) $cz $((cx + 18)) $((cz + 16))" "$cx $((cz - 16)) $cx $((cz - 7))"; do B removeline "$seg" >/dev/null; done
+    [ $clear = 1 ] && { site="$cx $cz"; break; }
     B removeline "$((cx - 18)) $cz $((cx + 18)) $cz" >/dev/null; sleep 0.5
   done
   if [ -z "$site" ]; then echo "SKIP  adopt: no open ground near the player"
