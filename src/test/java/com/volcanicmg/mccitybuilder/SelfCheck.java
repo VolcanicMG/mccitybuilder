@@ -2036,6 +2036,13 @@ public final class SelfCheck {
                     }
                 }
             }
+            // A T's or cross's two opposite arms laid with the same straight (one road running through) sit on one line.
+            for (var a : cs.runs())
+                for (var b : cs.runs())
+                    if (b.out() == (a.out() + 2) % 4 && a.out() < b.out() && java.util.Arrays.equals(a.straight().ids(), b.straight().ids())) {
+                        int lat = a.out() % 2 == 0 ? 1 : 0;
+                        if (a.box()[lat] != b.box()[lat]) bad.add(cs.name() + " through arms " + "ESWN".charAt(a.out()) + "/" + "ESWN".charAt(b.out()) + " off each other by " + (b.box()[lat] - a.box()[lat]));
+                    }
         }
         return bad;
     }
@@ -2080,7 +2087,7 @@ public final class SelfCheck {
         // The rest are left by PieceLayout#pickRoadCorner (no other turn meets the runs as well, e.g. fortress, right live).
         check(closed.size() <= 141 && closed.stream().noneMatch(k -> k.contains("colonial")), "road corners face their runs with their open sides (ratchet 141, colonial none): " + closed);
         // The A/B plan's fortress corners aren't turned (the snapshot above); its birch corners turn here only because the harness lays out the even group, live picks odd.
-        for (String plan : List.of("ethan-road-corners.txt", "ethan-colonial-roads.txt")) {
+        for (String plan : List.of("ethan-road-corners.txt", "ethan-colonial-roads.txt", "ethan-colonial-t.txt")) {
             List<String> d = planJointDefects(Files.readString(Path.of("src/test/resources/" + plan)));
             System.out.println("CityBuilder self-check: " + plan + " joint defects (" + d.size() + "): " + d);
             check(d.isEmpty(), "plan joints line up with their runs, no gaps: " + plan + " " + d);

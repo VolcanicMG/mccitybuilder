@@ -1,0 +1,4 @@
+mccitybuilder-plan	1
+L3	road	-3389	-4552	-3366	-4552	Colonial	road:infrastructure/roads	1	0	false	false	false	0	0	-2147483648	false
+L3	road	-3366	-4552	-3351	-4552	Colonial	road:infrastructure/roads	1	0	false	false	false	0	0	-2147483648	false
+L3	road	-3366	-4552	-3366	-4529	Colonial	road:infrastructure/roads	1	0	false	false	false	0	0	-2147483648	false

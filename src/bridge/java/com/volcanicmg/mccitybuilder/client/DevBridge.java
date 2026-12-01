@@ -561,7 +561,7 @@ public final class DevBridge {
                 StringBuilder sb = new StringBuilder();
                 for (var p : PlanView.linePieces.get(Integer.parseInt(a[0])))
                     sb.append(p.path().replace(' ', '_')).append(' ').append(p.anchor().getX()).append(' ').append(p.anchor().getY()).append(' ').append(p.anchor().getZ())
-                            .append(' ').append(PieceCatalog.rotation(p.turns()).ordinal()).append('\n');
+                            .append(' ').append(PieceCatalog.rotation(p.turns()).ordinal()).append(" box=").append(java.util.Arrays.toString(p.box()).replace(" ", "")).append('\n');
                 return sb.toString();
             });
             // x0 z0 x1 z1: removes that planned (unbuilt) segment from the plan; answers the segment count.
