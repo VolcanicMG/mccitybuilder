@@ -140,7 +140,7 @@ public final class ReplaceOrders {
                 if (!level.isLoaded(w.origin) || !level.isLoaded(w.far)) continue;
                 Blueprint bp = StructurePacks.getBlueprint(w.pack, w.path, level.registryAccess());
                 if (bp != null) {
-                    bp = InstantBuild.copy(bp, level);
+                    bp = InstantBuildPaste.copy(bp, level);
                     bp.setRotationMirror(RotationMirror.values()[Math.floorMod(w.rot, RotationMirror.values().length)], level);
                 }
                 boolean recorded = BuiltRecords.of(level).has(w.colony, w.pack, w.path, w.pos, w.rot);
@@ -170,7 +170,7 @@ public final class ReplaceOrders {
         var order = WorkOrderDecoration.create(com.minecolonies.api.colony.workorders.WorkOrderType.BUILD, w.pack, w.path, w.name, w.pos,
                 RotationMirror.values()[Math.floorMod(w.rot, RotationMirror.values().length)], 0);
         order.setBlueprint(bp, level);
-        if (InstantBuild.builderOf(c, w.builder) != null) order.setClaimedBy(w.builder);
+        if (InstantBuildBatch.builderOf(c, w.builder) != null) order.setClaimedBy(w.builder);
         c.getWorkManager().addWorkOrder(order, false);
         if (c.getWorkManager().getWorkOrder(order.getID()) == null) return false;
         w.order = order.getID();
