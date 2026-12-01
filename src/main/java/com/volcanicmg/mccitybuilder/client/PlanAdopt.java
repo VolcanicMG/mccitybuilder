@@ -25,9 +25,9 @@ final class PlanAdopt {
     private static long lastTry;
     // Something was still loading on the last pass.
     private static boolean waiting;
-    // Groups of records that didn't reproduce (Adopt's signatures), for the set-up they were tried with: not tried again.
-    private static final java.util.Set<String> failed = new java.util.HashSet<>();
-    private static int failedFor = -1;
+    // Groups of records that didn't reproduce (Adopt's signatures), per pack and that pack's set-up: not tried again
+    // until that set-up changes (another pack's alignments don't count).
+    private static final Map<String, java.util.Set<String>> failed = new HashMap<>();
 
     // "path|x|y|z" of the plan's built pieces when last looked at, and pieces that left them since (taken down, replaced,
     // removed) with when: their records go a moment later (the server sends records at most every 2 s), so they wait.
@@ -56,8 +56,6 @@ final class PlanAdopt {
         doneFor = key;
         lastTry = now;
         waiting = false;
-        if (failedFor != PieceCatalog.setupVersion) failed.clear();
-        failedFor = PieceCatalog.setupVersion;
         // Own records the plan's built segments don't hold, per pack and family.
         Map<String, List<Adopt.Rec>> by = new java.util.LinkedHashMap<>();
         int seen = 0, notOwn = 0;
@@ -114,8 +112,9 @@ final class PlanAdopt {
         List<Plan.Line> add = new ArrayList<>();
         Map<String, List<Plan.BuiltPiece>> built = new HashMap<>();
         Map<Long, Integer> joints = new HashMap<>();
-        for (List<Adopt.Rec> recs : by.values()) {
-            Adopt.Result r = Adopt.adopt(recs, layout, failed);
+        for (var en : by.entrySet()) {
+            String pack = en.getKey().substring(0, en.getKey().indexOf('|'));
+            Adopt.Result r = Adopt.adopt(en.getValue(), layout, failed.computeIfAbsent(pack + "|" + PieceCatalog.setup(pack).hashCode(), k -> new java.util.HashSet<>()));
             waiting |= r.loading();
             for (String w : r.why()) CityBuilder.LOGGER.info("CityBuilder: recorded pieces kept as they are (no segment reproduces them): {}", w);
             // Never over a segment the plan has (its key, or two cells of it): that group stays as it is.

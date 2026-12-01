@@ -452,17 +452,17 @@ public final class DevBridge {
                         if (a[0].equals("ys")) for (var p : LineView.live) out.add(p.anchor().getX() + "," + p.anchor().getY() + "," + p.anchor().getZ());
                         else
                             for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++)
-                                if (PlanView.lines.get(i).tool().equals("road"))
+                                if (PlanView.lines.get(i).tool().equals("road") && !PlanView.lines.get(i).built())
                                     for (var p : PlanView.linePieces.get(i)) out.add(p.anchor().getX() + "," + p.anchor().getY() + "," + p.anchor().getZ());
                         java.util.Collections.sort(out);
                         return String.join(" ", out);
                     }
-                    // walls: the planned wall segments; flag <x> <z>: the search's flag at a cell
+                    // walls: the planned (unbuilt) wall segments; flag <x> <z>: the search's flag at a cell
                     case "walls" -> {
                         StringBuilder sb = new StringBuilder();
                         for (int i = 0; i < PlanView.lines.size(); i++) {
                             var l = PlanView.lines.get(i);
-                            if (!l.tool().equals("road")) sb.append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1()).append(" pieces=")
+                            if (!l.tool().equals("road") && !l.built()) sb.append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1()).append(" pieces=")
                                     .append(i < PlanView.linePieces.size() ? PlanView.linePieces.get(i).size() : -1).append(' ');
                         }
                         return sb.toString().trim();

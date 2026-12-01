@@ -69,13 +69,15 @@ else
     [ "$(tfield dy "$u")" = "$dy0" ] && [ "$(tfield level "$u")" = "$lv0" ] && [[ "$u" == *"pieceDy={}"* ]] && step "step: Undo takes every step back (dy $dy0, Y $lv0, no piece steps)" ok || step "step: Undo takes every step back" fail "$u"
     # Delete the segment, undo: dy and the piece step come back.
     sleep 1.8; tat $bx $py $bz -4 0 >/dev/null; sleep 0.5; B step "whole 1" >/dev/null; sleep 1.8; tat $bx $py $bz -4 0 >/dev/null; sleep 0.5; B step "piece 1" >/dev/null; sleep 0.8
+    # (built segments the world's records gave back stay through Clear: the count drops by one, not to 0)
+    nb=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
     B key key.keyboard.delete >/dev/null; sleep 1; gone=$(B plan)
     B key key.keyboard.backspace >/dev/null; sleep 1; tat $bx $py $bz -4 0 >/dev/null; sleep 0.8; back=$(B stepstate)
-    [[ "$gone" == *"lines=0"* ]] && [ "$(tfield dy "$back")" = $((dy0 + 1)) ] && [[ "$back" == *"pieceDy={"*"=1}"* ]] && step "step: delete the segment, Undo: dy and the piece step come back" ok || step "step: delete the segment, Undo: dy and the piece step come back" fail "$gone; $back"
+    [[ "$gone" == *"lines=$((nb - 1))"* ]] && [ "$(tfield dy "$back")" = $((dy0 + 1)) ] && [[ "$back" == *"pieceDy={"*"=1}"* ]] && step "step: delete the segment, Undo: dy and the piece step come back" ok || step "step: delete the segment, Undo: dy and the piece step come back" fail "$gone; $back"
     # A branch start cancelled (a click mid-segment splits it, Esc joins it again) keeps the piece step.
     sleep 1.8; s=$(tat $bx $py $bz 3 0); B mouse "click $s" >/dev/null; sleep 1; B key escape >/dev/null; sleep 1.5
     tat $bx $py $bz -4 0 >/dev/null; sleep 0.8; sp=$(B stepstate)
-    [[ "$sp" == *"pieceDy={"*"=1}"* ]] && [[ "$(B plan)" == *"lines=1"* ]] && step "step: a branch start cancelled (click mid-segment, Esc) keeps the piece step" ok || step "step: a branch start cancelled keeps the piece step" fail "$sp; $(B plan)"
+    [[ "$sp" == *"pieceDy={"*"=1}"* ]] && [[ "$(B plan)" == *"lines=$nb"* ]] && step "step: a branch start cancelled (click mid-segment, Esc) keeps the piece step" ok || step "step: a branch start cancelled keeps the piece step" fail "$sp; $(B plan)"
     # Saved and read back (what a restart sees; the file is written once a gesture pauses; a reload forgets Undo).
     sleep 1.5; rl=$(B planreload); tat $bx $py $bz -4 0 >/dev/null; sleep 0.8; r2=$(B stepstate)
     [ "$(tfield dy "$r2")" = $((dy0 + 1)) ] && [[ "$r2" == *"pieceDy={"*"=1}"* ]] && step "step: a plan reload keeps dy and the piece step ($rl)" ok || step "step: a plan reload keeps dy and the piece step" fail "$rl; $r2"
@@ -87,11 +89,12 @@ else
   tat $bx $py $bz -6 0 >/dev/null; sleep 1
   if [ "$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')" -ge 2 ]; then
     B step "piece 1" >/dev/null; sleep 0.8
+    nl=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
     jt=$(B setjoint 1); sleep 0.5
     sleep 1.8; tat $bx $py $bz -6 0 >/dev/null; sleep 0.6
     B key key.keyboard.delete >/dev/null; sleep 1; g1=$(B plan)
     B key key.keyboard.backspace >/dev/null; sleep 1; tat $bx $py $bz -6 0 >/dev/null; sleep 0.8; j2=$(B stepstate)
-    [[ "$jt" == *"joints={"*"=1}"* ]] && [[ "$g1" == *"lines=1"* ]] && [[ "$j2" == *"pieceDy={"*"=1}"* ]] && [[ "$j2" == *"joints={"*"=1}"* ]] && step "step: delete a segment, Undo: the piece step and the joint type both come back" ok || step "step: delete a segment, Undo: the piece step and the joint type both come back" fail "set: $jt; deleted: $g1; back: $j2"
+    grep -qE 'joints=\{[^}]*=1[,}]' <<< "$jt" && [[ "$g1" == *"lines=$((nl - 1))"* ]] && [[ "$j2" == *"pieceDy={"*"=1}"* ]] && grep -qE 'joints=\{[^}]*=1[,}]' <<< "$j2" && step "step: delete a segment, Undo: the piece step and the joint type both come back" ok || step "step: delete a segment, Undo: the piece step and the joint type both come back" fail "set: $jt; deleted: $g1; back: $j2"
   else step "step: delete a segment, Undo: the piece step and the joint type both come back" fail "no L drawn: $(B plan)"; fi
   B clearlines >/dev/null; B clearlines >/dev/null; sleep 0.5
 
