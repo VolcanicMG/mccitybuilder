@@ -243,12 +243,16 @@ final class PieceCatalogJoints {
         }
         int[] box = PieceLayout.rotBox(c, PieceLayout.centred(c, jc.sx(), jc.sz()), rot);
         // A road corner turned off its pick also moves so both its runs sit on their lines, flush with its outer edge.
-        int[] mv = turned[q] && fixes[q] == null ? roadMove(c, outs, at, l.pack(), cands.get(q).path(), turns[q], rot) : null;
+        boolean turnedMove = turned[q] && fixes[q] == null;
+        // Every other unbuilt corner moves too, so its arms sit on their lines' axes: a chain corner, straight, opposite corner then lines up.
+        boolean corner = outs.size() == 2 && outs.get(0) % 2 != outs.get(1) % 2 && roles.get(q) != PieceSets.Role.END && at.stream().noneMatch(Plan.Line::built);
+        int[] mv = turnedMove ? roadMove(c, outs, at, l.pack(), cands.get(q).path(), turns[q], rot)
+                : corner ? cornerMove(c, outs, at, l.pack(), cands.get(q).path(), turns[q], rot, fixes[q]) : null;
         // Never place a turned corner unmoved: a Build in that frame would freeze it there.
         if (mv == MOVE_LOADING) return null;
         if (mv != null) {
             box = new int[]{box[0] + mv[0], box[1] + mv[1], box[2] + mv[0], box[3] + mv[1]};
-            jointOuts.put(Plan.cell(c[0], c[1]), new int[]{outs.get(0), outs.get(1)});
+            if (turnedMove) jointOuts.put(Plan.cell(c[0], c[1]), new int[]{outs.get(0), outs.get(1)});
         }
         return place(l.pack(), cands.get(q).path(), PieceLayout.orient(turns[q], rot), box, roles.get(q));
     }
@@ -278,6 +282,35 @@ final class PieceCatalogJoints {
             fw[o] = PieceLayout.fitBack(c, dC, fc, st.across(), st.run(), rot);
         }
         return PieceLayoutJoints.jointMove(o2, fw);
+    }
+
+    /**
+     * @return a corner's move ({@link PieceLayoutJoints#jointMove}) putting both runs on their lines' axes (they then meet it at the shift a chain's straights share),
+     * {@link #MOVE_LOADING} while a piece loads, or null when a player's alignment of one of the runs is in play (it stays where they set it)
+     */
+    private static int[] cornerMove(int[] c, List<Integer> outs, List<Plan.Line> at, String pack, String path, int turnC, int rot, PieceLayoutAlign.JointFix fix) {
+        PieceLayout.Grid jc = grid(pack, path, turnC), jw = grid(pack, path, PieceLayout.orient(turnC, rot));
+        if (jc == null || jw == null) {
+            jointLoading = true;
+            return MOVE_LOADING;
+        }
+        int[] jbc = PieceLayout.centred(c, jc.sx(), jc.sz()), o2 = {outs.get(0), outs.get(1)};
+        PieceLayout.Fit[] fw = new PieceLayout.Fit[2];
+        for (int o = 0; o < 2; o++) {
+            Plan.Line ln = at.get(o);
+            PieceSets.Piece st = primary(ln, 0);
+            int sw = st == null ? 0 : sturn(st, PieceLayout.dir(new int[]{ln.x0(), ln.z0()}, new int[]{ln.x1(), ln.z1()}), ln.flip());
+            PieceLayout.Grid sg = st == null ? null : grid(ln.pack(), st.path(), sw - rot), sgw = st == null ? null : grid(ln.pack(), st.path(), sw);
+            if (sg == null || sgw == null) {
+                jointLoading = true;
+                return MOVE_LOADING;
+            }
+            if (PieceLayoutAlign.alignAt(jw, sgw, o2[o]) != null) return null;
+            int dC = Math.floorMod(o2[o] - rot, 4);
+            fw[o] = PieceLayout.fitBack(c, dC, PieceLayout.fit(c, dC, jbc, jc, sg, st.across(), st.run(), 2 * Math.max(3, st.across()), fix == null ? null : fix.runs()[o]), st.across(), st.run(), rot);
+        }
+        int[] mv = PieceLayoutJoints.jointMove(o2, fw);
+        return mv[0] == 0 && mv[1] == 0 ? null : mv;
     }
 
     /** @return a moved road corner's run kept to the corner's outer edge ({@link PieceLayout#outerFit}), as its move assumed; else {@code f} */

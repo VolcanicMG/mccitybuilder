@@ -148,6 +148,8 @@ final class JointCases {
         return PieceLayoutAlign.jointKey(cx.jp().path(), cx.outs(), sps, sts, sym).key();
     }
     // -DnoRoadFix: lay road corners out as before the fix (shows the self-check's road ratchets failing; writes road-layouts.tsv).
+    // -DnoMove: corners stay centred on their cell (the layouts before corners moved onto their lines' axes).
+    static final boolean NO_MOVE = Boolean.getBoolean("noMove");
     static final boolean ROAD_FIX = !Boolean.getBoolean("noRoadFix");
 
     /** @return {@link #all} at every level / variant number any group has, each family name suffixed " L<n>" */
@@ -428,16 +430,19 @@ final class JointCases {
         int[] jbc = box(c, oc[0], tc, role, jp);
         PieceLayout.Grid t = jg.oriented(PieceLayout.orient(best, rot));
         int[] jb = PieceLayout.rotBox(c, jbc, rot);
-        boolean move = turned && fix == null;
+        boolean moveTurned = turned && fix == null;
+        // Every unbuilt corner moves so its arms sit on their lines' axes (as the planner's PieceCatalogJoints.cornerMove).
+        boolean move = outs.length == 2 && outs[0] % 2 != outs[1] % 2 && role != PieceSets.Role.END && !NO_MOVE;
         PieceLayout.Fit[] fw = new PieceLayout.Fit[outs.length];
         for (int q = 0; q < outs.length; q++) {
             // The built-in alignment of this run (align| keys), read as the game does after the player's (none here).
             String av = PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of(), builtIn(pack),
                     PieceLayoutAlign.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
             int[] al = av == null ? null : PieceLayoutAlign.parseAlign(av);
-            PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), al != null && al.length > 2 ? null : al,
+            // A moving corner takes the best alignment anywhere within twice the usual reach, so the run's search after the move (centred on its line) finds the same one.
+            PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, move ? 2 * Math.max(3, width) : Math.max(3, width), al != null && al.length > 2 ? null : al,
                     fix == null ? null : fix.runs()[q]);
-            if (move) fc = PieceLayoutJoints.outerFit(c, oc[q], oc[1 - q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), fc);
+            if (moveTurned) fc = PieceLayoutJoints.outerFit(c, oc[q], oc[1 - q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), fc);
             fw[q] = PieceLayout.fitBack(c, oc[q], fc, width, run, rot);
         }
         // A road corner turned off its pick moves so both its runs sit on their lines, as in the planner.

@@ -6,7 +6,3 @@ joint|walls/inner3.blueprint|0:walls/long3.blueprint:0,3:walls/long3.blueprint:1
 joint|walls/inner3.blueprint|0:walls/long3.blueprint:2,1:walls/long3.blueprint:3	2 1:0,0 0:-2,0
 joint|walls/outer2.blueprint|0:walls/long2.blueprint:0,1:walls/long2.blueprint:3	3 1:0,0 0:-3,0
 joint|walls/outer3.blueprint|0:walls/long3.blueprint:0,1:walls/long3.blueprint:3	3 1:0,0 0:-3,0
-joint|infrastructure/roads/roadsimplecorner.blueprint|0:infrastructure/roads/basicroad8straight.blueprint:1,1:infrastructure/roads/basicroad8straight.blueprint:2	0 1:-1,0 0:0,0
-joint|infrastructure/roads/roadsimplecorner.blueprint|0:infrastructure/roads/basicroad8straight.blueprint:1,3:infrastructure/roads/basicroad8straight.blueprint:2	3 0:-1,0 3:0,0
-joint|infrastructure/roads/roadsimplecorner.blueprint|0:infrastructure/roads/basicroad8straight.blueprint:3,1:infrastructure/roads/basicroad8straight.blueprint:0	0 1:-1,0 0:0,0
-joint|infrastructure/roads/roadsimplecorner.blueprint|0:infrastructure/roads/basicroad8straight.blueprint:1,1:infrastructure/roads/basicroad8straight.blueprint:0	0 0:0,0 1:-1,0

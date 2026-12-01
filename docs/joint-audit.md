@@ -31,28 +31,28 @@ Counts are case x level findings (the same geometry at several levels counts per
 
 | pack | cases | cornerFacing | nofit | offAxis | offcentre | opening | througharms | towergap | wallCornerTurns | zigzagOffset | zigzagOutside | all |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| acacia | 392 | . | 63 -> 63 | 196 -> 0 | 35 -> 35 | . | . | . | . | 12 -> 12 | 44 -> 16 | **350 -> 126** |
-| ancientathens | 1036 | . | 38 -> 38 | 19 -> 18 | . | . | . | . | . | 16 -> 16 | 96 -> 96 | **169 -> 168** |
-| birch | 812 | . | 14 -> 0 | 14 -> 0 | . | . | . | . | 7 -> 0 | . | 112 -> 112 | **147 -> 112** |
+| acacia | 392 | . | 63 -> 63 | 196 -> 0 | 35 -> 35 | . | . | . | . | 12 -> 0 | 44 -> 0 | **350 -> 98** |
+| ancientathens | 1036 | . | 38 -> 38 | 19 -> 18 | . | . | . | . | . | 16 -> 0 | 96 -> 24 | **169 -> 80** |
+| birch | 812 | . | 14 -> 0 | 14 -> 0 | . | . | . | . | 7 -> 0 | . | 112 -> 28 | **147 -> 28** |
 | caledonia | 364 | . | . | . | . | . | . | . | . | . | . | **0 -> 0** |
-| colonial | 378 | . | 20 -> 11 | 23 -> 18 | 20 -> 11 | . | . | . | . | 14 -> 12 | 34 -> 36 | **111 -> 88** |
-| darkoak | 392 | . | 189 -> 0 | 63 -> 0 | 14 -> 0 | 154 -> 0 | . | . | . | . | 56 -> 56 | **476 -> 56** |
-| fortress | 308 | 15 -> 15 | 120 -> 120 | 33 -> 33 | 70 -> 70 | . | 4 -> 4 | . | . | 28 -> 28 | 28 -> 28 | **298 -> 298** |
-| incan | 770 | . | . | 42 -> 0 | . | . | 14 -> 0 | . | . | 14 -> 14 | 98 -> 98 | **168 -> 112** |
-| jungle | 182 | 0 -> 48 | . | . | . | . | 52 -> 0 | . | . | . | 28 -> 28 | **80 -> 76** |
-| lostcity | 1414 | 14 -> 0 | 112 -> 0 | . | . | 56 -> 0 | . | . | . | . | 140 -> 140 | **322 -> 140** |
-| medievalbirch | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 22 | 6 -> 6 | **51 -> 42** |
-| medievaldarkoak | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 22 | 6 -> 6 | **51 -> 42** |
-| medievaloak | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 22 | 6 -> 6 | **51 -> 42** |
-| medievalspruce | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 22 | 6 -> 6 | **51 -> 42** |
-| nordic | 728 | 14 -> 0 | . | . | . | . | . | . | . | 49 -> 56 | 14 -> 14 | **77 -> 70** |
-| original | 1778 | . | 112 -> 112 | 238 -> 140 | 56 -> 56 | . | 7 -> 0 | . | . | 42 -> 42 | 114 -> 102 | **569 -> 452** |
+| colonial | 378 | . | 20 -> 11 | 23 -> 0 | 20 -> 11 | . | . | . | . | 14 -> 0 | 34 -> 0 | **111 -> 22** |
+| darkoak | 392 | . | 189 -> 0 | 63 -> 0 | 14 -> 0 | 154 -> 0 | . | . | . | . | 56 -> 0 | **476 -> 0** |
+| fortress | 308 | 15 -> 15 | 120 -> 117 | 33 -> 23 | 70 -> 67 | . | 4 -> 4 | . | . | 28 -> 0 | 28 -> 2 | **298 -> 228** |
+| incan | 770 | . | . | 42 -> 0 | . | . | 14 -> 0 | . | . | 14 -> 0 | 98 -> 84 | **168 -> 84** |
+| jungle | 182 | 0 -> 48 | . | . | . | . | 52 -> 0 | . | . | . | 28 -> 0 | **80 -> 48** |
+| lostcity | 1414 | 14 -> 0 | 112 -> 0 | . | . | 56 -> 0 | . | . | . | . | 140 -> 0 | **322 -> 0** |
+| medievalbirch | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 0 | 6 -> 6 | **51 -> 20** |
+| medievaldarkoak | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 0 | 6 -> 6 | **51 -> 20** |
+| medievaloak | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 0 | 6 -> 6 | **51 -> 20** |
+| medievalspruce | 238 | . | 9 -> 6 | . | 5 -> 2 | 1 -> 0 | . | 8 -> 6 | . | 22 -> 0 | 6 -> 6 | **51 -> 20** |
+| nordic | 728 | 14 -> 0 | . | . | . | . | . | . | . | 49 -> 0 | 14 -> 0 | **77 -> 0** |
+| original | 1778 | . | 112 -> 112 | 238 -> 0 | 56 -> 56 | . | 7 -> 0 | . | . | 42 -> 0 | 114 -> 6 | **569 -> 174** |
 | pagoda | 266 | . | . | . | . | . | . | . | . | . | . | **0 -> 0** |
-| sandstone | 672 | 98 -> 98 | 112 -> 98 | 56 -> 35 | 91 -> 77 | . | . | . | . | . | 84 -> 84 | **441 -> 392** |
-| shire | 308 | . | . | . | . | . | . | . | . | 28 -> 28 | 28 -> 28 | **56 -> 56** |
+| sandstone | 672 | 98 -> 98 | 112 -> 98 | 56 -> 35 | 91 -> 77 | . | . | . | . | . | 84 -> 0 | **441 -> 308** |
+| shire | 308 | . | . | . | . | . | . | . | . | 28 -> 0 | 28 -> 0 | **56 -> 0** |
 | spacewars | 280 | . | 21 -> 21 | . | . | . | . | . | . | . | . | **21 -> 21** |
 | warped | 56 | . | . | . | . | . | . | . | . | . | . | **0 -> 0** |
-| **all** | | 141 -> 161 | 837 -> 487 | 684 -> 244 | 306 -> 257 | 214 -> 0 | 77 -> 4 | 32 -> 24 | 7 -> 0 | 291 -> 296 | 900 -> 862 | **3489 -> 2335** |
+| **all** | | 141 -> 161 | 837 -> 484 | 684 -> 76 | 306 -> 254 | 214 -> 0 | 77 -> 4 | 32 -> 24 | 7 -> 0 | 291 -> 0 | 900 -> 168 | **3489 -> 1171** |
 
 ## What changed
 
@@ -65,9 +65,13 @@ Code (one root cause, many packs):
 - `PieceSets.notInSet`: diagonal walks and jogs are no straights (jungle's primary straight was `longdiagonalwalk`, so every
   jungle joint was laid with a diagonal piece; the self-check exempted the whole family as a "known class", now dropped).
 - Built-in rows (`alignments/<pack name>.txt`, `joint|`, tuned offline by `jointTune`, each clean for every case that shares its
-  configuration): see `git log` for the count per pack. Fixed by rows: the fortress / incan / original through-arms baselines,
+  configuration; 20 rows once corners move onto their axes): see `git log` for the count per pack. Fixed by rows: the fortress / incan / original through-arms baselines,
   birch's wall corner turn, lostcity and nordic road corners facing their runs, arms back on their lines in acacia / darkoak /
   incan / colonial / nordic / ancient athens.
+
+Corner move: `PieceCatalogJoints.cornerMove` (new) also changes where every unbuilt L corner's box sits (up to a few cells along its
+other arm), so `road-layouts.tsv` is regenerated: 1256 of its 4683 road joint layouts changed, all of them L corners (T, cross and
+end layouts are unchanged), and the line tool snaps lengths from the same live layout, so a new line snaps to the moved corner.
 
 Ratchets: `joint-baseline.txt` throughArmsAligned 7 -> 4 and wallCornerTurns 1 -> 0, `no-contact.tsv` shrunk, "road corners
 facing their runs" 141 -> 161 in the count's own terms but 141 -> 113 without jungle (jungle's 48 corners were hidden by the
@@ -75,12 +79,14 @@ known-class exemption and are counted now), `joint-audit.tsv` new (the per-pack 
 
 ## What is left, and why
 
-- **zigzagOffset / zigzagOutside** (the biggest class). A line takes one lateral band from its start joint; the end joint's own
-  arm sits on another band when the two corners turn opposite ways (outer-flush arms in even-width boxes, e.g. acacia road corner
-  arms at z -2..0 on one side and 0..2 on the other). Built-in rows are per joint and cannot fix a pair. The code fix is to move
-  the joint box (not the cell) so the arm lies on the line's axis, as `PieceLayoutJoints.jointMove` already does for turned road
-  corners; it changes every road corner's line-end offsets, which `road-layouts.tsv` guards on purpose (line-length snapping).
-  Needs Ethan's call (see the report's Questions).
+- **zigzag** (was the biggest class, 1191 findings, now 168 findings in 11 pack / family groups). Fixed in code: every unbuilt corner now moves its
+  box (not its cell) so both arms sit on their lines' axes (`PieceCatalogJoints.cornerMove`, generalising `jointMove` / `roadMove`,
+  mirrored in `JointCases.add`), so the straight between two corners is on one band. Built lines never move (a corner with a built
+  line meeting it is skipped) and a player's own alignment of a run keeps its place. The leftovers are corners whose own box is narrower
+  than the straight on the side the arm is flush with (the straight, now on the shared band, sticks out of that corner's box by
+  1-2 cells): ancient athens `walls/city` (arm 0..2 in a box 0..5 against a straight -1..1), birch walls (straight -2..2 in a box
+  -3..1), the three incan walls (-2..3 in -2..2), the four medieval walls at levels 1-2 (-2..3 in -3..3), original `walls/oak`
+  (-3..4 in -5..3), fortress walls (2). That is the blueprint's geometry, not the layout.
 - **nofit, offcentre, towergap: no alignment is better.** `jointTune` tries all 8 orientations x every safe shift / contact layer for
   every run: nothing reaches 0.3 match on every arm. By piece: the fortress and acacia road T / cross pieces are plazas whose edge
   is nothing like the road (best 0.24 / 0.19); fortress wall corners are towers far taller than the wall (0.05 - 0.21);
@@ -231,95 +237,51 @@ known-class exemption and are counted now), `joint-audit.tsv` new (the per-pack 
 | pack | family | issue | cases | levels | example |
 |---|---|---|---|---|---|
 | acacia | infrastructure/roads | nofit | 4: T, T-flipped, T-split, T-split-flipped | 0, 1, 2, 3, 4, 5, 8 | T: W:nofit  match 0.19 depth 0 shift 0; E:nofit  match 0.19 depth 0 shift 0; S:nofit  match 0.15 depth 0 shift 0;  |
-| acacia | walls | nofit | 5: L-left-tower, L-right-tower, T-flipped, T-split, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | L-left-tower: W:nofit  match 0.20 depth 0 shift 0; N:off 1.5  match 0.48 depth 0 shift -2;  |
-| acacia | walls | offcentre | 5: L-left-tower, L-right-tower, T-flipped, T-split, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | L-left-tower: W:nofit  match 0.20 depth 0 shift 0; N:off 1.5  match 0.48 depth 0 shift -2;  |
-| acacia | walls | zigzagOffset | 2: zigzag right-left, zigzag right-left-flipped | 0, 2, 3, 4, 5, 8 | zigzag right-left: A run z -4..1 in box -4..4; B run z -1..4 in box -4..4 |
-| acacia | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..4 in box -3..4; B run z -4..1 in box -4..3 |
-| ancientathens | infrastructure/roads/rural | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
+| acacia | walls | nofit | 5: L-left-tower, L-right-tower, T-flipped, T-split, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | L-left-tower: W:nofit  match 0.20 depth 0 shift 0; N:off 1.5  match 0.48 depth 0 shift 0;  |
+| acacia | walls | offcentre | 5: L-left-tower, L-right-tower, T-flipped, T-split, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | L-left-tower: W:nofit  match 0.20 depth 0 shift 0; N:off 1.5  match 0.48 depth 0 shift 0;  |
 | ancientathens | walls/city | nofit | 4: T, T-split, cross, cross-flipped | 0, 2, 3, 4, 5, 8 | T: S:nofit  match 0.28 depth 0 shift 1;  |
 | ancientathens | walls/city | offAxis | 3: T, cross, cross-flipped | 0, 2, 3, 4, 5, 8 | T: S arm centre 1.0 (box 1.0), on axis match 0.25 vs 0.28 |
-| ancientathens | walls/city | zigzagOffset | 2: zigzag right-left, zigzag right-left-flipped | 1 | zigzag right-left: A run z -2..0 in box -2..2; B run z 0..2 in box -2..2 |
-| ancientathens | walls/city | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 1..3 in box -2..3; B run z -4..-2 in box -3..2 |
+| ancientathens | walls/city | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..1 in box -4..1; B run z -1..1 in box 0..5 |
 | ancientathens | walls/fortress | nofit | 2: L-left-inner, L-right-flipped-inner | 0, 1, 2, 3, 4, 5, 8 | L-left-inner: W:nofit  match 0.27 depth 0 shift 0;  |
-| ancientathens | walls/fortress | zigzagOffset | 2: zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag right-left: A run z -3..0 in box -3..3; B run z 0..3 in box -3..3 |
-| ancientathens | walls/fortress | zigzagOutside | 2: zigzag left-right, zigzag left-right-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 1..4 in box -3..4; B run z -4..-1 in box -4..3 |
-| ancientathens | walls/tall | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -2..3; B run z -3..2 in box -3..3 |
-| birch | infrastructure/roads/fancy | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| birch | infrastructure/roads/nice | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| birch | infrastructure/roads/simple | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| birch | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..2 in box -2..2; B run z -1..3 in box -2..2 |
-| colonial | infrastructure/roads | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 3, 4, 5, 8 | zigzag left-right: A run z -1..3 in box -2..3; B run z -3..1 in box -3..2 |
-| colonial | walls | nofit | 11: L-left-flipped, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-leave, L-left-leave-inner, L-right +5 | 1 | L-left-flipped: W:nofit off 2.0  match 0.00 depth 0 shift 2; N:nofit off 1.5  match 0.00 depth 0 shift 2;  |
-| colonial | walls | offAxis | 11: L-left-flipped, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-leave, L-left-leave-inner, L-right +5 | 1 | L-left-flipped: W arm centre 2.0 (box 2.0), on axis match 0.00 vs 0.00 |
-| colonial | walls | offcentre | 11: L-left-flipped, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-leave, L-left-leave-inner, L-right +5 | 1 | L-left-flipped: W:nofit off 2.0  match 0.00 depth 0 shift 2; N:nofit off 1.5  match 0.00 depth 0 shift 2;  |
-| colonial | walls | zigzagOffset | 2: zigzag right-left, zigzag right-left-flipped | 0, 2, 3, 4, 5, 8 | zigzag right-left: A run z -3..-1 in box -3..3; B run z 1..3 in box -3..3 |
-| colonial | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 1..3 in box -2..3; B run z -3..-1 in box -3..2 |
-| darkoak | infrastructure/roads | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 0..3 in box -2..3; B run z -3..0 in box -3..2 |
-| darkoak | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -2..3; B run z -3..2 in box -3..2 |
+| birch | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..2 in box -2..2; B run z -2..2 in box -3..1 |
+| colonial | walls | nofit | 11: L-left-flipped, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-leave, L-left-leave-inner, L-right +5 | 1 | L-left-flipped: W:nofit off 2.0  match 0.00 depth 0 shift 0; N:nofit off 1.5  match 0.00 depth 0 shift 0;  |
+| colonial | walls | offcentre | 11: L-left-flipped, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-leave, L-left-leave-inner, L-right +5 | 1 | L-left-flipped: W:nofit off 2.0  match 0.00 depth 0 shift 0; N:nofit off 1.5  match 0.00 depth 0 shift 0;  |
 | fortress | infrastructure/roads | cornerFacing | 3: L-left-flipped, L-right, L-right-tower | 0, 3, 4, 5, 8 | L-left-flipped: a closed side faces a run, another turn has none |
 | fortress | infrastructure/roads | nofit | 10: T, T-cross, T-flipped, T-flipped-cross, T-split, T-split-flipped +4 | 0, 3, 4, 5, 8 | T: W:nofit  match 0.24 depth 0 shift 0; E:nofit  match 0.24 depth 0 shift 0; S:nofit  match 0.24 depth 0 shift 0;  |
-| fortress | infrastructure/roads | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| fortress | walls | nofit | 18: L-left, L-left-arrive, L-left-flipped, L-left-flipped-arrive, L-left-flipped-leave, L-left-leave +12 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:nofit off 3.5  match 0.11 depth 0 shift 4; N:nofit  match 0.05 depth 0 shift 0;  |
-| fortress | walls | offAxis | 11: L-left-flipped, L-left-flipped-arrive, L-left-leave, L-right, L-right-flipped-arrive, L-right-leave +5 | 0, 1, 2, 3, 4, 5, 8 | L-left-flipped: W arm centre 2.0 (box 4.0), on axis match 0.06 vs 0.06 |
-| fortress | walls | offcentre | 18: L-left, L-left-arrive, L-left-flipped, L-left-flipped-arrive, L-left-flipped-leave, L-left-leave +12 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:nofit off 3.5  match 0.11 depth 0 shift 4; N:nofit  match 0.05 depth 0 shift 0;  |
+| fortress | walls | nofit | 18: L-left, L-left-arrive, L-left-flipped, L-left-flipped-arrive, L-left-flipped-leave, L-left-leave +12 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:nofit off 3.5  match 0.11 depth 0 shift 0; N:nofit  match 0.05 depth 0 shift 0;  |
+| fortress | walls | offAxis | 4: T-cross, T-flipped-cross, cross, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | T-cross: S arm centre 1.0 (box 1.0), on axis match 0.22 vs 0.22 |
+| fortress | walls | offcentre | 18: L-left, L-left-arrive, L-left-flipped, L-left-flipped-arrive, L-left-flipped-leave, L-left-leave +12 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:nofit off 3.5  match 0.11 depth 0 shift 0; N:nofit  match 0.05 depth 0 shift 0;  |
 | fortress | walls | througharms | 2: T-cross, T-flipped-cross | 1, 3 | T-cross: E/W centres 1.0 vs -0.5 |
-| fortress | walls | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 3..7 in box -8..7; B run z -7..-3 in box -7..8 |
-| incan | infrastructure/roads/path | zigzagOffset | 2: zigzag left-right, zigzag left-right-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 1..3 in box -3..3; B run z -3..-1 in box -3..3 |
-| incan | infrastructure/roads/path | zigzagOutside | 2: zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag right-left: A run z -4..-2 in box -4..3; B run z 2..4 in box -3..4 |
-| incan | walls/brick | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -2..2; B run z -2..3 in box -2..2 |
-| incan | walls/clay | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -2..2; B run z -2..3 in box -2..2 |
-| incan | walls/cobble | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -2..2; B run z -2..3 in box -2..2 |
+| fortress | walls | zigzagOutside | 2: zigzag left-right, zigzag left-right-flipped | 1 | zigzag left-right: A run z -2..2 in box -7..8; B run z -2..2 in box -1..14 |
+| incan | walls/brick | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -1..3; B run z -2..3 in box -2..2 |
+| incan | walls/clay | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -1..3; B run z -2..3 in box -2..2 |
+| incan | walls/cobble | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -1..3; B run z -2..3 in box -2..2 |
 | jungle | infrastructure/roads | cornerFacing | 12: L-left, L-left-arrive, L-left-flipped, L-left-flipped-arrive, L-left-flipped-leave, L-left-leave +6 | 0, 4, 5, 8 | L-left: a closed side faces a run, another turn has none |
-| jungle | infrastructure/roads | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| lostcity | infrastructure/roads/nice | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| lostcity | infrastructure/roads/simple | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
-| lostcity | walls/fancy | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -2..3; B run z -3..2 in box -3..2 |
-| lostcity | walls/nice | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -2..3; B run z -3..2 in box -3..2 |
-| lostcity | walls/plain | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..4 in box -3..4; B run z -4..1 in box -4..3 |
-| medievalbirch | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
+| medievalbirch | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
 | medievalbirch | walls | offcentre | 2: cross, cross-flipped | 1 | cross: W:opening nofit  match 0.00 depth -1 shift 0; S:off 1.5  match 0.80 depth 1 shift 1;  |
-| medievalbirch | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
-| medievalbirch | walls | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -3..3; B run z -2..3 in box -3..3 |
-| medievalbirch | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -4..1 in box -3..3; B run z -2..3 in box -3..3 |
-| medievaldarkoak | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
+| medievalbirch | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
+| medievalbirch | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -2..3 in box -1..5; B run z -2..3 in box -3..3 |
+| medievaldarkoak | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
 | medievaldarkoak | walls | offcentre | 2: cross, cross-flipped | 1 | cross: W:opening nofit  match 0.00 depth -1 shift 0; S:off 1.5  match 0.80 depth 1 shift 1;  |
-| medievaldarkoak | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
-| medievaldarkoak | walls | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -3..3; B run z -2..3 in box -3..3 |
-| medievaldarkoak | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -4..1 in box -3..3; B run z -2..3 in box -3..3 |
-| medievaloak | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
+| medievaldarkoak | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
+| medievaldarkoak | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -2..3 in box -1..5; B run z -2..3 in box -3..3 |
+| medievaloak | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
 | medievaloak | walls | offcentre | 2: cross, cross-flipped | 1 | cross: W:opening nofit  match 0.00 depth -1 shift 0; S:off 1.5  match 0.80 depth 1 shift 1;  |
-| medievaloak | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
-| medievaloak | walls | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -3..3; B run z -2..3 in box -3..3 |
-| medievaloak | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -4..1 in box -3..3; B run z -2..3 in box -3..3 |
-| medievalspruce | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
+| medievaloak | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
+| medievaloak | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -2..3 in box -1..5; B run z -2..3 in box -3..3 |
+| medievalspruce | walls | nofit | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
 | medievalspruce | walls | offcentre | 2: cross, cross-flipped | 1 | cross: W:opening nofit  match 0.00 depth -1 shift 0; S:off 1.5  match 0.80 depth 1 shift 1;  |
-| medievalspruce | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift -1;  |
-| medievalspruce | walls | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 3, 4, 5, 8 | zigzag left-right: A run z -3..2 in box -3..3; B run z -2..3 in box -3..3 |
-| medievalspruce | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -4..1 in box -3..3; B run z -2..3 in box -3..3 |
-| nordic | infrastructure/roads/waterfront | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..3 in box -3..3; B run z -3..2 in box -3..3 |
-| nordic | walls | zigzagOutside | 2: zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag right-left: A run z -2..0 in box -2..1; B run z -1..1 in box -1..1 |
-| nordic | walls/fancy | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -6..5 in box -6..6; B run z -5..6 in box -6..6 |
-| original | infrastructure/roads/poor | zigzagOffset | 2: zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag right-left: A run z -2..1 in box -2..2; B run z -1..2 in box -2..2 |
-| original | infrastructure/roads/streets | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -1..2; B run z -2..1 in box -2..1 |
+| medievalspruce | walls | towergap | 4: L-left-tower, L-right-tower, cross, cross-flipped | 1, 2 | L-left-tower: N:opening nofit  match 0.00 depth -1 shift 0;  |
+| medievalspruce | walls | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -2..3 in box -1..5; B run z -2..3 in box -3..3 |
 | original | walls/basic | nofit | 16: L-left-arrive, L-left-arrive-inner, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-flipped-leave, L-left-flipped-leave-inner +10 | 0, 1, 2, 3, 4, 5, 8 | L-left-arrive: W:nofit  match 0.25 depth 0 shift 0;  |
-| original | walls/basic | offAxis | 12: L-left-arrive-inner, L-left-flipped-arrive, L-left-flipped-arrive-inner, L-left-flipped-leave-inner, L-left-leave, L-left-leave-inner +6 | 0, 1, 2, 3, 4, 5, 8 | L-left-arrive-inner: N arm centre -1.0 (box -1.0), on axis match 0.25 vs 0.25 |
-| original | walls/basic | offcentre | 8: L-left-arrive-inner, L-left-flipped-arrive-inner, L-left-flipped-leave-inner, L-left-leave-inner, L-right-arrive-inner, L-right-flipped-arrive-inner +2 | 0, 1, 2, 3, 4, 5, 8 | L-left-arrive-inner: N:nofit off 1.5  match 0.25 depth 0 shift -1;  |
-| original | walls/basic | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -2..4 in box -3..4; B run z -4..2 in box -4..4 |
-| original | walls/cobble | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -3..5 in box -4..5; B run z -5..3 in box -5..4 |
-| original | walls/fancy | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -6..5 in box -6..6; B run z -5..6 in box -6..6 |
-| original | walls/oak | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -3..4 in box -4..4; B run z -4..3 in box -4..3 |
-| original | walls/original | zigzagOutside | 2: zigzag right-left, zigzag right-left-flipped | 1 | zigzag right-left: A run z -2..0 in box -2..1; B run z 0..2 in box -1..2 |
+| original | walls/basic | offcentre | 8: L-left-arrive-inner, L-left-flipped-arrive-inner, L-left-flipped-leave-inner, L-left-leave-inner, L-right-arrive-inner, L-right-flipped-arrive-inner +2 | 0, 1, 2, 3, 4, 5, 8 | L-left-arrive-inner: N:nofit off 1.5  match 0.25 depth 0 shift 0;  |
+| original | walls/oak | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 1, 2 | zigzag left-right: A run z -3..4 in box -4..4; B run z -3..4 in box -5..3 |
 | sandstone | infrastructure/roads/basic | cornerFacing | 14: L-left, L-left-arrive, L-left-flipped, L-left-flipped-arrive, L-left-flipped-leave, L-left-leave +8 | 0, 1, 2, 3, 4, 5, 8 | L-left: a closed side faces a run, another turn has none |
-| sandstone | infrastructure/roads/basic | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z 1..3 in box -2..3; B run z -3..-1 in box -3..2 |
-| sandstone | walls/basic | nofit | 10: L-left, L-left-tower, L-right-flipped, L-right-tower, T, T-flipped +4 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:off 2.0  match 0.86 depth 0 shift -2; N:nofit off 2.0  match 0.29 depth 0 shift -2;  |
+| sandstone | walls/basic | nofit | 10: L-left, L-left-tower, L-right-flipped, L-right-tower, T, T-flipped +4 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:off 2.0  match 0.86 depth 0 shift 0; N:nofit off 2.0  match 0.29 depth 0 shift 0;  |
 | sandstone | walls/basic | offAxis | 3: T, T-split-flipped, cross | 0, 1, 2, 3, 4, 5, 8 | T: S arm centre 1.5 (box 1.5), on axis match 0.24 vs 0.27 |
-| sandstone | walls/basic | offcentre | 7: L-left, L-right-flipped, L-right-tower, T-split, T-split-flipped, cross +1 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:off 2.0  match 0.86 depth 0 shift -2; N:nofit off 2.0  match 0.29 depth 0 shift -2;  |
-| sandstone | walls/basic | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -3..0 in box -3..4; B run z -4..-1 in box -4..3 |
+| sandstone | walls/basic | offcentre | 7: L-left, L-right-flipped, L-right-tower, T-split, T-split-flipped, cross +1 | 0, 1, 2, 3, 4, 5, 8 | L-left: W:off 2.0  match 0.86 depth 0 shift 0; N:nofit off 2.0  match 0.29 depth 0 shift 0;  |
 | sandstone | walls/fancy | nofit | 4: T, T-split-flipped, cross, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | T: S:nofit off 2.0  match 0.20 depth 0 shift -2;  |
 | sandstone | walls/fancy | offAxis | 1: cross-flipped | 0, 1, 2, 3, 4, 5, 8 | cross-flipped: W arm centre 2.5 (box 2.5), on axis match 0.18 vs 0.14 |
 | sandstone | walls/fancy | offcentre | 4: T, T-split-flipped, cross, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | T: S:nofit off 2.0  match 0.20 depth 0 shift -2;  |
-| sandstone | walls/fancy | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -2..3; B run z -3..0 in box -3..2 |
-| shire | infrastructure/roads/narrow | zigzagOffset | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..2 in box -2..2; B run z -2..1 in box -2..2 |
-| shire | infrastructure/roads/wide | zigzagOutside | 4: zigzag left-right, zigzag left-right-flipped, zigzag right-left, zigzag right-left-flipped | 0, 1, 2, 3, 4, 5, 8 | zigzag left-right: A run z -1..3 in box -2..3; B run z -3..1 in box -3..2 |
 | spacewars | walls | nofit | 3: L-right-tower, T-split, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | L-right-tower: W:nofit  match 0.15 depth 0 shift 0;  |
 

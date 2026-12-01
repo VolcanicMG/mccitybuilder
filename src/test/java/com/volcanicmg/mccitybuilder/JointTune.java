@@ -192,14 +192,22 @@ public final class JointTune {
                 if (found >= 4 || tested++ >= 120) break;
                 List<JointCases.Run> runs = new ArrayList<>();
                 double sum = 0;
+                PieceLayout.Fit[] fw = new PieceLayout.Fit[n];
+                for (int q = 0; q < n; q++) {
+                    fw[q] = PieceLayout.fitBack(c, oc[q], cand.get(q).get(i[q]), width, run, rot);
+                    sum += fw[q].match();
+                }
+                // Corners move onto their lines' axes (as JointCases.add and the planner do).
+                boolean corner = n == 2 && cx.outs()[0] % 2 != cx.outs()[1] % 2 && !JointCases.NO_MOVE;
+                int[] mv = corner ? PieceLayoutJoints.jointMove(cx.outs(), fw) : new int[]{0, 0};
+                int[] jbM = {jbW[0] + mv[0], jbW[1] + mv[1], jbW[2] + mv[0], jbW[3] + mv[1]};
                 for (int q = 0; q < n; q++) {
                     var r = cs.runs().get(q);
-                    PieceLayout.Fit f = PieceLayout.fitBack(c, oc[q], cand.get(q).get(i[q]), width, run, rot);
+                    PieceLayout.Fit f = corner ? PieceLayoutJoints.moved(c, r.out(), fw[q], width, run, mv) : fw[q];
                     runs.add(new JointCases.Run(r.out(), r.straight(), f, PieceLayout.boxes(c, r.out(), f.off(), List.of(run), width, f.shift()).get(0)));
-                    sum += f.match();
                 }
-                if (bad(new JointCases.Case(cs.family(), cs.name(), cs.jointPath(), tW, jbW, runs, false, false)).isEmpty()) {
-                    out.add(new Pick(ow, ob, jbW, runs, sum));
+                if (bad(new JointCases.Case(cs.family(), cs.name(), cs.jointPath(), tW, jbM, runs, false, false)).isEmpty()) {
+                    out.add(new Pick(ow, ob, jbM, runs, sum));
                     found++;
                 }
             }

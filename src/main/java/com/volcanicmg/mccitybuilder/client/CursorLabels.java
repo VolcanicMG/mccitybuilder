@@ -78,6 +78,7 @@ final class CursorLabels {
                 warn = Component.translatable(LineView.liveEndHit ? "mccitybuilder.line.overlaps_built" : "mccitybuilder.line.crossing").getString();
                 warnColour = 0xFFFF8080;
             } else if (LineView.liveShort > 0) warn = Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.short_one" : "mccitybuilder.line.short", LineView.liveShort).getString();
+            else if (poorJoint(LineView.start) || poorJoint(LineView.end)) warn = Component.translatable("mccitybuilder.line.joint_poor").getString();
         }
         // What snapped, under the hint: a badge with the joint's piece icon, in the state's colour (cyan snapped, green
         // its result shown or fitting, red when it can't be built there, saying why).
@@ -120,6 +121,14 @@ final class CursorLabels {
         if (icon != null) snapBadge(g, mx, my, icon, warn, warnColour);
         else cursorWarn(g, mx, my, warn, warnColour);
         g.pose().popPose();
+    }
+
+    /** @return whether the joint the live line makes at {@code cell} is a real problem: its pieces touch with under 0.3 match (the joint check's "nofit"), not a run that merely abuts the joint */
+    private static boolean poorJoint(int[] cell) {
+        if (cell == null) return false;
+        long k = com.volcanicmg.mccitybuilder.planner.Plan.cell(cell[0], cell[1]);
+        Double m = LineView.liveMatch.get(k);
+        return m != null && m < 0.3 && !LineView.liveGapAir.contains(k);
     }
 
     // The cursor's warning / hint box: at most two lines (the last cut with an ellipsis), on screen, stacked clear.
