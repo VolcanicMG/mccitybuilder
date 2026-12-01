@@ -143,7 +143,12 @@ final class JointEditorDraw {
             }));
         }
         iy += 24;
-        if (ui.note != null && System.currentTimeMillis() < ui.noteUntil) g.drawString(ui.font(), ui.font().plainSubstrByWidth(ui.note, iw), ix, iy, 0xFFC02020, false);
+        // Wrapped (at most 2 rows), never cut off.
+        if (ui.note != null && System.currentTimeMillis() < ui.noteUntil) {
+            var rows = ui.font().split(Component.literal(ui.note), iw);
+            for (int r = 0; r < Math.min(2, rows.size()); r++) g.drawString(ui.font(), rows.get(r), ix, iy + r * 10, 0xFFC02020, false);
+            iy += 10 * Math.max(0, Math.min(2, rows.size()) - 1);
+        }
         iy += 12;
         // The family's joint cases with their verdicts (as many as fit).
         List<Case> cs = ui.cases();

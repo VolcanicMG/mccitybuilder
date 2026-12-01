@@ -781,6 +781,7 @@
   "mccitybuilder.align.reset": "Reset",
   "mccitybuilder.align.close": "Close",
   "mccitybuilder.align.refused": "Not saved: a run's overlap would break blocks (red)",
+  "mccitybuilder.align.saved_title": "Joint alignment saved",
   "mccitybuilder.align.saved": "Saved for this style",
   "mccitybuilder.align.skipped": "Saved; %s run(s) not saved: would break blocks",
   "mccitybuilder.align.autoalign": "Auto-align",

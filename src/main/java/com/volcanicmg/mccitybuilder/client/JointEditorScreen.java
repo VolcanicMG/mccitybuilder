@@ -436,8 +436,17 @@ final class JointEditorScreen extends Screen {
         int skipped = drafts.size() - ok.size();
         drafts.keySet().retainAll(bad);
         status = null;
-        note = skipped > 0 ? Component.translatable("mccitybuilder.align.skipped", skipped).getString() : Component.translatable("mccitybuilder.align.saved").getString();
-        noteUntil = System.currentTimeMillis() + 3000;
+        if (skipped > 0) {
+            // Some runs stay unsaved drafts: keep the editor open and say why.
+            note = Component.translatable("mccitybuilder.align.skipped", skipped).getString();
+            noteUntil = System.currentTimeMillis() + 6000;
+            return;
+        }
+        // Everything saved: confirm with a toast and go back to the planner.
+        net.minecraft.client.gui.components.toasts.SystemToast.add(minecraft.getToasts(),
+                net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                Component.translatable("mccitybuilder.align.saved_title"), Component.translatable("mccitybuilder.align.saved"));
+        onClose();
     }
 
     void reset(Run r) {
