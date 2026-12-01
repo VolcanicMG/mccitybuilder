@@ -25,15 +25,25 @@ public final class JointAudit {
     }
 
     public static void main(String[] args) throws Exception {
-        List<Row> rows = new ArrayList<>();
         List<JointCases.Case> all = JointCases.allLevels();
         Map<String, Integer> casesPer = new TreeMap<>();
-        for (var cs : all) {
-            casesPer.merge(pack(cs), 1, Integer::sum);
-            issues(cs, (issue, nums) -> add(rows, cs, issue, nums));
-        }
+        for (var cs : all) casesPer.merge(pack(cs), 1, Integer::sum);
+        write(args.length > 0 ? Path.of(args[0]) : Path.of("build/joint-audit.md"), rows(all), casesPer);
+    }
+
+    /** @return every finding of every case in {@code all} ({@link JointCases#allLevels}) and the zigzag chains */
+    static List<Row> rows(List<JointCases.Case> all) throws Exception {
+        List<Row> rows = new ArrayList<>();
+        for (var cs : all) issues(cs, (issue, nums) -> add(rows, cs, issue, nums));
         zigzag(rows);
-        write(args.length > 0 ? Path.of(args[0]) : Path.of("build/joint-audit.md"), rows, casesPer);
+        return rows;
+    }
+
+    /** @return the findings that are defects (not the informational {@code -ok} ones) counted per "pack issue" */
+    static Map<String, Integer> counts(List<Row> rows) {
+        Map<String, Integer> m = new TreeMap<>();
+        for (Row r : rows) if (!r.issue().endsWith("-ok")) m.merge(r.pack() + " " + r.issue(), 1, Integer::sum);
+        return m;
     }
 
     private static String pack(JointCases.Case cs) {
@@ -67,7 +77,7 @@ public final class JointAudit {
                 var f = r.fit();
                 boolean o = PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), jb, cs.joint(), s, width, run, f.shift(), f.depth());
                 boolean op = PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), jb, cs.joint(), s, width, run, f.shift(), f.depth(), road);
-                boolean nf = f.depth() < 0 || f.match() < 0.3;
+                boolean nf = f.depth() >= 0 ? f.match() < 0.3 : op;
                 int lat = r.out() % 2 == 0 ? 1 : 0;
                 int offc = Math.abs(r.box()[lat] + r.box()[lat + 2] - jb[lat] - jb[lat + 2]);
                 overlap |= o;

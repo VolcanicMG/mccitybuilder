@@ -1,0 +1,1 @@
+joint|infrastructure/roads/poor/poor_corner.blueprint|0:infrastructure/roads/poor/poor_straight.blueprint:0,1:infrastructure/roads/poor/poor_straight.blueprint:3	2 1:-1,0 0:-1,0

@@ -1,0 +1,3 @@
+joint|infrastructure/roads/waterfront/corner2.blueprint|0:infrastructure/roads/waterfront/straight2.blueprint:0,1:infrastructure/roads/waterfront/straight2.blueprint:3	1 1:0,0 0:-1,0
+joint|infrastructure/roads/waterfront/corner1.blueprint|0:infrastructure/roads/waterfront/straight1.blueprint:0,1:infrastructure/roads/waterfront/straight1.blueprint:3	1 1:0,0 0:-1,0
+joint|infrastructure/roads/waterfront/corner3.blueprint|0:infrastructure/roads/waterfront/straight3.blueprint:0,1:infrastructure/roads/waterfront/straight3.blueprint:3	1 1:0,0 0:-1,0

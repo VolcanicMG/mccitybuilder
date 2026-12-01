@@ -10,3 +10,4 @@ align|walls/basic/wooden_corner.blueprint|1m|walls/basic/wooden_segment_large.bl
 align|walls/basic/wooden_corner.blueprint|0m|walls/basic/wooden_segment_large.blueprint|0	0,0
 align|walls/basic/wooden_inner_corner.blueprint|2m|walls/basic/wooden_segment_large.blueprint|2	0,0
 align|walls/basic/wooden_inner_corner.blueprint|3m|walls/basic/wooden_segment_large.blueprint|0	1,0
+joint|infrastructure/roads/poor/poorintersectionodd.blueprint|0:infrastructure/roads/poor/poorpathodd.blueprint:1,2:infrastructure/roads/poor/poorpathodd.blueprint:1,3:infrastructure/roads/poor/poorpathodd.blueprint:2	2 0:-4,0 2:-3,0 3:-4,0

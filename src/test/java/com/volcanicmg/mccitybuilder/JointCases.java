@@ -114,10 +114,39 @@ final class JointCases {
     /** Road corners left with a closed side toward a run although another turn of the piece has none. */
     static final Set<Case> CLOSED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     /** What a case was laid out from, for the tuner: the pieces, arms and travel directions ({@link #pin} builds a built-in line from them). */
-    record Ctx(String pack, PieceSets.Piece jp, PieceLayout.Grid jg, PieceLayout.Grid sg, PieceSets.Piece st, PieceSets.Role role, int[] outs, int[] dirs, boolean flip) {
+    record Ctx(String pack, PieceSets.Piece jp, PieceLayout.Grid jg, PieceLayout.Grid sg, PieceSets.Piece st, PieceSets.Role role, int[] outs, int[] dirs, boolean flip, int rot, java.util.function.Supplier<Case> again) {
     }
 
     static final Map<Case, Ctx> CTX = new java.util.IdentityHashMap<>();
+    /** Tuner trial rows (key to value) read before the pack's built-ins, and built-in keys they hide ({@link JointTune}). */
+    static final Map<String, Map<String, String>> OVERLAY = new HashMap<>();
+    static final Map<String, Set<String>> HIDDEN = new HashMap<>();
+
+    /** @return the pack's built-in settings with the tuner's trial rows applied */
+    static Map<String, String> builtIn(String pack) {
+        String name = PackPieces.packName(pack);
+        Map<String, String> bi = PieceSets.builtIn(name);
+        if (OVERLAY.isEmpty() && HIDDEN.isEmpty()) return bi;
+        Map<String, String> m = new HashMap<>(bi);
+        m.keySet().removeAll(HIDDEN.getOrDefault(name, Set.of()));
+        m.putAll(OVERLAY.getOrDefault(name, Map.of()));
+        return m;
+    }
+
+    /** @return a case's joint configuration key ({@link PieceLayoutAlign#jointKey}) */
+    static String keyOf(Ctx cx) {
+        int n = cx.outs().length;
+        int[] sts = new int[n];
+        String[] sps = new String[n];
+        boolean[] sym = new boolean[n];
+        PieceLayout.Grid s2 = cx.sg().turned(2);
+        for (int q = 0; q < n; q++) {
+            sts[q] = Math.floorMod((cx.dirs()[q] - cx.st().nativeDir()) + (cx.flip() ? 2 : 0), 4);
+            sps[q] = cx.st().path();
+            sym[q] = s2.sx() == cx.sg().sx() && java.util.Arrays.equals(s2.ids(), cx.sg().ids());
+        }
+        return PieceLayoutAlign.jointKey(cx.jp().path(), cx.outs(), sps, sts, sym).key();
+    }
     // -DnoRoadFix: lay road corners out as before the fix (shows the self-check's road ratchets failing; writes road-layouts.tsv).
     static final boolean ROAD_FIX = !Boolean.getBoolean("noRoadFix");
 
@@ -392,7 +421,7 @@ final class JointCases {
         PieceLayoutAlign.JointFix fix = null;
         if (role != PieceSets.Role.END) {
             // The mod's built-in setting for this configuration, as the planner reads it.
-            fix = PieceLayoutAlign.jointFix(PieceSets.builtIn(PackPieces.packName(pack))::get, k -> false, jp.path(), outs, sps, sts, sym);
+            fix = PieceLayoutAlign.jointFix(builtIn(pack)::get, k -> false, jp.path(), outs, sps, sts, sym);
             if (fix != null) best = PieceLayout.orient(fix.turn(), -rot);
         }
         PieceLayout.Grid tc = jg.oriented(best);
@@ -403,7 +432,7 @@ final class JointCases {
         PieceLayout.Fit[] fw = new PieceLayout.Fit[outs.length];
         for (int q = 0; q < outs.length; q++) {
             // The built-in alignment of this run (align| keys), read as the game does after the player's (none here).
-            String av = PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of(), PieceSets.builtIn(PackPieces.packName(pack)),
+            String av = PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of(), builtIn(pack),
                     PieceLayoutAlign.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
             int[] al = av == null ? null : PieceLayoutAlign.parseAlign(av);
             PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), al != null && al.length > 2 ? null : al,
@@ -425,7 +454,21 @@ final class JointCases {
         Case cs = new Case(pack + " " + famKey.substring(famKey.indexOf(':') + 1), name, jp.path(), t, jb, runs, false, fix != null);
         if (fix == null && role != PieceSets.Role.END) PINS.put(cs, pin(pack, jp.path(), t, best, jb, runs, sg, st, dirs, flip));
         if (turned) TURNED.add(cs);
-        CTX.put(cs, new Ctx(pack, jp, jg, sg, st, role, outs, dirs, flip));
+        int lv = level;
+        CTX.put(cs, new Ctx(pack, jp, jg, sg, st, role, outs, dirs, flip, rot, () -> {
+            // The same joint laid out again (the tuner's trial rows may have changed what it reads).
+            int keep = level;
+            level = lv;
+            try {
+                List<Case> again = new ArrayList<>();
+                add(again, pack, famKey, name, fam, roles, sg, st, outs, dirs, flip);
+                return again.get(0);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                level = keep;
+            }
+        }));
         if (roadCorner) {
             List<Integer> ol = new ArrayList<>();
             for (int o : outs) ol.add(o);

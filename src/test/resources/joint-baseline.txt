@@ -2,7 +2,3 @@ throughArmsAligned fortress walls|T-cross|walls/wall/intersection.blueprint|7cf4
 throughArmsAligned fortress walls|T-cross|walls/wall/intersection.blueprint|7cf40cd0x16|2:d193b900:8,2,0|0:d193b900:9,0,0|1:e302c054:5,2,0	throughArmsAligned fortress walls L3|T-cross
 throughArmsAligned fortress walls|T-flipped-cross|walls/wall/intersection.blueprint|19cb212x16|2:19911be2:8,1,0|0:19911be2:9,-1,0|1:6628040e:5,3,0	throughArmsAligned fortress walls L3|T-flipped-cross
 throughArmsAligned fortress walls|T-flipped-cross|walls/wall/intersection.blueprint|19cb212x16|2:2131c8a4:8,2,-1|0:2131c8a4:9,3,0|1:2e79679c:5,-1,0	throughArmsAligned fortress walls L1|T-flipped-cross
-throughArmsAligned incan infrastructure/roads/path|T-cross|infrastructure/roads/path/pathintersection.blueprint|33c319a0x6|2:63251743:3,1,0|0:63251743:4,0,0|1:443eb00f:4,0,0	throughArmsAligned incan infrastructure/roads/path L0|T-cross
-throughArmsAligned incan infrastructure/roads/path|T-flipped-cross|infrastructure/roads/path/pathintersection.blueprint|6a44a342x6|2:5d202abf:3,1,0|0:5d202abf:4,0,0|1:2cd79273:4,0,0	throughArmsAligned incan infrastructure/roads/path L0|T-flipped-cross
-throughArmsAligned original infrastructure/roads/poor|T-cross|infrastructure/roads/poor/poorintersectionodd.blueprint|4f312698x11|2:72cc1931:6,-1,0|0:72cc1931:6,0,0|1:f1b2a8e7:6,0,0	throughArmsAligned original infrastructure/roads/poor L0|T-cross
-wallCornerTurns birch walls|L-left-inner|walls/wallinnercorner.blueprint|beaca039x10|2:1724041:5,-2,0|3:121a8481:5,4,0	wallCornerTurns birch walls L0|L-left-inner

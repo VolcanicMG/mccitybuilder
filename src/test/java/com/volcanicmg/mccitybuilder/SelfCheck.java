@@ -2094,6 +2094,31 @@ public final class SelfCheck {
         }
     }
 
+    /**
+     * The joint audit ({@link JointAudit}) per pack and issue, a ratchet against {@code src/test/resources/joint-audit.tsv}: a count above
+     * the recorded one fails, and so does one below it (lower the file: {@code -DwriteBaseline=true}), so the defects only go down.
+     */
+    private static void auditRatchet(List<JointCases.Case> all) throws Exception {
+        Map<String, Integer> now = JointAudit.counts(JointAudit.rows(all));
+        Path file = Path.of("src/test/resources/joint-audit.tsv");
+        if (Boolean.getBoolean("writeBaseline")) {
+            StringBuilder sb = new StringBuilder();
+            now.forEach((k, v) -> sb.append(k).append('\t').append(v).append('\n'));
+            Files.writeString(file, sb.toString());
+            return;
+        }
+        Map<String, Integer> was = new java.util.TreeMap<>();
+        for (String l : Files.readAllLines(file)) if (l.contains("\t")) was.put(l.substring(0, l.indexOf('\t')), Integer.parseInt(l.substring(l.indexOf('\t') + 1)));
+        List<String> up = new java.util.ArrayList<>(), down = new java.util.ArrayList<>();
+        for (String k : new java.util.TreeSet<>(java.util.stream.Stream.concat(now.keySet().stream(), was.keySet().stream()).toList())) {
+            int n = now.getOrDefault(k, 0), w = was.getOrDefault(k, 0);
+            if (n > w) up.add(k + " " + w + " -> " + n);
+            else if (n < w) down.add(k + " " + w + " -> " + n);
+        }
+        System.out.println("CityBuilder self-check: joint audit (" + now.values().stream().mapToInt(Integer::intValue).sum() + " findings), above its record (" + up.size() + "): " + up + "; below (" + down.size() + "): " + down);
+        check(up.isEmpty() && down.isEmpty(), "joint audit findings per pack match joint-audit.tsv (lower it with -DwriteBaseline=true when they go down): worse " + up + " better " + down);
+    }
+
     private static void jointChecks() throws Exception {
         if (!new java.io.File(PackPieces.JAR).isFile()) return;
         if (System.getProperty("contactFloor") != null) {
@@ -2102,6 +2127,7 @@ public final class SelfCheck {
         }
         List<JointCases.Case> all = JointCases.allLevels();
         roadCornerChecks(all);
+        auditRatchet(all);
         var turnedDiffer = rotationCheck(all);
         System.out.println("CityBuilder self-check: cases laid out differently when drawn turned (" + turnedDiffer.size() + "):");
         for (String r : turnedDiffer) System.out.println("  turned " + r);
