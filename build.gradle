@@ -112,6 +112,13 @@ tasks.register('jointTune', JavaExec) {
     jvmArgs '-Djava.awt.headless=true'
     if (project.hasProperty('tuneDebug')) jvmArgs "-DtuneDebug=${project.property('tuneDebug')}"
 }
+// Before / after contact sheet of wallJoints pictures (dev): ./gradlew jointSheet -Psheet=beforeDir,afterDir,out.png,'name regex',6
+tasks.register('jointSheet', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.volcanicmg.mccitybuilder.JointSheet'
+    args = (project.findProperty('sheet') ?: '').toString().split(',').toList()
+    jvmArgs '-Djava.awt.headless=true'
+}
 // One laid-out joint's cross-sections (dev): ./gradlew probe -Ppa="darkoak infrastructure/roads L3,L-left"
 tasks.register('probe', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath

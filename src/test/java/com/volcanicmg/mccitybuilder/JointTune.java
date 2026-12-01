@@ -25,7 +25,7 @@ import java.util.TreeMap;
  */
 public final class JointTune {
     static final double MIN = 0.3;
-    private static final java.util.Set<String> IGNORED = java.util.Set.of("offAxis-ok", "offAxis", "offcentre-ok");
+    private static final java.util.Set<String> IGNORED = java.util.Set.of("offAxis-ok", "offcentre-ok");
     private static final String DEBUG = System.getProperty("tuneDebug");
 
     private JointTune() {
@@ -141,6 +141,12 @@ public final class JointTune {
                             && !PieceLayoutAlign.openingAt(c, oc[q], jbF, tF, sF[q], width, run, f.shift(), f.depth(), road)) ok.add(f);
                     if (ok.size() >= (n > 3 ? 8 : 16)) break;
                 }
+                // A run that touches nothing here may sit on any shift (the road continues over the joint's blocks).
+                if (cs.runs().get(q).fit().depth() < 0)
+                    for (int sh = -Math.max(3, width); sh <= Math.max(3, width); sh++) {
+                        PieceLayout.Fit f = PieceLayoutAlign.fitAt(c, oc[q], jbF, tF, sF[q], width, run, sh, -1);
+                        if (!PieceLayoutAlign.openingAt(c, oc[q], jbF, tF, sF[q], width, run, sh, -1, road) && !PieceLayoutAlign.destructiveAt(c, oc[q], jbF, tF, sF[q], width, run, sh, -1)) ok.add(f);
+                    }
                 if (ok.isEmpty()) {
                     if (DEBUG != null && (cs.family() + "|" + cs.name()).matches(DEBUG)) {
                         var all = PieceLayoutJoints.ranked(c, oc[q], jbF, tF, sF[q], width, run, Math.max(3, width), 400);
@@ -160,7 +166,9 @@ public final class JointTune {
                 while (q >= 0 && ++idx[q] == cand.get(q).size()) idx[q--] = 0;
                 if (q < 0) break;
             }
-            combos.sort(java.util.Comparator.comparingDouble((int[] i) -> -total(cand, i)));
+            final int[] ocf = oc;
+            final int[] jbFf = jbF;
+            combos.sort(java.util.Comparator.comparingDouble((int[] i) -> -Math.round(total(cand, i) * 1000) / 1000.0).thenComparingDouble(i -> axis(cand, i, c, ocf, width, run)));
             int found = 0, tested = 0;
             int[] jbW = PieceLayout.rotBox(c, jbF, rot);
             for (int[] i : combos) {
@@ -181,6 +189,18 @@ public final class JointTune {
         }
         out.sort(java.util.Comparator.comparingDouble((Pick p) -> -p.score()));
         return out.size() > 40 ? out.subList(0, 40) : out;
+    }
+
+    /** @return how far the runs' centres are off their lines' axes (frame cells), summed */
+    private static double axis(List<List<PieceLayout.Fit>> cand, int[] i, int[] c, int[] oc, int width, int run) {
+        double s = 0;
+        for (int q = 0; q < i.length; q++) {
+            var f = cand.get(q).get(i[q]);
+            int[] b = PieceLayout.boxes(c, oc[q], f.off(), List.of(run), width, f.shift()).get(0);
+            int lat = oc[q] % 2 == 0 ? 1 : 0;
+            s += Math.abs(b[lat] + b[lat + 2]) / 2.0;
+        }
+        return s;
     }
 
     private static double total(List<List<PieceLayout.Fit>> cand, int[] i) {
