@@ -492,6 +492,11 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   pieces' shapes, so a straight only the player's set-up names can't be cropped (Fill gaps). Client side a piece is
   `PlannerDecos.linePiece`: MineColonies' folders (the 0.2 rule), or this player's built line pieces in a set folder; a
   standalone decoration there keeps its decoration ground offset and removal path.
+- Fill gaps' answer (`LineActions.fillGaps`, `PieceCatalog.fillWhy`, `PieceLayoutCrops.fillMessage`): a trial layout
+  with the fill flag records, per run left open, why: a piece still loading ("try again", and only for 10 s: after that
+  "still haven't loaded"), a piece that failed to load for good (named, "check it in Set up pieces"), or no piece fits
+  ("No piece can fill a 1-block gap here: move the end by 1 or use Single piece"); singular and plural keys. Before, every
+  open gap was reported as "still loading", which retries never cleared.
 - Completeness (`PieceSets.slots / missing`): roads straight / corner / T / crossing / end cap, walls also gate and
   tower; each missing one has a plain-words line (`mccitybuilder.sets.missing.<role>`: butt joint, no cap, no gate).
 - Palette tab Other (`PlannerScreen` `otherTab`, `PieceCatalog.other`, pure `PieceSets.toolPieces`): a road / wall
@@ -608,14 +613,16 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
     piece batch with the old pieces (rotation | `REMOVE_FLAG`), before the segment's other batches: `DECO_REPLACE` in
     Instant, `DECO_REPLACE_ORDER` in builder modes and survival.
   - A road placed but not built yet (a replaced piece's own build order still open at its anchor; the server judges,
-    `QueueOrder.oldOrder`): a decoration BUILD order no builder has begun (`InstantBuild.started`: the order isn't
-    cleared and its claiming builder hut has no progress on it) is removed in `handleBatch` before anything is queued
-    (as the queue's cancel does; the batch's MANAGE_HUTS in that colony), so a new piece may take its anchor; the
-    replacement is then ordered (or pasted) in its place and the old record leaves as usual. Should the old piece be kept
-    after all (a new piece refused), its order is made again (`orderAgain`, any builder). A begun order, or any other
-    order there, refuses the batch (`replace_building`: "That road is being built right now: add the branch once it is
-    done"); the segment stays in the plan. Not queued behind it: a refusal the player sees beats a T laid later over a
-    road still changing.
+    `QueueOrder.oldOrder`). Only City Builder's own order is replaced (`InstantBuild.ownOrder`: a decoration BUILD at that
+    anchor and turn whose own pack / path City Builder recorded there, the piece's blueprint or its crop), and only while
+    no builder has begun it (`InstantBuild.started`: not cleared, and not its claiming builder hut's current order). It is
+    never cancelled up front: the new pieces are ordered (or pasted) first, a new piece may take its anchor meanwhile, and
+    the old order goes (with its record) only once every new piece of the batch is in (`settleOld`, at the old piece's
+    step, or at batch end / logout for one whose step was refused or never ran). A new piece refused: the old order just
+    stays, so the old road still gets built. A begun order, or any other order there, refuses the batch
+    (`replace_building`: "That road is being built right now: add the branch once it is done"); the segment stays in the
+    plan. Not queued behind it: a refusal the player sees beats a T laid later over a road still changing. Known gap: a
+    server stop between a batch and its old pieces' step leaves the old order standing (no hole; it builds the old piece).
   - Builder modes (`InstantBuild.DECO_REPLACE_ORDER`, `server/ReplaceOrders`): MineColonies' builder runs a decoration
     order's CLEAR stage first (every non-air block in the box that differs from the blueprint, placeholders left; verified
     in 1.1.1420 `AbstractEntityAIStructure.skipClearing` + Structurize's iterator), then builds. So a new piece's own
@@ -630,14 +637,16 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
     Between orders the road is whole whichever order runs first; inside one order the builder's clear-then-build is
     MineColonies' own (differing deck blocks are briefly air).
   - Cancelling (`ReplaceOrders`, `QueueOrder.replaceStep`, overworld `SavedData` `mccitybuilder_replacing`, so pending
-    replacements survive a restart): each new order is watched with a hash of its box's block states when ordered. Every
-    40 ticks (before FreeMaterials' tick, so a funded order's mark is still there to copy): open, wait; gone with 95 % of
-    the piece's solid blocks standing (by block, not state), done; gone with its box exactly as when ordered (cancelled
-    before the builder touched it), done, the old road still stands; its record gone (removed on purpose), done;
-    otherwise the builder stopped partway, so the same piece is ordered again (same builder pick, funded again when it
-    was), the colony's managers told, at most `MAX_REORDERS` (3) times, then a warning. Only while nothing else is ordered
-    at that anchor. Known limit: an untouched cancel leaves the planner's T (and its record) as any cancelled piece
-    order does.
+    replacements survive a restart): each new order is watched with the world's blocks at the blueprint's solid cells when
+    it was ordered (`solids`; air cells left out, so grass, snow, a torch or a neighbour's construction tape never count).
+    Every 40 ticks (before FreeMaterials' tick, so a funded order's mark is still there to copy): open, wait; gone with
+    90 % of the piece's solid blocks standing (by block, not state), done; gone with those cells as when ordered
+    (`QueueOrder.untouched`: at most 2 %, at least 1, changed: cancelled before the builder touched it), done, the old
+    road still stands; its record gone (removed on purpose), done; otherwise the builder stopped partway, so the same
+    piece is ordered again (same builder pick, funded again when it was), the colony's managers told, at most
+    `MAX_REORDERS` (3) times, then a warning. Only while nothing else is ordered at that anchor. Known limits: a player's
+    deliberate cancel after the builder began is ordered again (MineColonies' cancel isn't told apart from a builder
+    dropping the order); an untouched cancel leaves the planner's T (and its record) as any cancelled piece order does.
   - Instant: the server pastes the new pieces as DECO in order, then takes each old piece down as DECO_DELETE only if every new piece
     of that batch was pasted and recorded (`Replace` per batch, a weak map of its requests) and the old piece has an
     exact `BuiltRecords` record (never a builder's live controller), with the usual claims, chunk ownership, per-block
