@@ -2259,7 +2259,7 @@ public final class SelfCheck {
     }
 
     /** @return a run's visible end profile's world lateral extent {lo, hi} (its box's lateral origin plus the profile's) */
-    private static double[] endExtent(JointCases.Run r) {
+    static double[] endExtent(JointCases.Run r) {
         int d = r.out(), lat0 = d % 2 == 0 ? 1 : 0;
         PieceLayout.Grid s = r.straight();
         java.util.Set<Long> p = PieceLayout.visible(s.profile((d + 2) % 4, s.inset((d + 2) % 4), 0, false), s);
@@ -2278,7 +2278,7 @@ public final class SelfCheck {
      * the profile's lateral extent (the extent's middle, not the mean, so a wall turned round for the other arm, its
      * walkway on the other side, still has the same centre)
      */
-    private static double endCentre(JointCases.Run r) {
+    static double endCentre(JointCases.Run r) {
         int d = r.out(), lat0 = d % 2 == 0 ? 1 : 0;
         PieceLayout.Grid s = r.straight();
         java.util.Set<Long> p = PieceLayout.visible(s.profile((d + 2) % 4, s.inset((d + 2) % 4), 0, false), s);

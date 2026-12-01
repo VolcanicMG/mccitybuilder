@@ -218,6 +218,20 @@ final class JointCases {
     }
 
     /**
+     * One joint laid out with explicit arms and travel directions (the audit's zigzag chains).
+     *
+     * @return the case (the joint role chosen by topology), or empty when the family lacks the piece
+     */
+    static List<Case> lay(String pack, String famKey, int[] outs, int[] dirs, boolean flip) throws Exception {
+        PieceSets.Family fam = classify(pack).get(famKey);
+        List<Case> out = new ArrayList<>();
+        if (fam == null || fam.straights().isEmpty()) return out;
+        PieceSets.Piece st = pickTop(fam.straights().get(0));
+        add(out, pack, famKey, "chain", fam, PieceLayout.jointRoles(Plan.J_AUTO, outs.length, false, false), PackPieces.grid(pack + "/" + st.path()), st, outs, dirs, flip);
+        return out;
+    }
+
+    /**
      * A T the way the game makes one: a wall along X is planned, a branch is drawn from the south heading north; the
      * end snaps onto the wall's body ({@link LineSnap#crossing}) and the click splits it there ({@link PlanRoute#split}).
      * The joint cell then has three line ends; the layout's outs, straights and role come from those lines. With no T
