@@ -59,6 +59,15 @@ final class VanillaUi {
         g.blitSprite(disabled ? BUTTON_DISABLED : hover ? BUTTON_HOVER : BUTTON, x, y, w, h);
     }
 
+    /** The green fill of a toggle that is on or the primary action (Build, Save), drawn over a button. */
+    static void green(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF3C8A3C);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFF7CCB7C);
+        g.fill(x + 1, y + 1, x + 2, y + h - 1, 0xFF7CCB7C);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFF245C2A);
+        g.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, 0xFF245C2A);
+    }
+
     /** A label centred in a button, cut with an ellipsis when wider than the button (it never overflows). */
     static void buttonLabel(GuiGraphics g, net.minecraft.client.gui.Font font, String text, int x, int y, int w, int h, int color) {
         String t = font.width(text) <= w - 4 ? text : font.plainSubstrByWidth(text, Math.max(0, w - 4 - font.width("…"))) + "…";

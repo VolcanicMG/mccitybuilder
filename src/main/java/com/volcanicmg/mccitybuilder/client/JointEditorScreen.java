@@ -28,9 +28,9 @@ import static com.volcanicmg.mccitybuilder.client.JointEditorDraw.*;
  * Try next best steps through the search's ranked candidates, the arrow keys nudge the run (left / right sideways, up /
  * down depth), R turns the joint piece, Copy to mirrored case carries an L corner's settings to the other hand. The
  * same screen in check mode ({@link #openCheck}) lists every joint case of a family with its verdict and a Fix button.
- * By default the editor is the plain fixing mode ({@link #drawSimple}): a big 3D close-up, the selected wall
- * highlighted, Auto-fix, Left / Right / Closer / Further and Turn buttons, and whether each wall touches; the numbers,
- * case and turn pickers and the rest sit behind More.
+ * By default the editor is the plain fixing mode ({@link JointEditorDraw#drawSimple}): the case list, a big 3D close-up,
+ * the selected wall highlighted, Auto-fix, Left / Right / Closer / Further and Turn buttons, and whether each wall
+ * touches; the numbers, case and turn pickers and the rest sit behind Advanced.
  */
 final class JointEditorScreen extends Screen {
     static final PieceSets.Role[] ROLES = {PieceSets.Role.CORNER, PieceSets.Role.INNER, PieceSets.Role.TEE, PieceSets.Role.CROSS, PieceSets.Role.TOWER,
@@ -64,6 +64,9 @@ final class JointEditorScreen extends Screen {
     long statusAt;
     // The expert controls (More) instead of the fixing mode; the 3D view's projection and each arm's centre on screen.
     boolean more;
+    // The side panel this frame (the wheel scrolls its body there), and its body's scroll per mode (0 simple, 1 advanced).
+    int[] panelBox;
+    final int[] bodyScroll = new int[2];
     org.joml.Matrix4f toGui;
     final List<float[]> armAt = new ArrayList<>();
     double pressX, pressY;
@@ -115,7 +118,8 @@ final class JointEditorScreen extends Screen {
         this.pack = pack;
         this.fam = family;
         for (int i = 0; i < ROLES.length; i++) if (ROLES[i] == role) this.role = i;
-        this.kase = role == PieceSets.Role.TEE ? 2 : role == PieceSets.Role.CROSS ? 3 : role == PieceSets.Role.END ? 4 : role == PieceSets.Role.INNER ? 0 : 1;
+        // A corner starts on its first case (turning left), as the case list orders them.
+        this.kase = role == PieceSets.Role.TEE ? 2 : role == PieceSets.Role.CROSS ? 3 : role == PieceSets.Role.END ? 4 : 0;
         this.turn = turn;
     }
 
@@ -188,13 +192,41 @@ final class JointEditorScreen extends Screen {
     }
 
     void bigButton(GuiGraphics g, int x, int y, int w, String label, int mx, int my, Runnable run) {
-        boolean over = in(mx, my, x, y, w, 20);
-        VanillaUi.button(g, x, y, w, 20, false, false, over);
-        VanillaUi.buttonLabel(g, font, label, x, y, w, 20, VanillaUi.INK);
-        hits.add(new Hit(x, y, w, 20, () -> {
+        button(g, x, y, w, 20, label, false, false, 0, mx, my, run);
+    }
+
+    /**
+     * A button in the planner panels' look: the vanilla sprite with a white shadowed label (grey when off), green when
+     * {@code primary} (Save, the selected tab); a label too wide is cut with "…" and shows whole on hover.
+     *
+     * @param ink the label colour, 0 = white
+     */
+    void button(GuiGraphics g, int x, int y, int w, int h, String label, boolean primary, boolean off, int ink, int mx, int my, Runnable run) {
+        boolean over = in(mx, my, x, y, w, h);
+        VanillaUi.button(g, x, y, w, h, false, off, over);
+        if (primary && !off) VanillaUi.green(g, x, y, w, h);
+        String t = fit(label, w - 6, over);
+        g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2, off ? VanillaUi.INK_DISABLED : ink != 0 ? ink : 0xFFFFFFFF, !off);
+        hits.add(new Hit(x, y, w, h, () -> {
+            if (off) return;
             PlannerScreen.click();
             run.run();
         }));
+    }
+
+    /** @return the text cut with "…" to {@code w} pixels; when cut and {@code over}, the whole text is the hover tip */
+    String fit(String text, int w, boolean over) {
+        if (font.width(text) <= w) return text;
+        if (over) hoverTip = text;
+        return font.plainSubstrByWidth(text, Math.max(0, w - font.width("…"))) + "…";
+    }
+
+    /** A section caption (small grey capitals with a rule to its right), as in the planner's panels. @return the y below it */
+    int caption(GuiGraphics g, int x, int y, int w, String text, int mx, int my) {
+        String t = fit(text.toUpperCase(java.util.Locale.ROOT), w - 8, in(mx, my, x, y - 1, w, 10));
+        g.drawString(font, t, x + 1, y, 0xFF6A6A6A, false);
+        g.fill(x + font.width(t) + 5, y + 4, x + w, y + 5, 0xFF8B8B8B);
+        return y + 12;
     }
 
     /**
@@ -693,7 +725,7 @@ final class JointEditorScreen extends Screen {
         VanillaUi.slot(g, x + 18, y, w - 36, 16);
         g.drawString(font, "<", x + 5, y + 4, VanillaUi.INK, false);
         g.drawString(font, ">", x + w - 10, y + 4, VanillaUi.INK, false);
-        String l = font.plainSubstrByWidth(label, w - 42);
+        String l = fit(label, w - 42, in(mx, my, x + 18, y, w - 36, 16));
         g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
         hits.add(new Hit(x, y, 16, 16, () -> step.accept(-1)));
         hits.add(new Hit(x + w - 16, y, 16, 16, () -> step.accept(1)));
@@ -756,6 +788,11 @@ final class JointEditorScreen extends Screen {
         if (modal.scroll(sy)) return true;
         if (checking) {
             scroll = Math.max(0, scroll - (int) Math.signum(sy));
+            return true;
+        }
+        if (panelBox != null && in(mx, my, panelBox[0], panelBox[1], panelBox[2], panelBox[3])) {
+            int m = more ? 1 : 0;
+            bodyScroll[m] = Math.max(0, bodyScroll[m] - (int) Math.signum(sy) * 24);
             return true;
         }
         if (view == null || !in(mx, my, view[0], view[1], view[2], view[3])) return false;

@@ -262,6 +262,12 @@ final class PlannerScreen extends Screen {
         PlannerPlacing.aim(hit);
         // The Single piece tool's ghost has the cursor: no road / wall cursor or live segment under it.
         if (PlannerPlacing.single == null) LineView.aim(hit);
+        else if (LineView.start != null || !LineView.live.isEmpty()) {
+            // A chain being drawn ends as with Done (what's drawn stays planned), and the live preview goes: while it
+            // showed, the plan left the segments it touches to it, so they'd stay half drawn.
+            if (LineView.start != null) LineView.finishChain();
+            LineView.clearLive();
+        }
         banner(g, colony);
         markerOverlay.overlayMarkers(g);
         guideCoach.citizenRangeHint(g);
@@ -392,13 +398,7 @@ final class PlannerScreen extends Screen {
      */
     void iconButton(GuiGraphics g, int x, int y, int w, int h, String icon, String label, boolean on, boolean off, boolean over, int ink) {
         VanillaUi.button(g, x, y, w, h, false, off, over);
-        if (on) {
-            g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF3C8A3C);
-            g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFF7CCB7C);
-            g.fill(x + 1, y + 1, x + 2, y + h - 1, 0xFF7CCB7C);
-            g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, 0xFF245C2A);
-            g.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, 0xFF245C2A);
-        }
+        if (on) VanillaUi.green(g, x, y, w, h);
         int is = icon == null ? 0 : PanelIcons.size(icon), gap = is > 0 && !label.isEmpty() ? 4 : 0, room = w - (w < 50 ? 8 : 12) - is - gap;
         String t = label.isEmpty() || font.width(label) <= room ? label : font.plainSubstrByWidth(label, Math.max(0, room - font.width("…"))) + "…";
         int cx = x + (w - is - gap - font.width(t)) / 2;

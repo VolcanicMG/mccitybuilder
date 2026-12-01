@@ -780,7 +780,11 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   (the same code as the editor, so saved and drafted alignments count) and lists each as OK or with its problems:
   overlap (`PieceLayoutAlign.destructiveAt` on the laid-out fit), no fit (no contact or a Jaccard match under 0.3),
   off-centre (a run's lateral centre more than a cell from the joint box's). Fix opens the editor on that case with the
-  first no-fit run selected. The editor's case list shows the same verdicts with Prev / Next. Auto-align removes the
+  first no-fit run selected. The editor's case list (both modes; `JointEditorDraw.caseList`) shows the same verdicts,
+  the shown case highlighted, and Advanced adds Prev / Next. A corner opens on its first case (turning left). Both modes
+  draw a side panel (`JointEditorDraw.framed`) as tall as its content: header (Advanced / Simple), a body that scrolls
+  with the wheel when the window is short (clipped hits dropped), and Save (green) / Cancel or Reset / Close pinned
+  at the bottom. Auto-align removes the
   saved alignments of the case's runs and its `joint|` setting (a built-in one still applies; the note says so). Try
   next best steps the selected run through `PieceLayoutJoints.ranked` (the automatic pick, then every safe {shift, contact
   layer} by match, depth, |shift|; an unsaved draft). Arrow keys nudge shift (left / right) and depth (up shallower /

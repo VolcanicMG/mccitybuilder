@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Joint alignment editor: Simple mode lists the set's joint cases (both corner turns, T, crossing, ...) with their
+  check marks, and a corner opens on its left turn (it used to open on the right turn with no way to the left one
+  short of More). Both modes redrawn in the planner's panel style: CASE / ALIGNMENT / ALL JOINTS captions, readable
+  white button labels, Save in green, the run tabs as one tab row, the case list as rows with the shown case
+  highlighted, "Copy to <other turn>" on its own row; the panel fits its content and scrolls (wheel) when the window
+  is short, with Save / Cancel pinned at the bottom. Every cut text shows in full on hover. "More..." reads "Advanced".
+- Single piece: picking a piece while a road or wall chain is being drawn ends the chain as Done does (the dropped
+  segments stay planned) and drops the live preview, so the last segment no longer shows half its pieces.
 - Roads and walls: a new road can T into the middle of a BUILT road. The live preview shows the T in place, green; on
   Build (Instant mode) the built pieces under the T are replaced by the T piece and the cells beside it refilled with
   shorter straights or a Fill gaps crop, so the road stays continuous at the same level. Branching later from the other
