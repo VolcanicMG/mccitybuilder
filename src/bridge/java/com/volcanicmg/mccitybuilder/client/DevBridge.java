@@ -391,6 +391,27 @@ public final class DevBridge {
                 int t = (int) tf.get(s);
                 return "turn=" + (t < 0 ? -1 : com.volcanicmg.mccitybuilder.planner.PieceLayout.ordinal(t)) + " layout=" + (lm.invoke(s) != null);
             });
+            // [simple|more]: the joint editor's mode, as its Advanced / Simple buttons set it; answers the mode.
+            case "/jointmode" -> client(() -> {
+                if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
+                if (a.length > 0 && !a[0].isEmpty()) s.more = a[0].equals("more");
+                return s.more ? "more" : "simple";
+            });
+            // The joint editor's case list as last drawn: "<mode>: label; *label (the shown case); ...".
+            case "/jointcases" -> client(() -> {
+                if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
+                StringBuilder sb = new StringBuilder(s.more ? "more:" : "simple:");
+                for (var c : s.jointEditorDraw.listed) sb.append(' ').append(c.role() == s.role && c.kase() == s.kase ? "*" : "").append(s.caseLabel(c)).append(';');
+                return sb.toString();
+            });
+            // The joint editor's Save button (Save closes the editor when everything saved).
+            case "/jointsave" -> client(() -> {
+                if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
+                var lay = s.layout();
+                if (lay == null) return "loading";
+                s.save(lay);
+                return "ok";
+            });
             // turn|mirror|show x z: the joint menu's Turn / Mirror on the planned joint at x z (show: nothing changed);
             // answers the stored per-joint orientation and the joint piece's orientation as laid out now.
             case "/jointorient" -> client(() -> {
@@ -1094,7 +1115,9 @@ public final class DevBridge {
                 default -> {
                     var at = PlannerPlacing.anchor();
                     StringBuilder sb = new StringBuilder("picked=" + (PlannerPlacing.single == null ? "-" : PlannerPlacing.single[1]) + " loaded=" + (PlannerPlacing.placingHut != null)
-                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (PlannerPlacing.singleFace != null) + "\n");
+                            + " anchor=" + (at == null ? "-" : at.getX() + "," + at.getY() + "," + at.getZ()) + " flush=" + (PlannerPlacing.singleFace != null)
+                            // chain: a chain still being drawn; hidden: planned segments whose ghosts the live preview took over.
+                            + " chain=" + (LineView.start != null) + " hidden=" + PlanView.lines.stream().filter(LineView::liveTouches).count() + "\n");
                     for (int i = 0; i < PlanView.entries.size(); i++) {
                         var e = PlanView.entries.get(i);
                         // " sel": the single selected in Edit; " bad": drawn red (a clash).

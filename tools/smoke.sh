@@ -79,7 +79,9 @@ crossing() {
 
 # chain <x y z> <dx dz>...: one chain through the points (offsets from x z), clicked at their ground points, then ended.
 # Every click after the first waits for the plan to gain its segment (clicked again up to 3 times).
-chain() {
+chain() { chain_open "$@"; B key escape >/dev/null; sleep 0.5; }
+# chain_open: the same clicks, the chain left drawing.
+chain_open() {
   local px=$1 py=$2 pz=$3 pt n try first=1; shift 3
   wait_family
   B camera "$px $pz $((py + 45)) 0 80" >/dev/null; sleep 1
@@ -92,7 +94,6 @@ chain() {
     done
     first=0
   done
-  B key escape >/dev/null; sleep 0.5
 }
 
 # recover <step>: back to the planner when a step left another screen (its question box answered Discard, then
@@ -410,6 +411,12 @@ for pack in "${PACKS[@]}"; do
   retry open joint
   if [[ "$ans" == ok* ]]; then
     sleep 1; expect_screen "$pack: joint editor opens" JointEditorScreen
+    # Simple mode lists every case Advanced lists (both corner turns), one of them shown.
+    sleep 1; cs=$(B jointcases); B jointmode more >/dev/null; sleep 1; ca=$(B jointcases); B jointmode simple >/dev/null
+    if [[ "$cs" == "simple:" ]]; then step "$pack: joint editor case list (no cases yet: skipped)" ok
+    elif [ "${cs#simple:}" = "${ca#more:}" ] && [[ "$cs" == *"*"* ]] && { [[ "$cs" != *"Corner (turning right)"* ]] || [[ "$cs" == *"Corner (turning left)"* ]]; }; then
+      step "$pack: joint editor Simple lists both corner turns, as Advanced (${cs:0:90})" ok
+    else step "$pack: joint editor Simple lists both corner turns" fail "simple '$cs' / advanced '$ca'"; fi
     # Mirror joint piece (M): the chosen orientation gains the mirror bit (4-7); M again takes it off.
     retry editorturn ""
     if [[ "$ans" == *layout=true ]]; then
@@ -437,6 +444,13 @@ for pack in "${PACKS[@]}"; do
   fi
   expect_screen "$pack: joint editor Cancel" PlannerScreen
   recover "$pack: joint editor Cancel"
+  # Save (nothing changed: nothing written) closes the editor.
+  retry open joint
+  if [[ "$ans" == ok* ]]; then
+    sleep 1; retry jointsave ""
+    sleep 1; [ "$ans" = ok ] && [ "$(screen)" = PlannerScreen ] && step "$pack: joint editor Save closes it" ok || step "$pack: joint editor Save closes it" fail "$ans, screen $(screen)"
+  fi
+  recover "$pack: joint editor Save"
 
   # A crossing with the road tool, then Clear (back to the lines there were).
   B tool off >/dev/null; B tool road >/dev/null
@@ -482,6 +496,22 @@ for pack in "${PACKS[@]}"; do
     ans=$(B clearlines); sleep 1
     [ "$ans" = "lines=$before" ] && step "$pack: Clear" ok || step "$pack: Clear" fail "$ans, wanted lines=$before"
     [ "$(screen)" = PlannerScreen ] && step "$pack: planner after crossing" ok || step "$pack: planner after crossing" fail "screen $(screen)"
+    # Single piece while a chain is drawn: the dropped segment stays planned with its own ghosts, the chain ends (as Done).
+    B tool off >/dev/null; B tool road >/dev/null; sleep 1
+    n0=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
+    chain_open $pos 0 0 12 0 12 8
+    n1=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
+    sp=$(B single list | sed -n 's/^straights=\([^,]*\),.*/\1/p')
+    if [ -z "$sp" ] || [ "${n1:-0}" -le "${n0:-0}" ]; then step "$pack: Single piece keeps the chain (no road set or segment: skipped)" ok
+    else
+      B single open >/dev/null; B single "pick $sp" >/dev/null; sleep 2
+      n2=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p'); si=$(B single info | head -1)
+      [ "$n2" = "$n1" ] && [[ "$si" == *"chain=false hidden=0"* ]] && step "$pack: Single piece keeps the drawn segment ($n0 -> $n1 -> $n2 lines; $si)" ok \
+        || step "$pack: Single piece keeps the drawn segment" fail "$n0 -> $n1 -> $n2 lines; $si"
+    fi
+    # Back to the lines there were (the road tool still on: Clear is per tool).
+    B single off >/dev/null; B single close >/dev/null; ans=$(B clearlines); sleep 1
+    [ "$ans" = "lines=$n0" ] || step "$pack: Single piece step cleaned up" fail "$ans, wanted lines=$n0"
     # Flipped segments heading west, then north: their straights / gates go out plain (RotationMirror ordinal < 4).
     for t in road wall; do
       B tool off >/dev/null; B tool "$t" >/dev/null; sleep 1
