@@ -98,6 +98,8 @@ else
         [[ "$(bb_field "$k" joints)" == *TEE* ]] && [ "$(bb_probe)" = 0 ] && [ "$(B overlaps | cut -d' ' -f1)" = "$ov0" ] \
           && step "builder T: the T stands, deck continuous, no duplicated pieces" ok || step "builder T: the T stands, deck continuous" fail "holes $(bb_probe), overlaps $(B overlaps) vs $ov0; $(B lineinfo)"
         B screenshot builtT-builder-after >/dev/null
+        # The T as built here: the same T on the once-unbuilt road below must stand exactly as high.
+        topsT=$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
         # The cross: one of its orders cancelled before the builder touched it: not ordered again, no hole.
         B drawline "road $cx,$((cz - 20)) $cx,$cz" >/dev/null; sleep 2
         k2=$(bb_index road "$cx,$((cz - 20))" "$cx,$cz")
@@ -130,7 +132,6 @@ else
       # A T into a road placed but not built yet (its orders still open). Started orders: refused, nothing changes.
       # Unstarted: their orders go, the replacement is ordered in their place, and building everything gives the T.
       B materials "mode ${BB_MODE:-BUILDERS}" >/dev/null; sleep 1
-      terr=$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
       B drawline "road $a $b" >/dev/null; sleep 1.5
       if bb_build && bb_wait road "$a" "$b"; then
         sleep 2
@@ -154,9 +155,9 @@ else
           B screenshot builtT-builder-unbuilt-queue >/dev/null
           for id in $(bb_orders $box | cut -d' ' -f1); do B orderrun "$id full" >/dev/null; done; sleep 3
           k=$(bb_index road "$cx,$((cz + 14))" "$cx,$cz")
-          [[ "$(bb_field "$k" joints)" == *TEE* ]] && [ "$(bb_holes "$terr" "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))")" = 0 ] \
-            && [ -z "$(bb_orders $box)" ] && step "builder T: built, the T stands on a continuous road (no column below the land)" ok \
-            || step "builder T: the T on the once-unbuilt road" fail "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6))) vs [$terr]; $(bb_orders $box | tr '\n' '|')"
+          [[ "$(bb_field "$k" joints)" == *TEE* ]] && [ "$(bb_holes "${topsT:-}" "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))")" = 0 ] \
+            && [ -z "$(bb_orders $box)" ] && step "builder T: built, the T stands, its deck as high as the T built from a finished road" ok \
+            || step "builder T: the T on the once-unbuilt road" fail "$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6))) vs [${topsT:-}]; $(bb_orders $box | tr '\n' '|')"
           B screenshot builtT-builder-unbuilt-after >/dev/null
         else step "builder T: the T into an unbuilt road is ordered" fail "$(B lineinfo | tail -3)"; fi
       else step "builder T: the unbuilt straight is ordered" fail "$(B lineinfo | tail -3)"; fi
