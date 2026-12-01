@@ -482,7 +482,9 @@ for pack in "${PACKS[@]}"; do
       [ "$n2" = "$n1" ] && [[ "$si" == *"chain=false hidden=0"* ]] && step "$pack: Single piece keeps the drawn segment ($n0 -> $n1 -> $n2 lines; $si)" ok \
         || step "$pack: Single piece keeps the drawn segment" fail "$n0 -> $n1 -> $n2 lines; $si"
     fi
-    B single off >/dev/null; B single close >/dev/null; B key escape >/dev/null; B clearlines >/dev/null; sleep 1
+    # Back to the lines there were (the road tool still on: Clear is per tool).
+    B single off >/dev/null; B single close >/dev/null; ans=$(B clearlines); sleep 1
+    [ "$ans" = "lines=$n0" ] || step "$pack: Single piece step cleaned up" fail "$ans, wanted lines=$n0"
     # Flipped segments heading west, then north: their straights / gates go out plain (RotationMirror ordinal < 4).
     for t in road wall; do
       B tool off >/dev/null; B tool "$t" >/dev/null; sleep 1
