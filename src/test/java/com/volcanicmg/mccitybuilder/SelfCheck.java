@@ -1913,7 +1913,7 @@ public final class SelfCheck {
      * against {@code src/test/resources/joint-baseline.txt}: entries are keyed by geometry (family, case, joint piece
      * and turn, each run's straight and off / shift / depth), so a level that lays out the same is one entry. A new
      * failure fails, and so does a baselined case that now passes, so the list only shrinks
-     * ({@code -DwriteBaseline=true} rewrites both baseline files). Known classes (below) are listed, not judged.
+     * ({@code -DwriteBaseline=true} rewrites both baseline files).
      * <ul>
      * <li>wallCornerTurns: an asymmetric wall corner whose closed sides look more like the straight's end than its
      * arms do by over 0.15 ({@link PieceLayout#armClosed}) fails when no run touches it well (none, the best under
@@ -2085,7 +2085,7 @@ public final class SelfCheck {
         check(compared > 1000 && changed.isEmpty(), "road joints not turned keep their layout (and line-end snapping): " + changed);
         System.out.println("CityBuilder self-check: road corners with a closed side toward a run (" + closed.size() + "): " + closed);
         // The rest are left by PieceLayout#pickRoadCorner (no other turn meets the runs as well, e.g. fortress, right live).
-        check(closed.size() <= 141 && closed.stream().noneMatch(k -> k.contains("colonial")), "road corners face their runs with their open sides (ratchet 141, colonial none): " + closed);
+        check(closed.size() <= 98 && closed.stream().noneMatch(k -> k.contains("colonial")), "road corners face their runs with their open sides (ratchet 98, colonial none): " + closed);
         // The A/B plan's fortress corners aren't turned (the snapshot above); its birch corners turn here only because the harness lays out the even group, live picks odd.
         for (String plan : List.of("ethan-road-corners.txt", "ethan-colonial-roads.txt", "ethan-colonial-t.txt")) {
             List<String> d = planJointDefects(Files.readString(Path.of("src/test/resources/" + plan)));
@@ -2135,7 +2135,7 @@ public final class SelfCheck {
         java.util.Set<String> allow = new java.util.HashSet<>();
         if (Files.exists(allowFile))
             for (String line : Files.readAllLines(allowFile)) if (!line.isBlank()) allow.add(line.split("\t")[0]);
-        Map<String, String> failing = new java.util.TreeMap<>(), known = new java.util.TreeMap<>();
+        Map<String, String> failing = new java.util.TreeMap<>();
         java.util.Set<String> seen = new java.util.HashSet<>(), passingAllowed = new java.util.TreeSet<>();
         List<String> fails = new java.util.ArrayList<>(), notes = new java.util.ArrayList<>(), review = new java.util.ArrayList<>(), mirrored = new java.util.ArrayList<>();
         Map<String, Integer> noContact = new java.util.TreeMap<>();
@@ -2148,13 +2148,8 @@ public final class SelfCheck {
                         .append(",").append(r.fit().shift()).append(",").append(r.fit().depth());
             String geo = g.toString(), id = cs.family() + "|" + cs.name();
             if (!seen.add(geo)) continue;
-            String knownWhy = fam.equals("jungle infrastructure/roads") ? "jungle's walks include diagonal pieces, laid like axis runs" : null;
             java.util.function.BiConsumer<String, Boolean> verdict = (check, ok) -> {
                 String k = check + " " + geo;
-                if (knownWhy != null) {
-                    if (!ok) known.put(check + " " + id, knownWhy);
-                    return;
-                }
                 if (!ok) failing.put(k, check + " " + id);
                 if (allow.contains(k)) {
                     if (ok) passingAllowed.add(check + " " + id);
@@ -2269,7 +2264,6 @@ public final class SelfCheck {
         for (String r : failing.values()) per.merge(r.substring(0, r.indexOf(' ')), 1, Integer::sum);
         System.out.println("CityBuilder self-check: joint checks, distinct geometries " + seen.size() + " of " + all.size() + "; failing (baselined) per check " + per);
         for (String r : failing.values()) System.out.println("  " + r);
-        System.out.println("CityBuilder self-check: joint checks, known classes (" + known.size() + "): " + new java.util.TreeSet<>(known.values()));
         Map<String, Integer> was = new java.util.HashMap<>();
         if (Files.exists(base))
             for (String line : Files.readAllLines(base)) {

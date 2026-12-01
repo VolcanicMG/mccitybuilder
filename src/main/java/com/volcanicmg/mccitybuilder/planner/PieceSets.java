@@ -215,10 +215,10 @@ public final class PieceSets {
         return t.codePoints().anyMatch(Character::isLetterOrDigit) ? null : Role.OTHER;
     }
 
-    /** @return true when the name says the piece plays no role in a set: diagonals, offsets, shims, overpasses */
+    /** @return true when the name says the piece plays no role in a set: diagonals (jungle's longdiagonalwalk), offsets and jogs, shims, overpasses */
     public static boolean notInSet(String name) {
         String n = name.toLowerCase(Locale.ROOT);
-        return n.startsWith("diag") || n.startsWith("offset") || token(n, "ess") || n.contains("shim") || has(n, "╲", "╱", "grade separation", "立交");
+        return n.contains("diagonal") || n.startsWith("diag") || n.startsWith("offset") || n.endsWith("jog") || token(n, "ess") || n.contains("shim") || has(n, "╲", "╱", "grade separation", "立交");
     }
 
     // ---- shape: which sides a piece's body leaves through (bits 1 east +x, 2 south +z, 4 west, 8 north) ----
