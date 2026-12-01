@@ -555,6 +555,16 @@ public final class DevBridge {
                 PlanView.linesChanged();
                 return "lines=" + PlanView.lines.size();
             });
+            // Drops every built segment and its pieces from the plan (a lost plan), leaving the world and the server's records; answers the segment count.
+            case "/forgetbuilt" -> client(() -> {
+                var ls = new java.util.ArrayList<>(PlanView.lines);
+                ls.removeIf(com.volcanicmg.mccitybuilder.planner.Plan.Line::built);
+                PlanView.builtPieces.clear();
+                PlanView.builtVersion++;
+                PlanView.setLines(ls);
+                PlanView.flushSave();
+                return "lines=" + PlanView.lines.size();
+            });
             // R: grades the land outside the flat pad (x/z -90..59, surface 69) into the natural terrain over R blocks (smoothstep), so the pad's border has no step.
             case "/blend" -> server(() -> Showcase.blend(Integer.parseInt(a[0])));
             // R seed: second, noisy grading pass over the same border (run after blend).

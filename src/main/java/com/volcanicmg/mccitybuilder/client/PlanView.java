@@ -842,6 +842,7 @@ final class PlanView {
     static void refreshLines() {
         // An incomplete layout (pieces still loading) is redone when a piece finished loading, or twice a second for
         // what that doesn't count (style folder lists), not every frame.
+        PlanAdopt.check();
         long now = System.currentTimeMillis();
         if (!linesDirty && !(waitingForPieces && (PieceCatalog.loadVersion != seenLoads || now - lastTry > 500))) return;
         seenLoads = PieceCatalog.loadVersion;
@@ -1489,5 +1490,20 @@ final class PlanView {
     /** @return creative requests still waiting to be sent */
     static int queued() {
         return queue.size() + (waitingFor != null ? 1 : 0);
+    }
+
+    /** @return true while a build or removal is on its way (records and built segments may disagree until it is answered) */
+    static boolean busy() {
+        return queued() > 0 || !sending.isEmpty() || !removalLine.isEmpty();
+    }
+
+    /** Adds built segments recovered from the server's records ({@link PlanAdopt}) with their pieces and joint types; saved. */
+    static void adopt(List<Plan.Line> ls, Map<String, List<Plan.BuiltPiece>> built, Map<Long, Integer> joints) {
+        builtPieces.putAll(built);
+        jointTypes.putAll(joints);
+        builtVersion++;
+        List<Plan.Line> all = new ArrayList<>(lines);
+        all.addAll(ls);
+        setLines(all);
     }
 }

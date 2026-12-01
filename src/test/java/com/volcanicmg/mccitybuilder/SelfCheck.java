@@ -1,5 +1,6 @@
 package com.volcanicmg.mccitybuilder;
 
+import com.volcanicmg.mccitybuilder.planner.Adopt;
 import com.volcanicmg.mccitybuilder.planner.CameraMath;
 import com.volcanicmg.mccitybuilder.planner.ColonyGeometry;
 import com.volcanicmg.mccitybuilder.planner.Costs;
@@ -58,6 +59,7 @@ public final class SelfCheck {
         builtInSettings();
         routes();
         builtTees();
+        adoption();
         System.out.println("CityBuilder self-check passed");
     }
 
@@ -4178,6 +4180,108 @@ public final class SelfCheck {
         // Survival / builder modes: refused for now; too many pieces for one batch: kept.
         check(Plan.decideReplace(true, false, 4, 16) == Plan.Build.NEEDS_INSTANT && Plan.decideReplace(true, true, 17, 16) == Plan.Build.REPLACE_TOO_BIG
                 && Plan.decideReplace(true, true, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, false, 0, 16) == Plan.Build.SEND, "built T: Instant only, one batch");
+    }
+
+    /**
+     * A stand-in for the planner's layout: 3-wide straights 4 long ("s", native along X); a joint (degree 2+ by its
+     * line count, or a tower by type) is a 4x4 piece off centre (c-2..c+1), placed by the first line there; runs start
+     * past it, leftover cells go to a free end the way {@link PieceLayout#runStart} puts them.
+     */
+    private static List<List<Adopt.Out>> fakeLayout(List<Plan.Line> lines, Map<Long, Integer> types) {
+        Map<Long, Integer> deg = Plan.endCounts(lines);
+        java.util.Set<Long> placed = new java.util.HashSet<>();
+        List<List<Adopt.Out>> out = new java.util.ArrayList<>();
+        for (Plan.Line l : lines) {
+            List<Adopt.Out> ps = new java.util.ArrayList<>();
+            int[] a = {l.x0(), l.z0()}, b = {l.x1(), l.z1()};
+            int dir = PieceLayout.dir(a, b), len = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) + 1;
+            int[] off = new int[2];
+            boolean[] free = new boolean[2];
+            for (int e = 0; e < 2; e++) {
+                int[] c = e == 0 ? a : b;
+                long k = Plan.cell(c[0], c[1]);
+                int n = deg.get(k), t = Plan.jointType(types.get(k));
+                free[e] = n < 2 && t != Plan.J_TOWER;
+                if (free[e]) continue;
+                int d = e == 0 ? dir : (dir + 2) % 4;
+                off[e] = d < 2 ? 2 : 3;
+                if (!placed.add(k)) continue;
+                PieceSets.Role r = t == Plan.J_TOWER ? PieceSets.Role.TOWER : n == 2 ? PieceSets.Role.CORNER : n == 3 ? PieceSets.Role.TEE : PieceSets.Role.CROSS;
+                ps.add(new Adopt.Out("j_" + r, 0, c[0], c[1], new int[]{c[0] - 2, c[1] - 2, c[0] + 1, c[1] + 1}, r));
+            }
+            int n = len - off[0] - off[1], tiles = Math.max(0, n / 4), left = Math.max(0, n - 4 * tiles);
+            List<Integer> lens = java.util.Collections.nCopies(tiles, 4);
+            for (int[] bx : PieceLayout.boxes(a, dir, PieceLayout.runStart(off[0], left, free[0], free[1]), lens, 3, 0))
+                ps.add(new Adopt.Out("s", PieceLayout.straightTurns(0, dir, l.flip()), bx[0], bx[1], bx, PieceSets.Role.STRAIGHT));
+            out.add(ps);
+        }
+        return out;
+    }
+
+    // The records a plan of these segments would leave (anchor = box corner, height 64).
+    private static List<Adopt.Rec> fakeRecs(List<Plan.Line> lines, Map<Long, Integer> types, Plan.Line like) {
+        List<Adopt.Rec> out = new java.util.ArrayList<>();
+        for (List<Adopt.Out> ps : fakeLayout(lines, types))
+            for (Adopt.Out p : ps) out.add(new Adopt.Rec(p.path(), p.turns(), p.x(), 64, p.z(), p.box(), p.role(), 0, p.role() == PieceSets.Role.STRAIGHT ? like : null));
+        return out;
+    }
+
+    private static void adoption() {
+        Plan.Line like = new Plan.Line("road", 0, 0, 0, 0, "p", "f", 1, 0, false, false, false, Plan.FOLLOW, 0, Plan.NO_BASE, false);
+        java.util.Set<String> failed = new java.util.HashSet<>();
+        // A straight run with free ends (two cells left over at its end): one built segment over exactly its pieces.
+        List<Adopt.Rec> run = fakeRecs(List.of(like.between(0, 0, 13, 0)), Map.of(), like);
+        Adopt.Result r = Adopt.adopt(run, SelfCheck::fakeLayout, failed);
+        check(r.lines().size() == 1 && r.lines().get(0).built() && r.built().values().iterator().next().size() == 3 && !r.loading(),
+                "adopt: a straight run is one built segment " + r.lines());
+        check(r.lines().get(0).x0() == 0 && r.lines().get(0).x1() == 14, "adopt: its free end as far out as the same pieces allow (0..14) " + r.lines());
+        check(fakeLayout(r.lines(), r.joints()).get(0).size() == 3 && r.built().get(Plan.lineKey(r.lines().get(0).x0(), 0, r.lines().get(0).x1(), 0)) != null,
+                "adopt: its pieces under its key");
+        // Drawn the other way (flipped straights): found too.
+        List<Adopt.Rec> back = fakeRecs(List.of(like.between(13, 4, 0, 4).withFlip(true)), Map.of(), like);
+        check(Adopt.adopt(back, SelfCheck::fakeLayout, failed).lines().size() == 1, "adopt: a run drawn back flipped");
+        // A corner: two segments sharing the joint's cell (the joint's off-centre box moved onto it).
+        List<Plan.Line> ell = List.of(like.between(0, 0, 14, 0), like.between(14, 0, 14, 14));
+        Adopt.Result rl = Adopt.adopt(fakeRecs(ell, Map.of(), like), SelfCheck::fakeLayout, failed);
+        long corners = rl.built().values().stream().flatMap(List::stream).filter(b -> b.role().equals("CORNER")).count();
+        check(rl.lines().size() == 2 && corners == 1 && Plan.endCounts(rl.lines()).getOrDefault(Plan.cell(14, 0), 0) == 2, "adopt: a corner joins two segments at its cell " + rl.lines());
+        // A T: three segments at one cell, its piece once.
+        List<Plan.Line> tee = List.of(like.between(0, 0, 14, 0), like.between(14, 0, 30, 0), like.between(14, 0, 14, 14));
+        Adopt.Result rt = Adopt.adopt(fakeRecs(tee, Map.of(), like), SelfCheck::fakeLayout, failed);
+        check(rt.lines().size() == 3 && Plan.endCounts(rt.lines()).getOrDefault(Plan.cell(14, 0), 0) == 3
+                && rt.built().values().stream().flatMap(List::stream).filter(b -> b.role().equals("TEE")).count() == 1, "adopt: a T is three segments " + rt.lines());
+        // A T whose stem is gone (the layout can't make a T of two arms): the arms are adopted, the T stays as it is.
+        List<Adopt.Rec> stemless = new java.util.ArrayList<>(fakeRecs(tee, Map.of(), like));
+        stemless.removeIf(q -> q.role() == PieceSets.Role.STRAIGHT && q.box()[1] >= 2);
+        Adopt.Result rs = Adopt.adopt(stemless, SelfCheck::fakeLayout, failed);
+        check(rs.lines().size() == 2 && rs.built().values().stream().flatMap(List::stream).noneMatch(b -> b.role().equals("TEE"))
+                && Adopt.uncovered(stemless, rs.built().values()).size() == 1, "adopt: a stemless T's arms are adopted, the T stays " + rs.lines() + " " + rs.why());
+        // A tower on a free end: its joint type comes with it.
+        Adopt.Result rw = Adopt.adopt(fakeRecs(List.of(like.between(0, 0, 14, 0)), Map.of(Plan.cell(14, 0), Plan.J_TOWER), like), SelfCheck::fakeLayout, failed);
+        check(rw.lines().size() == 1 && rw.joints().getOrDefault(Plan.cell(14, 0), 0) == Plan.J_TOWER, "adopt: a tower end keeps its type " + rw.joints());
+        // A set the layout can't make (a straight one cell off): stays as it is, and isn't tried again.
+        List<Adopt.Rec> bent = new java.util.ArrayList<>(fakeRecs(ell, Map.of(), like));
+        Adopt.Rec s = bent.stream().filter(q -> q.role() == PieceSets.Role.STRAIGHT).findFirst().get();
+        bent.set(bent.indexOf(s), new Adopt.Rec(s.path(), s.turns(), s.x(), 64, s.z() + 1, new int[]{s.box()[0], s.box()[1] + 1, s.box()[2], s.box()[3] + 1}, s.role(), 0, like));
+        int[] calls = {0};
+        Adopt.Layout counted = (ls, t) -> {
+            calls[0]++;
+            return fakeLayout(ls, t);
+        };
+        Adopt.Result rb = Adopt.adopt(bent, counted, failed);
+        int first = calls[0];
+        check(rb.lines().isEmpty() && rb.built().isEmpty(), "adopt: a set that doesn't reproduce stays decorations");
+        Adopt.adopt(bent, counted, failed);
+        check(calls[0] == first, "adopt: a failed set isn't laid out again");
+        // Loading: nothing adopted, asked again later.
+        check(Adopt.adopt(run, (ls, t) -> null, new java.util.HashSet<>()).loading(), "adopt: loading blueprints wait");
+        // Idempotent: the adopted pieces are covered, nothing is left to adopt.
+        List<Adopt.Rec> tr = fakeRecs(tee, Map.of(), like);
+        check(Adopt.uncovered(tr, rt.built().values()).isEmpty() && Adopt.uncovered(tr, List.of()).size() == tr.size(), "adopt: adopted pieces are covered");
+        check(Adopt.adopt(Adopt.uncovered(tr, rt.built().values()), SelfCheck::fakeLayout, failed).lines().isEmpty(), "adopt: a second pass adds nothing");
+        // Saved and read back: the same built segments and pieces.
+        String text = Plan.write(List.of(), rt.lines(), rt.joints(), rt.built());
+        check(Plan.readLines(text).equals(rt.lines()) && Plan.readBuilt(text).equals(rt.built()), "adopt: survives save and load");
     }
 
     private static void check(boolean ok, String what) {
