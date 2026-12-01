@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Roads and walls City Builder built but the plan no longer holds (a lost or emptied plan file, pieces built by an older
+  version) come back as built segments when the planner opens: new roads join their ends and T / cross into them again.
+  Only your own pieces, and only where laying the segments out again gives exactly the pieces that stand there; the
+  rest stay as they are. Nothing in the world changes.
 - Roads and walls: a new road can T into the middle of a BUILT road. The live preview shows the T in place, green; on
   Build (Instant mode) the built pieces under the T are replaced by the T piece and the cells beside it refilled with
   shorter straights or a Fill gaps crop, so the road stays continuous at the same level. Branching later from the other

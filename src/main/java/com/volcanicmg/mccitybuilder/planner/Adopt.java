@@ -245,14 +245,15 @@ public final class Adopt {
                         }
                     }
                 if (got == null || !got.path().equals(r.path()) || PieceLayout.ordinal(got.turns()) != PieceLayout.ordinal(r.turns())) {
-                    // Another piece there: the joint type the record's piece is (the player may have picked it).
-                    int t = typeOf(r.role());
-                    if (jType[j] == t) {
+                    // Another piece there: the joint type the record's piece is (the player may have picked it), then also
+                    // its orientation (turned by hand, or a cross on a T).
+                    int t = typeOf(r.role()), turned = t | (PieceLayout.ordinal(r.turns()) + 1) << 4;
+                    if (jType[j] == turned) {
                         badJoint = r;
                         why = r.key() + " at " + cx + "," + cz + " got " + (got == null ? "none" : got.key()) + " joints laid " + laidJoints(out);
                         return -1;
                     }
-                    jType[j] = t;
+                    jType[j] = jType[j] == t ? turned : t;
                     changed = 1;
                     continue;
                 }

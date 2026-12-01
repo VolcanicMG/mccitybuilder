@@ -96,4 +96,5 @@ fi
 if [ -n "${AD_STANDALONE:-}" ]; then
   echo "== $passes passed, $fails failed"
   [ "$fails" -gt 0 ] && { printf 'FAILED: %s\n' "${failed[@]}"; exit 1; }
+  exit 0
 fi
