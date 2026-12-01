@@ -3546,6 +3546,11 @@ public final class SelfCheck {
         check(PieceLayoutAlign.opening(rJoint, 0, 0, rRun, 5, 0, 0, true) && !PieceLayoutAlign.opening(rJoint, 0, 0, rRun, 4, 0, 0, true) && !PieceLayoutAlign.opening(rJoint, 0, 0, rKerb, 4, 0, 0, true),
                 "through-opening: a break in the road's surface across its width is real, a missing kerb only is minor");
         check(PieceLayoutAlign.opening(wJoint, 5, 0, wRun, 0, 0, 2, false) && !PieceLayoutAlign.opening(wJoint, 5, 0, wRun, 3, 0, 2, false), "through-opening: runs going west work the same");
+        // A raised walkway (a deck 5 blocks up on posts, the treehouse styles): the deck is the surface, not the posts; a deck break is real, continuous decks are not.
+        PieceLayout.Grid deck = blocks(4, 7, 5, new int[][]{{0, 5, 0, 3, 5, 4}, {0, 1, 0, 0, 4, 0}}, 1);
+        check(!PieceLayoutAlign.opening(deck, 0, 0, deck, 4, 0, 0, true) && PieceLayoutAlign.opening(deck, 0, 0, deck, 6, 0, 0, true), "through-opening: a raised road's deck, not its posts, is the surface");
+        check(PieceSets.role("fancy_bridge_cross_pillars") == PieceSets.Role.OTHER && PieceSets.role("fancy_bridge_segment") == PieceSets.Role.OTHER && PieceSets.role("walldrawbridge") == PieceSets.Role.GATE
+                && PieceSets.role("fancy_intersection") == PieceSets.Role.CROSS, "roles: a bridge's pieces are no set pieces, a drawbridge is still a gate");
         check(JointCount.stateOf(List.of("opening", "nofit")) == JointCount.BAD && JointCount.stateOf(List.of("nofit")) == JointCount.MINOR && JointCount.stateOf(List.of("nofit", "offcentre")) == JointCount.MINOR
                         && JointCount.stateOf(List.of("overlap")) == JointCount.BAD, "joint count: only overlap and opening are real; a bare gap (nofit) and off-centre are minor");
         int[] many = new int[120];

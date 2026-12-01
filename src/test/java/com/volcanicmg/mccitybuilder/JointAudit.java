@@ -30,7 +30,7 @@ public final class JointAudit {
         Map<String, Integer> casesPer = new TreeMap<>();
         for (var cs : all) {
             casesPer.merge(pack(cs), 1, Integer::sum);
-            check(cs, rows);
+            issues(cs, (issue, nums) -> add(rows, cs, issue, nums));
         }
         zigzag(rows);
         write(args.length > 0 ? Path.of(args[0]) : Path.of("build/joint-audit.md"), rows, casesPer);
@@ -54,7 +54,7 @@ public final class JointAudit {
         rows.add(new Row(pack(cs), fam(cs), lvl(cs), cs.name(), issue, numbers));
     }
 
-    private static void check(JointCases.Case cs, List<Row> rows) {
+    static void issues(JointCases.Case cs, java.util.function.BiConsumer<String, String> emit) {
         boolean road = fam(cs).startsWith("infrastructure") || fam(cs).contains("road");
         int[] jb = cs.jointBox();
         boolean tower = cs.jointPath().toLowerCase(java.util.Locale.ROOT).contains("tower");
@@ -63,7 +63,7 @@ public final class JointAudit {
             StringBuilder nums = new StringBuilder();
             for (var r : cs.runs()) {
                 PieceLayout.Grid s = r.straight();
-                int width = Math.min(s.sx(), s.sz()), run = Math.max(s.sx(), s.sz());
+                int run = r.out() % 2 == 0 ? s.sx() : s.sz(), width = r.out() % 2 == 0 ? s.sz() : s.sx();
                 var f = r.fit();
                 boolean o = PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), jb, cs.joint(), s, width, run, f.shift(), f.depth());
                 boolean op = PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), jb, cs.joint(), s, width, run, f.shift(), f.depth(), road);
@@ -79,10 +79,11 @@ public final class JointAudit {
                             f.match(), f.depth(), f.shift()));
             }
             String n = nums.toString();
-            if (overlap) add(rows, cs, "overlap", n);
-            if (opening) add(rows, cs, tower ? "towergap" : "opening", n);
-            if (nofit) add(rows, cs, "nofit", n);
-            if (off) add(rows, cs, "offcentre", n);
+            if (overlap) emit.accept("overlap", n);
+            if (opening) emit.accept(tower ? "towergap" : "opening", n);
+            if (nofit) emit.accept("nofit", n);
+            // An arm off its joint's centre that still meets the joint's arm well is the piece's own design (a corner flush with its outer edge).
+            if (off) emit.accept(nofit ? "offcentre" : "offcentre-ok", n);
         }
         // Through arms (a T / cross's opposite arms of one straight on one line).
         if ((cs.name().startsWith("T") || cs.name().startsWith("cross")) && !cs.butt())
@@ -90,7 +91,7 @@ public final class JointAudit {
                 for (var b : cs.runs())
                     if (b.out() == (a.out() + 2) % 4 && a.out() < b.out() && java.util.Arrays.equals(a.straight().ids(), b.straight().ids())) {
                         double ca = SelfCheck.endCentre(a), cb = SelfCheck.endCentre(b);
-                        if (Math.abs(ca - cb) > 0.5) add(rows, cs, "througharms", String.format("%c/%c centres %.1f vs %.1f", "ESWN".charAt(a.out()), "ESWN".charAt(b.out()), ca, cb));
+                        if (Math.abs(ca - cb) > 0.5) emit.accept("througharms", String.format("%c/%c centres %.1f vs %.1f", "ESWN".charAt(a.out()), "ESWN".charAt(b.out()), ca, cb));
                     }
         // Wall corner turns, noOverhang (as the self-check).
         if (fam(cs).contains("walls") && cs.runs().size() == 2 && cs.name().startsWith("L-") && !cs.name().contains("tower")) {
@@ -107,7 +108,7 @@ public final class JointAudit {
                     worst = Math.min(worst, r.fit().match());
                 }
                 if ((!contact || best < 0.3 || worst < 0.5) && ac[1] - ac[0] > 0.15)
-                    add(rows, cs, "wallCornerTurns", String.format("arm %.2f closed %.2f runs %.2f-%.2f", ac[0], ac[1], worst, best));
+                    emit.accept("wallCornerTurns", String.format("arm %.2f closed %.2f runs %.2f-%.2f", ac[0], ac[1], worst, best));
             }
         }
         for (var r : cs.runs()) {
@@ -115,9 +116,9 @@ public final class JointAudit {
             int d = r.out(), lat0 = d % 2 == 0 ? 1 : 0, lat1 = lat0 + 2;
             if (r.box()[lat1] - r.box()[lat0] > jb[lat1] - jb[lat0]) continue;
             int trim = Math.max(r.straight().inset((d + 1) % 4), r.straight().inset((d + 3) % 4));
-            if (!(r.box()[lat0] >= jb[lat0] - trim && r.box()[lat1] <= jb[lat1] + trim)) add(rows, cs, "noOverhang", "run " + "ESWN".charAt(d) + " touches nothing, sticks out of the joint's span");
+            if (!(r.box()[lat0] >= jb[lat0] - trim && r.box()[lat1] <= jb[lat1] + trim)) emit.accept("noOverhang", "run " + "ESWN".charAt(d) + " touches nothing, sticks out of the joint's span");
         }
-        if (JointCases.CLOSED.contains(cs)) add(rows, cs, "cornerFacing", "a closed side faces a run, another turn has none");
+        if (JointCases.CLOSED.contains(cs)) emit.accept("cornerFacing", "a closed side faces a run, another turn has none");
         // Off-axis arms: the visible end profile's centre vs the drawn line's axis (the joint cell).
         for (var r : cs.runs()) {
             double c = SelfCheck.endCentre(r);
@@ -134,11 +135,11 @@ public final class JointAudit {
                 b[lat + 2] += sh;
                 double on = JointCases.measure(cs, new JointCases.Run(r.out(), r.straight(), r.fit(), b));
                 kind = on >= r.fit().match() - 0.05 ? "avoidable" : "follows-joint";
-                if (kind.equals("avoidable")) add(rows, cs, "offAxis", String.format("%c arm centre %.1f (box %.1f), on axis match %.2f vs %.2f", "ESWN".charAt(r.out()), c, boxC, on, r.fit().match()));
-                else add(rows, cs, "offAxis-ok", String.format("%c arm centre %.1f (box %.1f), on axis match %.2f vs %.2f", "ESWN".charAt(r.out()), c, boxC, on, r.fit().match()));
+                if (kind.equals("avoidable")) emit.accept("offAxis", String.format("%c arm centre %.1f (box %.1f), on axis match %.2f vs %.2f", "ESWN".charAt(r.out()), c, boxC, on, r.fit().match()));
+                else emit.accept("offAxis-ok", String.format("%c arm centre %.1f (box %.1f), on axis match %.2f vs %.2f", "ESWN".charAt(r.out()), c, boxC, on, r.fit().match()));
                 continue;
             }
-            add(rows, cs, "offAxis-ok", String.format("%c arm centre %.1f (piece's own profile off its box), box %.1f", "ESWN".charAt(r.out()), c, boxC));
+            emit.accept("offAxis-ok", String.format("%c arm centre %.1f (piece's own profile off its box), box %.1f", "ESWN".charAt(r.out()), c, boxC));
         }
     }
 
@@ -206,7 +207,7 @@ public final class JointAudit {
         }
         // One row per pack / family / issue: the cases (levels they occur at) and the numbers of the first one.
         Map<String, List<Row>> groups = new java.util.LinkedHashMap<>();
-        for (Row r : rows) if (!r.issue().equals("offAxis-ok")) groups.computeIfAbsent(r.pack() + "|" + r.family() + "|" + r.issue(), k -> new ArrayList<>()).add(r);
+        for (Row r : rows) if (!r.issue().endsWith("-ok")) groups.computeIfAbsent(r.pack() + "|" + r.family() + "|" + r.issue(), k -> new ArrayList<>()).add(r);
         sb.append("\n## Findings (one row per pack / family / issue; cases deduplicated over levels)\n\n| pack | family | issue | cases | levels | example |\n|---|---|---|---|---|---|\n");
         for (var g : groups.values()) {
             Row r = g.get(0);

@@ -113,6 +113,11 @@ final class JointCases {
     static final Set<Case> TURNED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     /** Road corners left with a closed side toward a run although another turn of the piece has none. */
     static final Set<Case> CLOSED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** What a case was laid out from, for the tuner: the pieces, arms and travel directions ({@link #pin} builds a built-in line from them). */
+    record Ctx(String pack, PieceSets.Piece jp, PieceLayout.Grid jg, PieceLayout.Grid sg, PieceSets.Piece st, PieceSets.Role role, int[] outs, int[] dirs, boolean flip) {
+    }
+
+    static final Map<Case, Ctx> CTX = new java.util.IdentityHashMap<>();
     // -DnoRoadFix: lay road corners out as before the fix (shows the self-check's road ratchets failing; writes road-layouts.tsv).
     static final boolean ROAD_FIX = !Boolean.getBoolean("noRoadFix");
 
@@ -128,6 +133,7 @@ final class JointCases {
                     Case lc = new Case(cs.family() + " L" + n, cs.name(), cs.jointPath(), cs.joint(), cs.jointBox(), cs.runs(), cs.butt(), cs.fixed());
                     if (TURNED.contains(cs)) TURNED.add(lc);
                     if (CLOSED.contains(cs)) CLOSED.add(lc);
+                    if (CTX.containsKey(cs)) CTX.put(lc, CTX.get(cs));
                     out.add(lc);
                 }
             }
@@ -419,6 +425,7 @@ final class JointCases {
         Case cs = new Case(pack + " " + famKey.substring(famKey.indexOf(':') + 1), name, jp.path(), t, jb, runs, false, fix != null);
         if (fix == null && role != PieceSets.Role.END) PINS.put(cs, pin(pack, jp.path(), t, best, jb, runs, sg, st, dirs, flip));
         if (turned) TURNED.add(cs);
+        CTX.put(cs, new Ctx(pack, jp, jg, sg, st, role, outs, dirs, flip));
         if (roadCorner) {
             List<Integer> ol = new ArrayList<>();
             for (int o : outs) ol.add(o);
@@ -430,7 +437,7 @@ final class JointCases {
     }
 
     /** @return a case's layout as a built-in line ({@link PieceLayout#jointFix}) */
-    private static String pin(String pack, String jointPath, PieceLayout.Grid t, int turn, int[] jb, List<Run> runs, PieceLayout.Grid sg, PieceSets.Piece st, int[] dirs,
+    static String pin(String pack, String jointPath, PieceLayout.Grid t, int turn, int[] jb, List<Run> runs, PieceLayout.Grid sg, PieceSets.Piece st, int[] dirs,
                               boolean flip) {
         int n = runs.size();
         int[] outs = new int[n], sts = new int[n];
@@ -444,7 +451,7 @@ final class JointCases {
             sym[q] = s2.sx() == sg.sx() && java.util.Arrays.equals(s2.ids(), sg.ids());
         }
         var k = PieceLayoutAlign.jointKey(jointPath, outs, sps, sts, sym);
-        StringBuilder v = new StringBuilder("" + Math.floorMod(turn - k.rot(), 4));
+        StringBuilder v = new StringBuilder(PieceLayoutAlign.jointValue(turn, k.rot()));
         for (int q = 0; q < n; q++)
             v.append(' ').append(Math.floorMod(outs[q] - k.rot(), 4)).append(':')
                     .append(PieceLayoutAlign.alignShift(new int[]{0, 0}, outs[q], jb, st.across(), runs.get(q).fit().shift())).append(',').append(runs.get(q).fit().depth());
@@ -459,7 +466,7 @@ final class JointCases {
     }
 
     /** @return the joint's box: centred on the joint cell; a cap lies along the line from the free end (shift 0) */
-    private static int[] box(int[] c, int d, PieceLayout.Grid t, PieceSets.Role role, PieceSets.Piece p) {
+    static int[] box(int[] c, int d, PieceLayout.Grid t, PieceSets.Role role, PieceSets.Piece p) {
         return role == PieceSets.Role.END ? PieceLayout.boxes(c, d, 0, List.of(p.run()), p.across(), 0).get(0) : PieceLayout.centred(c, t.sx(), t.sz());
     }
 
