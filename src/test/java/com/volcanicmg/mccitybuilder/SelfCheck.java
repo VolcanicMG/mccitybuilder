@@ -4184,6 +4184,17 @@ public final class SelfCheck {
                 && com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(true, true).name().equals("REFUSE")
                 && com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(false, false).name().equals("REFUSE") && Q.length == 2,
                 "built T: an unstarted order of the old piece is cancelled, a started one (or another kind) refuses");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(false, false).name().equals("REFUSE"),
+                "built T: a flagged piece over an order City Builder didn't record (a player's own) never cancels it");
+        // The cancel watch's "untouched": the piece's solid cells as ordered, at most 2 % (at least one) changed.
+        int[] cells = new int[100];
+        int[] stray = cells.clone(), begun = cells.clone();
+        stray[3] = 7;
+        stray[50] = 7;
+        for (int i = 0; i < 10; i++) begun[i] = 9;
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, cells) && com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, stray)
+                && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, begun) && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, new int[99])
+                && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(null, cells), "built T: untouched within 2 %, a begun build is not");
         // Builder modes: a replacement order's watch.
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(true, true, false, false, 0).name().equals("WAIT"), "built T: an open order waits");
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, true, false, 0).name().equals("DONE")

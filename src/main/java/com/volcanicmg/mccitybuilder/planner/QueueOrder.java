@@ -86,11 +86,24 @@ public final class QueueOrder {
      * cancelled and the new pieces ordered in its place, but only while no builder has begun it. A started order (or
      * any other kind of order there) is never fought: the replacement is refused until it is done.
      *
-     * @param build   the order is a decoration build order (the piece's own)
+     * @param build   the order is the piece's own City Builder build order (recorded there with the same blueprint and
+     *                turn); anything else (a player's own decoration order, a removal) is never cancelled
      * @param started a builder has begun it (cleared, or has progress on it)
      */
     public static OldOrder oldOrder(boolean build, boolean started) {
         return build && !started ? OldOrder.CANCEL : OldOrder.REFUSE;
+    }
+
+    /**
+     * @param before the blocks at a piece's solid cells when it was ordered; @param now the same cells now
+     * @return true when at most 2 % of them (at least 1) changed: nothing a builder's start would leave (its clear or
+     * first blocks change far more), only stray changes (a block mined, a sapling grown)
+     */
+    public static boolean untouched(int[] before, int[] now) {
+        if (before == null || now == null || before.length != now.length) return false;
+        int diff = 0;
+        for (int i = 0; i < now.length; i++) if (before[i] != now[i]) diff++;
+        return diff <= Math.max(1, now.length / 50);
     }
 
     /** What a watched replacement order (a new piece built over a built road) needs next. */

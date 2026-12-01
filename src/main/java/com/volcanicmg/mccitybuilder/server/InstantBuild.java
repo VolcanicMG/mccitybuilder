@@ -203,6 +203,7 @@ public final class InstantBuild {
             lastRequest.remove(e.getEntity().getUUID());
             busyPlayers.remove(e.getEntity().getUUID());
             batches.remove(e.getEntity().getUUID());
+            settleGroups(e.getEntity().getUUID());
             batchStats.remove(e.getEntity().getUUID());
             refused.remove(e.getEntity().getUUID());
             FreeMaterials.forget(e.getEntity().getUUID());
@@ -437,29 +438,58 @@ public final class InstantBuild {
         int pastes, placed, batch;
         // Builder modes: the new pieces are ordered, the old ones only leave the records.
         boolean ordered;
-        // Old pieces whose own (unstarted) build order this batch cancelled: ordered again if they are kept.
-        final java.util.Set<BlockPos> cancelled = new java.util.HashSet<>();
+        IColony colony;
+        // Old pieces' own unstarted City Builder build orders, by anchor: cancelled only once every new piece is in.
+        final Map<BlockPos, com.minecolonies.api.colony.workorders.IServerWorkOrder> oldOrders = new HashMap<>();
         // The new pieces' boxes {x0, y0, z0, x1, y1, z1} as pasted: the old pieces' take-down never touches their columns.
         final List<int[]> boxes = new ArrayList<>();
     }
 
-    /** @return true when a builder has begun this order (cleared, or its builder has progress on it): blocks may have changed */
+    /**
+     * @return true when a builder may have begun this order: it is cleared, or it is its claiming builder hut's current
+     * order (from the moment the builder takes it, CLEAR stage included); a claimed order still waiting its turn is not
+     */
     static boolean started(IColony colony, com.minecolonies.api.colony.workorders.IServerWorkOrder wo) {
         if (wo instanceof com.minecolonies.core.colony.workorders.AbstractWorkOrder a && a.isCleared()) return true;
         if (!wo.isClaimed()) return false;
         return colony.getServerBuildingManager().getBuilding(wo.getClaimedBy()) instanceof com.minecolonies.core.colony.buildings.AbstractBuildingStructureBuilder sb
-                && sb.hasWorkOrder() && sb.getWorkOrder().getID() == wo.getID() && sb.getProgress() != null;
+                && sb.hasWorkOrder() && sb.getWorkOrder().getID() == wo.getID();
     }
 
-    /** A kept old piece whose unstarted build order this batch cancelled: ordered again (any builder), so it still gets built. */
-    private static void orderAgain(ServerLevel level, IColony colony, Replace g, Request r, String pack, String path, RotationMirror rot, Blueprint bp) {
-        if (!g.cancelled.remove(r.pos)) return;
-        String[] split = path.split("/");
-        var o = com.minecolonies.core.colony.workorders.WorkOrderDecoration.create(com.minecolonies.api.colony.workorders.WorkOrderType.BUILD, pack, path,
-                org.apache.commons.lang3.text.WordUtils.capitalizeFully(split[split.length - 1].replace(".blueprint", "")), r.pos, rot, 0);
-        bp.setRotationMirror(rot, level);
-        o.setBlueprint(bp, level);
-        colony.getWorkManager().addWorkOrder(o, false);
+    /**
+     * @return true when this order is the old piece's own City Builder build order: a decoration BUILD at that anchor, that
+     * turn, whose own pack / path City Builder recorded there (a crop's from the crop pack), the same blueprint as the piece
+     */
+    private static boolean ownOrder(IColony colony, BuiltRecords records, com.minecolonies.api.colony.workorders.IServerWorkOrder wo, Piece pc) {
+        int rot = Math.floorMod(pc.rot & ~REMOVE_FLAG, RotationMirror.values().length);
+        return wo instanceof com.minecolonies.core.colony.workorders.WorkOrderDecoration && wo.getWorkOrderType() == com.minecolonies.api.colony.workorders.WorkOrderType.BUILD
+                && wo.getLocation().equals(pc.pos) && wo.getRotationMirror() != null && wo.getRotationMirror().ordinal() == rot
+                && wo.getStructurePack() != null && wo.getStructurePath() != null && records.has(colony.getID(), wo.getStructurePack(), wo.getStructurePath(), pc.pos, rot)
+                && (Crops.PACK.equals(wo.getStructurePack()) || PasteRules.cleanPath(wo.getStructurePath()).equals(PasteRules.cleanPath(pc.path)));
+    }
+
+    /**
+     * The old piece at {@code at} is done with: its own pending order is cancelled when every new piece of the batch is in
+     * and no builder has begun it (else it stays: the old piece still gets built, a joint never waits on a hole).
+     */
+    private static void settleOld(Replace g, BlockPos at) {
+        var wo = g.oldOrders.remove(at);
+        if (wo == null || g.placed < g.pastes) return;
+        if (g.colony.getWorkManager().getWorkOrder(wo.getID()) == wo && !started(g.colony, wo)) {
+            g.colony.getWorkManager().removeWorkOrder(wo.getID());
+            // Never built: its record goes with its order (already gone when its own step ran).
+            if (g.colony.getWorld() instanceof ServerLevel sl)
+                BuiltRecords.of(sl).remove(g.colony.getID(), wo.getStructurePack(), wo.getStructurePath(), at, wo.getRotationMirror().ordinal());
+        } else CityBuilder.LOGGER.info("CityBuilder: the old piece's order at {} was begun meanwhile; it stays", at.toShortString());
+    }
+
+    // Per player: replacing groups whose old pieces' orders may still wait to be settled (batch end or logout settles them).
+    private static final Map<UUID, List<Replace>> openGroups = new HashMap<>();
+
+    /** Settles every old order the player's replacing batches left (an old piece's step refused or never reached). */
+    private static void settleGroups(UUID player) {
+        List<Replace> gs = openGroups.remove(player);
+        if (gs != null) for (Replace g : gs) for (BlockPos at : new ArrayList<>(g.oldOrders.keySet())) settleOld(g, at);
     }
 
     /** An old piece a replacing batch kept (a new piece failed, or a claim refused): the client puts it back in its plan. */
@@ -515,24 +545,21 @@ public final class InstantBuild {
         }
         // Survival: open road / wall orders plus what is already queued must stay under the colony's cap.
         if (why == null && survival && openPieceOrders(colony) + (running == null ? 0 : running.size()) + b.pieces.size() > MAX_OPEN_ORDERS) why = "too_many";
-        // A replaced piece still waiting for its own build order (placed, not built): that order goes, the new pieces are
-        // ordered in its place; one a builder already started stays (it would lay the old piece back over them).
-        List<Integer> cancel = new ArrayList<>();
-        java.util.Set<BlockPos> cancelledAt = new java.util.HashSet<>();
-        if (why == null && replacing)
+        // A replaced piece still waiting for its own City Builder build order (placed, not built): that order is cancelled
+        // once every new piece is in (settleOld), so the new ones take its place; one a builder began, or any other order
+        // there, refuses the batch (it would lay the old piece back over them).
+        Map<BlockPos, com.minecolonies.api.colony.workorders.IServerWorkOrder> oldOrders = new HashMap<>();
+        if (why == null && replacing) {
+            BuiltRecords records = BuiltRecords.of(level);
             for (Piece pc : b.pieces)
                 if ((pc.rot & REMOVE_FLAG) != 0)
                     for (var wo : colony.getWorkManager().getWorkOrders().values())
                         if (wo.getLocation().equals(pc.pos)) {
-                            boolean build = wo instanceof com.minecolonies.core.colony.workorders.WorkOrderDecoration
-                                    && wo.getWorkOrderType() == com.minecolonies.api.colony.workorders.WorkOrderType.BUILD;
-                            if (com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(build, started(colony, wo))
+                            if (com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(ownOrder(colony, records, wo, pc), started(colony, wo))
                                     == com.volcanicmg.mccitybuilder.planner.QueueOrder.OldOrder.REFUSE) why = "replace_building";
-                            else {
-                                cancel.add(wo.getID());
-                                cancelledAt.add(pc.pos.immutable());
-                            }
+                            else oldOrders.put(pc.pos.immutable(), wo);
                         }
+        }
         if (why != null) {
             // Logged only: a single request still waiting keeps its own answer.
             CityBuilder.LOGGER.info("CityBuilder: rejected piece batch {} from {}: {}", b.id, p.getGameProfile().getName(), why);
@@ -541,14 +568,13 @@ public final class InstantBuild {
         }
         lastRequest.put(p.getUUID(), now);
         java.util.ArrayDeque<Request> q = new java.util.ArrayDeque<>();
-        // What the order-cancel message does (MANAGE_HUTS in this colony, checked above): the old orders go first, so a new
-        // piece may take the same anchor.
-        for (int id : cancel) colony.getWorkManager().removeWorkOrder(id);
         Replace group = replacing ? new Replace() : null;
         if (group != null) {
             group.batch = b.id;
             group.ordered = b.mode == DECO_REPLACE_ORDER;
-            group.cancelled.addAll(cancelledAt);
+            group.colony = colony;
+            group.oldOrders.putAll(oldOrders);
+            if (!oldOrders.isEmpty()) openGroups.computeIfAbsent(p.getUUID(), k -> new ArrayList<>()).add(group);
         }
         for (Piece pc : b.pieces) {
             boolean old = group != null && (pc.rot & REMOVE_FLAG) != 0;
@@ -589,6 +615,7 @@ public final class InstantBuild {
             if (submit(p, q.poll(), true)) return;
         }
         batches.remove(p.getUUID());
+        settleGroups(p.getUUID());
         int[] st = batchStats.remove(p.getUUID());
         if (st != null)
             p.displayClientMessage(Component.translatable(st[2] == DECO_ORDER ? "mccitybuilder.pieces.ordered" : st[2] == DECO_DELETE ? "mccitybuilder.pieces.deleted"
@@ -843,9 +870,10 @@ public final class InstantBuild {
             if (og.placed < og.pastes || !records.has(colonyId, pack, path, r.pos, rot.ordinal())) {
                 reject(p, r, "the replacing pieces were not all ordered (or no record): old piece kept " + path + " at " + r.pos.toShortString());
                 keptOld(p, og, r.pos);
-                orderAgain(level, colony, og, r, pack, path, rot, bp);
+                og.oldOrders.remove(r.pos);
             } else {
                 records.remove(colonyId, pack, path, r.pos, rot.ordinal());
+                settleOld(og, r.pos);
                 // Builders build over what stands: what stood before the old piece can't come back on top of that.
                 Snapshots.delete(level, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()));
             }
@@ -916,16 +944,17 @@ public final class InstantBuild {
             if (g != null && (g.placed < g.pastes || !records.has(colonyId, pack, path, r.pos, rot.ordinal()))) {
                 reject(p, r, "the replacing pieces were not all placed (or no record): old piece kept " + path + " at " + r.pos.toShortString());
                 keptOld(p, g, r.pos);
-                orderAgain(level, colony, g, r, pack, path, rot, bp);
+                g.oldOrders.remove(r.pos);
                 return false;
             }
             String rk = PasteRules.recordKey(colonyId, pack, path, r.pos.getX(), r.pos.getY(), r.pos.getZ(), rot.ordinal());
             if (restoreOrDelete(p, r, level, colony, bp, origin, far, Snapshots.decoKey(level, colonyId, pack, path, r.pos, rot.ordinal()), rk, null, true,
-                    g == null ? null : g.boxes) >= 0)
+                    g == null ? null : g.boxes) >= 0) {
                 records.remove(colonyId, pack, path, r.pos, rot.ordinal());
-            else if (g != null) {
+                if (g != null) settleOld(g, r.pos);
+            } else if (g != null) {
                 keptOld(p, g, r.pos);
-                orderAgain(level, colony, g, r, pack, path, rot, bp);
+                g.oldOrders.remove(r.pos);
             }
             return false;
         }
@@ -947,8 +976,10 @@ public final class InstantBuild {
         if (r.mode == DECO_ORDER || r.mode == DECO_REMOVE_ORDER) {
             // What MineColonies' DecorationBuildRequestMessage does (MANAGE_HUTS, one order per location), after our
             // footprint checks: the builder then gathers the materials and builds it.
+            Replace rg = replaceOf.get(r);
             for (var wo : colony.getWorkManager().getWorkOrders().values())
-                if (wo.getLocation().equals(r.pos)) {
+                // An old piece's own order this batch replaces (cancelled once all new pieces are in) doesn't block its spot.
+                if (wo.getLocation().equals(r.pos) && (rg == null || !rg.oldOrders.containsValue(wo))) {
                     reject(p, r, "a work order is already at " + r.pos.toShortString());
                     return false;
                 }
@@ -958,7 +989,6 @@ public final class InstantBuild {
                 return false;
             }
             // A replacing piece: a builder can't keep storage or huts the way a paste does, so it never orders over them.
-            Replace rg = replaceOf.get(r);
             if (rg != null && holdsHutOrStorage(level, origin, far)) {
                 reject(p, r, "a replacing piece's footprint holds a hut or storage at " + r.pos.toShortString());
                 return false;
@@ -982,7 +1012,7 @@ public final class InstantBuild {
                     com.volcanicmg.mccitybuilder.planner.PieceSets.tool(r.path.replace('\\', '/')))
                     : org.apache.commons.lang3.text.WordUtils.capitalizeFully(split[split.length - 1].replace(".blueprint", ""));
             // What stands in the box now: a replacing order cancelled before the builder touched it left the old road.
-            long before = rg != null ? ReplaceOrders.hash(level, origin, far) : 0;
+            int[] before = rg != null ? ReplaceOrders.solids(level, bp, origin) : null;
             var order = com.minecolonies.core.colony.workorders.WorkOrderDecoration.create(
                     r.mode == DECO_REMOVE_ORDER ? com.minecolonies.api.colony.workorders.WorkOrderType.REMOVE : com.minecolonies.api.colony.workorders.WorkOrderType.BUILD, pack, path,
                     name, r.pos, rot, 0);
