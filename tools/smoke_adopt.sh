@@ -39,7 +39,11 @@ else
   set -- $pos; px=$1; py=$2; pz=$3
   # Open ground (also clear of recorded pieces: the road isn't flagged once drawn).
   site=""
-  for off in "0 -70" "60 -70" "-60 -70" "70 0" "-70 0" "0 70" "60 70" "-60 70" "100 -40" "-100 40" "100 40" "-100 -40"; do
+  # (a grid out to 160 blocks: the suite's earlier steps take the spots near the player)
+  offs="0 -70|60 -70|-60 -70|70 0|-70 0|0 70|60 70|-60 70"
+  for dx in -160 -120 -80 -40 0 40 80 120 160; do for dz in -160 -120 -80 -40 0 40 80 120 160; do offs="$offs|$dx $dz"; done; done
+  IFS='|' read -ra offl <<< "$offs"
+  for off in "${offl[@]}"; do
     set -- $off; cx=$((px + $1)); cz=$((pz + $2))
     [ "$(B openarea "$((cx - 22)) $((cz - 22)) $((cx + 22)) $((cz + 22))")" = open ] || continue
     a="$((cx - 18)),$cz"; b="$((cx + 18)),$cz"
