@@ -1257,7 +1257,7 @@ final class PlanView {
      * halves keeping their pieces ({@link Plan#splitBuilt}). @return true when one was split
      */
     static boolean splitBuiltAt(int[] c, String tool) {
-        int i = Plan.splitBuilt(lines, builtPieces, c, l -> l.tool().equals(tool));
+        int i = Plan.splitBuilt(lines, builtPieces, c, l -> l.tool().equals(tool) && !removing(l));
         if (i < 0) return false;
         builtVersion++;
         if (selectedLine > i) selectedLine++;
@@ -1279,8 +1279,12 @@ final class PlanView {
             Plan.Line to = en.getValue();
             String k = Plan.lineKey(to.x0(), to.z0(), to.x1(), to.z1());
             List<Plan.BuiltPiece> theirs = new ArrayList<>(builtPieces.getOrDefault(k, List.of()));
-            theirs.addAll(Plan.rekey(List.of(en.getKey()), to));
+            for (Plan.BuiltPiece b : Plan.rekey(List.of(en.getKey()), to)) if (!theirs.contains(b)) theirs.add(b);
             builtPieces.put(k, theirs);
+        }
+        // The joints now belong to the through road only, so a refused removal can't leave one listed under both.
+        if (out.size() != ps.size()) {
+            builtPieces.put(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
             builtVersion++;
         }
         return out;

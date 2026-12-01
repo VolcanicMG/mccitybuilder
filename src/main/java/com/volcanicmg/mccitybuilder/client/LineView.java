@@ -116,7 +116,7 @@ final class LineView {
     /** The preview's split of a built body at c (a segment of this tool, across {@code dir} unless -1), in a copy of the built pieces. */
     static java.util.Map<String, List<Plan.BuiltPiece>> splitBuiltPreview(List<Plan.Line> all, int[] c, java.util.Map<String, List<Plan.BuiltPiece>> pv, int dir) {
         java.util.Map<String, List<Plan.BuiltPiece>> m = pv != null ? pv : new java.util.HashMap<>(PlanView.builtPieces);
-        return Plan.splitBuilt(all, m, c, l -> l.tool().equals(tool) && (dir < 0 || (l.z0() == l.z1()) != (dir % 2 == 0))) >= 0 ? m : pv;
+        return Plan.splitBuilt(all, m, c, l -> l.tool().equals(tool) && !PlanView.removing(l) && (dir < 0 || (l.z0() == l.z1()) != (dir % 2 == 0))) >= 0 ? m : pv;
     }
 
     static int dirOf(int[] a, int[] b) {
