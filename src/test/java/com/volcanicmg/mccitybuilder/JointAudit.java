@@ -132,7 +132,8 @@ public final class JointAudit {
         // Off-axis arms: the visible end profile's centre vs the drawn line's axis (the joint cell).
         for (var r : cs.runs()) {
             double c = SelfCheck.endCentre(r);
-            if (cs.butt() || Math.abs(c) <= 0.5) continue;
+            // A run touching nothing has no match to trade against its axis: it continues the straight's end over the joint.
+            if (cs.butt() || Math.abs(c) <= 0.5 || r.fit().depth() < 0) continue;
             int lat = r.out() % 2 == 0 ? 1 : 0;
             double boxC = (r.box()[lat] + r.box()[lat + 2]) / 2.0;
             String kind;

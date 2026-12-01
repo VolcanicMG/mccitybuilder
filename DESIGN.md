@@ -864,6 +864,20 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   third-party blueprints aren't in the unit test, so the check list can't run there) and SelfCheck (`builtInSettings`:
   well-formed files; for a third-party pack with a fixture every piece a key names exists in it and every role pick names
   one of its groups). To record a new fix: tune it, merge it, lower its row in `joint-tuned.txt`.
+- Joint audit and offline tuning of the bundled packs (`docs/joint-audit.md` has the inventory and what is left; `JointAudit`,
+  `JointTune`, `JointSheet`, `Probe` in the test sources, Gradle tasks `jointAudit`, `jointTune`, `jointSheet`, `probe`, `wallJoints`):
+  `jointAudit` lays out every bundled pack x family x level x joint case (`JointCases`) and checks it the way the editor does
+  (overlap / opening / towergap / nofit / offcentre / througharms), plus wallCornerTurns, noOverhang, road corners facing their
+  runs, arms off the drawn line's axis, and corner-straight-corner chains of opposite turns (the straight on one band inside both
+  boxes). `jointTune` is the dev client's Auto-fix / deep search run offline: per joint configuration (the key, `PieceLayoutAlign.jointKey`)
+  it drafts the orientation and run alignments with the best total match, lays the candidate out again as every case that shares the
+  key (rotations of one configuration can differ by a cell with an even box), and writes the `joint|` row into
+  `alignments/<pack name>.txt` only when all of them come out clean; a style-only fix (a corner's open side, an arm on its axis)
+  never weakens the weakest run, a real defect may. No-contact runs are never introduced (`no-contact.tsv`). Fixes that came out of
+  it as code: a raised walkway's deck is the surface the opening check reads (`PieceLayoutAlign.surfaceLift`, dark oak's treehouse
+  roads), a bridge's pieces are no cross / straight / tower (`PieceSets.role`, lostcity), diagonal walks and jogs are no straights
+  (`PieceSets.notInSet`, jungle: its primary straight was longdiagonalwalk). Not-tunable leftovers (a plaza T whose profile is
+  nothing like the road, a tower piece wider than the wall) are listed with the best match any alignment reaches.
 - Joint continuity (`PieceLayout.fit`, replacing the inset rule): the ground truth is the placed blocks. For each
   sideways shift (within max(3, width)) the run's end face (the straight's solid face toward the joint, trim skipped)
   meets the joint at the first layer from its face inward that holds blocks in front of at least half the face's
@@ -887,7 +901,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   `-Ponly=<regex>` to write only matching file names.
   SelfCheck's joint checks run over all levels as ratchets against `src/test/resources/joint-baseline.txt`
   (wallCornerTurns, noOverhang, throughArmsAligned, tShiftCentred) and `no-contact.tsv` (runs touching nothing per
-  family): a new failure or a baselined case that now passes fails; `-DwriteBaseline=true` on SelfCheck rewrites them.
+  family) and `joint-audit.tsv` (the audit below, per pack and issue): a new failure or a baselined case that now passes
+  fails; `-DwriteBaseline=true` on SelfCheck rewrites them (`-PscArgs=...` passes it through Gradle).
   A run touching nothing stays inside the joint's lateral span, centred (a tower's centre line), unless the joint's
   outer face clearly continues the straight's end elsewhere; a corner's turn goes by contact first, and only when no
   turn touches any run by how much its arms (against its closed sides) look like the straight's end. The test reader (`PackPieces`) takes the ground layer like the game: primary offset y minus the

@@ -1,7 +1,2 @@
 joint|walls/city/corner_inner1.blueprint|0:walls/city/straight1.blueprint:1,3:walls/city/straight1.blueprint:2	1 3:-3,0 0:0,0
-joint|walls/city/straight_pillar2.blueprint|0:walls/city/straight2.blueprint:1,1:walls/city/straight2.blueprint:2,3:walls/city/straight2.blueprint:2	0 1:1,0 3:-1,0 0:-2,0
-joint|walls/fortress/corner_inner.blueprint|0:walls/fortress/straight.blueprint:1,1:walls/fortress/straight.blueprint:0	1 0:0,0 1:0,0
-joint|walls/city/straight_pillar2.blueprint|0:walls/city/straight2.blueprint:1,2:walls/city/straight2.blueprint:1,3:walls/city/straight2.blueprint:2	3 0:1,0 2:-1,0 3:-3,0
 joint|walls/city/straight_pillar1.blueprint|0:walls/city/straight1.blueprint:1,1:walls/city/straight1.blueprint:2,3:walls/city/straight1.blueprint:2	0 1:0,0 3:0,0 0:-2,0
-joint|walls/city/straight_pillar1.blueprint|0:walls/city/straight1.blueprint:1,1:walls/city/straight1.blueprint:0	3m 0:0,0 1:-2,0
-joint|walls/city/straight_pillar1.blueprint|0:walls/city/straight1.blueprint:1,1:walls/city/straight1.blueprint:0,2:walls/city/straight1.blueprint:1,3:walls/city/straight1.blueprint:2	3 0:0,0 2:0,0 3:-2,0 1:-3,-1

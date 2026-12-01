@@ -5,6 +5,10 @@ import java.util.*;
 /** Dev probe: prints a laid-out case's joint / run cross-sections. {@code ./gradlew probe -Pargs="family L<n>,case"} */
 final class Probe {
     public static void main(String[] a) throws Exception {
+        if (a[0].equals("closed")) {
+            closed(a[1]);
+            return;
+        }
         for (var cs : JointCases.allLevels()) {
             if (!cs.family().equals(a[0]) || !cs.name().equals(a[1])) continue;
             System.out.println(cs.family() + " " + cs.name() + " joint " + cs.jointPath() + " jb " + Arrays.toString(cs.jointBox()) + " joint dims " + cs.joint().sx() + "x" + cs.joint().sy() + "x" + cs.joint().sz() + " ground " + cs.joint().ground());
@@ -24,6 +28,19 @@ final class Probe {
                     }
                 }
             }
+        }
+    }
+
+    /** {@code ./gradlew probe -Ppa="closed,family L<n>"}: per case, the quarter turns whose closed side faces a run. */
+    static void closed(String fam) throws Exception {
+        for (var cs : JointCases.allLevels()) {
+            var cx = JointCases.CTX.get(cs);
+            if (!cs.family().equals(fam) || cx == null || cx.outs().length != 2) continue;
+            java.util.List<Integer> outs = new ArrayList<>();
+            for (int o : cx.outs()) outs.add(o);
+            StringBuilder sb = new StringBuilder(cs.name() + " outs " + outs + " rot " + cx.rot() + " flip " + cx.flip() + " closed by turn:");
+            for (int k = 0; k < 4; k++) sb.append(' ').append(com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.closedTowardRun(cx.jg().turned(k), outs, cx.sg(), cx.flip()) ? 'C' : 'o');
+            System.out.println(sb);
         }
     }
 

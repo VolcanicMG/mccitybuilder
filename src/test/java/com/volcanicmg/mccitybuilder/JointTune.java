@@ -53,9 +53,29 @@ public final class JointTune {
             groupsDone++;
             var cs0 = unclean.get(0);
             var cx0 = JointCases.CTX.get(cs0);
+            // Only a style note (a closed side toward a run, an arm off its axis) isn't worth a weaker joint: the weakest run keeps its match.
+            boolean real = false, severe = false;
+            for (var cs : unclean)
+                for (String b : bad(cs)) {
+                    real |= !b.equals("cornerFacing") && !b.equals("offAxis");
+                    severe |= b.equals("overlap") || b.equals("opening") || b.equals("wallCornerTurns") || b.equals("througharms");
+                }
+            double floor = 1;
+            for (var cs : g.getValue()) for (var r : cs.runs()) floor = Math.min(floor, r.fit().depth() < 0 ? 0 : r.fit().match());
+            final double minKeep = real ? 0 : floor - 0.05;
             String name = PackPieces.packName(cx0.pack());
             boolean ok = false;
             for (Pick p : candidates(cs0, cx0)) {
+                double weakest = 1;
+                for (var r : p.runs()) weakest = Math.min(weakest, r.fit().depth() < 0 ? 0 : r.fit().match());
+                if (weakest < minKeep) continue;
+                // An arm that meets the joint nearly perfectly stays that way (a fix for another arm doesn't buy a jog in a good one).
+                boolean worse = false;
+                for (int q = 0; q < p.runs().size(); q++) {
+                    var old = cs0.runs().get(q).fit();
+                    worse |= old.depth() >= 0 && old.match() >= 0.8 && (p.runs().get(q).fit().depth() < 0 || p.runs().get(q).fit().match() < old.match() - 0.1);
+                }
+                if (worse && !severe) continue;
                 String[] f = JointCases.pin(cx0.pack(), cx0.jp().path(), cx0.jg().oriented(p.orient()), p.orient(), p.jb(), p.runs(), cx0.sg(), cx0.st(), cx0.dirs(), cx0.flip()).split("\t");
                 List<String> drops = new ArrayList<>();
                 for (int q = 0; q < cx0.outs().length; q++)
@@ -136,17 +156,14 @@ public final class JointTune {
             List<List<PieceLayout.Fit>> cand = new ArrayList<>();
             for (int q = 0; q < n; q++) {
                 List<PieceLayout.Fit> ok = new ArrayList<>();
+                int rank = 0;
+                // A run that touches nothing keeps the automatic pick (it continues the straight's end over the joint); a no-contact shift is never chosen for its axis.
                 for (PieceLayout.Fit f : PieceLayoutJoints.ranked(c, oc[q], jbF, tF, sF[q], width, run, Math.max(3, width), 400)) {
-                    if ((f.depth() >= 0 && f.match() >= MIN || f.depth() < 0 && cs.runs().get(q).fit().depth() < 0)
+                    if ((f.depth() >= 0 && f.match() >= MIN || f.depth() < 0 && rank == 0 && cs.runs().get(q).fit().depth() < 0)
                             && !PieceLayoutAlign.openingAt(c, oc[q], jbF, tF, sF[q], width, run, f.shift(), f.depth(), road)) ok.add(f);
+                    rank++;
                     if (ok.size() >= (n > 3 ? 8 : 16)) break;
                 }
-                // A run that touches nothing here may sit on any shift (the road continues over the joint's blocks).
-                if (cs.runs().get(q).fit().depth() < 0)
-                    for (int sh = -Math.max(3, width); sh <= Math.max(3, width); sh++) {
-                        PieceLayout.Fit f = PieceLayoutAlign.fitAt(c, oc[q], jbF, tF, sF[q], width, run, sh, -1);
-                        if (!PieceLayoutAlign.openingAt(c, oc[q], jbF, tF, sF[q], width, run, sh, -1, road) && !PieceLayoutAlign.destructiveAt(c, oc[q], jbF, tF, sF[q], width, run, sh, -1)) ok.add(f);
-                    }
                 if (ok.isEmpty()) {
                     if (DEBUG != null && (cs.family() + "|" + cs.name()).matches(DEBUG)) {
                         var all = PieceLayoutJoints.ranked(c, oc[q], jbF, tF, sF[q], width, run, Math.max(3, width), 400);
