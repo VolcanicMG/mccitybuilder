@@ -24,6 +24,10 @@
   is short, with Save / Cancel pinned at the bottom. Every cut text shows in full on hover. "More..." reads "Advanced".
 - Single piece: picking a piece while a road or wall chain is being drawn ends the chain as Done does (the dropped
   segments stay planned) and drops the live preview, so the last segment no longer shows half its pieces.
+- Roads and walls City Builder built but the plan no longer holds (a lost or emptied plan file, pieces built by an older
+  version) come back as built segments when the planner opens: new roads join their ends and T / cross into them again.
+  Only your own pieces, and only where laying the segments out again gives exactly the pieces that stand there; the
+  rest stay as they are. Nothing in the world changes.
 - Roads and walls: a new road can T into the middle of a BUILT road. The live preview shows the T in place, green; on
   Build (Instant mode) the built pieces under the T are replaced by the T piece and the cells beside it refilled with
   shorter straights or a Fill gaps crop, so the road stays continuous at the same level. Branching later from the other

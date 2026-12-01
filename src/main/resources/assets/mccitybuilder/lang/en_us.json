@@ -463,6 +463,8 @@
   "mccitybuilder.deco_remove_sent": "Removal ordered",
   "mccitybuilder.line.built_deleted": "Deleting %s built segments: blocks still as the blueprints had them are removed",
   "mccitybuilder.line.built_remove_ordered": "Removal ordered for %s built segments: a builder will remove whatever stands where their blocks are",
+  "mccitybuilder.line.built_kept": "%s built segments kept: removing built pieces needs City Builder on the server",
+  "mccitybuilder.line.remove_refused": "The built segment wasn't removed (%s): it stays built in the plan",
   "mccitybuilder.pieces.too_many": "Too many open City Builder work orders (%s of %s): let the builders finish first",
   "mccitybuilder.line.on.road": "Road tool: click a start, then click to drop segments",
   "mccitybuilder.line.on.wall": "Wall tool: click a start, then click to drop segments",

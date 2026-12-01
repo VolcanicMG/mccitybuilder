@@ -151,6 +151,7 @@ final class PlanView {
         PieceCatalog.builtPieces = builtPieces;
         PieceCatalog.pieceDy = pieceDy;
         builtVersion++;
+        PlanAdopt.reset();
         LineUndo.resetUndo();
         builtEntries.clear();
         removalLine.clear();
@@ -847,6 +848,7 @@ final class PlanView {
     static void refreshLines() {
         // An incomplete layout (pieces still loading) is redone when a piece finished loading, or twice a second for
         // what that doesn't count (style folder lists), not every frame.
+        PlanAdopt.check();
         long now = System.currentTimeMillis();
         if (!linesDirty && !(waitingForPieces && (PieceCatalog.loadVersion != seenLoads || now - lastTry > 500))) return;
         seenLoads = PieceCatalog.loadVersion;
@@ -1198,7 +1200,7 @@ final class PlanView {
      * Takes these pieces (matched by blueprint, anchor and turns) out of the built records; a built segment left with
      * none leaves the plan (its cells are the new pieces' now). @return the pieces taken, by record key
      */
-    private static Map<String, List<Plan.BuiltPiece>> dropBuilt(List<PieceCatalog.Placed> gone) {
+    private static Map<String, List<Plan.BuiltPiece>> dropBuilt(List<PieceCatalog.Placed> gone, List<Plan.Line> dropped) {
         Map<String, List<Plan.BuiltPiece>> taken = new HashMap<>();
         // New lists: undo snapshots share the old ones.
         for (var en : builtPieces.entrySet()) {
@@ -1212,13 +1214,17 @@ final class PlanView {
         for (var k : taken.keySet())
             if (builtPieces.get(k).isEmpty()) {
                 builtPieces.remove(k);
-                lines.removeIf(l -> l.built() && Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(k));
+                for (Plan.Line l : lines) if (l.built() && Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(k)) dropped.add(l);
+                lines.removeAll(dropped);
             }
         return taken;
     }
 
-    /** @return true when the piece anchored at the "kept x y z" position went back into its record (its segment still there) */
-    private static boolean restoreKept(Map<String, List<Plan.BuiltPiece>> taken, String reason) {
+    /**
+     * @param dropped the segments {@link #dropBuilt} took out of the plan with them: one whose piece was kept comes back
+     * @return true when the piece anchored at the "kept x y z" position went back into its record
+     */
+    private static boolean restoreKept(Map<String, List<Plan.BuiltPiece>> taken, List<Plan.Line> dropped, String reason) {
         String[] f = reason.split(" ");
         if (f.length != 4) return false;
         int x, y, z;
@@ -1231,7 +1237,13 @@ final class PlanView {
         }
         for (var en : taken.entrySet())
             for (Plan.BuiltPiece b : en.getValue())
-                if (b.ax() == x && b.ay() == y && b.az() == z && builtPieces.containsKey(en.getKey())) {
+                if (b.ax() == x && b.ay() == y && b.az() == z) {
+                    if (!builtPieces.containsKey(en.getKey())) {
+                        Plan.Line back = dropped.stream().filter(l -> Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(en.getKey())).findFirst().orElse(null);
+                        if (back == null) return false;
+                        if (!lines.contains(back)) lines.add(back);
+                        builtPieces.put(en.getKey(), List.of());
+                    }
                     List<Plan.BuiltPiece> ps = new ArrayList<>(builtPieces.get(en.getKey()));
                     ps.add(b);
                     builtPieces.put(en.getKey(), ps);
@@ -1375,6 +1387,8 @@ final class PlanView {
     private static final Map<Integer, Map<PieceCatalog.Placed, Plan.Line>> batchRefills = new HashMap<>();
     // Accepted replacing batches: the built pieces they took out of the records (by record key), until the server says it kept one.
     private static final Map<Integer, Map<String, List<Plan.BuiltPiece>>> keptStash = new java.util.LinkedHashMap<>();
+    // The built segments those batches took out of the plan (all their pieces replaced): back if one of them was kept.
+    private static final Map<Integer, List<Plan.Line>> keptLines = new HashMap<>();
     private static final Map<Plan.Line, List<PieceCatalog.Placed>> acceptedPieces = new HashMap<>();
     private static int nextBatchId = 1;
     // Removal batches of built segments, and plan entries the server built (undo never plans them again).
@@ -1410,7 +1424,7 @@ final class PlanView {
         }
         // A replacing batch's old piece the server kept (a new piece failed): back in its segment's record.
         if (!r.accepted() && r.reason().startsWith("kept ") && keptStash.containsKey(r.id())) {
-            if (restoreKept(keptStash.get(r.id()), r.reason())) {
+            if (restoreKept(keptStash.get(r.id()), keptLines.getOrDefault(r.id(), List.of()), r.reason())) {
                 builtVersion++;
                 linesDirty = true;
                 save();
@@ -1444,8 +1458,14 @@ final class PlanView {
                     ps.addAll(PieceCatalog.freeze(arm, List.of(en.getKey())));
                     builtPieces.put(k, ps);
                 }
-            keptStash.put(r.id(), dropBuilt(gone));
-            while (keptStash.size() > 32) keptStash.remove(keptStash.keySet().iterator().next());
+            List<Plan.Line> dropped = new ArrayList<>();
+            keptStash.put(r.id(), dropBuilt(gone, dropped));
+            keptLines.put(r.id(), dropped);
+            while (keptStash.size() > 32) {
+                Integer old = keptStash.keySet().iterator().next();
+                keptStash.remove(old);
+                keptLines.remove(old);
+            }
             builtVersion++;
             linesDirty = true;
             save();
@@ -1455,9 +1475,17 @@ final class PlanView {
             waitUntil = System.currentTimeMillis() + 1_100;
             waitingFor = new Object();
         }
-        // A built segment's removal: taken down once the server accepted any of its batches.
+        // A built segment's removal: it leaves the plan once the server accepted any of its batches; refused (or no
+        // answer) it stays built, its other batches are dropped and the player is told.
         Plan.Line rm = removalLine.remove(r.id());
-        if (rm != null && r.accepted()) LineUndo.tookDown(rm);
+        if (rm != null && r.accepted()) {
+            removeLineValue(rm);
+            LineUndo.tookDown(rm);
+        } else if (rm != null) {
+            queue.removeIf(o -> o instanceof InstantBuild.PieceBatch b && removalLine.get(b.id()) == rm && removalLine.remove(b.id()) != null);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) mc.player.displayClientMessage(Component.translatable("mccitybuilder.line.remove_refused", r.reason()), false);
+        }
         if (l == null) return;
         if (r.accepted()) {
             if (sentNow != null) acceptedPieces.computeIfAbsent(l, k -> new ArrayList<>()).addAll(sentNow);
@@ -1494,5 +1522,25 @@ final class PlanView {
     /** @return creative requests still waiting to be sent */
     static int queued() {
         return queue.size() + (waitingFor != null ? 1 : 0);
+    }
+
+    /** @return true while a removal of this built segment waits for the server's answer */
+    static boolean removing(Plan.Line l) {
+        return removalLine.containsValue(l);
+    }
+
+    /** @return true while a build or removal is on its way (records and built segments may disagree until it is answered) */
+    static boolean busy() {
+        return queued() > 0 || !sending.isEmpty() || !removalLine.isEmpty();
+    }
+
+    /** Adds built segments recovered from the server's records ({@link PlanAdopt}) with their pieces and joint types; saved. */
+    static void adopt(List<Plan.Line> ls, Map<String, List<Plan.BuiltPiece>> built, Map<Long, Integer> joints) {
+        builtPieces.putAll(built);
+        jointTypes.putAll(joints);
+        builtVersion++;
+        List<Plan.Line> all = new ArrayList<>(lines);
+        all.addAll(ls);
+        setLines(all);
     }
 }

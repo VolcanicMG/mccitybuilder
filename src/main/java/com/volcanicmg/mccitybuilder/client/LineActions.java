@@ -112,15 +112,21 @@ final class LineActions {
         // Built records: with the server part their pieces are taken down too (creative: matching blocks removed at
         // once; survival: a builder's REMOVE order per piece, which clears whatever stands where its blocks are).
         checkpoint();
-        int sent = 0;
-        for (Plan.Line l : gone) if (l.built() && PlanView.sendRemoval(l)) sent++;
-        if (sent > 0) {
-            flash = Planner.creative() ? "mccitybuilder.line.built_deleted" : "mccitybuilder.line.built_remove_ordered";
-            flashArg = sent;
+        // A built segment stays in the plan until the server has taken it down (PlanView.onBatchResult): refused, no
+        // answer or nothing sent, it is still there, built.
+        int sent = 0, kept = 0;
+        List<Plan.Line> drop = new ArrayList<>();
+        for (Plan.Line l : gone)
+            if (!l.built()) drop.add(l);
+            else if (PlanView.removing(l) || PlanView.sendRemoval(l)) sent++;
+            else kept++;
+        if (sent > 0 || kept > 0) {
+            flash = kept > 0 ? "mccitybuilder.line.built_kept" : Planner.creative() ? "mccitybuilder.line.built_deleted" : "mccitybuilder.line.built_remove_ordered";
+            flashArg = kept > 0 ? kept : sent;
             flashUntil = System.currentTimeMillis() + 4000;
         }
         List<Plan.Line> keep = new ArrayList<>(PlanView.lines);
-        keep.removeAll(gone);
+        keep.removeAll(drop);
         PlanView.setLines(keep);
         select(List.of(), false);
         PlanView.selectedLine = -1;

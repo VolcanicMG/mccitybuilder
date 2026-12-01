@@ -1083,6 +1083,32 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   time-stamped, and a request releases only its own (a stuck piece finishing late can't clear a newer mark). Survival is checked when ordered: builders later replace what is there
   when they build.
 
+### Recorded pieces back into the plan (`planner/Adopt`, `client/PlanAdopt`)
+
+- End joins, T's and crosses work off built `Plan.Line`s and their `builtPieces`; a road the server recorded
+  (`BuiltRecords`) but the plan has no built segment for (a plan file lost or emptied, a removal refused after the
+  segment had left the plan) was only a decoration. `PlanAdopt.check` (top of `PlanView.refreshLines`, keyed by
+  decosVersion / builtVersion / setupVersion / line count; nothing while `PlanView.busy()`) takes this player's records
+  outside the plan (`PlannerDecos.otherPieces` + `own`: owner = player, unknown only in singleplayer), per pack and
+  family, and `Adopt` rebuilds them: touching pieces form a group; runs = straight / gate / cap / slope pieces side by
+  side along one axis; joints = corner / inner / T / cross / tower pieces at a run's end. Unknowns (each joint's cell,
+  shared by the runs between joints; a free run's line across; the leftover cells at a free end; the drawing
+  direction + flip) start from the boxes and are moved by laying the guess out with the normal
+  `PieceCatalog.layout` and comparing: a joint piece off by (dx, dz) moves its cell by that; a joint of another piece
+  gets the record's role as its joint type; a run that doesn't match tries one more leftover cell, then the other
+  direction flipped. A group is adopted only when the layout puts down exactly its records (path, orientation, anchor
+  x / z; the record's y is kept: the ground has changed since), whole or not at all; failures are logged once
+  ("kept as they are") and not tried again for the same records and set-up. Varied (variant -1) and slope-swapped
+  runs, by-hand joint turns, and groups touching a segment already in the plan stay decorations.
+- Pieces that just left the plan's built pieces (taken down, replaced by a T) wait until the server's record pages stop
+  listing them (at most 2 min): a removal's records go piece by piece after its answer, so it never comes straight back.
+  A plan load resets this. Blueprints still loading are retried every 2 s, every 30 s after five tries; a failed
+  blueprint or a pack the client lacks stays a decoration.
+- Removing a built segment (Remove / Del, `LineActions.removeHovered`) keeps it in the plan, built, until the server
+  accepts the removal (`PlanView.onBatchResult`): refused or unanswered it stays and the player is told
+  (`line.remove_refused`); without the server part nothing is sent and it stays (`line.built_kept`). A T's replaced
+  segment that the server kept a piece of (`kept x y z`) comes back into the plan with that piece.
+
 ### Single pieces (`SinglePicker.singlePanel`, `PlannerPlacing.single`, `PieceLayout.snapFlush`)
 
 - The road / wall panel's Single piece button (beside Edit) opens a picker where the Pieces panel opens: the family's
