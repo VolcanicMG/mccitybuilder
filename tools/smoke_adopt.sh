@@ -69,7 +69,6 @@ else
       k=$(ad_index road "$a" "$b"); pcs0=$(B pieces "$k" | sort)
       ans=$(B forgetbuilt); B planner off >/dev/null; sleep 2; B planner on >/dev/null; sleep 2
       B tool off >/dev/null; B tool road >/dev/null
-      # (pieces that just left the plan wait 15 s for their records to go: a removal's records come a moment after its answer)
       got=""; for _ in $(seq 45); do got=$(ad_built_on "$cz" $((cx - 20)) $((cx + 20))); [ -n "$got" ] && break; sleep 1; done
       if [ -z "$got" ]; then step "adopt: the road is a built segment again after the plan lost it" fail "$ans; $(B lineinfo)"
       else
@@ -105,6 +104,15 @@ else
         done
         left=$(ad_built_on "$cz" $((cx - 20)) $((cx + 20)))
         [ -z "$left" ] && step "adopt: the adopted road and its joins are removed again" ok || step "adopt: the adopted road and its joins are removed again" fail "$left; $(B lineinfo | tail -4)"
+        # A removal the server refuses (a built segment of a pack it doesn't have: not_piece): the segment stays in the plan, built, and the player is told.
+        fz=$((cz + 30)); fa="$cx,$fz"; fb="$((cx + 6)),$fz"
+        B fakebuilt "$cx $fz $((cx + 6)) $fz" >/dev/null; sleep 1
+        B removeline "$cx $fz $((cx + 6)) $fz take" >/dev/null; sleep 5
+        kf=$(ad_index road "$fa" "$fb")
+        told=$(grep -c "wasn't removed (not_piece)" ~/mcdev/testing-claude/logs/latest.log 2>/dev/null)
+        [ -n "$kf" ] && [ "$(ad_field "$kf" built)" = true ] && [ "${told:-0}" -ge 1 ] && step "adopt: a refused removal leaves the segment built in the plan (and says so)" ok \
+          || step "adopt: a refused removal leaves the segment built in the plan" fail "index '$kf', told $told; $(B lineinfo | tail -3)"
+        B fakebuilt clear >/dev/null
       fi
     fi
   fi

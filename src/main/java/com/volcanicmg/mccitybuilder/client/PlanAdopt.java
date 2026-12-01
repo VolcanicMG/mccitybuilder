@@ -23,18 +23,27 @@ final class PlanAdopt {
 
     private static Object doneFor;
     private static long lastTry;
-    // Something was still loading on the last pass.
+    // Something was still loading on the last pass, and how many passes in a row it was (the retry backs off).
     private static boolean waiting;
+    private static int waits;
     // Groups of records that didn't reproduce (Adopt's signatures), per pack and that pack's set-up: not tried again
     // until that set-up changes (another pack's alignments don't count).
     private static final Map<String, java.util.Set<String>> failed = new HashMap<>();
 
     // "path|x|y|z" of the plan's built pieces when last looked at, and pieces that left them since (taken down, replaced,
-    // removed) with when: their records go a moment later (the server sends records at most every 2 s), so they wait.
+    // removed) with when: they wait until the server's records stop listing them (a removal's records go piece by piece,
+    // after its answer), at most LEFT_MS.
     private static java.util.Set<String> lastBuilt = java.util.Set.of();
     private static int lastBuiltVersion = Integer.MIN_VALUE;
     private static final Map<String, Long> left = new HashMap<>();
-    static final long LEFT_MS = 15_000;
+    static final long LEFT_MS = 120_000;
+
+    /** A plan was (re)loaded or lost: its built pieces are where the plan starts, none of them were just taken down. */
+    static void reset() {
+        lastBuilt = java.util.Set.of();
+        lastBuiltVersion = Integer.MIN_VALUE;
+        left.clear();
+    }
 
     /** Adopts what it can (called before each plan layout); cheap when nothing changed. */
     static void check() {
@@ -47,12 +56,17 @@ final class PlanAdopt {
             for (String k : lastBuilt) if (!cur.contains(k)) left.put(k, now);
             lastBuilt = cur;
         }
-        left.values().removeIf(t -> now - t > LEFT_MS);
         if (Planner.colony == null || mc.level == null || PlanView.busy()) return;
+        if (!left.isEmpty()) {
+            java.util.Set<String> listed = new java.util.HashSet<>();
+            for (Planner.Deco d : PlannerDecos.synced()) listed.add(d.path() + "|" + d.pos().getX() + "|" + d.pos().getY() + "|" + d.pos().getZ());
+            left.entrySet().removeIf(e -> now - e.getValue() > LEFT_MS || !listed.contains(e.getKey()));
+        }
         List<Object> key = List.of(PlannerDecos.decosVersion, Planner.colony.getID(), String.valueOf(mc.level.dimension()), PlanView.builtVersion,
                 PieceCatalog.setupVersion, PlanView.lines.size());
-        // Blueprints still loading: again when one finished, or every 2 s.
-        if (key.equals(doneFor) && !(waiting && now - lastTry > 2000)) return;
+        // Blueprints still loading: again every 2 s, every 30 s after five tries; a change starts over.
+        if (key.equals(doneFor) && !(waiting && now - lastTry > (waits > 5 ? 30_000 : 2000))) return;
+        waits = key.equals(doneFor) ? waits + 1 : 0;
         doneFor = key;
         lastTry = now;
         waiting = false;
@@ -72,8 +86,10 @@ final class PlanAdopt {
             int turns = PlannerDecos.turns(d.rot());
             Map<String, PieceSets.Family> fs = PieceCatalog.families(d.pack());
             PieceCatalog.Placed p = turns < 0 ? null : PlannerDecos.placed(d);
+            // A blueprint that failed to load, or a pack the client doesn't have: it stays a decoration (no retry).
+            if (turns < 0 || PieceCatalog.failed(d.pack(), d.path()) || com.ldtteam.structurize.storage.StructurePacks.getStructurePack(d.pack()) == null) continue;
             if (fs == null || p == null) {
-                waiting |= turns >= 0;
+                waiting = true;
                 continue;
             }
             String base = PieceLayoutCrops.cropBase(d.path());
@@ -97,7 +113,9 @@ final class PlanAdopt {
         if (!outside.isEmpty())
             CityBuilder.LOGGER.debug("CityBuilder: {} recorded pieces outside the plan: {} others', {} own in a set{}", outside.size(), notOwn, seen, waiting ? " (some loading)" : "");
         if (by.isEmpty()) return;
+        boolean[] laid = {false};
         Adopt.Layout layout = (ls, types) -> {
+            laid[0] = true;
             com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.jointFirst = false;
             PieceCatalog.Layout lay = PieceCatalog.layout(ls, types);
             if (!lay.complete()) return null;
@@ -126,8 +144,8 @@ final class PlanAdopt {
             built.putAll(r.built());
             joints.putAll(r.joints());
         }
-        // The trial layouts left PieceCatalog's per-layout state behind: the plan is laid out again either way.
-        PlanView.relayout();
+        // The trial layouts left PieceCatalog's per-layout state behind: the plan is laid out again.
+        if (laid[0]) PlanView.relayout();
         if (add.isEmpty()) return;
         int pieces = 0;
         for (List<Plan.BuiltPiece> ps : built.values()) pieces += ps.size();

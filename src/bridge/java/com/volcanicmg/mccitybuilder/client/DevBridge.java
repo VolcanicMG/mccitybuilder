@@ -547,12 +547,27 @@ public final class DevBridge {
             case "/removeline" -> client(() -> {
                 int[] v = {Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])};
                 var ls = new java.util.ArrayList<>(PlanView.lines);
-                // "take": a built one is taken down on the server too (its blocks and records go).
+                // "take": a built one is taken down on the server too (its blocks and records go); like Remove, it leaves the plan once the server accepts.
                 if (a.length > 4 && a[4].equals("take"))
-                    for (var l : ls) if (l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]) PlanView.sendRemoval(l);
-                ls.removeIf(l -> (a.length > 4 || !l.built()) && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]);
+                    for (var l : ls) if (l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3] && !PlanView.removing(l)) PlanView.sendRemoval(l);
+                ls.removeIf(l -> !l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]);
                 PlanView.setLines(ls);
                 PlanView.linesChanged();
+                return "lines=" + PlanView.lines.size();
+            });
+            // x0 z0 x1 z1: a built road segment of a pack the server doesn't have, one piece (its removal is refused: not_piece); "clear" drops them again.
+            case "/fakebuilt" -> client(() -> {
+                var ls = new java.util.ArrayList<>(PlanView.lines);
+                ls.removeIf(l -> l.pack().equals("no such pack"));
+                if (!a[0].equals("clear")) {
+                    int[] v = {Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])};
+                    var l = new com.volcanicmg.mccitybuilder.planner.Plan.Line("road", v[0], v[1], v[2], v[3], "no such pack", "road:x", 1, 0, false, false).asBuilt();
+                    ls.add(l);
+                    PlanView.builtPieces.put(com.volcanicmg.mccitybuilder.planner.Plan.lineKey(v[0], v[1], v[2], v[3]), java.util.List.of(new com.volcanicmg.mccitybuilder.planner.Plan.BuiltPiece(v[0], v[1], v[2], v[3],
+                            "infrastructure/roads/x.blueprint", 0, v[0], 70, v[1], v[0], v[1], v[0] + 2, v[1] + 2, "STRAIGHT")));
+                    PlanView.builtVersion++;
+                }
+                PlanView.setLines(ls);
                 return "lines=" + PlanView.lines.size();
             });
             // Drops every built segment and its pieces from the plan (a lost plan), leaving the world and the server's records; answers the segment count.
@@ -561,6 +576,7 @@ public final class DevBridge {
                 ls.removeIf(com.volcanicmg.mccitybuilder.planner.Plan.Line::built);
                 PlanView.builtPieces.clear();
                 PlanView.builtVersion++;
+                PlanAdopt.reset();
                 PlanView.setLines(ls);
                 PlanView.flushSave();
                 return "lines=" + PlanView.lines.size();

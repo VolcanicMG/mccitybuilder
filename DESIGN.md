@@ -1058,8 +1058,14 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   x / z; the record's y is kept: the ground has changed since), whole or not at all; failures are logged once
   ("kept as they are") and not tried again for the same records and set-up. Varied (variant -1) and slope-swapped
   runs, by-hand joint turns, and groups touching a segment already in the plan stay decorations.
-- Pieces that just left the plan's built pieces (taken down, replaced by a T) wait 15 s: their records go a moment
-  after the answer (records are pushed at most every 2 s), so a removal never comes straight back.
+- Pieces that just left the plan's built pieces (taken down, replaced by a T) wait until the server's record pages stop
+  listing them (at most 2 min): a removal's records go piece by piece after its answer, so it never comes straight back.
+  A plan load resets this. Blueprints still loading are retried every 2 s, every 30 s after five tries; a failed
+  blueprint or a pack the client lacks stays a decoration.
+- Removing a built segment (Remove / Del, `LineActions.removeHovered`) keeps it in the plan, built, until the server
+  accepts the removal (`PlanView.onBatchResult`): refused or unanswered it stays and the player is told
+  (`line.remove_refused`); without the server part nothing is sent and it stays (`line.built_kept`). A T's replaced
+  segment that the server kept a piece of (`kept x y z`) comes back into the plan with that piece.
 
 ### Single pieces (`SinglePicker.singlePanel`, `PlannerPlacing.single`, `PieceLayout.snapFlush`)
 
