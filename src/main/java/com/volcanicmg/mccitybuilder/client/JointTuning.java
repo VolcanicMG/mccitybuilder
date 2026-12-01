@@ -234,9 +234,9 @@ final class JointTuning {
         return PieceCatalog.failed(ui.pack, sp.path()) || PieceCatalog.failed(ui.pack, jp.path());
     }
 
-    /** @return the problems a laid-out case has: overlap (a run would clear or replace joint blocks), nofit (no contact or a poor match), offcentre (a run more than a cell off the joint's centre) */
+    /** @return the problems a laid-out case has: overlap (a run would clear or replace joint blocks), nofit (no contact or a poor match), offcentre (a run more than a cell off the joint's centre), througharms (a road's two opposite arms sit on different lines) */
     List<String> issues(Layout l) {
-        boolean overlap = false, nofit = false, off = false, opening = false, road = ui.fam != null && ui.fam.startsWith("road:");
+        boolean overlap = false, nofit = false, off = false, opening = false, through = false, road = ui.fam != null && ui.fam.startsWith("road:");
         for (Run r : l.runs()) {
             PieceLayout.Fit f = r.fit();
             overlap |= PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth());
@@ -245,6 +245,10 @@ final class JointTuning {
             int[] b = ui.runBoxes(l, r).get(0);
             int lat = r.out() % 2 == 0 ? 1 : 0;
             off |= Math.abs(b[lat] + b[lat + 2] - l.jb()[lat] - l.jb()[lat + 2]) > 2;
+            // One road running through (opposite arms, the same straight) must sit on one line.
+            for (Run o : l.runs())
+                if (o.out() == (r.out() + 2) % 4 && r.out() < o.out() && java.util.Arrays.equals(r.grid().ids(), o.grid().ids()))
+                    through |= ui.runBoxes(l, o).get(0)[lat] != b[lat];
         }
         List<String> out = new ArrayList<>();
         if (overlap) out.add("overlap");
@@ -252,6 +256,7 @@ final class JointTuning {
         if (opening) out.add(l.tower() ? "towergap" : "opening");
         if (nofit) out.add("nofit");
         if (off) out.add("offcentre");
+        if (through) out.add("througharms");
         return out;
     }
 

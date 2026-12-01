@@ -343,6 +343,10 @@ final class JointEditorDraw {
         ui.button(g, ix + half + 2, iy, iw - half - 2, 20, tr("mccitybuilder.fix.mirror"), false, false, 0, mx, my, () -> ui.confirm(() -> ui.mirrorJoint(lay)));
         if (in(mx, my, ix + half + 2, iy, iw - half - 2, 20)) ui.hoverTip = tr("mccitybuilder.fix.mirror.tip");
         iy += 24;
+        // Back to the automatic layout: drops this case's saved nudges and turn (the same as Advanced's Auto-align).
+        ui.button(g, ix, iy, iw, 20, tr("mccitybuilder.fix.reset"), false, false, 0, mx, my, () -> ui.autoAlign(lay));
+        if (in(mx, my, ix, iy, iw, 20)) ui.hoverTip = tr("mccitybuilder.fix.reset.tip");
+        iy += 24;
         if (ui.note != null && System.currentTimeMillis() < ui.noteUntil) iy = wrapped(g, ui.note, ix, iy, iw, 0xFF804000);
         return iy;
     }
