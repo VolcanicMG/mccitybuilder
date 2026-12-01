@@ -110,7 +110,7 @@ else
           if [ -n "$other" ]; then
             set -- $other; B orderrun "$1 cancel" >/dev/null; sleep 5
             [ -z "$(bb_orders $box | awk -v x="$2" -v z="$3" -v n="$4" '$2 == x && $3 == z && $4 == n')" ] && [ "$(bb_probe)" = 0 ] \
-              && step "builder T: an order cancelled before it started isn't ordered again, no hole" ok || step "builder T: an untouched cancel" fail "$(bb_orders $box)"
+              && step "builder T: an order cancelled before it started isn't ordered again, no hole" ok || step "builder T: an untouched cancel" fail "cancelled [$other] holes $(bb_probe) tops [$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))] vs [$tops0]; orders [$(bb_orders $box | tr "\n" "|")]"
           else echo "SKIP  builder T: the cross had no refill order to cancel ($rep)"; fi
           worst=0
           for id in $(bb_orders $box "replaces_road" | cut -d' ' -f1); do B orderrun "$id full" >/dev/null; sleep 0.5; h=$(bb_probe); [ "$h" -gt "$worst" ] && worst=$h; done

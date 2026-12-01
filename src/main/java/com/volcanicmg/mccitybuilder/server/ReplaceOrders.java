@@ -80,10 +80,16 @@ public final class ReplaceOrders {
         s.setDirty();
     }
 
-    /** @return a hash of the block states in the box (what a builder that started would have changed) */
+    /**
+     * @return a hash of the block states in the box (what a builder that started would have changed); MineColonies'
+     * construction tape counts as air (every order puts it round its box and takes it away, neighbours' tape included)
+     */
     static long hash(ServerLevel level, BlockPos origin, BlockPos far) {
         long h = 1;
-        for (BlockPos p : BlockPos.betweenClosed(origin, far)) h = h * 31 + Block.getId(level.getBlockState(p));
+        for (BlockPos p : BlockPos.betweenClosed(origin, far)) {
+            BlockState s = level.getBlockState(p);
+            h = h * 31 + (s.getBlock() instanceof com.minecolonies.api.blocks.decorative.AbstractBlockMinecoloniesConstructionTape<?> ? 0 : Block.getId(s));
+        }
         return h;
     }
 
