@@ -74,7 +74,7 @@ final class LineActions {
         long now = System.currentTimeMillis();
         if (!loading) fillLoadingSince = 0;
         else if (fillLoadingSince == 0) fillLoadingSince = now;
-        String[] msg = loading && now - fillLoadingSince > 10_000 ? new String[]{"mccitybuilder.line.fill_hung", "" + stuck}
+        String[] msg = loading && now - fillLoadingSince > 10_000 ? new String[]{stuck == 1 ? "mccitybuilder.line.fill_hung_one" : "mccitybuilder.line.fill_hung", "" + stuck}
                 : com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.fillMessage(at.size(), stuck, loading, failed, gap);
         flash = msg[0];
         flashArg = msg[1];

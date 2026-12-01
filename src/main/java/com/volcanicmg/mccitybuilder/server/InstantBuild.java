@@ -441,6 +441,9 @@ public final class InstantBuild {
         IColony colony;
         // Old pieces' own unstarted City Builder build orders, by anchor: cancelled only once every new piece is in.
         final Map<BlockPos, com.minecolonies.api.colony.workorders.IServerWorkOrder> oldOrders = new HashMap<>();
+        // Each new piece's place in the group's order: one at an old order's anchor goes last and only after every new
+        // piece before it was placed, so a later refusal can never leave it beside a kept old order there.
+        final Map<Request, Integer> seq = new java.util.IdentityHashMap<>();
         // The new pieces' boxes {x0, y0, z0, x1, y1, z1} as pasted: the old pieces' take-down never touches their columns.
         final List<int[]> boxes = new ArrayList<>();
     }
@@ -576,13 +579,17 @@ public final class InstantBuild {
             group.oldOrders.putAll(oldOrders);
             if (!oldOrders.isEmpty()) openGroups.computeIfAbsent(p.getUUID(), k -> new ArrayList<>()).add(group);
         }
-        for (Piece pc : b.pieces) {
+        // A replacing batch: new pieces first, those at an old order's anchor last of them, then the old pieces.
+        List<Piece> inOrder = new ArrayList<>(b.pieces);
+        if (group != null)
+            inOrder.sort(java.util.Comparator.comparingInt(pc -> (pc.rot & REMOVE_FLAG) != 0 ? 2 : oldOrders.containsKey(pc.pos) ? 1 : 0));
+        for (Piece pc : inOrder) {
             boolean old = group != null && (pc.rot & REMOVE_FLAG) != 0;
             Request rq = new Request(old ? DECO_DELETE : kind, pc.pos, 0, b.pack, pc.path, RotationMirror.values()[Math.floorMod(pc.rot & ~REMOVE_FLAG, RotationMirror.values().length)],
                     0, BlockPos.ZERO, RotationMirror.NONE, pc.crop, b.builder);
             if (group != null) {
                 replaceOf.put(rq, group);
-                if (!old) group.pastes++;
+                if (!old) group.seq.put(rq, group.pastes++);
             }
             q.add(rq);
         }
@@ -864,6 +871,12 @@ public final class InstantBuild {
         boolean removes = r.mode == DECO_DELETE || r.mode == DECO_MOVE || r.mode == DECO_REMOVE_ORDER;
         BlockPos recAt = r.mode == DECO_MOVE ? r.from : r.pos;
         int recRot = r.mode == DECO_MOVE ? r.fromRot.ordinal() : rot.ordinal();
+        Replace ng = r.mode != DECO_DELETE ? replaceOf.get(r) : null;
+        if (ng != null && !com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(ng.oldOrders.containsKey(r.pos), ng.placed, ng.seq.getOrDefault(r, -1))) {
+            // An earlier new piece was refused: the old order there stays, so nothing new goes on its anchor beside it.
+            reject(p, r, "an earlier replacing piece was refused: the old order at " + r.pos.toShortString() + " stays");
+            return false;
+        }
         Replace og = r.mode == DECO_DELETE ? replaceOf.get(r) : null;
         if (og != null && og.ordered) {
             // Builder modes: the new pieces' orders build over it; its record goes once every one of them was ordered.

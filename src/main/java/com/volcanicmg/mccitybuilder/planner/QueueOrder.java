@@ -106,6 +106,18 @@ public final class QueueOrder {
         return diff <= Math.max(1, now.length / 50);
     }
 
+    /**
+     * A replacing batch's new piece at the anchor of an old order it replaces goes after the batch's other new pieces,
+     * and only when every one before it was placed: else the old order stays there and a new one beside it could have
+     * the old piece laid back over the joint.
+     *
+     * @param atOldOrder the piece's anchor holds an old order the batch replaces; @param placed new pieces placed so far
+     * @param seq the piece's place among the batch's new pieces (0 first)
+     */
+    public static boolean mayTakeAnchor(boolean atOldOrder, int placed, int seq) {
+        return !atOldOrder || placed == seq;
+    }
+
     /** What a watched replacement order (a new piece built over a built road) needs next. */
     public enum ReplaceStep { WAIT, DONE, REORDER, GIVE_UP }
 

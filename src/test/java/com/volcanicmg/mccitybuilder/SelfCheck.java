@@ -4186,6 +4186,9 @@ public final class SelfCheck {
                 "built T: an unstarted order of the old piece is cancelled, a started one (or another kind) refuses");
         check(com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(false, false).name().equals("REFUSE"),
                 "built T: a flagged piece over an order City Builder didn't record (a player's own) never cancels it");
+        // A later new piece refused: the one at the old order's anchor (ordered last) doesn't go beside the kept old order.
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(true, 2, 2) && !com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(true, 1, 2)
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(false, 0, 2), "built T: no new order at a kept old order's anchor");
         // The cancel watch's "untouched": the piece's solid cells as ordered, at most 2 % (at least one) changed.
         int[] cells = new int[100];
         int[] stray = cells.clone(), begun = cells.clone();
