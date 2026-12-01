@@ -79,6 +79,8 @@ tasks.register('selfCheck', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.volcanicmg.mccitybuilder.SelfCheck'
     jvmArgs '-ea'
+    // Dev: ./gradlew selfCheck -PscArgs="-DwriteBaseline=true" rewrites the baselines.
+    if (project.hasProperty('scArgs')) jvmArgs project.property('scArgs').toString().split(' ').toList()
 }
 tasks.named('check') { dependsOn 'selfCheck' }
 // Mock of the planner UI with the real vanilla font and sprites (not part of check).
@@ -101,6 +103,20 @@ tasks.register('jointAudit', JavaExec) {
     mainClass = 'com.volcanicmg.mccitybuilder.JointAudit'
     args = [project.findProperty('out') ?: "${buildDir}/joint-audit.md"]
     jvmArgs '-Djava.awt.headless=true'
+}
+// Tunes the failing joints of the bundled packs into src/main/resources/mccitybuilder/alignments (dev): ./gradlew jointTune -Ponly='fortress|incan'
+tasks.register('jointTune', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.volcanicmg.mccitybuilder.JointTune'
+    args = [project.findProperty('only') ?: '.*']
+    jvmArgs '-Djava.awt.headless=true'
+    if (project.hasProperty('tuneDebug')) jvmArgs "-DtuneDebug=${project.property('tuneDebug')}"
+}
+// One laid-out joint's cross-sections (dev): ./gradlew probe -Ppa="darkoak infrastructure/roads L3,L-left"
+tasks.register('probe', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.volcanicmg.mccitybuilder.Probe'
+    args = (project.findProperty('pa') ?: '').toString().split(',').toList()
 }
 // What piece-set detection makes of other packs' jars (not part of check): ./gradlew pieceScan -Pjars=a.jar,b.jar
 tasks.register('pieceScan', JavaExec) {

@@ -168,6 +168,8 @@ public final class PieceSets {
         Role tag = tagRole(n);
         if (tag != null) return tag;
         if (has(n, "gate", "drawbridge", "barbican")) return Role.GATE;
+        // A bridge's span, start or pillars (lostcity's fancy_bridge_cross_pillars is no cross, its _segment no straight) is no set piece.
+        if (has(n, "bridge")) return Role.OTHER;
         if (has(n, "inner", "insidecorner", "incorner", "cornerin", "insideturn")) return Role.INNER;
         if (has(n, "crossthree", "threeway", "three_way", "three-way")) return Role.TEE;
         if (has(n, "tjunction", "tcorner", "t_junction", "junction", "end_t") || token(n, "tee")) return Role.TEE;

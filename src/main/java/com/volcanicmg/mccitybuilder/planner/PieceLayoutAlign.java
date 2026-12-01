@@ -118,17 +118,37 @@ public final class PieceLayoutAlign {
      */
     public static boolean opening(Grid joint, int jx, int jz, Grid straight, int sx, int sz, int d, boolean road) {
         boolean alongX = d % 2 == 0, plus = d == 0 || d == 1;
-        int[] j = bandExtent(joint, alongX ? jx : jz, alongX, road), s = bandExtent(straight, alongX ? sx : sz, alongX, road);
+        int lift = road ? surfaceLift(straight) : 0;
+        int[] j = bandExtent(joint, alongX ? jx : jz, alongX, road, lift), s = bandExtent(straight, alongX ? sx : sz, alongX, road, lift);
         if (j == null || s == null) return false;
         return plus ? s[0] - j[1] > 1 : j[0] - s[1] > 1;
     }
 
-    /** @return {min, max} along the axis of the blocks in the counted band (world y from the ground: all above it, or the road surface's), or null for none */
-    static int[] bandExtent(Grid g, int origin, boolean alongX, boolean road) {
+    /**
+     * @return how far a road's walking surface stands above the usual band's top (y -2..1 around the ground): 0 for a road on the ground, more
+     * for a raised walkway (the treehouse styles' decks on stilts), whose posts alone would otherwise be counted as the road
+     */
+    static int surfaceLift(Grid g) {
+        int best = 0, surface = 0;
+        for (int y = 0; y < g.sy(); y++) {
+            int n = 0;
+            for (int z = 0; z < g.sz(); z++)
+                for (int x = 0; x < g.sx(); x++) if (g.id(x, y, z) > 0) n++;
+            int wy = y - g.ground();
+            if (wy >= -2 && n >= best && n > 0) {
+                best = n;
+                surface = wy;
+            }
+        }
+        return surface > 1 ? surface + 1 : 0;
+    }
+
+    /** @return {min, max} along the axis of the blocks in the counted band (world y from the ground: all above it, or the road surface's, {@code lift} higher), or null for none */
+    static int[] bandExtent(Grid g, int origin, boolean alongX, boolean road, int lift) {
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int y = 0; y < g.sy(); y++) {
             int wy = y - g.ground();
-            if (road ? wy < -2 || wy > 1 : wy < 0) continue;
+            if (road ? wy < -2 + lift || wy > 1 + lift : wy < 0) continue;
             for (int z = 0; z < g.sz(); z++)
                 for (int x = 0; x < g.sx(); x++)
                     if (g.id(x, y, z) > 0) {
