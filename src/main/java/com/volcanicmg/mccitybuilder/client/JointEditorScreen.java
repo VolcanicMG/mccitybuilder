@@ -42,6 +42,8 @@ final class JointEditorScreen extends Screen {
     String pack, fam;
     // The level the layout takes (the line panel's, for the joint count), or -1 = the line tool's.
     int lvl = -1;
+    // The card view on entry, put back on leaving (dragging the 3D view turns PieceView's shared angle).
+    private final float[] cardView = {PieceView.yaw, PieceView.pitch, PieceView.zoom};
     // turn: the joint piece's orientation chosen here (PieceLayout orientation, mirrored with PieceLayout.MIRROR), -1 = auto
     int role, kase, turn = -1, runSel;
     // The hovered button's tooltip this frame, or null.
@@ -159,6 +161,10 @@ final class JointEditorScreen extends Screen {
     public void removed() {
         // However the screen goes (Esc, the planner ending, death, another screen), unsaved drafts don't stay.
         PieceCatalogSetup.clearDrafts();
+        // Turning this view must not leave every piece card and decoration tile at its angle.
+        PieceView.yaw = cardView[0];
+        PieceView.pitch = cardView[1];
+        PieceView.zoom = cardView[2];
     }
 
     @Override

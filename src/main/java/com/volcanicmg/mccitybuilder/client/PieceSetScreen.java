@@ -24,6 +24,8 @@ final class PieceSetScreen extends Screen {
     private static final String NOT_IN_SET = "not";
 
     private final String pack, folder;
+    // The card view on entry, put back on leaving (dragging the 3D view turns PieceView's shared angle).
+    private final float[] cardView = {PieceView.yaw, PieceView.pitch, PieceView.zoom};
     private final String focusFamily;
     // Unsaved changes: override key -> value (null: drop the player's key, back to detection).
     private final Map<String, String> changes = new LinkedHashMap<>();
@@ -758,6 +760,10 @@ final class PieceSetScreen extends Screen {
     public void removed() {
         if (previewKey != null) PieceView.forget(previewKey);
         previewKey = null;
+        // Turning this view must not leave every piece card and decoration tile at its angle.
+        PieceView.yaw = cardView[0];
+        PieceView.pitch = cardView[1];
+        PieceView.zoom = cardView[2];
     }
 
     private int button(GuiGraphics g, int x, int y, int w, String label, int mx, int my, Runnable run) {
