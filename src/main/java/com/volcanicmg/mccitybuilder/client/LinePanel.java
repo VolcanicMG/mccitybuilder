@@ -80,8 +80,8 @@ final class LinePanel {
      */
     static String steepHint(Plan.Line sel) {
         // A refused route says why on two lines, like a too-steep segment.
-        if (RouteView.on && RouteView.phase == RouteView.Phase.FAILED && PlanView.progress() == null) return RouteView.status().getString();
-        if (RouteView.on || PlanView.progress() != null) return null;
+        if (RouteView.on && RouteView.phase == RouteView.Phase.FAILED && PlanCommit.progress() == null) return RouteView.status().getString();
+        if (RouteView.on || PlanCommit.progress() != null) return null;
         boolean steep;
         if (sel != null) steep = PlanView.selectedLine < PlanView.lineSteep.size() && PlanView.lineSteep.get(PlanView.selectedLine) != null;
         else steep = !LineEdit.edit && LineView.hoverLine < 0 && LineView.start != null && LineView.liveSteep != null;
@@ -179,8 +179,8 @@ final class LinePanel {
         bigDrawn = null;
         lineBlock = bigBlock = null;
         // The Single piece tool lives with the road / wall tool (and not while a segment is selected or edited).
-        if (singleOpen && (!LineView.active() || LineEdit.edit || PlanView.selectedLine() != null)) closeSingle();
-        if (!LineView.active() && PlanView.selectedLine() == null) {
+        if (singleOpen && (!LineView.active() || LineEdit.edit || PlanLines.selectedLine() != null)) closeSingle();
+        if (!LineView.active() && PlanLines.selectedLine() == null) {
             editorOpen = false;
             // Open from the plan panel's button: that panel shows it.
             if (!PlanView.on) MaterialsView.open = false;
@@ -188,7 +188,7 @@ final class LinePanel {
             return;
         }
         MaterialsView.poll();
-        Plan.Line sel = PlanView.selectedLine();
+        Plan.Line sel = PlanLines.selectedLine();
         String tool = sel != null ? sel.tool() : LineView.tool, pk = sel != null ? sel.pack() : pack();
         String status = sel != null ? null : LineView.status();
         String fam = sel != null ? sel.family() : status == null ? LineView.family() : null;
@@ -453,7 +453,7 @@ final class LinePanel {
                 if (LineView.liveShort > 0) info = Component.translatable("mccitybuilder.line.short_fix", LineView.liveShort).getString();
             }
             if (RouteView.on) info = RouteView.status().getString();
-            Component prog = PlanView.progress();
+            Component prog = PlanCommit.progress();
             if (prog != null) info = prog.getString();
             // Too steep to walk: why and how to fix it, over the numbers, on two lines (the panel made room).
             if (hint != null) {
@@ -493,11 +493,11 @@ final class LinePanel {
         boolean server = Planner.serverInstant();
         String[] bkeys = {"undo", "remove", "clear", "done", "build"};
         boolean canRemove = LineView.hoverLine >= 0 || sel != null || !LineEdit.sel.isEmpty();
-        boolean[] off = {!LineUndo.canUndo(), !canRemove, PlanView.lines.stream().noneMatch(l -> l.tool().equals(tool) && !PlanView.locked(l)),
+        boolean[] off = {!LineUndo.canUndo(), !canRemove, PlanView.lines.stream().noneMatch(l -> l.tool().equals(tool) && !PlanLines.locked(l)),
                 LineView.start == null, PlanView.lines.isEmpty() && PlanView.entries.isEmpty()};
         Runnable[] run = {LineUndo::undo, () -> {
             if (LineActions.removeHovered()) ui.toast(Component.translatable("mccitybuilder.line.removed"));
-        }, LineActions::clearTool, LineView::finishChain, () -> ui.toast(PlanView.commit(false))};
+        }, LineActions::clearTool, LineView::finishChain, () -> ui.toast(PlanCommit.commit(false))};
         int[] fw = {22, 46, 42, 36, iw - 22 - 46 - 42 - 36 - 8};
         int bx = ix;
         for (int i = 0; i < 5; i++) {

@@ -99,7 +99,7 @@ final class LineEdit {
         int[] from = hit == null ? null : new int[]{hit.getBlockPos().getX(), hit.getBlockPos().getZ()};
         closeJointMenu(false);
         // A planned single piece under the cursor: selected (it edits like a plan entry); a drag lifts it.
-        int single = hoverJoint == null && hit != null ? PlanView.singleAt(hit.getBlockPos()) : -1;
+        int single = hoverJoint == null && hit != null ? PlanSingles.singleAt(hit.getBlockPos()) : -1;
         singlePress = null;
         if (single >= 0) {
             select(List.of(), false);
@@ -107,13 +107,13 @@ final class LineEdit {
             singlePress = from;
             return;
         }
-        if (PlanView.singleSelected()) PlanView.selected = -1;
+        if (PlanSingles.singleSelected()) PlanView.selected = -1;
         if (hoverJoint != null) {
             select(List.of(), false);
             selectedJoint = hoverJoint.clone();
             openJointMenu();
             // A node a built segment ends at opens the menu but never drags (that end can't move).
-            if (from != null && Plan.nodeMovable(PlanView.lines, selectedJoint, PlanView::locked)) startDrag(2, List.of(selectedJoint), from);
+            if (from != null && Plan.nodeMovable(PlanView.lines, selectedJoint, PlanLines::locked)) startDrag(2, List.of(selectedJoint), from);
             return;
         }
         if (line < 0) {
@@ -124,7 +124,7 @@ final class LineEdit {
         if (!sel.contains(line) || whole && !selWhole || dbl) select(whole ? Plan.connected(PlanView.lines, line) : List.of(line), whole);
         else if (hoverMid < 0 && !sel.contains(body)) return;
         // A built segment is selected (Del / Remove), never dragged.
-        if (from == null || sel.stream().anyMatch(i -> i < PlanView.lines.size() && PlanView.locked(PlanView.lines.get(i)))) return;
+        if (from == null || sel.stream().anyMatch(i -> i < PlanView.lines.size() && PlanLines.locked(PlanView.lines.get(i)))) return;
         List<int[]> pts = new ArrayList<>();
         for (int i : sel) for (int[] e : PlanView.lines.get(i).ends()) if (pts.stream().noneMatch(p -> p[0] == e[0] && p[1] == e[1])) pts.add(e);
         startDrag(1, pts, from);
@@ -174,7 +174,7 @@ final class LineEdit {
         int dx = c[0] - dragFrom[0], dz = c[1] - dragFrom[1];
         List<int[]> lens = lensAll();
         if (!free) {
-            int[] f = Plan.fitMove(PlanView.lines, dragPoints, dx, dz, PlanView::locked, PlanView.lineOffs, lens, 9);
+            int[] f = Plan.fitMove(PlanView.lines, dragPoints, dx, dz, PlanLines::locked, PlanView.lineOffs, lens, 9);
             if (f != null) {
                 dx = f[0];
                 dz = f[1];
@@ -183,7 +183,7 @@ final class LineEdit {
         dragDelta = new int[]{dx, dz};
         // A real drag is a move, not a menu pick.
         if (dx != 0 || dz != 0) closeJointMenu(false);
-        dragPreview = Plan.move(PlanView.lines, dragPoints, dx, dz, PlanView::locked);
+        dragPreview = Plan.move(PlanView.lines, dragPoints, dx, dz, PlanLines::locked);
         dragFits = dragPreview != null && Plan.allFit(PlanView.lines, dragPreview, PlanView.lineOffs, lens);
         boolean out = dragPreview != null && movesOut(PlanView.lines, dragPreview);
         if (out) dragFits = false;
@@ -226,19 +226,19 @@ final class LineEdit {
         dragPreview = null;
         dragStatus = null;
         if (dragDelta == null || dragDelta[0] == 0 && dragDelta[1] == 0) return;
-        List<Plan.Line> before = PlanView.lines, moved = Plan.move(before, dragPoints, dragDelta[0], dragDelta[1], PlanView::locked);
+        List<Plan.Line> before = PlanView.lines, moved = Plan.move(before, dragPoints, dragDelta[0], dragDelta[1], PlanLines::locked);
         dragDelta = null;
         flashUntil = System.currentTimeMillis() + 1500;
         if (moved == null) {
             boolean lockedHit = false;
             for (Plan.Line l : before)
-                for (int[] e : l.ends()) for (int[] p : dragPoints) lockedHit |= p[0] == e[0] && p[1] == e[1] && PlanView.locked(l);
+                for (int[] e : l.ends()) for (int[] p : dragPoints) lockedHit |= p[0] == e[0] && p[1] == e[1] && PlanLines.locked(l);
             flash = lockedHit ? "mccitybuilder.edit.cant_built" : "mccitybuilder.edit.cant_short";
             return;
         }
         java.util.Set<Integer> changed = new java.util.HashSet<>();
         for (int i = 0; i < moved.size(); i++) if (!moved.get(i).equals(before.get(i))) changed.add(i);
-        moved = Plan.refitFree(moved, changed, PlanView.lineOffs, lensAll(), PlanView::locked, 12);
+        moved = Plan.refitFree(moved, changed, PlanView.lineOffs, lensAll(), PlanLines::locked, 12);
         if (movesOut(before, moved)) {
             flash = "mccitybuilder.edit.cant_outside_flash";
             return;
@@ -251,7 +251,7 @@ final class LineEdit {
             if (t != null) types.put(Plan.cell(en.getValue()[0], en.getValue()[1]), t);
         }
         PlanView.jointTypes.putAll(types);
-        PlanView.setLines(moved);
+        PlanLines.setLines(moved);
         flash = "mccitybuilder.edit.moved";
         if (kind == 2 && selectedJoint != null) {
             int[] n = to.get(Plan.cell(selectedJoint[0], selectedJoint[1]));
@@ -265,7 +265,7 @@ final class LineEdit {
             closeJointMenu(false);
             return true;
         }
-        if (PlanView.singleSelected()) {
+        if (PlanSingles.singleSelected()) {
             PlanView.selected = -1;
             return true;
         }

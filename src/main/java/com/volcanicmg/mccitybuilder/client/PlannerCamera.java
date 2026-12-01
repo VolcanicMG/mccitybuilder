@@ -133,7 +133,7 @@ final class PlannerCamera {
         camera.yRotO = drone.yaw;
         camera.xRotO = drone.pitch;
         if (isPlacing()) updatePreview();
-        PlanView.refresh();
+        PlanRender.refresh();
         PlanView.refreshLines();
     }
 

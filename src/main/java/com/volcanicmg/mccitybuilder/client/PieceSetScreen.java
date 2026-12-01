@@ -713,7 +713,7 @@ final class PieceSetScreen extends Screen {
         java.util.Set<String> mine = preview(hs, before).keySet(), after = new java.util.HashSet<>(now.keySet());
         after.removeAll(mine);
         after.addAll(preview(hs, setup()).keySet());
-        return PlanView.linesLosing(pack, now.keySet(), after);
+        return PlanLines.linesLosing(pack, now.keySet(), after);
     }
 
     /** The shown piece in 3D (drag to turn, wheel to zoom, arrows step the pieces) with its name left and "size . role" right above it. */

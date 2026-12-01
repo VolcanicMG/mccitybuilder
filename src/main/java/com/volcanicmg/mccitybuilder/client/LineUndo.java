@@ -38,8 +38,8 @@ final class LineUndo {
     static final java.util.Set<Plan.Line> takenDown = new java.util.HashSet<>();
     static Snap snap(boolean entries) {
         return new Snap(new ArrayList<>(PlanView.lines), new java.util.HashMap<>(PlanView.jointTypes), new java.util.HashMap<>(PlanView.builtPieces), new ArrayList<>(chain),
-                start == null ? null : start.clone(), prevDir == null ? null : prevDir.clone(), chainBase, PlanView.selectedLine(),
-                selectedJoint == null ? null : selectedJoint.clone(), entries ? new ArrayList<>(PlanView.entries) : null, PlanView.builtMark(), chainFlip,
+                start == null ? null : start.clone(), prevDir == null ? null : prevDir.clone(), chainBase, PlanLines.selectedLine(),
+                selectedJoint == null ? null : selectedJoint.clone(), entries ? new ArrayList<>(PlanView.entries) : null, PlanLines.builtMark(), chainFlip,
                 new java.util.HashMap<>(PlanView.pieceDy));
     }
 
@@ -71,7 +71,7 @@ final class LineUndo {
     /** The server accepted (part of) a built segment's removal: an undo brings it back as a plan (one already undone becomes one now). */
     static void tookDown(Plan.Line l) {
         takenDown.add(l);
-        if (PlanView.lines.contains(l)) PlanView.replaceLine(l, l.asPlanned());
+        if (PlanView.lines.contains(l)) PlanLines.replaceLine(l, l.asPlanned());
     }
 
     /** The segment is built again: its blocks stand. */
@@ -98,14 +98,14 @@ final class LineUndo {
                     if (m != cur) PlanView.builtVersion++;
                     cur = m;
                 }
-            List<Plan.Line> ls = Plan.restore(s.lines(), cur, PlanView::locked, takenDown::contains);
+            List<Plan.Line> ls = Plan.restore(s.lines(), cur, PlanLines::locked, takenDown::contains);
             List<Plan.Line> ch = new ArrayList<>(s.chain());
             ch.retainAll(ls);
             // Entries back from a clear, but none built since (their answer came after the clear).
             List<Plan.Entry> es = null;
             if (s.entries() != null) {
                 es = new ArrayList<>(s.entries());
-                es.removeIf(e -> PlanView.builtSince(e, s.builtMark()));
+                es.removeIf(e -> PlanLines.builtSince(e, s.builtMark()));
                 // Huts and decorations planned since stay (their edits aren't undone); a single piece placed since goes.
                 for (Plan.Entry e : PlanView.entries) if (!es.contains(e) && !e.single()) es.add(e);
             }
@@ -115,14 +115,14 @@ final class LineUndo {
             PlanView.jointTypes.clear();
             PlanView.jointTypes.putAll(s.joints());
             // Assigned without a save: setLines below saves once, against the restored lines (a save here would prune the restored joints and steps).
-            PlanView.assignPieceDy(s.pieceDy());
+            PlanLines.assignPieceDy(s.pieceDy());
             // Restored built records keep the pieces they were frozen with (save prunes the rest).
             for (Plan.Line l : ls) {
                 String k = Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
                 if (l.built() && !PlanView.builtPieces.containsKey(k) && s.built().containsKey(k)) PlanView.builtPieces.put(k, s.built().get(k));
             }
             // Assigned without a save: setLines below saves once, against the restored lines.
-            if (es != null) PlanView.setEntries(es);
+            if (es != null) PlanLines.setEntries(es);
             chain.clear();
             chain.addAll(ch);
             startSplit = null;
@@ -134,7 +134,7 @@ final class LineUndo {
             int at = s.selected() == null ? -1 : ls.indexOf(s.selected());
             select(at >= 0 ? List.of(at) : List.of(), false);
             selectedJoint = s.selectedJoint();
-            PlanView.setLines(ls);
+            PlanLines.setLines(ls);
             clearLive();
             return;
         }

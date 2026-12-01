@@ -51,7 +51,7 @@ final class LineJointMenu {
     static Trial trial(int t) {
         List<Integer> at = linesAt(selectedJoint);
         List<Integer> flippable = new ArrayList<>();
-        for (int i : at) if (!PlanView.locked(PlanView.lines.get(i))) flippable.add(i);
+        for (int i : at) if (!PlanLines.locked(PlanView.lines.get(i))) flippable.add(i);
         Trial best = null;
         for (int mask = 0; mask < 1 << Math.min(3, flippable.size()); mask++) {
             List<Plan.Line> ls = new ArrayList<>(PlanView.lines);
@@ -70,7 +70,7 @@ final class LineJointMenu {
         java.util.Map<Long, Integer> trial = Plan.withJoint(PlanView.jointTypes, k, t);
         // A type that costs a run a straight: runs with a free end grow to fit; a run fixed at both ends refuses it.
         PieceCatalog.Layout lay = PieceCatalog.layout(base, trial);
-        List<Plan.Line> ls = Plan.refitFree(base, at, lay.offs(), lensAll(), PlanView::locked, 12);
+        List<Plan.Line> ls = Plan.refitFree(base, at, lay.offs(), lensAll(), PlanLines::locked, 12);
         PieceCatalog.Layout lay2 = PieceCatalog.layout(ls, trial);
         double match = PieceCatalog.jointMatch.getOrDefault(k, t == Plan.J_NONE ? 1.0 : 0.0);
         int short2 = 0;
@@ -97,8 +97,8 @@ final class LineJointMenu {
         PlanView.jointTypes.putAll(tr.types());
         // The walls at the joint keep the sides this fit was chosen with: the player's now, so a loop closed later can't turn them.
         List<Plan.Line> ls = new ArrayList<>(tr.lines());
-        for (int i : linesAt(selectedJoint)) if (i < ls.size() && !PlanView.locked(ls.get(i))) ls.set(i, ls.get(i).withFlip(ls.get(i).flip()));
-        PlanView.setLines(ls);
+        for (int i : linesAt(selectedJoint)) if (i < ls.size() && !PlanLines.locked(ls.get(i))) ls.set(i, ls.get(i).withFlip(ls.get(i).flip()));
+        PlanLines.setLines(ls);
         return true;
     }
 
@@ -130,7 +130,7 @@ final class LineJointMenu {
      */
     static String orientSelectedJoint(boolean mirror) {
         if (selectedJoint == null) return "mccitybuilder.edit.joint_orient_none";
-        for (int i : linesAt(selectedJoint)) if (PlanView.locked(PlanView.lines.get(i))) return "mccitybuilder.edit.joint_orient_built";
+        for (int i : linesAt(selectedJoint)) if (PlanLines.locked(PlanView.lines.get(i))) return "mccitybuilder.edit.joint_orient_built";
         PieceCatalog.Placed p = jointPieceAt(selectedJoint);
         if (p == null) return "mccitybuilder.edit.joint_orient_none";
         int o = com.volcanicmg.mccitybuilder.planner.PieceLayout.normOrient(p.turns());
@@ -139,7 +139,7 @@ final class LineJointMenu {
         long cell = Plan.cell(selectedJoint[0], selectedJoint[1]);
         if (Plan.jointType(PlanView.jointTypes.get(cell)) == Plan.J_AUTO && (p.role() == PieceSets.Role.CORNER || p.role() == PieceSets.Role.INNER))
             PlanView.jointTypes.put(cell, p.role() == PieceSets.Role.INNER ? Plan.J_INNER : Plan.J_CORNER);
-        PlanView.setJointOrient(selectedJoint[0], selectedJoint[1], mirror ? o ^ com.volcanicmg.mccitybuilder.planner.PieceLayout.MIRROR : com.volcanicmg.mccitybuilder.planner.PieceLayout.orient(o, 1));
+        PlanLines.setJointOrient(selectedJoint[0], selectedJoint[1], mirror ? o ^ com.volcanicmg.mccitybuilder.planner.PieceLayout.MIRROR : com.volcanicmg.mccitybuilder.planner.PieceLayout.orient(o, 1));
         return null;
     }
 
@@ -217,12 +217,12 @@ final class LineJointMenu {
     static void previewJoint(int t) {
         if (!jointMenu || selectedJoint == null || t == menuPreview) return;
         menuPreview = t;
-        PlanView.relayout();
+        PlanLines.relayout();
     }
 
     /** Closes the menu (the world shows the plan's own types again). Safe to call any time: entry, exit, a commit. */
     static void closeJointMenu(boolean applied) {
-        if (jointMenu && menuPreview >= 0) PlanView.relayout();
+        if (jointMenu && menuPreview >= 0) PlanLines.relayout();
         jointMenu = false;
         menuPreview = -1;
         jointOptions = List.of();

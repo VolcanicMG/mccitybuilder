@@ -28,14 +28,14 @@ final class LineRender {
             renderEdit(pose, lines);
             return;
         }
-        PlanView.outline(pose, lines, live, liveBad, false);
+        PlanRender.outline(pose, lines, live, liveBad, false);
         if (RouteView.on) {
             RouteView.renderWorld(pose, lines);
-            PlanView.floating(pose, lines, live);
+            PlanRender.floating(pose, lines, live);
             return;
         }
-        if (liveGap != null) PlanView.gap(pose, lines, liveGap, live.isEmpty() ? groundY(liveGap[0], liveGap[1]) : PlanView.gapY(live, liveGap));
-        if (liveSteep != null) PlanView.gap(pose, lines, liveSteep, liveSteep[4]);
+        if (liveGap != null) PlanRender.gap(pose, lines, liveGap, live.isEmpty() ? groundY(liveGap[0], liveGap[1]) : PlanRender.gapY(live, liveGap));
+        if (liveSteep != null) PlanRender.gap(pose, lines, liveSteep, liveSteep[4]);
         // The cursor's placement box: where a click starts (on the snapped cell when snapped).
         int[] c = start != null ? start : hover;
         drawnBox = c == null ? null : c.clone();
@@ -59,7 +59,7 @@ final class LineRender {
         if (guide != null) segment(pose, lines, guide[0] + 0.5f, guide[1] + 0.5f, guide[2] + 0.5f, guide[3] + 0.5f, groundY(guide[0], guide[1]) + 1, 0.6f);
         renderSnap(pose, lines);
         EndMarkers.render(pose, lines);
-        PlanView.floating(pose, lines, live);
+        PlanRender.floating(pose, lines, live);
     }
 
     /**
@@ -93,7 +93,7 @@ final class LineRender {
                 for (List<PieceCatalog.Placed> ps : PlanView.linePieces) for (PieceCatalog.Placed p : ps) if (p.joint() && covers(p.box(), c)) js.add(p);
                 for (PieceCatalog.Placed p : live) if (p.joint() && covers(p.box(), c) && !js.contains(p)) js.add(p);
                 List<Boolean> no = new ArrayList<>(java.util.Collections.nCopies(js.size(), false));
-                PlanView.outline(pose, lines, js, no, false, 0.3f, 0.9f, 1f, 1f);
+                PlanRender.outline(pose, lines, js, no, false, 0.3f, 0.9f, 1f, 1f);
             }
             case "tee", "tee_end", "piece" -> {
                 for (Plan.Line l : PlanView.lines)
@@ -131,7 +131,7 @@ final class LineRender {
             int y = groundY(j[0], j[1]);
             LevelRenderer.renderLineBox(pose, lines, j[0] - 0.2, y, j[1] - 0.2, j[0] + 1.2, y + 2.5, j[1] + 1.2, sel ? 1f : 0.3f, sel ? 1f : 0.9f, 1f, 1f);
         }
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         if (s != null)
             for (int[] e : s.ends()) {
                 int y = groundY(e[0], e[1]);

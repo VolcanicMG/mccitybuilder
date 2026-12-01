@@ -46,10 +46,10 @@ final class LineSingle {
      * step) and follows the cursor as the Single piece ghost, snapping flush like placement (Alt: free).
      */
     static void singleDrag(BlockHitResult hit) {
-        if (singlePress == null || lifted != null || hit == null || !PlanView.singleSelected()) return;
+        if (singlePress == null || lifted != null || hit == null || !PlanSingles.singleSelected()) return;
         if (hit.getBlockPos().getX() == singlePress[0] && hit.getBlockPos().getZ() == singlePress[1]) return;
         Plan.Entry e = PlanView.entries.get(PlanView.selected);
-        if (PlanView.sending(e)) {
+        if (PlanSingles.sending(e)) {
             flash = "mccitybuilder.edit.single_sending";
             flashUntil = System.currentTimeMillis() + 2000;
             singlePress = null;
@@ -63,7 +63,7 @@ final class LineSingle {
         List<Plan.Entry> es = new ArrayList<>(PlanView.entries);
         es.remove(PlanView.selected);
         PlanView.selected = -1;
-        PlanView.setEntries(es);
+        PlanLines.setEntries(es);
         PlannerPlacing.liftSingle(e);
     }
 
@@ -80,7 +80,7 @@ final class LineSingle {
         }
         PlannerPlacing.stopPlacing();
         PlanView.selected = PlanView.entries.size() - 1;
-        PlanView.saveEntries();
+        PlanLines.saveEntries();
     }
 
     /** Esc while a single is lifted: it goes back where it was and the lift's undo step goes. @return false when none is */
@@ -108,9 +108,9 @@ final class LineSingle {
         List<Plan.Entry> es = new ArrayList<>(PlanView.entries);
         int at = Math.max(0, Math.min(liftedIndex, es.size()));
         es.add(at, e);
-        PlanView.setEntries(es);
+        PlanLines.setEntries(es);
         PlanView.selected = at;
-        PlanView.saveEntries();
+        PlanLines.saveEntries();
     }
 
     /**
@@ -129,6 +129,6 @@ final class LineSingle {
         int d = wheel.feed(delta, now);
         if (d == 0) return;
         if (fresh) checkpoint(true);
-        PlanView.move(0, d, 0, false);
+        PlanSingles.move(0, d, 0, false);
     }
 }

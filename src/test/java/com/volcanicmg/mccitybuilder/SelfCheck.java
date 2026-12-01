@@ -1152,7 +1152,7 @@ public final class SelfCheck {
     /**
      * One click of the wall tool as LineView.drop makes it, with the plan's own calls: the segment's side
      * (LineView.flipFor: {@link Plan#autoFlip} with it added), a free end joined from across moved (LineView.moveEnd =
-     * {@link Plan.Line#between}), an end on a wall's body split there ({@link Plan#split}, PlanView.splitAt), the
+     * {@link Plan.Line#between}), an end on a wall's body split there ({@link Plan#split}, PlanLines.splitAt), the
      * segment added, the walls it passes split ({@link Plan#splitThrough}), then {@link Plan#faceChain} (LineView.faceOut).
      * Left out (they don't change which walls a chain holds or how they face): the drop's straight-on merge and corner
      * grow, the T-cell split of a passed free end, the crossing code's own swap of the new segment's parts (faceChain

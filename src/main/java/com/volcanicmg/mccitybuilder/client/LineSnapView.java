@@ -149,7 +149,7 @@ final class LineSnapView {
         if (bestI >= 0) {
             Plan.Line a = PlanView.lines.get(bestI);
             int[] e = a.ends()[bestK];
-            boolean free = endCount(e) == 1 && !PlanView.locked(a);
+            boolean free = endCount(e) == 1 && !PlanLines.locked(a);
             int[] j = LineSnap.joinEnd(start, a.ends(), bestK, free, r);
             if (j != null && (j[2] != e[0] || j[3] != e[1])) {
                 // The other segment's end moves: refused when that would leave it without a straight.
@@ -186,7 +186,7 @@ final class LineSnapView {
                 for (int k = 0; k < 2; k++) {
                     int[] e = a.ends()[k];
                     if (e[0] == start[0] && e[1] == start[1] || !LineSnap.closes(c, e, chainStart, r)) continue;
-                    int[] j = LineSnap.joinEnd(start, a.ends(), k, endCount(e) == 1 && !PlanView.locked(a), r);
+                    int[] j = LineSnap.joinEnd(start, a.ends(), k, endCount(e) == 1 && !PlanLines.locked(a), r);
                     if (j == null) continue;
                     if (j[2] != e[0] || j[3] != e[1]) adjust = new int[]{i, k, j[2], j[3]};
                     snap = adjust != null ? "join_moved" : "joint";
@@ -209,7 +209,7 @@ final class LineSnapView {
             boolean across = (a.z0() == a.z1()) != (dir % 2 == 0);
             for (int k = 0; k < 2; k++) {
                 int[] e = a.ends()[k];
-                boolean free = endCount(e) == 1 && !PlanView.locked(a) && !(e[0] == start[0] && e[1] == start[1]);
+                boolean free = endCount(e) == 1 && !PlanLines.locked(a) && !(e[0] == start[0] && e[1] == start[1]);
                 ends.add(new int[]{e[0], e[1], across && free ? 1 : 0});
                 endRef.add(new int[]{i, k});
             }
@@ -249,7 +249,7 @@ final class LineSnapView {
             // The free end tiles exactly (its cap if any); the joint a next segment brings grows this one then.
             int off1 = liveOffs[1];
             Plan.Line prev = chain.isEmpty() ? null : chain.get(chain.size() - 1);
-            boolean straightOn = prev != null && !PlanView.locked(prev) && prevDir != null && Integer.signum(prevDir[0]) == sx && Integer.signum(prevDir[1]) == sz;
+            boolean straightOn = prev != null && !PlanLines.locked(prev) && prevDir != null && Integer.signum(prevDir[0]) == sx && Integer.signum(prevDir[1]) == sz;
             int base = 0, off0 = liveOffs[0];
             if (straightOn) {
                 // Straight on: one longer segment (dropped as an extension of the last), tiled as a whole.
@@ -295,13 +295,13 @@ final class LineSnapView {
     static List<int[]> freeEnds() {
         List<int[]> out = new ArrayList<>();
         for (Plan.Line l : PlanView.lines)
-            if (l.tool().equals(tool) && !PlanView.locked(l)) for (int[] e : l.ends()) if (endCount(e) == 1) out.add(e);
+            if (l.tool().equals(tool) && !PlanLines.locked(l)) for (int[] e : l.ends()) if (endCount(e) == 1) out.add(e);
         return out;
     }
 
     /** @return true when a segment from the start to {@code e} goes straight on from the chain's last one (it extends it) */
     static boolean straightOn(int[] e) {
-        if (chain.isEmpty() || prevDir == null || PlanView.locked(chain.get(chain.size() - 1))) return false;
+        if (chain.isEmpty() || prevDir == null || PlanLines.locked(chain.get(chain.size() - 1))) return false;
         return Integer.signum(prevDir[0]) == Integer.signum(e[0] - start[0]) && Integer.signum(prevDir[1]) == Integer.signum(e[1] - start[1]);
     }
 
@@ -322,7 +322,7 @@ final class LineSnapView {
         if (chain.isEmpty() || merge || adjust != null || e == null || e[0] == start[0] && e[1] == start[1] || snap != null && !snap.equals("pieces") && !snap.equals("connect")) return null;
         Plan.Line prev = chain.get(chain.size() - 1);
         int idx = PlanView.lines.indexOf(prev);
-        if (idx < 0 || PlanView.locked(prev) || prev.x1() != start[0] || prev.z1() != start[1] || endCount(start) != 1 || idx >= PlanView.lineOffs.size()) return null;
+        if (idx < 0 || PlanLines.locked(prev) || prev.x1() != start[0] || prev.z1() != start[1] || endCount(start) != 1 || idx >= PlanView.lineOffs.size()) return null;
         int pdir = com.volcanicmg.mccitybuilder.planner.PieceLayout.dir(new int[]{prev.x0(), prev.z0()}, start), ldir = com.volcanicmg.mccitybuilder.planner.PieceLayout.dir(start, e);
         if (ldir == pdir || ldir == (pdir + 2) % 4) return null;
         Integer jv = PlanView.jointTypes.get(Plan.cell(start[0], start[1]));
@@ -361,7 +361,7 @@ final class LineSnapView {
         List<Integer> lost = new ArrayList<>();
         for (int i : at) if (i < before.size() && straights(lay.lines(), i) < straights(before, i)) lost.add(i);
         if (lost.isEmpty()) return;
-        List<Plan.Line> ls = Plan.refitFree(PlanView.lines, lost, lay.offs(), lensAll(), PlanView::locked, 12);
+        List<Plan.Line> ls = Plan.refitFree(PlanView.lines, lost, lay.offs(), lensAll(), PlanLines::locked, 12);
         PieceCatalog.Layout lay2 = PieceCatalog.layout(ls, PlanView.jointTypes);
         for (int i : lost)
             if (straights(lay2.lines(), i) < straights(before, i)) {
@@ -372,7 +372,7 @@ final class LineSnapView {
             int ci = PlanView.lines.indexOf(chain.get(k));
             if (ci >= 0) chain.set(k, ls.get(ci));
         }
-        PlanView.setLines(ls);
+        PlanLines.setLines(ls);
     }
 
     /** @return the chain growth the live corner applies ("dx,dz"), or "-" (the dev bridge) */

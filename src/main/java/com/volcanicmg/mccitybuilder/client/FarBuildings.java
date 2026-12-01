@@ -74,7 +74,7 @@ final class FarBuildings {
             if (!stored.endsWith(".blueprint")) stored += ".blueprint";
             String now = HutCatalog.levelPath(stored, b.getBuildingLevel()), path = now != null ? now : stored;
             int rot = b.getRotationMirror().ordinal();
-            if (PlanView.blueprint(b.getStructurePack(), path, rot) != null)
+            if (PlanRender.blueprint(b.getStructurePack(), path, rot) != null)
                 want.put(b.getPosition().asLong() + "|" + b.getStructurePack() + "|" + path + "|" + rot, new Want(b.getStructurePack(), path, rot, b.getPosition()));
         }
         for (var it = previews.entrySet().iterator(); it.hasNext(); ) {
@@ -92,7 +92,7 @@ final class FarBuildings {
             data.setRenderBlocksNice(true);
             // Turn first: setBlueprint applies the turn to the shared blueprint once, not NONE then back.
             data.setRotationMirror(com.ldtteam.structurize.api.RotationMirror.values()[w.rot()]);
-            data.setBlueprint(PlanView.blueprint(w.pack(), w.path(), w.rot()));
+            data.setBlueprint(PlanRender.blueprint(w.pack(), w.path(), w.rot()));
             data.setPos(w.at());
             RenderingCache.queue(Planner.PREVIEW_KEY + "_far_" + slot, data);
             previews.put(en.getKey(), slot);

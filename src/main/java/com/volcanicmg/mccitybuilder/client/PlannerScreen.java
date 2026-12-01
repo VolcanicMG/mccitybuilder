@@ -308,9 +308,9 @@ final class PlannerScreen extends Screen {
         boolean overUi = overPanel(mouseX, mouseY);
         // The planned segment under the cursor (not while drawing): highlighted, Del / right-click remove it.
         if (!overUi) {
-            LineView.hoverLine = LineView.active() && LineView.start == null && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
-            LineView.hoverPiece = LineView.hoverLine >= 0 ? PlanView.pieceAt(LineView.hoverLine, hit.getBlockPos()) : null;
-            LineSingle.hoverSingle = LineView.active() && LineEdit.edit && hit != null && !PlannerPlacing.isPlacing() ? PlanView.singleAt(hit.getBlockPos()) : -1;
+            LineView.hoverLine = LineView.active() && LineView.start == null && hit != null ? PlanLines.lineAt(hit.getBlockPos()) : -1;
+            LineView.hoverPiece = LineView.hoverLine >= 0 ? PlanLines.pieceAt(LineView.hoverLine, hit.getBlockPos()) : null;
+            LineSingle.hoverSingle = LineView.active() && LineEdit.edit && hit != null && !PlannerPlacing.isPlacing() ? PlanSingles.singleAt(hit.getBlockPos()) : -1;
         }
         // Re-picked every frame from the current camera; a miss only clears it after a few frames, so it holds steady.
         Object now = !overUi && !PlannerPlacing.isPlacing() ? PlannerCamera.pickUnder(mouseX / (double) width, mouseY / (double) height, hit) : null;
@@ -428,7 +428,7 @@ final class PlannerScreen extends Screen {
         LineView.use(t);
         // The first time a line tool opens: its coach tips.
         if (LineView.active() && !Config.LINE_TIPS_SEEN.get() && tipStep < 0) tipStep = 0;
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
         PlanView.selectedLine = -1;
         click();
         toast(Component.translatable(LineView.active() ? "mccitybuilder.line.on." + LineView.tool : "mccitybuilder.line.off"));
@@ -436,9 +436,9 @@ final class PlannerScreen extends Screen {
 
     void togglePlan() {
         PlanView.on = !PlanView.on;
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
         if (!PlanView.on) {
-            PlanView.hide();
+            PlanRender.hide();
             PlanView.selected = -1;
         }
         click();
@@ -448,7 +448,7 @@ final class PlannerScreen extends Screen {
     /** Plan mode: the plan's state and its Build all / Build selected / Clear buttons. */
     /** @return whether the plan panel carries its Materials button: not while the line panel is up (its Needs row opens the panel, and the plan panel stays as tall as before) */
     static boolean planMaterials() {
-        return MaterialsView.shown() && !LineView.active() && PlanView.selectedLine() == null;
+        return MaterialsView.shown() && !LineView.active() && PlanLines.selectedLine() == null;
     }
 
     /** @return the plan panel's height: title, buttons, and the Build mode / Builder pickers and Materials button when shown (the line panel reserves room for it) */
@@ -470,13 +470,13 @@ final class PlannerScreen extends Screen {
         String head = Component.translatable("mccitybuilder.plan.title", PlanView.entries.size(), PlanView.lines.size(), bad).getString();
         if (font.width(head) > w - 2 * PAD) head = Component.translatable("mccitybuilder.plan.title_short", PlanView.entries.size(), PlanView.lines.size(), bad).getString();
         g.drawString(font, font.plainSubstrByWidth(head, w - 2 * PAD), x + PAD + 1, y + PAD, VanillaUi.LABEL, false);
-        String sub = PlanView.progress() != null ? PlanView.progress().getString()
-                : PlanView.hasSelection() ? selectedPlanText() : Component.translatable("mccitybuilder.plan.hint").getString();
+        String sub = PlanCommit.progress() != null ? PlanCommit.progress().getString()
+                : PlanSingles.hasSelection() ? selectedPlanText() : Component.translatable("mccitybuilder.plan.hint").getString();
         g.drawString(font, font.plainSubstrByWidth(sub, w - 2 * PAD), x + PAD + 1, y + PAD + 11, 0xFF555555, false);
         String[] keys = {"build_all", "build_sel", "clear"};
         boolean empty = PlanView.entries.isEmpty() && PlanView.lines.isEmpty();
-        boolean[] off = {empty, !PlanView.hasSelection() && PlanView.selectedLine() == null, empty};
-        Runnable[] run = {() -> toast(PlanView.commit(false)), () -> toast(PlanView.commit(true)), PlanView::clear};
+        boolean[] off = {empty, !PlanSingles.hasSelection() && PlanLines.selectedLine() == null, empty};
+        Runnable[] run = {() -> toast(PlanCommit.commit(false)), () -> toast(PlanCommit.commit(true)), PlanSingles::clear};
         int bw = (w - 2 * PAD - 4) / 3, by = y + PAD + 24;
         if (pickMode) by = buildModePicker(g, x + PAD, by, w - 2 * PAD, mx, my);
         if (pickBuilder) by = builderPicker(g, x + PAD, by, w - 2 * PAD, mx, my, false);

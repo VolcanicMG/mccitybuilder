@@ -56,7 +56,7 @@ final class PlanAdopt {
             for (String k : lastBuilt) if (!cur.contains(k)) left.put(k, now);
             lastBuilt = cur;
         }
-        if (Planner.colony == null || mc.level == null || PlanView.busy()) return;
+        if (Planner.colony == null || mc.level == null || PlanBatches.busy()) return;
         if (!left.isEmpty()) {
             java.util.Set<String> listed = new java.util.HashSet<>();
             for (Planner.Deco d : PlannerDecos.synced()) listed.add(d.path() + "|" + d.pos().getX() + "|" + d.pos().getY() + "|" + d.pos().getZ());
@@ -145,12 +145,12 @@ final class PlanAdopt {
             joints.putAll(r.joints());
         }
         // The trial layouts left PieceCatalog's per-layout state behind: the plan is laid out again.
-        if (laid[0]) PlanView.relayout();
+        if (laid[0]) PlanLines.relayout();
         if (add.isEmpty()) return;
         int pieces = 0;
         for (List<Plan.BuiltPiece> ps : built.values()) pieces += ps.size();
         CityBuilder.LOGGER.info("CityBuilder: adopted {} built segments ({} of {} recorded pieces outside the plan)", add.size(), pieces, seen);
-        PlanView.adopt(add, built, joints);
+        PlanBatches.adopt(add, built, joints);
         doneFor = List.of(PlannerDecos.decosVersion, Planner.colony.getID(), String.valueOf(mc.level.dimension()), PlanView.builtVersion,
                 PieceCatalogSetup.setupVersion, PlanView.lines.size());
     }

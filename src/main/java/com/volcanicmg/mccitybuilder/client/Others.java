@@ -189,7 +189,7 @@ final class Others {
         // Only the nearest few start loads (not every design in every mate's plan).
         for (Want w : all.subList(0, Math.min(all.size(), 2 * MAX_PREVIEWS))) {
             if (want.size() >= MAX_PREVIEWS) break;
-            if (PlanView.blueprint(w.pack(), w.path(), w.rot()) != null) want.putIfAbsent(w.key(), w);
+            if (PlanRender.blueprint(w.pack(), w.path(), w.rot()) != null) want.putIfAbsent(w.key(), w);
         }
         for (var it = previews.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
@@ -214,7 +214,7 @@ final class Others {
             data.setRenderBlocksNice(true);
             // Turn first: setBlueprint applies the turn to the shared blueprint once, not NONE then back.
             data.setRotationMirror(RotationMirror.values()[Math.floorMod(w.rot(), RotationMirror.values().length)]);
-            data.setBlueprint(PlanView.blueprint(w.pack(), w.path(), w.rot()));
+            data.setBlueprint(PlanRender.blueprint(w.pack(), w.path(), w.rot()));
             data.setPos(w.at());
             RenderingCache.queue(Planner.PREVIEW_KEY + "_mate_" + slot, data);
             previews.put(en.getKey(), slot);

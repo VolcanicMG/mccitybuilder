@@ -122,9 +122,9 @@ final class PlannerInput {
             return true;
         }
         // Plan mode: a click on a planned segment or inside a planned footprint selects it first.
-        int pl = PlanView.on && hit != null ? PlanView.lineAt(hit.getBlockPos()) : -1;
+        int pl = PlanView.on && hit != null ? PlanLines.lineAt(hit.getBlockPos()) : -1;
         PlanView.selectedLine = pl;
-        int pe = PlanView.on && hit != null && pl < 0 ? PlanView.entryAt(hit.getBlockPos()) : -1;
+        int pe = PlanView.on && hit != null && pl < 0 ? PlanSingles.entryAt(hit.getBlockPos()) : -1;
         PlanView.selected = pe;
         if (pl >= 0) {
             Planner.select(null);
@@ -256,7 +256,7 @@ final class PlannerInput {
         // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
         // selected single takes Shift + wheel with nothing under the cursor.
         if ((hasShiftDown() || hasControlDown()) && LineView.active() && LineEdit.edit && !PlannerPlacing.isPlacing()
-                && (LineSingle.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanView.singleSelected())) {
+                && (LineSingle.hoverSingle >= 0 || LineView.hoverLine < 0 && hasShiftDown() && PlanSingles.singleSelected())) {
             LineSingle.singleWheel(LineSingle.hoverSingle >= 0 ? LineSingle.hoverSingle : PlanView.selected, sy);
             return true;
         }
@@ -317,14 +317,14 @@ final class PlannerInput {
                 if (!LineEdit.deselect()) LineEdit.toggleEdit();
             } else if (LineView.active() && LineView.start != null) LineView.finishChain();
             else if (LineView.active()) ui.useTool(LineView.tool);
-            else if (PlanView.selectedLine() != null) PlanView.selectedLine = -1;
-            else if (PlanView.hasSelection()) PlanView.selected = -1;
+            else if (PlanLines.selectedLine() != null) PlanView.selectedLine = -1;
+            else if (PlanSingles.hasSelection()) PlanView.selected = -1;
             else if (Planner.selected != null || Planner.selectedDeco != null) Planner.select(null);
             else Planner.exit(null);
             return true;
         }
         // Ctrl+Z: Undo, like Backspace, also while a single piece is picked (Undo takes back the last one placed).
-        if (key == GLFW.GLFW_KEY_Z && hasControlDown() && (LineView.active() || PlanView.selectedLine() != null)) {
+        if (key == GLFW.GLFW_KEY_Z && hasControlDown() && (LineView.active() || PlanLines.selectedLine() != null)) {
             LineUndo.undo();
             return true;
         }
@@ -360,8 +360,8 @@ final class PlannerInput {
             return true;
         }
         // Edit: a selected single piece takes the entry keys (move, raise / lower, turn, mirror, delete); the rest go on.
-        if (PlanView.singleSelected() && !PlannerPlacing.isPlacing() && entryKeys(key)) return true;
-        if ((LineView.active() || PlanView.selectedLine() != null) && !PlannerPlacing.isPlacing()) {
+        if (PlanSingles.singleSelected() && !PlannerPlacing.isPlacing() && entryKeys(key)) return true;
+        if ((LineView.active() || PlanLines.selectedLine() != null) && !PlannerPlacing.isPlacing()) {
             switch (key) {
                 case GLFW.GLFW_KEY_BACKSPACE -> LineUndo.undo();
                 case GLFW.GLFW_KEY_DELETE -> {
@@ -395,7 +395,7 @@ final class PlannerInput {
             }
             return true;
         }
-        if (PlanView.hasSelection()) {
+        if (PlanSingles.hasSelection()) {
             entryKeys(key);
             return true;
         }

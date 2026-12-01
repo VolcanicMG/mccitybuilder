@@ -59,7 +59,7 @@ final class GuideCoach {
         // Between the palette and the line panel (its last box: it is drawn after this).
         int left = 4 + PALETTE_W + 4, right = Math.min(ui.width - 4 - QUEUE_W - 4, ui.linePanelBox == null ? ui.width : ui.linePanelBox[0] - 4), room = right - left;
         // Too narrow a gap between the panels: no bar (the controls guide still lists the keys).
-        if (PlanView.singleSelected() && room >= 60) {
+        if (PlanSingles.singleSelected() && room >= 60) {
             com.volcanicmg.mccitybuilder.planner.Plan.Entry e = PlanView.entries.get(PlanView.selected);
             String name = e.path().substring(e.path().lastIndexOf('/') + 1).replace(".blueprint", "");
             List<String> rows = twoRows(name + " · " + Component.translatable("mccitybuilder.single.edit_keys").getString(), room - 8);
@@ -72,7 +72,7 @@ final class GuideCoach {
             for (int k = 0; k < rows.size(); k++) g.drawString(ui.font(), rows.get(k), cx + 4, y + 2 + 10 * k, 0xFFFFD040, false);
         }
         int h = LineView.active() && LineView.start == null && LineSingle.hoverSingle < 0 && !LineEdit.dragging() && !RouteView.on ? LineView.hoverLine : -1;
-        if (h >= PlanView.lines.size() || h >= 0 && PlanView.locked(PlanView.lines.get(h))) h = -1;
+        if (h >= PlanView.lines.size() || h >= 0 && PlanLines.locked(PlanView.lines.get(h))) h = -1;
         long now = System.currentTimeMillis();
         if (h != stepHover) {
             stepHover = h;
@@ -226,7 +226,7 @@ final class GuideCoach {
         int w = Hints.WIDTH, x = ui.width - 4 - w;
         boolean open = guideFits();
         String state = guideState();
-        com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanView.selectedLine();
+        com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanLines.selectedLine();
         Hints.Ctx ctx = new Hints.Ctx(sl != null ? sl.isWall() : LineView.wall(), LineView.active() && !LineActions.fillTargets().isEmpty());
         // The camera keys only while nothing else is going on; the guide must stay below the queue panel.
         List<String> ids = state.equals("browse") ? List.of(state, "view") : List.of(state);
@@ -298,23 +298,23 @@ final class GuideCoach {
         };
         if (dir != null) {
             int[] d = com.volcanicmg.mccitybuilder.planner.PlacementState.step(yaw, dir, far);
-            PlanView.move(d[0], 0, d[1]);
+            PlanSingles.move(d[0], 0, d[1]);
         }
         switch (key) {
-            case GLFW.GLFW_KEY_PAGE_UP -> PlanView.move(0, 1, 0);
-            case GLFW.GLFW_KEY_PAGE_DOWN -> PlanView.move(0, -1, 0);
-            case GLFW.GLFW_KEY_R -> PlanView.rotate(false);
-            case GLFW.GLFW_KEY_M -> PlanView.rotate(true);
+            case GLFW.GLFW_KEY_PAGE_UP -> PlanSingles.move(0, 1, 0);
+            case GLFW.GLFW_KEY_PAGE_DOWN -> PlanSingles.move(0, -1, 0);
+            case GLFW.GLFW_KEY_R -> PlanSingles.rotate(false);
+            case GLFW.GLFW_KEY_M -> PlanSingles.rotate(true);
             case GLFW.GLFW_KEY_LEFT_BRACKET, GLFW.GLFW_KEY_RIGHT_BRACKET -> {
                 // Huts only: with a single selected, the line tool's level keys.
-                if (PlanView.singleSelected()) return false;
-                PlanView.level(key == GLFW.GLFW_KEY_LEFT_BRACKET ? -1 : 1);
+                if (PlanSingles.singleSelected()) return false;
+                PlanSingles.level(key == GLFW.GLFW_KEY_LEFT_BRACKET ? -1 : 1);
             }
-            case GLFW.GLFW_KEY_DELETE -> PlanView.delete();
+            case GLFW.GLFW_KEY_DELETE -> PlanSingles.delete();
             case GLFW.GLFW_KEY_BACKSPACE -> {
                 // A single's Backspace is the line tool's Undo; a hut's or decoration's removes it.
-                if (PlanView.singleSelected()) return false;
-                PlanView.delete();
+                if (PlanSingles.singleSelected()) return false;
+                PlanSingles.delete();
             }
             default -> {
                 return dir != null;
@@ -330,15 +330,15 @@ final class GuideCoach {
         if (LineView.active()) {
             if (LineEdit.edit) {
                 if (LineEdit.selectedJoint != null) return "line_edit_joint";
-                if (PlanView.singleSelected()) return "line_edit_single";
-                com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanView.selectedLine();
-                if (sl != null) return PlanView.locked(sl) ? "line_edit_built" : "line_edit_segment";
+                if (PlanSingles.singleSelected()) return "line_edit_single";
+                com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanLines.selectedLine();
+                if (sl != null) return PlanLines.locked(sl) ? "line_edit_built" : "line_edit_segment";
                 return "line_edit";
             }
             if (LineView.start != null) return "connect".equals(LineSnapView.snap) ? "line_connect" : "line_draw";
             return "line_idle";
         }
-        if (PlanView.hasSelection()) return PlanView.entries.get(PlanView.selected).isHut() ? "planned" : "planned_deco";
+        if (PlanSingles.hasSelection()) return PlanView.entries.get(PlanView.selected).isHut() ? "planned" : "planned_deco";
         if (Planner.selected != null) return "selected";
         if (Planner.selectedDeco != null) return "selected_deco";
         return "browse";

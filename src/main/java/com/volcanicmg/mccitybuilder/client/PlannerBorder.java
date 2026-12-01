@@ -132,7 +132,7 @@ final class PlannerBorder {
             if (hd != null) LevelRenderer.renderLineBox(pose, lines, new AABB(hd[0], hd[1], hd[2], hd[3] + 1, hd[4] + 1, hd[5] + 1).inflate(0.02), 0.8f, 0.8f, 0.8f, 0.8f);
             if (sd != null) LevelRenderer.renderLineBox(pose, lines, new AABB(sd[0], sd[1], sd[2], sd[3] + 1, sd[4] + 1, sd[5] + 1).inflate(0.02), 1, 1, 1, 1);
             OverlayView.renderWorld(pose, lines);
-            PlanView.renderWorld(pose, lines);
+            PlanRender.renderWorld(pose, lines);
             // The face a single piece's ghost snapped flush to: cyan.
             double[] sf = singleFace;
             if (sf != null) LevelRenderer.renderLineBox(pose, lines, new AABB(sf[0], sf[1], sf[2], sf[3], sf[4], sf[5]).inflate(0.06), 0.3f, 0.95f, 1f, 1f);

@@ -22,7 +22,7 @@ final class LineActions {
 
     /** PgUp / PgDn: raise or lower (blocks added to the mode's height). */
     static void raise(int d) {
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         if (s != null) setSelected(s.withHeight(s.height(), Math.max(-64, Math.min(64, s.dy() + d)), s.base()));
         else dy = Math.max(-64, Math.min(64, dy + d));
     }
@@ -36,7 +36,7 @@ final class LineActions {
         if (from.isEmpty()) for (int i = 0; i < PlanView.lines.size(); i++) if (PlanView.lines.get(i).tool().equals(tool)) from.add(i);
         List<Integer> out = new ArrayList<>();
         for (int i : from)
-            if (i < PlanView.lines.size() && i < PlanView.lineShort.size() && PlanView.lineShort.get(i) > 0 && !PlanView.locked(PlanView.lines.get(i))
+            if (i < PlanView.lines.size() && i < PlanView.lineShort.size() && PlanView.lineShort.get(i) > 0 && !PlanLines.locked(PlanView.lines.get(i))
                     && !PlanView.lines.get(i).fill()) out.add(i);
         return out;
     }
@@ -81,7 +81,7 @@ final class LineActions {
         flashUntil = System.currentTimeMillis() + 3000;
         if (stuck == at.size()) {
             // The trial layout left PieceCatalog's per-layout state behind: lay the plan out again.
-            PlanView.relayout();
+            PlanLines.relayout();
             return true;
         }
         checkpoint();
@@ -89,13 +89,13 @@ final class LineActions {
             int ci = PlanView.lines.indexOf(chain.get(k));
             if (ci >= 0) chain.set(k, ls.get(ci));
         }
-        PlanView.setLines(ls);
+        PlanLines.setLines(ls);
         return true;
     }
 
     /** @return true when the segment under the cursor is built (or on its way): right-click never removes it */
     static boolean hoverBuilt() {
-        return hoverLine >= 0 && hoverLine < PlanView.lines.size() && PlanView.locked(PlanView.lines.get(hoverLine));
+        return hoverLine >= 0 && hoverLine < PlanView.lines.size() && PlanLines.locked(PlanView.lines.get(hoverLine));
     }
 
     /**
@@ -112,13 +112,13 @@ final class LineActions {
         // Built records: with the server part their pieces are taken down too (creative: matching blocks removed at
         // once; survival: a builder's REMOVE order per piece, which clears whatever stands where its blocks are).
         checkpoint();
-        // A built segment stays in the plan until the server has taken it down (PlanView.onBatchResult): refused, no
+        // A built segment stays in the plan until the server has taken it down (PlanBatches.onBatchResult): refused, no
         // answer or nothing sent, it is still there, built.
         int sent = 0, kept = 0;
         List<Plan.Line> drop = new ArrayList<>();
         for (Plan.Line l : gone)
             if (!l.built()) drop.add(l);
-            else if (PlanView.removing(l) || PlanView.sendRemoval(l)) sent++;
+            else if (PlanBatches.removing(l) || PlanLines.sendRemoval(l)) sent++;
             else kept++;
         if (sent > 0 || kept > 0) {
             flash = kept > 0 ? "mccitybuilder.line.built_kept" : Planner.creative() ? "mccitybuilder.line.built_deleted" : "mccitybuilder.line.built_remove_ordered";
@@ -127,7 +127,7 @@ final class LineActions {
         }
         List<Plan.Line> keep = new ArrayList<>(PlanView.lines);
         keep.removeAll(drop);
-        PlanView.setLines(keep);
+        PlanLines.setLines(keep);
         select(List.of(), false);
         PlanView.selectedLine = -1;
         hoverLine = -1;
@@ -151,7 +151,7 @@ final class LineActions {
      * tool's segments are untouched). The first click arms it for 3 s; Undo brings them all back.
      */
     static void clearTool() {
-        List<Plan.Line> keep = Plan.clearTool(PlanView.lines, tool, PlanView::locked);
+        List<Plan.Line> keep = Plan.clearTool(PlanView.lines, tool, PlanLines::locked);
         int n = PlanView.lines.size() - keep.size();
         if (n == 0) return;
         long now = System.currentTimeMillis();
@@ -166,7 +166,7 @@ final class LineActions {
         checkpoint();
         endChain();
         select(List.of(), false);
-        PlanView.setLines(keep);
+        PlanLines.setLines(keep);
         // What stays and why: built records (Remove deletes them) and segments on their way to the server.
         int kept = 0;
         for (Plan.Line l : keep) if (l.tool().equals(tool)) kept++;
@@ -177,7 +177,7 @@ final class LineActions {
 
     /** Gate in the selected wall segment, or in the next one drawn. */
     static void toggleGate() {
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         if (s != null && s.isWall()) setSelected(s.with(s.family(), s.level(), s.variant(), s.towers(), !s.gate()));
         else if (s == null && wall()) gate = !gate;
     }

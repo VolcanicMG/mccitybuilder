@@ -28,7 +28,7 @@ public final class PlannerClient {
     }
 
     public static void init(IEventBus modBus, ModContainer container) {
-        com.volcanicmg.mccitybuilder.server.BatchResults.handler(PlanView::onBatchResult);
+        com.volcanicmg.mccitybuilder.server.BatchResults.handler(PlanBatches::onBatchResult);
         com.volcanicmg.mccitybuilder.server.DecoSync.handler(PlannerDecos::onDecos);
         com.volcanicmg.mccitybuilder.server.WarehouseStock.handler(MaterialsView::onStock, MaterialsView::onStock2);
         com.volcanicmg.mccitybuilder.server.PlanShare.handlers(Others::onGhost, Others::onShared);

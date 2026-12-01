@@ -308,7 +308,7 @@ final class PiecesPanel {
                 String target = choices.get(Math.floorMod(k + d, choices.size()));
                 ui.hits.add(new Hit(bx, by, 16, 16, () -> {
                     PieceCatalogSetup.override(pk, fam, role, target);
-                    PlanView.linesChanged();
+                    PlanLines.linesChanged();
                     click();
                 }, null));
                 if (over && !ui.linePanel.covered(mx, my, true)) {

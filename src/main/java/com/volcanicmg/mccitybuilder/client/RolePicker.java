@@ -92,7 +92,7 @@ final class RolePicker {
                 ui.singlePicker.tileAt(g, ix + c * (t + SINGLE_GAP), top + (r - roleScroll) * (t + SINGLE_GAP), t, pk, pc == null ? null : pc.path(), label,
                         "role_choice_" + k, java.util.Objects.equals(cur, target), mx, my, Component.translatable("mccitybuilder.line.role_pick.set"), () -> {
                             PieceCatalogSetup.override(pk, fam, role, target);
-                            PlanView.linesChanged();
+                            PlanLines.linesChanged();
                         });
             }
         g.pose().pushPose();

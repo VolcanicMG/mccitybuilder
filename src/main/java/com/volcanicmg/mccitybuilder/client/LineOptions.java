@@ -26,7 +26,7 @@ final class LineOptions {
     // ---- options: the selected planned segment if any, else the next segments ----
 
     static void cycleFamily(int d) {
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         String t = s != null ? s.tool() : tool;
         List<String> keys = PieceCatalog.familyKeys(s != null ? s.pack() : PlannerScreen.pack(), t);
         if (keys == null || keys.isEmpty()) return;
@@ -39,7 +39,7 @@ final class LineOptions {
 
     /** Level (when the family's straights are levels) or variant (-1 = varied, then 0..n-1). */
     static void cycleLevel(int d, int max, boolean levels) {
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         int lv = s != null ? s.level() : level, va = s != null ? s.variant() : variant;
         if (levels) lv = Math.floorMod(lv - 1 + d, Math.max(1, max)) + 1;
         else va = Math.floorMod(va + 1 + d, max + 1) - 1;
@@ -54,12 +54,12 @@ final class LineOptions {
     static void toggleFlip() {
         if (edit && sel.size() > 1) {
             List<Plan.Line> ls = new ArrayList<>(PlanView.lines);
-            for (int i : sel) if (i < ls.size() && !PlanView.locked(ls.get(i))) ls.set(i, ls.get(i).withFlip(!ls.get(i).flip()));
+            for (int i : sel) if (i < ls.size() && !PlanLines.locked(ls.get(i))) ls.set(i, ls.get(i).withFlip(!ls.get(i).flip()));
             if (!ls.equals(PlanView.lines)) checkpoint();
-            PlanView.setLines(ls);
+            PlanLines.setLines(ls);
             return;
         }
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         if (s != null) setSelected(s.withFlip(!s.flip()));
         else if (!chain.isEmpty() && wall()) {
             // Drawing: the chain so far and its next segments turn to the other side, and stay as the player set them.
@@ -67,22 +67,22 @@ final class LineOptions {
             List<Plan.Line> ls = new ArrayList<>(PlanView.lines);
             for (int k = 0; k < chain.size(); k++) {
                 int i = ls.indexOf(chain.get(k));
-                if (i < 0 || PlanView.locked(ls.get(i))) continue;
+                if (i < 0 || PlanLines.locked(ls.get(i))) continue;
                 ls.set(i, ls.get(i).withFlip(f));
                 chain.set(k, ls.get(i));
             }
             checkpoint();
-            PlanView.setLines(ls);
+            PlanLines.setLines(ls);
             chainFlip = f;
         } else flip = !flip;
     }
 
     /** An option change on the selected segment (undoable; none when it changes nothing). */
     static void setSelected(Plan.Line n) {
-        Plan.Line s = PlanView.selectedLine();
-        if (s == null || n.equals(s) || PlanView.locked(s)) return;
+        Plan.Line s = PlanLines.selectedLine();
+        if (s == null || n.equals(s) || PlanLines.locked(s)) return;
         checkpoint();
-        PlanView.setLine(n);
+        PlanLines.setLine(n);
     }
 
     /** Height mode: follow the ground, flat per segment, flat per chain, smooth. */
@@ -94,7 +94,7 @@ final class LineOptions {
      * refused with a flash (and skipped) when the set has no slope piece that fits its straights.
      */
     static void cycleHeight(int d) {
-        Plan.Line s = PlanView.selectedLine();
+        Plan.Line s = PlanLines.selectedLine();
         int mode = s != null ? s.height() : heightMode;
         boolean sl = (s != null ? s.slopes() : slopes) && mode == Plan.FOLLOW;
         // Picker positions: 0 Follow, 1 Follow (slopes), 2 Flat, 3 Chain, 4 Smooth.

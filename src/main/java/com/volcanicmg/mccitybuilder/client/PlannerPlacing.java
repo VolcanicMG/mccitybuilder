@@ -107,7 +107,7 @@ final class PlannerPlacing {
     static boolean placeSingle() {
         BlockPos at = anchor();
         if (single == null || placingHut == null || at == null) return false;
-        PlanView.addSingle(placingHut, at, rotation, !singleLift);
+        PlanSingles.addSingle(placingHut, at, rotation, !singleLift);
         return true;
     }
 
@@ -188,7 +188,7 @@ final class PlannerPlacing {
                 boxes.add(p.box());
                 grounds.add(p.level() - 1);
             }
-        for (int[] s : PlanView.singleBoxes()) {
+        for (int[] s : PlanSingles.singleBoxes()) {
             boxes.add(new int[]{s[0], s[1], s[2], s[3]});
             grounds.add(s[4]);
         }

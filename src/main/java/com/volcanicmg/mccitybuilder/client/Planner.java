@@ -252,8 +252,8 @@ public final class Planner {
         stopPlacing();
         PlannerScreen.tipStep = -1;
         LineSingle.restoreLifted();
-        PlanView.flushSave();
-        PlanView.hide();
+        PlanLines.flushSave();
+        PlanRender.hide();
         selected = null;
         selectedDeco = hoveredDeco = null;
         // Measured like the scroll clamp (from the centre ground), so a full zoom-out restores as 160, not more.
@@ -292,7 +292,7 @@ public final class Planner {
             refreshClaims();
             refreshDecos();
         }
-        PlanView.tick();
+        PlanCommit.tick();
         for (var it = pendingBuilds.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
             IBuildingView b = colony.getClientBuildingManager().getBuilding(en.getKey());
@@ -398,7 +398,7 @@ public final class Planner {
         // A decoration being moved: pasted at the ghost, its containers copied over, the old one deleted (server part).
         if (movingDeco != null && deco != null && at != null) {
             if (validate() != null || !creative() || !serverInstant()) return false;
-            PacketDistributor.sendToServer(new InstantBuild.Request(InstantBuild.DECO_MOVE, at, 0, deco.pack(), deco.path(), rotation, PlanView.decoRequest(),
+            PacketDistributor.sendToServer(new InstantBuild.Request(InstantBuild.DECO_MOVE, at, 0, deco.pack(), deco.path(), rotation, PlanBatches.decoRequest(),
                     movingDeco.pos(), RotationMirror.values()[Math.floorMod(movingDeco.rot(), RotationMirror.values().length)]));
             stopPlacing();
             return true;
@@ -606,11 +606,11 @@ public final class Planner {
         if (!serverInstant()) return false;
         // A road / wall piece goes the way a built segment's removal does: a batch of one (a crop keeps its window).
         if (d.piece()) {
-            PacketDistributor.sendToServer(new InstantBuild.PieceBatch(PlanView.decoRequest(), d.pack(), mode, java.util.List.of(new InstantBuild.Piece(d.path(), d.pos(), d.rot()))));
+            PacketDistributor.sendToServer(new InstantBuild.PieceBatch(PlanBatches.decoRequest(), d.pack(), mode, java.util.List.of(new InstantBuild.Piece(d.path(), d.pos(), d.rot()))));
             return true;
         }
         PacketDistributor.sendToServer(new InstantBuild.Request(mode, d.pos(), 0, d.pack(), d.path(),
-                RotationMirror.values()[Math.floorMod(d.rot(), RotationMirror.values().length)], PlanView.decoRequest()));
+                RotationMirror.values()[Math.floorMod(d.rot(), RotationMirror.values().length)], PlanBatches.decoRequest()));
         return true;
     }
 

@@ -87,7 +87,7 @@ final class PieceCatalogSetup {
         saveOverrides(pack);
         families.remove(pack);
         PieceLayoutJoints.clearCache();
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
     }
 
     /** @return whether the line's family has a piece for any of the roles (true while the family loads: nothing is known to be missing) */
@@ -182,7 +182,7 @@ final class PieceCatalogSetup {
         else m.put(key, shiftDepth[0] + "," + shiftDepth[1]);
         saveOverrides(pack);
         PieceLayoutJoints.clearCache();
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
     }
 
     /** Sets (or with null, removes) one raw override (a joint setting) and saves the pack's overrides. */
@@ -192,7 +192,7 @@ final class PieceCatalogSetup {
         else m.put(key, value);
         saveOverrides(pack);
         PieceLayoutJoints.clearCache();
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
     }
 
     /** Drops saved alignments / joint settings and their drafts, saving the overrides once. */
@@ -202,7 +202,7 @@ final class PieceCatalogSetup {
         if (dr != null) dr.keySet().removeAll(keys);
         saveOverrides(pack);
         PieceLayoutJoints.clearCache();
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
     }
 
     // Unsaved alignments while the editor adjusts them (pack -> key -> "shift,depth"): read before the saved ones,
@@ -215,7 +215,7 @@ final class PieceCatalogSetup {
         if (shiftDepth == null) m.remove(key);
         else m.put(key, shiftDepth[0] + "," + shiftDepth[1]);
         PieceLayoutJoints.clearCache();
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
     }
 
     /** Drops every unsaved alignment (the editor closed, the planner ended) and lays the plan out again. */
@@ -223,6 +223,6 @@ final class PieceCatalogSetup {
         if (drafts.isEmpty()) return;
         drafts.clear();
         PieceLayoutJoints.clearCache();
-        PlanView.linesChanged();
+        PlanLines.linesChanged();
     }
 }

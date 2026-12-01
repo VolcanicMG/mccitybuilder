@@ -264,7 +264,7 @@ final class CursorLabels {
                 }
         for (int i = 0; i < ls.size(); i++) {
             var l = ls.get(i);
-            if (PlanView.locked(l)) continue;
+            if (PlanLines.locked(l)) continue;
             double[] p = ui.screen((l.x0() + l.x1()) / 2, (l.z0() + l.z1()) / 2, 1.5);
             if (p != null) {
                 hs.add(new double[]{p[0], p[1], 1});

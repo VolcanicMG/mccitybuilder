@@ -38,7 +38,7 @@ final class LineWheel {
         if (!active() || start != null || dragging() || lifted != null || RouteView.on || hoverLine < 0 || hoverLine >= PlanView.lines.size()) return false;
         Plan.Line l = PlanView.lines.get(hoverLine);
         long now = System.currentTimeMillis();
-        if (PlanView.locked(l)) {
+        if (PlanLines.locked(l)) {
             flash = "mccitybuilder.line.step_built";
             flashUntil = now + 1500;
             return true;
@@ -67,18 +67,18 @@ final class LineWheel {
             return true;
         }
         if (fresh) checkpoint();
-        PlanView.holdSave(600);
+        PlanLines.holdSave(600);
         stepLine = hoverLine;
         stepWhole = whole;
         stepUntil = now + 1800;
         if (p != null) stepKey = Plan.pieceKey(l, p.box()[0], p.box()[1]);
-        if (whole) PlanView.replaceLine(l, l.withHeight(l.height(), com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(l.dy(), d, 0), l.base()));
+        if (whole) PlanLines.replaceLine(l, l.withHeight(l.height(), com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(l.dy(), d, 0), l.base()));
         else {
             java.util.Map<String, Integer> m = new java.util.HashMap<>(PlanView.pieceDy);
             int next = com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(m.getOrDefault(stepKey, 0), d, 0);
             if (next == 0) m.remove(stepKey);
             else m.put(stepKey, next);
-            PlanView.setPieceDy(m);
+            PlanLines.setPieceDy(m);
         }
         return true;
     }

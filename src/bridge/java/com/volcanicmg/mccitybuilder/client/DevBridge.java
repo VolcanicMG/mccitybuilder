@@ -186,7 +186,7 @@ public final class DevBridge {
             case "/tool" -> client(() -> {
                 if (!Planner.active()) return "planner is off";
                 if (a[0].equals("off") ? LineView.active() : !a[0].equals(LineView.tool)) LineView.use(a[0].equals("off") ? LineView.tool : a[0]);
-                PlanView.linesChanged();
+                PlanLines.linesChanged();
                 PlanView.selectedLine = -1;
                 return "tool=" + LineView.tool;
             });
@@ -570,10 +570,10 @@ public final class DevBridge {
                 var ls = new java.util.ArrayList<>(PlanView.lines);
                 // "take": a built one is taken down on the server too (its blocks and records go); like Remove, it leaves the plan once the server accepts.
                 if (a.length > 4 && a[4].equals("take"))
-                    for (var l : ls) if (l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3] && !PlanView.removing(l)) PlanView.sendRemoval(l);
+                    for (var l : ls) if (l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3] && !PlanBatches.removing(l)) PlanLines.sendRemoval(l);
                 ls.removeIf(l -> !l.built() && l.x0() == v[0] && l.z0() == v[1] && l.x1() == v[2] && l.z1() == v[3]);
-                PlanView.setLines(ls);
-                PlanView.linesChanged();
+                PlanLines.setLines(ls);
+                PlanLines.linesChanged();
                 return "lines=" + PlanView.lines.size();
             });
             // x0 z0 x1 z1: a built road segment of a pack the server doesn't have, one piece (its removal is refused: not_piece); "clear" drops them again.
@@ -588,7 +588,7 @@ public final class DevBridge {
                             "infrastructure/roads/x.blueprint", 0, v[0], 70, v[1], v[0], v[1], v[0] + 2, v[1] + 2, "STRAIGHT")));
                     PlanView.builtVersion++;
                 }
-                PlanView.setLines(ls);
+                PlanLines.setLines(ls);
                 return "lines=" + PlanView.lines.size();
             });
             // Drops every built segment and its pieces from the plan (a lost plan), leaving the world and the server's records; answers the segment count.
@@ -598,8 +598,8 @@ public final class DevBridge {
                 PlanView.builtPieces.clear();
                 PlanView.builtVersion++;
                 PlanAdopt.reset();
-                PlanView.setLines(ls);
-                PlanView.flushSave();
+                PlanLines.setLines(ls);
+                PlanLines.flushSave();
                 return "lines=" + PlanView.lines.size();
             });
             // R: grades the land outside the flat pad (x/z -90..59, surface 69) into the natural terrain over R blocks (smoothstep), so the pad's border has no step.
@@ -985,7 +985,7 @@ public final class DevBridge {
                                 for (int[] f : l2.ends())
                                     if (e[0] == f[0] && e[1] == f[1]) {
                                         LineUndo.checkpoint();
-                                        PlanView.setJointType(e[0], e[1], Integer.parseInt(a[0]));
+                                        PlanLines.setJointType(e[0], e[1], Integer.parseInt(a[0]));
                                         return stepState();
                                     }
                 return "no joint";
@@ -1067,7 +1067,7 @@ public final class DevBridge {
                 // family <key>: the line tool's set, as the Set picker cycles to it (up to 20 steps).
                 if (a[0].equals("family")) {
                     for (int i = 0; i < 20 && !a[1].equals(LineView.family()); i++) LineOptions.cycleFamily(1);
-                    PlanView.linesChanged();
+                    PlanLines.linesChanged();
                     return "family=" + LineView.family();
                 }
                 String why = PieceCatalogPick.slopesMissing(PlannerScreen.pack(), LineView.family());
@@ -1148,7 +1148,7 @@ public final class DevBridge {
                         var e = PlanView.entries.get(i);
                         // " sel": the single selected in Edit; " bad": drawn red (a clash).
                         if (e.single()) sb.append(e.path()).append(' ').append(e.x()).append(',').append(e.y()).append(',').append(e.z()).append(" rot=").append(e.rot())
-                                .append(PlanView.singleSelected() && i == PlanView.selected ? " sel" : "").append(PlanView.singleBad.contains(e) ? " bad" : "").append('\n');
+                                .append(PlanSingles.singleSelected() && i == PlanView.selected ? " sel" : "").append(PlanView.singleBad.contains(e) ? " bad" : "").append('\n');
                     }
                     yield sb.toString();
                 }
@@ -1165,21 +1165,21 @@ public final class DevBridge {
             });
             // hutId|- pack (spaces as _) path level x y z: an entry added to this player's plan (box = the anchor block); "clear" clears it.
             case "/planentry" -> client(() -> {
-                if (a[0].equals("clear")) PlanView.clear();
+                if (a[0].equals("clear")) PlanSingles.clear();
                 else if (a[0].equals("pop")) {
                     // The last entry only (the plan's lines and the undo history untouched).
                     var es = new java.util.ArrayList<>(PlanView.entries);
                     if (!es.isEmpty()) es.remove(es.size() - 1);
-                    PlanView.setEntries(es);
-                    PlanView.setLines(PlanView.lines);
+                    PlanLines.setEntries(es);
+                    PlanLines.setLines(PlanView.lines);
                 } else {
                     int x = Integer.parseInt(a[4]), y = Integer.parseInt(a[5]), z = Integer.parseInt(a[6]);
                     var es = new java.util.ArrayList<>(PlanView.entries);
                     es.add(new com.volcanicmg.mccitybuilder.planner.Plan.Entry(a[0].equals("-") ? null : a[0], a[1].replace('_', ' '), a[2], Integer.parseInt(a[3]),
                             x, y, z, 0, x, y, z, x, y, z));
-                    PlanView.setEntries(es);
+                    PlanLines.setEntries(es);
                     // Saves (and so shares) the plan.
-                    PlanView.setLines(PlanView.lines);
+                    PlanLines.setLines(PlanView.lines);
                 }
                 return "entries=" + PlanView.entries.size();
             });
@@ -1300,7 +1300,7 @@ public final class DevBridge {
                 for (int i = 0; i < 100; i++) {
                     var pose = new com.mojang.blaze3d.vertex.PoseStack();
                     pose.translate(-cam.x, -cam.y, -cam.z);
-                    PlanView.renderWorld(pose, sink);
+                    PlanRender.renderWorld(pose, sink);
                 }
                 double sinkMs = (System.nanoTime() - t) / 100e6;
                 // The same into a real line buffer (what a frame writes before the draw), dropped unbuilt.
@@ -1311,14 +1311,14 @@ public final class DevBridge {
                                 com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_NORMAL);
                         var pose = new com.mojang.blaze3d.vertex.PoseStack();
                         pose.translate(-cam.x, -cam.y, -cam.z);
-                        PlanView.renderWorld(pose, bb);
+                        PlanRender.renderWorld(pose, bb);
                     }
                 return String.format("plan outlines %.3f ms/frame (sink), %.3f ms/frame (line buffer), %d vertices/frame, otherPlaced=%d", sinkMs,
                         (System.nanoTime() - t2) / 20e6, verts[0] / 100, PlanView.otherPlaced.size());
             });
             // Times the planner's next line layout (client ms), forced now.
             case "/relayoutms" -> client(() -> {
-                PlanView.relayout();
+                PlanLines.relayout();
                 long t = System.nanoTime();
                 PlanView.refreshLines();
                 return String.format("relayout %.2f ms, otherPlaced=%d (grey %d), lines=%d", (System.nanoTime() - t) / 1e6, PlanView.otherPlaced.size(), PlanView.greyPlaced.size(), PlanView.lines.size());
@@ -1483,7 +1483,7 @@ public final class DevBridge {
                 // a[2]: "auto" clears the pick, anything else is the group base name or "-"
                 if (role == null || key == null || a.length < 3) return "usage: panelstate setrole <ROLE> <auto|value>";
                 PieceCatalogSetup.override(pk, key, role, a[2].equals("auto") ? null : a[2]);
-                PlanView.linesChanged();
+                PlanLines.linesChanged();
                 return "ok";
             default:
                 return "unknown";

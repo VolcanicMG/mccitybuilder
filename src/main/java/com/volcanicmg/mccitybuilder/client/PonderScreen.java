@@ -100,7 +100,7 @@ final class PonderScreen extends Screen {
         // The plates and scene pieces are baked once per visit; the scenes' layouts left PieceCatalog's per-layout
         // state behind, so the plan is laid out again.
         PieceView.clear();
-        PlanView.relayout();
+        PlanLines.relayout();
     }
 
     @Override

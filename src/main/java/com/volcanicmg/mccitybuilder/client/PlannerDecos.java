@@ -86,7 +86,7 @@ final class PlannerDecos {
         decosVersion++;
         if (active && colony != null && d.colony() == colony.getID()) {
             refreshDecos();
-            PlanView.relayout();
+            PlanLines.relayout();
         }
     }
 
