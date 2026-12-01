@@ -38,6 +38,13 @@ bt_voids() {
 }
 # bt_holes <before> <after>: columns whose top dropped (a hole) or went missing.
 bt_holes() { awk -v a="$1" -v b="$2" 'BEGIN { n = split(a, x, " "); split(b, y, " "); h = 0; for (i = 1; i <= n; i++) if (x[i] != "-" && (y[i] == "-" || y[i] + 0 < x[i] + 0)) h++; print h }'; }
+# bt_settle: until the road row's tops stop changing (two reads 2 s apart alike, up to ~40 s). A segment counts as built
+# once its batch is accepted, but the server pastes piece after piece after that (slowly on a headless client).
+bt_settle() {
+  local a b i
+  a=$(bt_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
+  for i in $(seq 20); do sleep 2; b=$(bt_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6))); [ "$a" = "$b" ] && return; a=$b; done
+}
 
 echo "== Built T (a T into a built road, then a cross)"
 B pack "Minecolonies Original" >/dev/null; sleep 2
@@ -64,7 +71,7 @@ else
     if ! bt_build || ! bt_wait road "$a" "$b"; then step "built T: the straight road builds" fail "$ans; $(B lineinfo | tail -3)"
     else
       step "built T: the straight road builds" ok
-      sleep 3
+      bt_settle
       tops0=$(bt_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
       ov0=$(B overlaps | cut -d' ' -f1)
       B screenshot builtT-before >/dev/null
@@ -87,7 +94,7 @@ else
         || step "built T: the built road split at the T" fail "$(B lineinfo)"
       if bt_build && bt_wait road "$cx,$((cz + 14))" "$cx,$cz"; then
         step "built T: the T builds" ok
-        sleep 4
+        bt_settle
         tops1=$(bt_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
         holes=$(bt_holes "$tops0" "$tops1")
         [ "$holes" = 0 ] && step "built T: the deck is continuous across the old road" ok || step "built T: the deck is continuous across the old road" fail "$holes holes: before [$tops0] after [$tops1]"
@@ -104,7 +111,7 @@ else
         [ -n "$k2" ] && [ "$(bt_field "$k2" bad)" = false ] && [[ "$(bt_field "$k2" joints)" == *CROSS* ]] && step "built T: a branch on its open side plans a cross" ok \
           || step "built T: a branch on its open side plans a cross" fail "$ans; $(B lineinfo)"
         if bt_build && bt_wait road "$cx,$((cz - 20))" "$cx,$cz"; then
-          sleep 4
+          bt_settle
           k=$(bt_index road "$cx,$((cz + 14))" "$cx,$cz"); k2=$(bt_index road "$cx,$((cz - 20))" "$cx,$cz")
           [[ "$(bt_field "$k2" joints)" == *CROSS* && "$(bt_field "$k" joints)" != *TEE* ]] && step "built T: the cross replaced the T" ok \
             || step "built T: the cross replaced the T" fail "$(B lineinfo)"
@@ -116,7 +123,7 @@ else
           B screenshot builtT-cross >/dev/null
           # Removing the branches (Del on a built segment): the joint stays with the through road, its refill too: no hole.
           B removeline "$cx $((cz - 20)) $cx $cz take" >/dev/null; sleep 6
-          B removeline "$cx $((cz + 14)) $cx $cz take" >/dev/null; sleep 6
+          B removeline "$cx $((cz + 14)) $cx $cz take" >/dev/null; sleep 6; bt_settle
           tops3=$(bt_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
           [ -z "$(bt_index road "$cx,$((cz + 14))" "$cx,$cz")" ] && [ "$(bt_holes "$tops0" "$tops3")" = 0 ] \
             && step "built T: branches removed, the through road stays continuous" ok || step "built T: branches removed, the through road stays continuous" fail "before [$tops0] after [$tops3]; $(B lineinfo)"
@@ -140,7 +147,7 @@ else
       if [ -n "${crossed:-}" ]; then
         # The through road taken down (the kept T / cross with it once no branch is left): the land as before.
         B removeline "$((cx - 18)) $cz $cx $cz take" >/dev/null; sleep 6
-        B removeline "$cx $cz $((cx + 18)) $cz take" >/dev/null; sleep 6
+        B removeline "$cx $cz $((cx + 18)) $cz take" >/dev/null; sleep 6; bt_settle
         tops4=$(bt_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))
         [ "$tops4" = "$topsPre" ] && step "built T: deleting the through road removes everything (land as before)" ok \
           || step "built T: deleting the through road removes everything" fail "before [$topsPre] after [$tops4]"

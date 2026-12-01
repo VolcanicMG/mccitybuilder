@@ -1281,12 +1281,11 @@ final class PlanView {
             List<Plan.BuiltPiece> theirs = new ArrayList<>(builtPieces.getOrDefault(k, List.of()));
             for (Plan.BuiltPiece b : Plan.rekey(List.of(en.getKey()), to)) if (!theirs.contains(b)) theirs.add(b);
             builtPieces.put(k, theirs);
-        }
-        // The joints now belong to the through road only, so a refused removal can't leave one listed under both.
-        if (out.size() != ps.size() && !out.isEmpty()) {
-            builtPieces.put(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
+            // The through road's pieces changed: layouts and the others-list must see it.
             builtVersion++;
         }
+        // The joints now belong to the through road only, so a refused removal can't leave one listed under both.
+        if (out.size() != ps.size() && !out.isEmpty()) builtPieces.put(Plan.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
         return out;
     }
 
@@ -1530,7 +1529,9 @@ final class PlanView {
 
     /** @return true while a removal of this built segment waits for the server's answer */
     static boolean removing(Plan.Line l) {
-        return removalLine.containsValue(l);
+        // By identity: Line is a record, and an equal segment drawn again at the same cells is another segment.
+        for (Plan.Line x : removalLine.values()) if (x == l) return true;
+        return false;
     }
 
     /** @return true while a build or removal is on its way (records and built segments may disagree until it is answered) */
