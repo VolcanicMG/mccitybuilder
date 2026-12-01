@@ -98,6 +98,13 @@ else
           && step "adopt: a T goes into its body (replaces $(ad_field "$kt" replaced) built pieces)" ok || step "adopt: a T goes into its body" fail "$ans; $(B lineinfo)"
         if ad_build && ad_wait road "$cx,$((cz - 16))" "$cx,$cz"; then step "adopt: the T builds" ok; else step "adopt: the T builds" fail "$(B lineinfo)"; fi
         B screenshot adopt-joined >/dev/null
+        # Taken down again (removing still works on adopted segments), so later steps find the ground free.
+        # (the adopted road's halves in either drawing direction; a removeline that matches nothing changes nothing)
+        for seg in "$cx $((cz - 16)) $cx $cz" "$x1 $cz $x1 $((cz + 16))" "$x0 $cz $cx $cz" "$cx $cz $x0 $cz" "$cx $cz $x1 $cz" "$x1 $cz $cx $cz"; do
+          set -- $seg; [ -n "$(ad_index road "$1,$2" "$3,$4")" ] && { B removeline "$seg take" >/dev/null; sleep 4; }
+        done
+        left=$(ad_built_on "$cz" $((cx - 20)) $((cx + 20)))
+        [ -z "$left" ] && step "adopt: the adopted road and its joins are removed again" ok || step "adopt: the adopted road and its joins are removed again" fail "$left; $(B lineinfo | tail -4)"
       fi
     fi
   fi
