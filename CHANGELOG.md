@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fill gaps says why a gap stays open instead of always "still loading": no piece fits ("No piece can fill a 1-block
+  gap here: move the end by 1 or use Single piece"), a piece of the set failed to load (named), or pieces really still
+  loading (and after 10 s, that they haven't loaded). "1 segment" / "N segments" read properly.
+
+- Roads and walls: the T into a built road, and a built T made a cross, now work in Builders and Builders (free) mode
+  (and survival) too. The new T / cross piece and its refill become ordinary builder orders that build over the old
+  road ("Decoration: T junction (replaces road)" in the queue); there is no removal order, so whichever order a builder
+  takes first the road stays walkable. Builders (free) funds them like any piece order. An order cancelled after the
+  builder started (or dropped by it) is ordered again (up to 3 times, the colony's managers are told), so the road is
+  never left with a hole; one cancelled before the builder touched it just goes (the old road still stands). The watch
+  survives a server restart. It also works on a road placed but not built yet: its waiting
+  orders are cancelled and the T / cross ordered in their place. Refused while a builder is already building that road
+  ("That road is being built right now: add the branch once it is done"), or when a new piece's box holds a hut or
+  storage with items. Queue rows cut short now end in "…" and show the full name on hover.
 - Roads and walls: a new road can T into the middle of a BUILT road. The live preview shows the T in place, green; on
   Build (Instant mode) the built pieces under the T are replaced by the T piece and the cells beside it refilled with
   shorter straights or a Fill gaps crop, so the road stays continuous at the same level. Branching later from the other

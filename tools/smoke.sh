@@ -37,33 +37,60 @@ expect_screen "planner opens" PlannerScreen
 aclick() { local c; c=$(B anchor "$1"); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }
 ahover() { local c; c=$(B anchor "$1"); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "move $5 $6" >/dev/null; }
 
+# lines_now: the plan's line count.
+lines_now() { B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p'; }
+# ground_at <x> <y> <z>: the screen point on the ground at x z (the pick polled until the world under the camera is
+# drawn: headless software rendering is slow), or the raw projection after ~9 s.
+ground_at() {
+  local s g i
+  for i in $(seq 30); do
+    s=$(B project "$1 $2 $3"); g=$(B pick "$s" | awk -F', ' '{print $2}')
+    [[ "$g" =~ ^-?[0-9]+$ ]] && { B project "$1 $((g + 1)) $3"; return; }
+    sleep 0.3
+  done
+  B project "$1 $2 $3"
+}
+# click_at <screen point>: hover (the planner aims on the move), then click.
+click_at() { B mouse "move $1" >/dev/null; sleep 0.3; B mouse "click $1" >/dev/null; }
+# wait_lines <n>: up to 5 s for the plan to hold more than n lines.
+wait_lines() { local i; for i in $(seq 25); do [ "$(lines_now)" -gt "$1" ] && return 0; sleep 0.2; done; return 1; }
+# wait_family: up to 20 s for the tool's family (its pieces) to load; clicks before that draw nothing.
+wait_family() { local i; for i in $(seq 40); do B state | grep -q 'family=null' || return 0; sleep 0.5; done; return 1; }
+
 # crossing <x y z>: two straight road segments crossing at the player's block, clicked at their ground points, chains ended.
 # <half> is the segments' half length: the caller retries longer when a pack's straights don't fit (Sword and
 # Kingdom's 5-lane roads need 15+ cells), short first since longer ones reach into the colony's buildings.
+# Waits for the family to load, then repeats each segment's end click (up to 3 times) until the plan gains a line;
+# one Escape per segment as before (a second would put the tool away, a third close the planner).
 crossing() {
-  local px=$1 py=$2 pz=$3 h=$4 pt
+  local px=$1 py=$2 pz=$3 h=$4 seg try n a b
+  wait_family
   B camera "$px $pz $((py + 45)) 0 80" >/dev/null; sleep 1
   for seg in "-$h 0 $h 0" "0 -$h 0 $h"; do
     set -- $seg
-    for pt in "$1 $2" "$3 $4"; do
-      set -- $pt
-      local cx cz s g
-      cx=$(echo "$px + $1 + 0.5" | bc); cz=$(echo "$pz + $2 + 0.5" | bc)
-      s=$(B project "$cx $py $cz"); g=$(B pick "$s" | awk -F', ' '{print $2}')
-      s=$(B project "$cx $((g + 1)) $cz"); B mouse "move $s" >/dev/null; sleep 0.4; B mouse "click $s" >/dev/null; sleep 0.6
-    done
+    n=$(lines_now)
+    a=$(ground_at "$(echo "$px + $1 + 0.5" | bc)" "$py" "$(echo "$pz + $2 + 0.5" | bc)")
+    b=$(ground_at "$(echo "$px + $3 + 0.5" | bc)" "$py" "$(echo "$pz + $4 + 0.5" | bc)")
+    click_at "$a"; sleep 0.5
+    for try in 1 2 3; do click_at "$b"; wait_lines "${n:-0}" && break; done
     B key escape >/dev/null; sleep 0.5
   done
 }
 
 # chain <x y z> <dx dz>...: one chain through the points (offsets from x z), clicked at their ground points, then ended.
+# Every click after the first waits for the plan to gain its segment (clicked again up to 3 times).
 chain() {
-  local px=$1 py=$2 pz=$3 cx cz s g; shift 3
+  local px=$1 py=$2 pz=$3 pt n try first=1; shift 3
+  wait_family
   B camera "$px $pz $((py + 45)) 0 80" >/dev/null; sleep 1
   while [ $# -ge 2 ]; do
-    cx=$(echo "$px + $1 + 0.5" | bc); cz=$(echo "$pz + $2 + 0.5" | bc); shift 2
-    s=$(B project "$cx $py $cz"); g=$(B pick "$s" | awk -F', ' '{print $2}')
-    s=$(B project "$cx $((g + 1)) $cz"); B mouse "move $s" >/dev/null; sleep 0.4; B mouse "click $s" >/dev/null; sleep 0.6
+    pt=$(ground_at "$(echo "$px + $1 + 0.5" | bc)" "$py" "$(echo "$pz + $2 + 0.5" | bc)"); shift 2
+    for try in 1 2 3; do
+      n=$(lines_now); click_at "$pt"
+      [ "$first" = 1 ] && { sleep 0.5; break; }
+      wait_lines "${n:-0}" && break
+    done
+    first=0
   done
   B key escape >/dev/null; sleep 0.5
 }
@@ -546,6 +573,10 @@ recover "end join: start on the planner"
 . "$SELF/tools/smoke_endjoin.sh"
 recover "built T: start on the planner"
 . "$SELF/tools/smoke_builtt.sh"
+recover "builder T: start on the planner"
+. "$SELF/tools/smoke_builtt_builders.sh"
+recover "fill: start on the planner"
+. "$SELF/tools/smoke_fill.sh"
 # Smart slopes, then single pieces (both on a test hill / pad they fill inside the colony): their own files too.
 recover "slopes: start on the planner"
 . "$SELF/tools/smoke_slopes.sh"

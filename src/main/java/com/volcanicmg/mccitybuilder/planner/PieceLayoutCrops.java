@@ -135,4 +135,16 @@ public final class PieceLayoutCrops {
         }
         return new double[]{best, bestM, bestCut};
     }
+
+    /**
+     * @param failed a piece path that never loads (or null); @param gap the widest gap left open
+     * @return Fill gaps' hint {lang key, its argument}: filled; pieces still loading (try again); a piece that failed
+     * for good (Set up pieces); or no piece fits the gap (move an end, or Single piece), each singular or plural
+     */
+    public static String[] fillMessage(int targets, int stuck, boolean loading, String failed, int gap) {
+        if (stuck == 0) return new String[]{targets == 1 ? "mccitybuilder.line.filled_one" : "mccitybuilder.line.filled", "" + targets};
+        if (loading) return new String[]{stuck == 1 ? "mccitybuilder.line.fill_stuck_one" : "mccitybuilder.line.fill_stuck", "" + stuck};
+        if (failed != null) return new String[]{"mccitybuilder.line.fill_failed", failed.substring(failed.lastIndexOf('/') + 1).replace(".blueprint", "")};
+        return new String[]{gap == 1 ? "mccitybuilder.line.fill_none_one" : "mccitybuilder.line.fill_none", "" + gap};
+    }
 }

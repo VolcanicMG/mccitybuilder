@@ -114,6 +114,19 @@ public final class FreeMaterials {
         window.clear();
     }
 
+    /** @return who funds this work order (a mark bound to it), or null */
+    static UUID fundedBy(MinecraftServer server, String dim, int colony, int order) {
+        for (Mark m : Store.of(server).marks) if (m.order == order && m.colony == colony && m.dim.equals(dim)) return m.owner;
+        return null;
+    }
+
+    /** Funds a work order City Builder made again in place of one that was (a replacement re-ordered after a cancel). */
+    static void fundOrder(MinecraftServer server, String dim, int colony, BlockPos pos, UUID owner, int order) {
+        Store s = Store.of(server);
+        s.marks.add(new Mark(dim, colony, pos, owner, order - 1, order, System.currentTimeMillis(), false));
+        s.setDirty();
+    }
+
     /** Every {@link #EVERY_TICKS} ticks: binds marks to their orders, drops finished ones, fills funded builders' requests. */
     static void tick(MinecraftServer server) {
         if (server.getTickCount() % EVERY_TICKS != 0) return;

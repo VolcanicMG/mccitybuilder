@@ -79,7 +79,7 @@ final class LineView {
     static int ghosts;
     // A short hint at the cursor (a refused click).
     static String flash;
-    static int flashArg;
+    static Object flashArg = 0;
     static long flashUntil;
 
     private LineView() {
@@ -725,13 +725,6 @@ final class LineView {
         for (int[] c : Plan.crossings(PlanView.lines, next(s, e), PlanView::locked))
             if (c[2] != 0 || Plan.builtJointAt(PlanView.builtPieces.values(), c)) {
                 flash = c[2] == 2 ? "mccitybuilder.line.on_arm" : "mccitybuilder.line.cross_built." + (wall() ? "wall" : "road");
-                flashUntil = System.currentTimeMillis() + 2500;
-                return true;
-            }
-        // A T into a built body, or a built T made a cross, replaces built pieces: Instant only for now.
-        for (int[] c : new int[][]{s, e})
-            if (!Planner.instant() && (Plan.builtThrough(PlanView.lines, c, tool) >= 0 || builtEnds(c) >= 2)) {
-                flash = "mccitybuilder.line.replace_instant";
                 flashUntil = System.currentTimeMillis() + 2500;
                 return true;
             }

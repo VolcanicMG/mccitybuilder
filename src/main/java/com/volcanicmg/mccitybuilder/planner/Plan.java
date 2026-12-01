@@ -266,19 +266,19 @@ public final class Plan {
     public enum Conflict { NONE, OVERLAP_PLAN, OVERLAP_BUILDING, OUTSIDE }
 
     /** What Build all does with one planned item: send it, or keep it in the plan for a reason the player is told. */
-    public enum Build { SEND, OUTSIDE, NO_ITEM, DECO_WINDOW, NEEDS_SERVER, NO_PIECES, LOADING, IN_FLIGHT, NEEDS_INSTANT, REPLACE_TOO_BIG }
+    public enum Build { SEND, OUTSIDE, NO_ITEM, DECO_WINDOW, NEEDS_SERVER, NO_PIECES, LOADING, IN_FLIGHT, REPLACE_TOO_BIG }
 
     /**
-     * A segment whose new joint replaces built pieces ({@link #replacesBuilt}): only in Instant mode for now (the old
-     * pieces come down right after the new ones are pasted, in one server batch of at most {@code max} pieces).
+     * A segment whose new joint replaces built pieces ({@link #replacesBuilt}), in any build mode, in one server batch
+     * of at most {@code max} pieces (Instant: pasted, then the old ones taken down; builder modes: the new pieces
+     * ordered over the old ones). A replaced piece's own open build order is the server's to judge
+     * ({@link QueueOrder#oldOrder}).
      *
      * @param pieces the new pieces plus the replaced ones
      * @return {@link Build#SEND}, or why it stays
      */
-    public static Build decideReplace(boolean replaces, boolean instant, int pieces, int max) {
-        if (!replaces) return Build.SEND;
-        if (!instant) return Build.NEEDS_INSTANT;
-        return pieces > max ? Build.REPLACE_TOO_BIG : Build.SEND;
+    public static Build decideReplace(boolean replaces, int pieces, int max) {
+        return replaces && pieces > max ? Build.REPLACE_TOO_BIG : Build.SEND;
     }
 
     /**

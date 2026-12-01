@@ -722,9 +722,67 @@ public final class DevBridge {
                             c.getWorkManager().setDirty(true);
                         }
                         sb.append(o.getID()).append(' ').append(o.getWorkOrderType()).append(' ').append(o.getLocation().toShortString()).append(' ')
-                                .append(o.getStructurePath()).append(" claimed=").append(o.isClaimed() ? o.getClaimedBy().toShortString() : "-").append('\n');
+                                .append(o.getStructurePath()).append(" claimed=").append(o.isClaimed() ? o.getClaimedBy().toShortString() : "-")
+                                .append(" name=").append(o.getDisplayName().getString().replace(' ', '_')).append('\n');
                     }
                 return sb.toString();
+            });
+            // Fill gaps as the F key does it: the hint it leaves (key, argument) and, per line left open, why.
+            case "/fillgaps" -> client(() -> {
+                boolean any = LineActions.fillGaps();
+                return "any=" + any + " flash=" + LineView.flash + " arg=" + LineView.flashArg + " why=" + PieceCatalog.fillWhy + " lineShort=" + PlanView.lineShort;
+            });
+            // <id> clear|full|cancel|start|unstart: stands in for a builder on a decoration BUILD order. clear = its CLEAR stage (every
+            // non-air block that differs from the blueprint, placeholders left, taken out: a builder stopped there leaves
+            // that); full = clear, then every blueprint block placed and the order finished (removed, as complete() does);
+            // cancel = the order removed as the queue's cancel does. Answers the order's name, or "no order".
+            case "/orderrun" -> server(() -> {
+                var level = Minecraft.getInstance().getSingleplayerServer().overworld();
+                int id = Integer.parseInt(a[0]);
+                for (var c : com.minecolonies.api.colony.IColonyManager.getInstance().getAllColonies()) {
+                    var o = c.getWorkManager().getWorkOrder(id);
+                    if (o == null) continue;
+                    String name = o.getDisplayName().getString();
+                    // start / unstart: marks the order cleared (what a builder's first stage does), so City Builder sees it begun.
+                    if (a[1].equals("start") || a[1].equals("unstart")) {
+                        ((com.minecolonies.core.colony.workorders.AbstractWorkOrder) o).setCleared(a[1].equals("start"));
+                        return name + " " + a[1] + "ed";
+                    }
+                    if (!a[1].equals("cancel")) {
+                        var raw = com.ldtteam.structurize.storage.StructurePacks.getBlueprint(o.getStructurePack(), o.getStructurePath(), level.registryAccess());
+                        if (raw == null) return "no blueprint";
+                        var bp = com.ldtteam.structurize.blueprints.v1.BlueprintUtil.readBlueprintFromNBT(
+                                com.ldtteam.structurize.blueprints.v1.BlueprintUtil.writeBlueprintToNBT(raw).copy(), level.registryAccess());
+                        bp.setRotationMirror(o.getRotationMirror(), level);
+                        BlockPos origin = o.getLocation().subtract(bp.getPrimaryBlockOffset());
+                        short[][][] st = bp.getStructure();
+                        var pal = bp.getPalette();
+                        int cleared = 0, placed = 0;
+                        for (int pass = 0; pass < (a[1].equals("full") ? 2 : 1); pass++)
+                            for (int y = pass == 0 ? bp.getSizeY() - 1 : 0; pass == 0 ? y >= 0 : y < bp.getSizeY(); y += pass == 0 ? -1 : 1)
+                                for (int z = 0; z < bp.getSizeZ(); z++)
+                                    for (int x = 0; x < bp.getSizeX(); x++) {
+                                        var want = pal[st[y][z][x]];
+                                        String n = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(want.getBlock()).getPath();
+                                        if (n.contains("substitution") || n.contains("waypoint")) continue;
+                                        BlockPos w = origin.offset(x, y, z);
+                                        var have = level.getBlockState(w);
+                                        if (pass == 0 && !have.isAir() && !have.equals(want)) {
+                                            level.setBlock(w, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                                            cleared++;
+                                        } else if (pass == 1 && !have.equals(want)) {
+                                            level.setBlock(w, want, 3);
+                                            placed++;
+                                        }
+                                    }
+                        if (a[1].equals("clear")) return name + " cleared " + cleared;
+                        c.getWorkManager().removeWorkOrder(id);
+                        return name + " built, cleared " + cleared + " placed " + placed;
+                    }
+                    c.getWorkManager().removeWorkOrder(id);
+                    return name + " cancelled";
+                }
+                return "no order";
             });
             // x y z: a building's container contents (item:count, merged), for move checks.
             case "/contents" -> server(() -> {
@@ -946,6 +1004,12 @@ public final class DevBridge {
                         int[] b = p.box();
                         if (x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked piece " + b[0] + "," + b[1];
                     }
+                // Built road / wall pieces outside the plan (other players', or the world's own records): a new segment clashes there.
+                for (var d : PlannerDecos.otherPieces()) {
+                    var p = PlannerDecos.placed(d);
+                    int[] b = p == null ? null : p.box();
+                    if (b != null && x0 <= b[2] && b[0] <= x1 && z0 <= b[3] && b[1] <= z1) return "blocked record " + b[0] + "," + b[1];
+                }
                 return "open";
             });
             case "/plan" -> client(() -> "entries=" + PlanView.entries.size() + " lines=" + PlanView.lines.size() + " on=" + PlanView.on

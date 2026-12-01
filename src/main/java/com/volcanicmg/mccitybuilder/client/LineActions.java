@@ -48,20 +48,36 @@ final class LineActions {
      *
      * @return false when there was nothing to fill
      */
+    // When Fill gaps first found pieces still loading (0: it didn't).
+    private static long fillLoadingSince;
+
     static boolean fillGaps() {
         List<Integer> at = fillTargets();
         if (at.isEmpty()) return false;
         List<Plan.Line> ls = new ArrayList<>(PlanView.lines);
         for (int i : at) ls.set(i, ls.get(i).withFill(true));
         PieceCatalog.Layout lay = PieceCatalog.layout(ls, PlanView.jointTypes);
-        int stuck = 0;
+        int stuck = 0, gap = 0;
+        boolean loading = false;
+        String failed = null;
         for (int i : at)
             if (lay.shortened().get(i) > 0) {
                 ls.set(i, ls.get(i).withFill(false));
                 stuck++;
+                gap = Math.max(gap, lay.shortened().get(i));
+                // Still loading only says so (it clears in seconds); a piece that never loads, or no piece that fits, says what.
+                String why = PieceCatalog.fillWhy.getOrDefault(i, "no_source");
+                if (why.equals("loading")) loading = true;
+                else if (why.startsWith("failed ")) failed = why.substring(7);
             }
-        flash = stuck == 0 ? "mccitybuilder.line.filled" : "mccitybuilder.line.fill_stuck";
-        flashArg = stuck == 0 ? at.size() : stuck;
+        // "Still loading" that outlasts 10 s isn't loading: said so, not "try again" for ever.
+        long now = System.currentTimeMillis();
+        if (!loading) fillLoadingSince = 0;
+        else if (fillLoadingSince == 0) fillLoadingSince = now;
+        String[] msg = loading && now - fillLoadingSince > 10_000 ? new String[]{stuck == 1 ? "mccitybuilder.line.fill_hung_one" : "mccitybuilder.line.fill_hung", "" + stuck}
+                : com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.fillMessage(at.size(), stuck, loading, failed, gap);
+        flash = msg[0];
+        flashArg = msg[1];
         flashUntil = System.currentTimeMillis() + 3000;
         if (stuck == at.size()) {
             // The trial layout left PieceCatalog's per-layout state behind: lay the plan out again.

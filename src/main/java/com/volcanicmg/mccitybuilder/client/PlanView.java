@@ -684,10 +684,11 @@ final class PlanView {
                 kept.merge(d, 1, Integer::sum);
                 continue;
             }
-            // A joint replacing built pieces: Instant only, its new pieces and the old ones' removal in one batch.
+            // A joint replacing built pieces: its new pieces and the old ones in one batch (Instant: pasted, the old taken
+            // down; builder modes: the new ones ordered over the old). An old piece's own unstarted order the server cancels.
             PieceCatalog.Swap sw = i < lineReplaced.size() ? lineReplaced.get(i) : null;
             boolean swaps = sw != null && !sw.old().isEmpty();
-            d = Plan.decideReplace(swaps, instant, swaps ? sw.old().size() + sw.fresh().size() : 0, InstantBuild.MAX_BATCH);
+            d = Plan.decideReplace(swaps, swaps ? sw.old().size() + sw.fresh().size() : 0, InstantBuild.MAX_BATCH);
             if (d != Plan.Build.SEND) {
                 kept.merge(d, 1, Integer::sum);
                 continue;
@@ -712,7 +713,8 @@ final class PlanView {
                 batchSent.put(id, own);
                 batchReplaced.put(id, new ArrayList<>(sw.old()));
                 batchRefills.put(id, new java.util.IdentityHashMap<>(sw.arms()));
-                queue.add(new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE, rb));
+                queue.add(instant ? new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE, rb)
+                        : new InstantBuild.PieceBatch(id, l.pack(), InstantBuild.DECO_REPLACE_ORDER, rb, PlannerBuilders.builder()));
                 n++;
                 java.util.Set<PieceCatalog.Placed> fresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 fresh.addAll(sw.fresh());
@@ -816,6 +818,9 @@ final class PlanView {
             // Road / wall pieces: real style-pack decorations, up to 16 per batch, in drawing order; the next batch
             // goes once the server answered this one (accepted or refused), at least 1.1 s apart (its rate limit).
             if (b.mode() == InstantBuild.DECO_ORDER) Planner.fund(b.pieces().stream().map(InstantBuild.Piece::pos).toList(), false);
+            // A replacing batch's new pieces get orders (Builders (free): funded); its old ones none.
+            if (b.mode() == InstantBuild.DECO_REPLACE_ORDER)
+                Planner.fund(b.pieces().stream().filter(q -> (q.rot() & InstantBuild.REMOVE_FLAG) == 0).map(InstantBuild.Piece::pos).toList(), false);
             PacketDistributor.sendToServer(b);
             waitUntil = now + 10_000;
             waitingFor = b;

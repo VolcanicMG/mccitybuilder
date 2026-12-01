@@ -1460,7 +1460,7 @@ public final class SelfCheck {
         // Blueprints still loading: pieces could be missing or a joint a butt joint, so it waits (even with pieces).
         check(Plan.decideLine(true, false, false, false, false) == Plan.Build.LOADING && Plan.decideLine(true, false, true, false, false) == Plan.Build.LOADING,
                 "incomplete layout is never sent");
-        check(Plan.Build.values().length == 10, "reasons");
+        check(Plan.Build.values().length == 9, "reasons");
     }
 
     /**
@@ -4175,9 +4175,51 @@ public final class SelfCheck {
         check(kept.size() == 1 && kept.containsKey(nPieces.get(0)) && (kept.get(nPieces.get(0)).equals(s1) || kept.get(nPieces.get(0)).equals(s2)),
                 "built T: removing the branch keeps its T on the through road");
         check(Plan.sharedJoints(List.of(s1, n), n, nPieces).isEmpty(), "built T: an L's corner goes with its leg");
-        // Survival / builder modes: refused for now; too many pieces for one batch: kept.
-        check(Plan.decideReplace(true, false, 4, 16) == Plan.Build.NEEDS_INSTANT && Plan.decideReplace(true, true, 17, 16) == Plan.Build.REPLACE_TOO_BIG
-                && Plan.decideReplace(true, true, 6, 16) == Plan.Build.SEND && Plan.decideReplace(false, false, 0, 16) == Plan.Build.SEND, "built T: Instant only, one batch");
+        // Any build mode; too many pieces for one batch: kept.
+        check(Plan.decideReplace(true, 17, 16) == Plan.Build.REPLACE_TOO_BIG && Plan.decideReplace(true, 6, 16) == Plan.Build.SEND
+                && Plan.decideReplace(false, 40, 16) == Plan.Build.SEND, "built T: any mode, one batch");
+        // A replaced piece placed but not built: its own build order is cancelled unless a builder began it; other orders refuse.
+        var Q = com.volcanicmg.mccitybuilder.planner.QueueOrder.OldOrder.class.getEnumConstants();
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(true, false).name().equals("CANCEL")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(true, true).name().equals("REFUSE")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(false, false).name().equals("REFUSE") && Q.length == 2,
+                "built T: an unstarted order of the old piece is cancelled, a started one (or another kind) refuses");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.oldOrder(false, false).name().equals("REFUSE"),
+                "built T: a flagged piece over an order City Builder didn't record (a player's own) never cancels it");
+        // A later new piece refused: the one at the old order's anchor (ordered last) doesn't go beside the kept old order.
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(true, 2, 2) && !com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(true, 1, 2)
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.mayTakeAnchor(false, 0, 2), "built T: no new order at a kept old order's anchor");
+        // The cancel watch's "untouched": the piece's solid cells as ordered, at most 2 % (at least one) changed.
+        int[] cells = new int[100];
+        int[] stray = cells.clone(), begun = cells.clone();
+        stray[3] = 7;
+        stray[50] = 7;
+        for (int i = 0; i < 10; i++) begun[i] = 9;
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, cells) && com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, stray)
+                && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, begun) && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(cells, new int[99])
+                && !com.volcanicmg.mccitybuilder.planner.QueueOrder.untouched(null, cells), "built T: untouched within 2 %, a begun build is not");
+        // Fill gaps' hint: plural / singular, and loading only when a piece really is still loading.
+        var FM = (java.util.function.Function<Object[], String>) o -> String.join("|", com.volcanicmg.mccitybuilder.planner.PieceLayoutCrops.fillMessage(
+                (int) o[0], (int) o[1], (boolean) o[2], (String) o[3], (int) o[4]));
+        check(FM.apply(new Object[]{1, 0, false, null, 0}).equals("mccitybuilder.line.filled_one|1") && FM.apply(new Object[]{4, 0, false, null, 0}).equals("mccitybuilder.line.filled|4")
+                && FM.apply(new Object[]{4, 1, true, null, 1}).equals("mccitybuilder.line.fill_stuck_one|1") && FM.apply(new Object[]{4, 2, true, "walls/long2.blueprint", 1}).startsWith("mccitybuilder.line.fill_stuck|")
+                && FM.apply(new Object[]{4, 1, false, "walls/long2.blueprint", 1}).equals("mccitybuilder.line.fill_failed|long2")
+                && FM.apply(new Object[]{4, 1, false, null, 1}).equals("mccitybuilder.line.fill_none_one|1") && FM.apply(new Object[]{4, 2, false, null, 2}).equals("mccitybuilder.line.fill_none|2"),
+                "fill gaps: the hint names the real reason, singular or plural");
+        // Builder modes: a replacement order's watch.
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(true, true, false, false, 0).name().equals("WAIT"), "built T: an open order waits");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, true, false, 0).name().equals("DONE")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, true, 0).name().equals("DONE")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, false, false, false, 0).name().equals("DONE"),
+                "built T: built, cancelled untouched, or removed on purpose: done");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, false, 0).name().equals("REORDER")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, false, 2).name().equals("REORDER")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceStep(false, true, false, false, 3).name().equals("GIVE_UP"),
+                "built T: cancelled partway: ordered again, at most 3 times");
+        check(com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName("tjunction.blueprint", "road").equals("T junction (replaces road)")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName("crossroad1.blueprint", "road").equals("Crossroads (replaces road)")
+                && com.volcanicmg.mccitybuilder.planner.QueueOrder.replaceName("long2.blueprint", "wall").equals("Wall (replaces wall)"),
+                "built T: replacement order names");
     }
 
     private static void check(boolean ok, String what) {

@@ -86,11 +86,18 @@ final class QueuePanel {
                     : o.getWorkOrderType().name().toLowerCase();
             icon(g, kind, rx + 3, ry + 3, 0xFFFFFFFF);
             String type = Component.translatable("mccitybuilder.wo." + kind).getString();
-            String title = type + ": " + o.getDisplayName().getString();
-            g.drawString(ui.font(), ui.font().plainSubstrByWidth(title, rw - 58), rx + 15, ry + 3, 0xFFFFFFFF, true);
+            String title = type + ": " + o.getDisplayName().getString(), note = null;
+            // A City Builder replacement ("T junction (replaces road)"): "Build: T junction", "replaces road" on the second line.
+            String name = Component.translatableEscape(o.getTranslationKey()).getString();
+            int cut = name.indexOf(" (replaces ");
+            if (kind.equals("decoration") && cut > 0 && name.endsWith(")")) {
+                title = Component.translatable("mccitybuilder.wo." + o.getWorkOrderType().name().toLowerCase()).getString() + ": " + name.substring(0, cut);
+                note = name.substring(cut + 2, name.length() - 1);
+            }
+            g.drawString(ui.font(), ui.fit(title, rx + 15, ry + 2, rw - 58), rx + 15, ry + 3, 0xFFFFFFFF, true);
             String builder = builderName(colony, o);
-            String detail = Component.translatable("mccitybuilder.wo.levels", o.getCurrentLevel(), o.getTargetLevel()).getString() + "  " + builder;
-            g.drawString(ui.font(), ui.font().plainSubstrByWidth(detail, rw - 46), rx + 3, ry + 12, 0xFFE0E0E0, false);
+            String detail = (note != null ? note : Component.translatable("mccitybuilder.wo.levels", o.getCurrentLevel(), o.getTargetLevel()).getString()) + "  " + builder;
+            g.drawString(ui.font(), ui.fit(detail, rx + 3, ry + 11, rw - 46), rx + 3, ry + 12, 0xFFE0E0E0, false);
             // Progress: the builder's "used" share of this order's materials, at least the stage estimate (clearing uses none).
             double frac = o.isClaimed() && o.getStage() != null ? QueueOrder.stageFraction(o.getStage().name()) : -1;
             IBuildingView claimer = o.isClaimed() ? colony.getClientBuildingManager().getBuilding(o.getClaimedBy()) : null;
