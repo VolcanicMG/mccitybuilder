@@ -477,7 +477,7 @@ for pack in "${PACKS[@]}"; do
     sp=$(B single list | sed -n 's/^straights=\([^,]*\),.*/\1/p')
     if [ -z "$sp" ] || [ "${n1:-0}" -le "${n0:-0}" ]; then step "$pack: Single piece keeps the chain (no road set or segment: skipped)" ok
     else
-      B single open >/dev/null; B single pick "$sp" >/dev/null; sleep 2
+      B single open >/dev/null; B single "pick $sp" >/dev/null; sleep 2
       n2=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p'); si=$(B single info | head -1)
       [ "$n2" = "$n1" ] && [[ "$si" == *"chain=false hidden=0"* ]] && step "$pack: Single piece keeps the drawn segment ($n0 -> $n1 -> $n2 lines; $si)" ok \
         || step "$pack: Single piece keeps the drawn segment" fail "$n0 -> $n1 -> $n2 lines; $si"
