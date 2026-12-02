@@ -509,6 +509,13 @@ public final class DevBridge {
                                     if (x >= p.box()[0] - 1 && x <= p.box()[2] + 1 && z >= p.box()[1] - 1 && z <= p.box()[3] + 1) return "true";
                         return "false";
                     }
+                    // half: the road's half width the shown route was searched with (what an end pulled out of a hut keeps clear of, plus 1)
+                    case "half" -> {
+                        var pf = RouteView.class.getDeclaredField("params");
+                        pf.setAccessible(true);
+                        Object pr = pf.get(null);
+                        return pr == null ? "none" : String.valueOf(pr.getClass().getMethod("half").invoke(pr));
+                    }
                     case "flag" -> {
                         return String.valueOf(RouteView.flagAt(Integer.parseInt(a[1]), Integer.parseInt(a[2])));
                     }
@@ -523,6 +530,21 @@ public final class DevBridge {
                 }
                 return RouteView.describe();
             });
+            // [from]: the planned road segments from index `from` (default 0), checked against the layout's own rules: "lines=n pieces=n offline=n stick=n uncovered=n reported=n" (reported: the layout's own uncovered-cell count) then one line per issue
+            // (reported: the layout's own count of cells it left uncovered; offline: a straight's box not centred on its line; stick: a straight end wider than the joint box it meets; uncovered: line cells no road piece covers).
+            case "/routecheck" -> client(() -> routeCheck(a.length > 0 ? Integer.parseInt(a[0]) : 0));
+            // The piece sets read from disk again (after a file was put into / taken out of mccitybuilder/piecesets), the plan laid out again.
+            case "/reloadsets" -> client(() -> {
+                PieceCatalog.overrides.clear();
+                PieceCatalogSetup.setups.clear();
+                PieceCatalogSetup.drafts.clear();
+                PieceCatalogSetup.setupVersion++;
+                com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.clearCache();
+                PlanLines.linesChanged();
+                return "ok";
+            });
+            // The 3D view of the open set-up / joint editor screen: "rect x y w h" or none; "drag dx dy" presses in its middle and drags by that much, releases, then scrolls one notch (zoom).
+            case "/viewdrag" -> client(() -> viewDrag(a));
             // road|wall [gate] x,z x,z ...: a chain dropped through those cells by LineView.dropRoute (the same code as Accept of a route / a drop); "gate" makes the first segment a gate.
             case "/drawline" -> client(() -> {
                 if (!Planner.active()) return "planner is off";
@@ -1459,6 +1481,8 @@ public final class DevBridge {
         switch (a[0]) {
             case "picks":
                 return String.valueOf(PlannerScreen.anchors.containsKey("pick_segment"));
+            case "view":
+                return PieceView.yaw + " " + PieceView.pitch + " " + PieceView.zoom;
             case "dragging":
                 return String.valueOf(PieceView.dragging);
             case "layout":
@@ -1572,6 +1596,79 @@ public final class DevBridge {
      * GUI-scaled coords, like screenshots divided by the gui scale: {@code move x y}, {@code click x y [button]},
      * {@code press x y [button]}, {@code drag x y [button]}, {@code release x y [button]}, {@code scroll x y amount}.
      */
+    private static String routeCheck(int from) {
+        var lines = PlanView.lines;
+        var lp = PlanView.linePieces;
+        java.util.List<PieceCatalog.Placed> all = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.size() && i < lp.size(); i++) if (lines.get(i).tool().equals("road")) all.addAll(lp.get(i));
+        int checked = 0, off = 0, stick = 0, reported = 0, incomplete = 0;
+        StringBuilder sb = new StringBuilder();
+        java.util.Set<Long> unc = new java.util.TreeSet<>();
+        for (int i = Math.max(0, from); i < lines.size() && i < lp.size(); i++) {
+            var l = lines.get(i);
+            if (!l.tool().equals("road") || l.built()) continue;
+            checked++;
+            if (i < PlanView.lineShort.size()) reported += PlanView.lineShort.get(i);
+            if (i < PlanView.lineComplete.size() && !PlanView.lineComplete.get(i)) incomplete++;
+            boolean h = l.z0() == l.z1();
+            int ai = h ? 0 : 1, li = h ? 1 : 0, lat = h ? l.z0() : l.x0();
+            int lo = h ? Math.min(l.x0(), l.x1()) : Math.min(l.z0(), l.z1()), hi = h ? Math.max(l.x0(), l.x1()) : Math.max(l.z0(), l.z1());
+            for (var p : lp.get(i)) {
+                if (p.role() != com.volcanicmg.mccitybuilder.planner.PieceSets.Role.STRAIGHT) continue;
+                int[] b = p.box();
+                int w = b[li + 2] - b[li] + 1, want = lat - (w - 1) / 2;
+                // Centred = the box centre within half a cell of the line (an even width sits either side of it).
+                if (Math.abs(2 * b[li] + w - 1 - 2 * lat) > 1) {
+                    off++;
+                    sb.append("\noffline seg=").append(i).append(' ').append(p.path()).append(" lateral=").append(b[li]).append("..").append(b[li + 2]).append(" want=").append(want).append("..").append(want + w - 1);
+                }
+                for (int side = 0; side < 2; side++) {
+                    int n = (side == 0 ? b[ai] : b[ai + 2]) + (side == 0 ? -1 : 1);
+                    for (var q : all) {
+                        if (!q.joint()) continue;
+                        int[] qb = q.box();
+                        if (n < qb[ai] || n > qb[ai + 2] || lat < qb[li] || lat > qb[li + 2]) continue;
+                        if (b[li] < qb[li] || b[li + 2] > qb[li + 2]) {
+                            stick++;
+                            sb.append("\nstick seg=").append(i).append(' ').append(p.path()).append(" lateral=").append(b[li]).append("..").append(b[li + 2])
+                                    .append(" joint ").append(q.path()).append(" lateral=").append(qb[li]).append("..").append(qb[li + 2]);
+                        }
+                        break;
+                    }
+                }
+            }
+            for (int c = lo; c <= hi; c++) {
+                int x = h ? c : lat, z = h ? lat : c;
+                boolean cov = false;
+                for (var q : all) if (x >= q.box()[0] && x <= q.box()[2] && z >= q.box()[1] && z <= q.box()[3]) { cov = true; break; }
+                if (!cov) unc.add(((long) x << 32) | (z & 0xffffffffL));
+            }
+        }
+        for (long c : unc) sb.append("\nuncovered ").append((int) (c >> 32)).append(',').append((int) c);
+        return "lines=" + checked + " pieces=" + all.size() + " offline=" + off + " stick=" + stick + " uncovered=" + unc.size() + " reported=" + reported + " incomplete=" + incomplete + sb;
+    }
+
+    private static String viewDrag(String[] a) throws ReflectiveOperationException {
+        var scr = Minecraft.getInstance().screen;
+        if (scr == null) return "no screen";
+        java.lang.reflect.Field f;
+        try {
+            f = scr.getClass().getDeclaredField("view");
+        } catch (NoSuchFieldException e) {
+            return "no 3D view on " + scr.getClass().getSimpleName();
+        }
+        f.setAccessible(true);
+        int[] v = (int[]) f.get(scr);
+        if (v == null) return "none";
+        if (a.length == 0) return "rect " + v[0] + " " + v[1] + " " + v[2] + " " + v[3];
+        int cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2, dx = Integer.parseInt(a[1]), dy = Integer.parseInt(a[2]);
+        mouse(new String[]{"press", "" + cx, "" + cy});
+        mouse(new String[]{"drag", "" + (cx + dx), "" + (cy + dy)});
+        mouse(new String[]{"release", "" + (cx + dx), "" + (cy + dy)});
+        mouse(new String[]{"scroll", "" + cx, "" + cy, "1"});
+        return "ok";
+    }
+
     private static String mouse(String[] a) throws ReflectiveOperationException {
         Minecraft mc = Minecraft.getInstance();
         var s = mc.screen;

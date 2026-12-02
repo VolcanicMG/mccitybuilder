@@ -5,13 +5,15 @@
 # Undo removes them), then around a planned wall. Screenshots route-preview / -accepted / -detour (bridge screenshots dir).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-  fails=0; passes=0; failed=()
+  fails=0; passes=0; skips=0; failed=()
   step() {
-    if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+    if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
     else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
   }
   ROUTE_STANDALONE=1
 fi
+# The route-chain check (rc_chain, tools/smoke_routecheck.sh), when smoke.sh didn't source it already.
+declare -f rc_chain >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/smoke_routecheck.sh"
 
 # route_wait: the route's state once the search settled (preview / failed), up to 30 s; in $rs.
 route_wait() { for _ in $(seq 60); do rs=$(B route); [[ "$rs" == preview* || "$rs" == failed* ]] && return; sleep 0.5; done; }
@@ -68,7 +70,9 @@ route_hut() {
   # once accepted a planned road piece covers it (or the cell next to it).
   local dc; dc=$(sed -n 's/.* from=\(-\?[0-9]*,-\?[0-9]*\).*/\1/p' <<< "$rs")
   if [[ "$rs" == preview* ]]; then
+    local rg rl0; rg=$(sed -n 's/.* gaps=\([0-9]*\).*/\1/p' <<< "$rs"); rl0=$(rc_lines)
     B route accept >/dev/null; sleep 2
+    rc_chain "route: from a hut's door, laid pieces on the line, corners met, uncovered = reported" "$rl0" "${rg:-0}"
     local cov; cov=$(B route "covered ${dc%,*} ${dc#*,}")
     [ "$first" = "$dc" ] && [[ "$rs" == *gaps=0* ]] && [ "$cov" = true ] && step "route: the road reaches the door cell ($dc), planned over it" ok \
       || step "route: the road reaches the door cell" fail "door $dc, first $first, covered=$cov: $rs"
@@ -93,7 +97,7 @@ route_hut_street() {
     case $f in 0) lx=$((x1 + 2)) ;; 1) lz=$((z1 + 2)) ;; 2) hx=$((x0 - 2)) ;; *) hz=$((z0 - 2)) ;; esac
     [ "$(B openarea "$lx $lz $hx $hz")" = open ] && { found=1; break; }
   done
-  if [ $found = 0 ]; then echo "SKIP  route: hut step to a nearby street (no open ground in front of the hut)"; return; fi
+  if [ $found = 0 ]; then skips=$((skips + 1)); echo "SKIP  route: hut step to a nearby street (no open ground in front of the hut)"; return; fi
   B route cancel >/dev/null; B route cancel >/dev/null
   B route "at $s1x $s1z" >/dev/null; B route "at $s2x $s2z" >/dev/null; route_wait
   [[ "$rs" == preview* ]] || { step "route: hut step to a nearby street" fail "street $s1x,$s1z>$s2x,$s2z: $rs"; return; }
@@ -179,7 +183,7 @@ else
   done
   # Visible, so a router that fails in most places doesn't hide behind the search.
   echo "NOTE  route: test spot offset ($spot) after $tries tries"
-  if [ "$spot" = none ]; then echo "SKIP  route: no open spot near the player (the world's buildings)"; ROUTE_SKIP=1; fi
+  if [ "$spot" = none ]; then skips=$((skips + 1)); echo "SKIP  route: no open spot near the player (the world's buildings)"; ROUTE_SKIP=1; fi
   ROUTE_SKIP=${ROUTE_SKIP:-}
   if [ -z "$ROUTE_SKIP" ]; then
   B tool off >/dev/null; B tool road >/dev/null; sleep 1
@@ -205,7 +209,9 @@ else
   # Accept: its segments are planned roads, one per leg, joined end to end.
   B route "at $ax $az" >/dev/null; B route "at $bx $bz" >/dev/null; route_wait; pa=$(route_pts)
   legs=$(( $(wc -w <<< "$pa") - 1 ))
+  rg=$(sed -n 's/.* gaps=\([0-9]*\).*/\1/p' <<< "$rs"); rl0=$(rc_lines)
   ans=$(B route accept); sleep 2
+  rc_chain "route: accepted route, laid pieces on the line, corners met, uncovered = reported" "$rl0" "${rg:-0}"
   after=$(route_count); lines=$(B route lines)
   ok=1; set -- $pa
   while [ $# -ge 2 ]; do grep -q -- "$1>$2" <<< "$lines" || ok=0; shift; done
@@ -217,7 +223,9 @@ else
   # Flat chain height: the accepted roads stand where the preview showed them (one shared level, not a stale one).
   B route height 2 >/dev/null
   B route "at $ax $az" >/dev/null; B route "at $bx $bz" >/dev/null; route_wait; sleep 2
-  pys=$(B route ys); B route accept >/dev/null; sleep 2; ays=$(B route planys)
+  pys=$(B route ys); rg=$(sed -n 's/.* gaps=\([0-9]*\).*/\1/p' <<< "$rs"); rl0=$(rc_lines)
+  B route accept >/dev/null; sleep 2; ays=$(B route planys)
+  rc_chain "route: Flat chain route, laid pieces on the line, corners met, uncovered = reported" "$rl0" "${rg:-0}"
   [ -n "$pys" ] && [ "$pys" = "$ays" ] && step "route: Flat chain levels as previewed ($(wc -w <<< "$ays") pieces)" ok || step "route: Flat chain levels as previewed" fail "preview $pys / accepted $ays"
   B route undo >/dev/null; B route height 0 >/dev/null; sleep 1
   # From a placed hut's front step: the start moves in front of its door, and no road cell lies in its footprint.
@@ -274,6 +282,6 @@ else
 fi
 
 if [ -n "${ROUTE_STANDALONE:-}" ]; then
-  echo "== $passes passed, $fails failed"
+  echo "== $passes passed, $fails failed, $skips skipped"
   if [ "$fails" -gt 0 ]; then printf 'FAILED: %s\n' "${failed[@]}"; exit 1; fi
 fi

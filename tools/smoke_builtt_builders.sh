@@ -10,9 +10,9 @@
 # built: refused while its orders are started (/orderrun start), else its orders swapped for the replacement. Cleanup in Instant mode.
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-  fails=0; passes=0; failed=()
+  fails=0; passes=0; skips=0; failed=()
   step() {
-    if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+    if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
     else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
   }
   BB_STANDALONE=1
@@ -50,7 +50,7 @@ else
     set -- $off; cx=$((px + $1)); cz=$((pz + $2))
     [ "$(B openarea "$((cx - 22)) $((cz - 22)) $((cx + 22)) $((cz + 16))")" = open ] && { site="$cx $cz"; break; }
   done
-  if [ -z "$site" ]; then echo "SKIP  builder T: no open ground near the player"
+  if [ -z "$site" ]; then skips=$((skips + 1)); echo "SKIP  builder T: no open ground near the player"
   else
     set -- $site; cx=$1; cz=$2
     box="$((cx - 24)) $((cz - 24)) $((cx + 24)) $((cz + 24))"
@@ -113,7 +113,7 @@ else
             set -- $other; B orderrun "$1 cancel" >/dev/null; sleep 5
             [ -z "$(bb_orders $box | awk -v x="$2" -v z="$3" -v n="$4" '$2 == x && $3 == z && $4 == n')" ] && [ "$(bb_probe)" = 0 ] \
               && step "builder T: an order cancelled before it started isn't ordered again, no hole" ok || step "builder T: an untouched cancel" fail "cancelled [$other] holes $(bb_probe) tops [$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 4)) $((gy + 6)))] vs [$tops0]; orders [$(bb_orders $box | tr "\n" "|")]"
-          else echo "SKIP  builder T: the cross had no refill order to cancel ($rep)"; fi
+          else skips=$((skips + 1)); echo "SKIP  builder T: the cross had no refill order to cancel ($rep)"; fi
           worst=0
           for id in $(bb_orders $box "replaces_road" | cut -d' ' -f1); do B orderrun "$id full" >/dev/null; sleep 0.5; h=$(bb_probe); [ "$h" -gt "$worst" ] && worst=$h; done
           sleep 3
@@ -171,6 +171,6 @@ else
   B tool off >/dev/null
 fi
 if [ -n "${BB_STANDALONE:-}" ]; then
-  echo "== $passes passed, $fails failed"
+  echo "== $passes passed, $fails failed, $skips skipped"
   [ "$fails" -gt 0 ] && { printf 'FAILED: %s\n' "${failed[@]}"; exit 1; }
 fi

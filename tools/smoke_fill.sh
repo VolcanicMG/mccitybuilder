@@ -4,9 +4,9 @@
 # them or name the real reason (no piece fits / a piece failed), never a "still loading" that is still there 12 s later.
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-  fails=0; passes=0; failed=()
+  fails=0; passes=0; skips=0; failed=()
   step() {
-    if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+    if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
     else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
   }
   FG_STANDALONE=1
@@ -24,7 +24,7 @@ else
     set -- $off; cx=$((px + $1)); cz=$((pz + $2))
     [ "$(B openarea "$((cx - 20)) $((cz - 16)) $((cx + 20)) $((cz + 16))")" = open ] && { site=1; break; }
   done
-  if [ -z "$site" ]; then echo "SKIP  fill: no open ground near the player"
+  if [ -z "$site" ]; then skips=$((skips + 1)); echo "SKIP  fill: no open ground near the player"
   else
     tried=0; filled=0; told=0; bad=""
     for w in 9 10 11 12 13 14 15 16; do
@@ -51,6 +51,6 @@ else
 fi
 B materials "mode INSTANT" >/dev/null
 if [ -n "${FG_STANDALONE:-}" ]; then
-  echo "== $passes passed, $fails failed"
+  echo "== $passes passed, $fails failed, $skips skipped"
   [ "$fails" -gt 0 ] && { printf 'FAILED: %s\n' "${failed[@]}"; exit 1; }
 fi

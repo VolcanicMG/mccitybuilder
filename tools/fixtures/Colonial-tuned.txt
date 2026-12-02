@@ -1,0 +1,5 @@
+#v2
+align|infrastructure/roads/corner1.blueprint|0|infrastructure/roads/straight_long1.blueprint|0	-1,0
+joint|infrastructure/roads/corner1.blueprint|0:infrastructure/roads/straight_long1.blueprint:0,1:infrastructure/roads/straight_long1.blueprint:3	0
+align|infrastructure/roads/corner1.blueprint|0|infrastructure/roads/straight_long1.blueprint|2	-1,0
+joint|infrastructure/roads/corner1.blueprint|0:infrastructure/roads/straight_long1.blueprint:0,3:infrastructure/roads/straight_long1.blueprint:1	3
