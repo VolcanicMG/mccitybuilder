@@ -461,11 +461,22 @@ public final class PieceSets {
         // Folder per piece, and the prefixes each folder uses (a folder with several prefixes is split by them).
         Map<String, java.util.Set<String>> prefixes = new TreeMap<>();
         for (Piece p : pieces) prefixes.computeIfAbsent(folder(p.path()), k -> new java.util.TreeSet<>()).add(style(p.base()));
+        // A folder of roads named by lane count (Sword and Kingdom's 3-, 5- and 7-lane roads) is one road per lane count; "3 or 5-lane" pieces serve both.
+        Map<String, java.util.TreeSet<Integer>> lanesIn = new TreeMap<>();
+        for (Piece p : pieces) for (int n : lanes(p.base())) lanesIn.computeIfAbsent(folder(p.path()), k -> new java.util.TreeSet<>()).add(n);
         Map<String, Map<String, List<Piece>>> byFamily = new LinkedHashMap<>();
         for (Piece p : pieces) {
             String tool = toolOf(p.path(), overrides);
             if (tool == null) continue;
             String f = folder(p.path()), pre = style(p.base());
+            var lf = lanesIn.get(f);
+            if (lf != null && lf.size() > 1) {
+                List<Integer> ln = lanes(p.base());
+                // The lowest lane count keeps the folder's key (saved plans find it); a piece with no lane count (coastal road, stairs) is its own family.
+                for (int n : ln.isEmpty() ? List.of(-1) : ln)
+                    byFamily.computeIfAbsent(tool + ":" + (n == -1 ? f + "/other" : n == lf.first() ? f : f + "/" + n + (isCjk(p.base()) ? "格" : "-lane")), k -> new TreeMap<>()).computeIfAbsent(p.base(), k -> new ArrayList<>()).add(p);
+                continue;
+            }
             String key = prefixes.get(f).size() > 1 && !pre.isEmpty() ? f + "/" + pre : f;
             byFamily.computeIfAbsent(tool + ":" + key, k -> new TreeMap<>()).computeIfAbsent(p.base(), k -> new ArrayList<>()).add(p);
         }
@@ -514,7 +525,7 @@ public final class PieceSets {
                 Integer sa = w > 0 || !tool.equals("wall") ? null : shapeAxis(sts, shapes);
                 if (sa != null) ax = sa;
                 int wide = ax == 0 ? longest.sz() : longest.sx();
-                Map<String, Integer> clusterAxis = widthClusters(sts);
+                Map<String, Integer> clusterAxis = tool.equals("road") ? widthClusters(sts) : Map.of();
                 for (Role r : List.of(Role.STRAIGHT, Role.GATE, Role.END)) {
                     if (!roles.containsKey(r)) continue;
                     List<Group> fixed = new ArrayList<>();
@@ -552,25 +563,11 @@ public final class PieceSets {
                 Piece a = ps.get(i), b = ps.get(j);
                 if (a.sx() == b.sx() || a.sx() == b.sz() || a.sz() == b.sx() || a.sz() == b.sz()) parent[root(parent, i)] = root(parent, j);
             }
+        Map<String, Integer> out = new java.util.HashMap<>();
+        // A road's long and short pieces share its width (and may lie in different blueprint directions): each such cluster runs along the side that isn't the width.
+        // A lone piece or a pair sharing both sides (acacia's 7x6 split pieces) keeps the family's axis.
         java.util.Set<Integer> roots = new java.util.HashSet<>();
         for (int i = 0; i < parent.length; i++) roots.add(root(parent, i));
-        Map<String, Integer> out = new java.util.HashMap<>();
-        // Several roads means at least two clusters of more than one piece sharing exactly one side (a long and a short of each): one road with a
-        // stray odd pair (acacia's 7x6 split pieces) keeps one axis.
-        int multi = 0;
-        for (int r : roots) {
-            int n = 0;
-            java.util.Set<Integer> common = null;
-            for (int i = 0; i < ps.size(); i++)
-                if (root(parent, i) == r) {
-                    n++;
-                    java.util.Set<Integer> sides = new java.util.HashSet<>(List.of(ps.get(i).sx(), ps.get(i).sz()));
-                    if (common == null) common = sides;
-                    else common.retainAll(sides);
-                }
-            if (n > 1 && common.size() == 1) multi++;
-        }
-        if (roots.size() < 2 || multi < 2) return out;
         for (int r : roots) {
             java.util.Set<Integer> common = null;
             List<Piece> in = new ArrayList<>();
@@ -581,7 +578,11 @@ public final class PieceSets {
                     if (common == null) common = sides;
                     else common.retainAll(sides);
                 }
-            for (Piece p : in) out.put(p.path(), common.size() == 1 ? (p.sz() == common.iterator().next() ? 0 : 1) : p.sx() >= p.sz() ? 0 : 1);
+            if (in.size() < 2 || common.size() != 1) continue;
+            // The shared side must be the narrower side of every piece (a width): birch's 4x10 and 5x10 share their run, colonial's 8x5 and 4x5 have a short piece narrower than the road.
+            int w = common.iterator().next();
+            if (in.stream().anyMatch(p -> w > Math.min(p.sx(), p.sz()))) continue;
+            for (Piece p : in) out.put(p.path(), p.sz() == w ? 0 : 1);
         }
         return out;
     }
@@ -629,6 +630,24 @@ public final class PieceSets {
         for (Role r : List.of(Role.CORNER, Role.TEE, Role.CROSS))
             for (Group g : roles.getOrDefault(r, List.of())) for (Piece p : g.pieces()) if (p.sx() == p.sz() && p.sx() >= w) return true;
         return false;
+    }
+
+    private static final java.util.regex.Pattern LANES = java.util.regex.Pattern.compile("^(\\d+)(?: or (\\d+)-lane|-lane|\u6216(\\d+)\u683c|\u683c)");
+
+    /** @return the lane counts a road piece's name starts with ("3-lane road", "3 or 5-lane wide intersection", "3格道路", "3或5格宽十字路口"), none for other names */
+    static List<Integer> lanes(String base) {
+        var m = LANES.matcher(base);
+        List<Integer> out = new ArrayList<>();
+        if (m.find()) {
+            out.add(Integer.parseInt(m.group(1)));
+            String o = m.group(2) != null ? m.group(2) : m.group(3);
+            if (o != null) out.add(Integer.parseInt(o));
+        }
+        return out;
+    }
+
+    private static boolean isCjk(String s) {
+        return s.chars().anyMatch(c -> c >= 0x4E00 && c <= 0x9FFF);
     }
 
     /** @return the group a variant ends up in: its target, followed while that is a variant itself (a loop stops) */
