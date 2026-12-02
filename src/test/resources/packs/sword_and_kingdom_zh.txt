@@ -45,11 +45,11 @@ C	-	road:infrastructure/道路	SLOPE	5格道路【↑】	false	infrastructure/�
 C	-	road:infrastructure/道路	SLOPE	悬崖旋转楼梯【可连接】	false	infrastructure/道路/悬崖旋转楼梯【可连接】.blueprint	-1
 C	-	road:infrastructure/道路	SLOPE	悬崖旋转楼梯【底】	false	infrastructure/道路/悬崖旋转楼梯【底】.blueprint	-1
 C	-	road:infrastructure/道路	STRAIGHT	3格道路【短】	false	infrastructure/道路/3格道路【短】.blueprint	1
-C	-	road:infrastructure/道路	STRAIGHT	3格道路【长】	false	infrastructure/道路/3格道路【长】.blueprint	1
-C	-	road:infrastructure/道路	STRAIGHT	5格道路【短】	false	infrastructure/道路/5格道路【短】.blueprint	1
+C	-	road:infrastructure/道路	STRAIGHT	3格道路【长】	false	infrastructure/道路/3格道路【长】.blueprint	0
+C	-	road:infrastructure/道路	STRAIGHT	5格道路【短】	false	infrastructure/道路/5格道路【短】.blueprint	0
 C	-	road:infrastructure/道路	STRAIGHT	5格道路【长】	false	infrastructure/道路/5格道路【长】.blueprint	1
 C	-	road:infrastructure/道路	STRAIGHT	7格道路	false	infrastructure/道路/7格道路.blueprint	1
-C	-	road:infrastructure/道路	STRAIGHT	沿岸道路【1】	false	infrastructure/道路/沿岸道路【1】.blueprint	1
+C	-	road:infrastructure/道路	STRAIGHT	沿岸道路【1】	false	infrastructure/道路/沿岸道路【1】.blueprint	0
 C	-	road:infrastructure/道路	STRAIGHT	沿岸道路【2】	false	infrastructure/道路/沿岸道路【2】.blueprint	1
 C	-	wall:城墙	GATE	城墙[城门]	false	城墙/城墙[城门].blueprint	-1
 C	-	wall:城墙	OTHER	城墙[━╲]	false	城墙/城墙[━╲].blueprint	-1

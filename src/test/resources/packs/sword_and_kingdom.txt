@@ -44,12 +44,12 @@ C	-	road:infrastructure/road	SLOPE	5-lane road【↑↑】	false	infrastructure/
 C	-	road:infrastructure/road	SLOPE	5-lane road【↑】	false	infrastructure/road/5-lane road【↑】.blueprint	-1
 C	-	road:infrastructure/road	SLOPE	Cliff spiral staircase【Bottom】	false	infrastructure/road/Cliff spiral staircase【Bottom】.blueprint	-1
 C	-	road:infrastructure/road	SLOPE	Cliff spiral staircase【Link】	false	infrastructure/road/Cliff spiral staircase【Link】.blueprint	-1
-C	-	road:infrastructure/road	STRAIGHT	3-lane road【long】	false	infrastructure/road/3-lane road【long】.blueprint	1
+C	-	road:infrastructure/road	STRAIGHT	3-lane road【long】	false	infrastructure/road/3-lane road【long】.blueprint	0
 C	-	road:infrastructure/road	STRAIGHT	3-lane road【short】	false	infrastructure/road/3-lane road【short】.blueprint	1
 C	-	road:infrastructure/road	STRAIGHT	5-lane road【long】	false	infrastructure/road/5-lane road【long】.blueprint	1
-C	-	road:infrastructure/road	STRAIGHT	5-lane road【short】	false	infrastructure/road/5-lane road【short】.blueprint	1
+C	-	road:infrastructure/road	STRAIGHT	5-lane road【short】	false	infrastructure/road/5-lane road【short】.blueprint	0
 C	-	road:infrastructure/road	STRAIGHT	7-lane road	false	infrastructure/road/7-lane road.blueprint	1
-C	-	road:infrastructure/road	STRAIGHT	Coastal road【1】	false	infrastructure/road/Coastal road【1】.blueprint	1
+C	-	road:infrastructure/road	STRAIGHT	Coastal road【1】	false	infrastructure/road/Coastal road【1】.blueprint	0
 C	-	road:infrastructure/road	STRAIGHT	Coastal road【2】	false	infrastructure/road/Coastal road【2】.blueprint	1
 C	-	wall:walls	GATE	city wall[gate]	false	walls/city wall[gate].blueprint	-1
 C	-	wall:walls	OTHER	city wall[━╲]	false	walls/city wall[━╲].blueprint	-1

@@ -514,6 +514,7 @@ public final class PieceSets {
                 Integer sa = w > 0 || !tool.equals("wall") ? null : shapeAxis(sts, shapes);
                 if (sa != null) ax = sa;
                 int wide = ax == 0 ? longest.sz() : longest.sx();
+                Map<String, Integer> clusterAxis = widthClusters(sts);
                 for (Role r : List.of(Role.STRAIGHT, Role.GATE, Role.END)) {
                     if (!roles.containsKey(r)) continue;
                     List<Group> fixed = new ArrayList<>();
@@ -521,7 +522,8 @@ public final class PieceSets {
                         List<Piece> ps = new ArrayList<>();
                         for (Piece p : g.pieces()) {
                             boolean along = r == Role.STRAIGHT || p.sx() == p.sz() || (ax == 0 ? p.sz() : p.sx()) == wide;
-                            ps.add(along ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), ax) : p);
+                            Integer own = r == Role.STRAIGHT && p.sx() != p.sz() ? clusterAxis.get(p.path()) : null;
+                            ps.add(own != null ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), own) : along ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), ax) : p);
                         }
                         fixed.add(new Group(g.base(), g.role(), ps, g.levels()));
                     }
@@ -531,6 +533,62 @@ public final class PieceSets {
             out.put(en.getKey(), new Family(tool, en.getKey().substring(tool.length() + 1), roles));
         }
         return out;
+    }
+
+    /**
+     * A folder that holds several roads (Sword and Kingdom's 3-, 5- and 7-lane roads and a coastal one, each with its long and
+     * short piece, in different blueprint directions) has no one run axis: straights sharing a side belong to one road (a
+     * road's long and short pieces share its width), and each road's pieces run along the side that isn't that width.
+     *
+     * @return per non-square straight's path its axis (0 along x, 1 along z), or empty when the straights are one road
+     */
+    static Map<String, Integer> widthClusters(List<Group> straights) {
+        List<Piece> ps = new ArrayList<>();
+        for (Group g : straights) for (Piece p : g.pieces()) if (p.sx() != p.sz()) ps.add(p);
+        int[] parent = new int[ps.size()];
+        for (int i = 0; i < parent.length; i++) parent[i] = i;
+        for (int i = 0; i < ps.size(); i++)
+            for (int j = 0; j < i; j++) {
+                Piece a = ps.get(i), b = ps.get(j);
+                if (a.sx() == b.sx() || a.sx() == b.sz() || a.sz() == b.sx() || a.sz() == b.sz()) parent[root(parent, i)] = root(parent, j);
+            }
+        java.util.Set<Integer> roots = new java.util.HashSet<>();
+        for (int i = 0; i < parent.length; i++) roots.add(root(parent, i));
+        Map<String, Integer> out = new java.util.HashMap<>();
+        // Several roads means at least two clusters of more than one piece sharing exactly one side (a long and a short of each): one road with a
+        // stray odd pair (acacia's 7x6 split pieces) keeps one axis.
+        int multi = 0;
+        for (int r : roots) {
+            int n = 0;
+            java.util.Set<Integer> common = null;
+            for (int i = 0; i < ps.size(); i++)
+                if (root(parent, i) == r) {
+                    n++;
+                    java.util.Set<Integer> sides = new java.util.HashSet<>(List.of(ps.get(i).sx(), ps.get(i).sz()));
+                    if (common == null) common = sides;
+                    else common.retainAll(sides);
+                }
+            if (n > 1 && common.size() == 1) multi++;
+        }
+        if (roots.size() < 2 || multi < 2) return out;
+        for (int r : roots) {
+            java.util.Set<Integer> common = null;
+            List<Piece> in = new ArrayList<>();
+            for (int i = 0; i < ps.size(); i++)
+                if (root(parent, i) == r) {
+                    in.add(ps.get(i));
+                    java.util.Set<Integer> sides = new java.util.HashSet<>(List.of(ps.get(i).sx(), ps.get(i).sz()));
+                    if (common == null) common = sides;
+                    else common.retainAll(sides);
+                }
+            for (Piece p : in) out.put(p.path(), common.size() == 1 ? (p.sz() == common.iterator().next() ? 0 : 1) : p.sx() >= p.sz() ? 0 : 1);
+        }
+        return out;
+    }
+
+    private static int root(int[] parent, int i) {
+        while (parent[i] != i) i = parent[i];
+        return i;
     }
 
     /**
