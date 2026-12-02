@@ -70,6 +70,10 @@ if [[ "$LIVE_PROBE" == *C* ]]; then
 fi
 if [[ "$LIVE_PROBE" == *D* ]]; then
   # The Tools section (stepping, builders' stock, end markers incl. the snap outline) three times in this client: flake or regression.
+  # Which code the client runs (the checkout smoke-run.sh was given: its build/classes in the JVM's modFolders) and which commit that is.
+  cp_=$(ps -o args= -p "$(pgrep -f 'fml.modFolders=mccitybuilder' | head -1)" 2>/dev/null | grep -o 'modFolders=[^ ]*' | head -1)
+  pr "D client: $cp_"
+  co=$(sed -n 's|.*modFolders=mccitybuilder%%\([^:]*\)/build/classes.*|\1|p' <<< "$cp_"); [ -n "$co" ] && pr "D client commit: $(git -C "$co" rev-parse --short HEAD 2>/dev/null)"
   for i in 1 2 3; do echo "PROBE D run $i"; . "$SELF/tools/smoke_tools.sh"; done
 fi
 echo "PROBE done"
