@@ -94,9 +94,8 @@ known-class exemption and are counted now), `joint-audit.tsv` new (the per-pack 
   `towergap`); original `walls/basic`, sandstone walls, spacewars and acacia wall towers: the joint piece's arm profile differs from
   the straight's (0.15 - 0.29). The joints are continuous (no hole: `opening` is 0 everywhere) - the blueprints just
   don't share a cross-section. The editor's Joint check already lists each as "need attention" with its reason.
-- **cornerFacing** (fortress 15, jungle 48, sandstone 98): another turn of the corner has an open side toward the run but meets
-  the runs worse. Taking it costs match (fortress 0.71 -> 0.50) and shows a one-cell jog in the contact sheets, so it is left to
-  the existing pick (`PieceLayoutJoints.pickRoadCorner`). Ethan's taste.
+- **cornerFacing** (fortress 15, jungle 48, sandstone 98): a decision, not an open issue (Ethan): keep the better-fitting corner, with a closed
+  side toward a run where that meets the runs better than the open-sided turn (fortress 0.71 against 0.50, plus a one-cell jog). Accepted by design; not counted as remaining defects.
 - **througharms** (4, fortress walls T-cross L1 / L3): the blueprint's own east and west arms sit 1.5 cells apart (centres 1.0 vs
   -0.5); no row puts both on one line and touching. A broken blueprint, kept baselined.
 - **offAxis** (ancient athens city cross 12, colonial walls L1 18, fortress walls 33, original walls/basic 140, sandstone 35): the arm

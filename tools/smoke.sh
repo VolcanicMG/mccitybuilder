@@ -40,6 +40,8 @@ B planner on >/dev/null; sleep 2
 rm -f ~/mcdev/testing-claude/mccitybuilder/piecesets/*.txt; B reloadsets >/dev/null; sleep 1
 expect_screen "planner opens" PlannerScreen
 [ "$(screen)" = PlannerScreen ] || { echo "planner not open, aborting"; exit 1; }
+# LIVE_AUDIT=1: only the live-pack joint audit (tools/smoke_liveaudit.sh), nothing else.
+if [ -n "${LIVE_AUDIT:-}" ]; then . "$SELF/tools/smoke_liveaudit.sh"; exit 0; fi
 
 # aclick / ahover <anchor>: mouse click / move at the centre of a drawn panel control (bridge anchor); returns 1 when it isn't drawn.
 aclick() { local c; c=$(B anchor "$1"); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }

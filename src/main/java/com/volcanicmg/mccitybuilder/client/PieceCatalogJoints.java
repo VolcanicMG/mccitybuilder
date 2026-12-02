@@ -286,7 +286,7 @@ final class PieceCatalogJoints {
 
     /**
      * @return a corner's move ({@link PieceLayoutJoints#jointMove}) putting both runs on their lines' axes (they then meet it at the shift a chain's straights share),
-     * {@link #MOVE_LOADING} while a piece loads, or null when a player's alignment of one of the runs is in play (it stays where they set it)
+     * {@link #MOVE_LOADING} while a piece loads, the runs' saved / built-in alignments counted as the layout counts them
      */
     private static int[] cornerMove(int[] c, List<Integer> outs, List<Plan.Line> at, String pack, String path, int turnC, int rot, PieceLayoutAlign.JointFix fix) {
         PieceLayout.Grid jc = grid(pack, path, turnC), jw = grid(pack, path, PieceLayout.orient(turnC, rot));
@@ -305,9 +305,11 @@ final class PieceCatalogJoints {
                 jointLoading = true;
                 return MOVE_LOADING;
             }
-            if (PieceLayoutAlign.alignAt(jw, sgw, o2[o]) != null) return null;
             int dC = Math.floorMod(o2[o] - rot, 4);
-            fw[o] = PieceLayout.fitBack(c, dC, PieceLayout.fit(c, dC, jbc, jc, sg, st.across(), st.run(), 2 * Math.max(3, st.across()), fix == null ? null : fix.runs()[o]), st.across(), st.run(), rot);
+            // The run as the layout will fit it: the saved / built-in alignment of this pair first, else the setting's, else the search.
+            int[] al = PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jw, sgw, o2[o]), c, o2[o], PieceLayout.rotBox(c, jbc, rot), st.across());
+            fw[o] = PieceLayout.fitBack(c, dC, PieceLayoutAlign.fitWith(c, dC, jbc, jc, sg, st.across(), st.run(), 2 * Math.max(3, st.across()), al, fix == null ? null : fix.runs()[o]),
+                    st.across(), st.run(), rot);
         }
         int[] mv = PieceLayoutJoints.jointMove(o2, fw);
         return mv[0] == 0 && mv[1] == 0 ? null : mv;

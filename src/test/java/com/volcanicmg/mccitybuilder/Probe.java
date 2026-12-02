@@ -5,6 +5,18 @@ import java.util.*;
 /** Dev probe: prints a laid-out case's joint / run cross-sections. {@code ./gradlew probe -Pargs="family L<n>,case"} */
 final class Probe {
     public static void main(String[] a) throws Exception {
+        if (a[0].equals("fixture")) {
+            // Rewrites a recorded third-party pack's golden lines (the P input lines stay): ./gradlew probe -Ppa="fixture,src/test/resources/packs/x.txt"
+            java.nio.file.Path f = java.nio.file.Path.of(a[1]);
+            List<String> all = java.nio.file.Files.readAllLines(f), out = new ArrayList<>(all.stream().filter(l -> l.startsWith("P\t")).toList());
+            out.addAll(PieceScan.classifyFixture(all));
+            java.nio.file.Files.write(f, out);
+            return;
+        }
+        if (a[0].equals("sizes")) {
+            for (var p : JointCases.packs().get(a[1])) if (p.path().contains(a[2])) System.out.println(p.path() + " " + p.sx() + "x" + p.sz());
+            return;
+        }
         if (a[0].equals("closed")) {
             closed(a[1]);
             return;

@@ -21,7 +21,7 @@ RC_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 RC_SETS=${GAME:-$HOME/mcdev/testing-claude}/mccitybuilder/piecesets
 RC_PACKS=("Byzantine_for_1.20" "Sword and Kingdom" "Colonial" "Minecolonies Original")
 # Default-set failures the checks found that are not fixed yet ("<pack>|<case>"): reported as KNOWN (neither pass nor fail), so they stay visible.
-RC_KNOWN=("Sword and Kingdom|*")  # its road family lays no straights on 20-40 cell legs (0 pieces, NO_PIECES): reported to the default-sets worker
+RC_KNOWN=()  # default-set failures the checks found that are not fixed yet ("<pack>|<case>" or "<pack>|*"): none
 
 rc_lines() { B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p'; }
 # rc_wait: the route's state once the search settled (preview / failed), up to 30 s; in $rs.
