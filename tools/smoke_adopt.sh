@@ -6,9 +6,9 @@
 # its body, both build. Also notes how many segments the copied world's own records gave back.
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-  fails=0; passes=0; failed=()
+  fails=0; passes=0; skips=0; failed=()
   step() {
-    if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+    if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
     else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
   }
   AD_STANDALONE=1
@@ -58,7 +58,7 @@ else
     [ $clear = 1 ] && { site="$cx $cz"; break; }
     B removeline "$((cx - 18)) $cz $((cx + 18)) $cz" >/dev/null; sleep 0.5
   done
-  if [ -z "$site" ]; then echo "SKIP  adopt: no open ground near the player"
+  if [ -z "$site" ]; then skips=$((skips + 1)); echo "SKIP  adopt: no open ground near the player"
   else
     set -- $site; cx=$1; cz=$2
     B camera "$cx $cz $(($(B ground "$cx $cz" | grep -E '^-?[0-9]+$' || echo "$py") + 38)) 0 75" >/dev/null; sleep 1
@@ -119,7 +119,7 @@ else
   B tool off >/dev/null
 fi
 if [ -n "${AD_STANDALONE:-}" ]; then
-  echo "== $passes passed, $fails failed"
+  echo "== $passes passed, $fails failed, $skips skipped"
   [ "$fails" -gt 0 ] && { printf 'FAILED: %s\n' "${failed[@]}"; exit 1; }
   exit 0
 fi

@@ -9,14 +9,20 @@
 # with world-projected clicks (like ~/mcdev/tools/draw.sh) around the player, which needs the planner's map view and no
 # panel over the screen centre (a 1600x900 window at gui scale 2, as splaunch.sh sets).
 SELF=$(cd "$(dirname "$0")/.." && pwd)
+# One client at a time: the bridge port is shared, so every run (also --no-launch) must run inside the smoke lock
+# (flock <lock> env SMOKE_LOCK_HELD=1 bash tools/smoke.sh ..., as the smoke-run.sh wrapper does).
+SMOKE_LOCK=${SMOKE_LOCK:-/home/ethan/.claude/jobs/b19d4547/tmp/smoke.lock}
+if [ "${SMOKE_LOCK_HELD:-}" != 1 ] || flock -n "$SMOKE_LOCK" true 2>/dev/null; then
+  echo "refusing to run: the smoke lock is not held (SMOKE_LOCK_HELD=1 and a held $SMOKE_LOCK needed; use: flock $SMOKE_LOCK <wrapper that sets SMOKE_LOCK_HELD=1 and runs tools/smoke.sh>)" >&2; exit 2
+fi
 LOG=~/mcdev/testing-claude/logs/latest.log
 PACKS=("Byzantine_for_1.20" "Sword and Kingdom" "Colonial")
 B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-fails=0; passes=0; failed=()
+fails=0; passes=0; skips=0; failed=()
 
 # step <name> <ok|fail> [detail]: records and prints one result.
 step() {
-  if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+  if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
   else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
 }
 # screen: the open screen's class (state's screen=).
@@ -271,7 +277,7 @@ else
   B planentry clear >/dev/null
 fi
 B materials "mode BUILDERS_FREE" >/dev/null; B tool off >/dev/null
-[ -n "${SMOKE_ONLY:-}" ] && { echo "== $passes passed, $fails failed"; [ "$fails" -gt 0 ] && printf 'FAILED: %s\n' "${failed[@]}"; exit $((fails > 0)); }
+[ -n "${SMOKE_ONLY:-}" ] && { echo "== $passes passed, $fails failed, $skips skipped"; [ "$fails" -gt 0 ] && printf 'FAILED: %s\n' "${failed[@]}"; exit $((fails > 0)); }
 
 for pack in "${PACKS[@]}"; do
   echo "== $pack"
@@ -294,7 +300,8 @@ for pack in "${PACKS[@]}"; do
     [ "$ans" = "tool=$t" ] && [ "$(screen)" = PlannerScreen ] && step "$pack: $t tool" ok || step "$pack: $t tool" fail "$ans"
   done
 
-  # Role panel (the wall tool's family; a pack without wall pieces has none: reported, not failed).
+  # Role panel (the wall tool's family; a pack without wall pieces has none: reported, not failed). The family loads late on a slow first pack: waited for.
+  wait_family
   ans=$(B rolepanel on); sleep 1
   [ "$(screen)" = PlannerScreen ] && step "$pack: role panel (${ans#*family=})" ok || step "$pack: role panel" fail "screen $(screen)"
   B rolepanel off >/dev/null
@@ -553,7 +560,7 @@ if [ -n "$pos" ]; then
   done
 fi
 if [[ "$fam" != *walls/palisade* ]] || [ -z "$pos" ]; then step "palisade ring" fail "pack '$ans', family '$fam', player '$pos'"
-elif [ -z "$spot" ]; then echo "SKIP  palisade ring / lasso: no open spot near the player (the world's buildings)"
+elif [ -z "$spot" ]; then skips=$((skips + 1)); echo "SKIP  palisade ring / lasso: no open spot near the player (the world's buildings)"
 else
   echo "NOTE  palisade: ring spot offset ($spot)"
   before=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
@@ -595,7 +602,11 @@ while IFS=$'\t' read -r tpack tfam tlvl tmax; do
 done < "$SELF/src/test/resources/joint-tuned.txt"
 # Route (auto-route): its own file, also runnable alone against a running client.
 recover "route: start on the planner"
+. "$SELF/tools/smoke_routecheck.sh"
 . "$SELF/tools/smoke_route.sh"
+# The piece cards' shared 3D angle survives Fix joints / Set up pieces.
+recover "preview angle: start on the planner"
+. "$SELF/tools/smoke_viewangle.sh"
 # Step / builders' stock / end markers / guide: its own file, also runnable alone.
 recover "tools: start on the planner"
 . "$SELF/tools/smoke_tools.sh"
@@ -617,6 +628,11 @@ recover "slopes: start on the planner"
 recover "single: start on the planner"
 . "$SELF/tools/smoke_single.sh"
 
+# Route chain check on every pack, the user-tuning pass (must be detected), route ends (open end / road body / hut door): helpers sourced at the Route
+# section, run last: run before the Tools section it leaves the plan with extra lines (13 -> 19) and the snap / end-marker / T steps then fail (bisected).
+recover "route chain: start on the planner"
+rc_main
+
 # The game log: failures the mod reports itself, exceptions out of the mod, and baked pieces with no blocks.
 echo "== log $LOG"
 if [ -f "$LOG" ]; then
@@ -630,5 +646,5 @@ if [ -f "$LOG" ]; then
   [ -z "$ex" ] && step "log: no mccitybuilder exceptions" ok || step "log: no mccitybuilder exceptions" fail "$(echo "$ex" | head -3 | cut -c1-200 | tr '\n' '|')"
 else step "log present" fail "$LOG missing"; fi
 
-echo "== $passes passed, $fails failed"
+echo "== $passes passed, $fails failed, $skips skipped"
 if [ "$fails" -gt 0 ]; then printf 'FAILED: %s\n' "${failed[@]}"; exit 1; fi

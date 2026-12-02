@@ -9,9 +9,9 @@
 # pieces neither float nor sink (else the segment is flagged). Leaves the hill (tools/smoke_single.sh places its pieces on it).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-  fails=0; passes=0; failed=()
+  fails=0; passes=0; skips=0; failed=()
   step() {
-    if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+    if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
     else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
   }
   SLOPES_STANDALONE=1
@@ -183,6 +183,6 @@ if [[ "$ans" == "Medieval Birch of "* ]]; then
 else step "slopes birch: pack not in this instance (skipped)" ok; fi
 
 if [ -n "$SLOPES_STANDALONE" ]; then
-  echo "== $passes passed, $fails failed"
+  echo "== $passes passed, $fails failed, $skips skipped"
   [ "$fails" -gt 0 ] && { printf 'FAILED: %s\n' "${failed[@]}"; exit 1; }
 fi

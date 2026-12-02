@@ -7,9 +7,9 @@
 # straight across it is refused. Screenshots builtT-before / -after / -cross (bridge screenshots dir).
 if ! declare -f step >/dev/null; then
   B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
-  fails=0; passes=0; failed=()
+  fails=0; passes=0; skips=0; failed=()
   step() {
-    if [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
+    if [ "$2" = ok ] && [[ "$1" == *skipped* ]]; then skips=$((skips + 1)); echo "SKIP  $1"; elif [ "$2" = ok ]; then passes=$((passes + 1)); echo "PASS  $1"
     else fails=$((fails + 1)); failed+=("$1: $3"); echo "FAIL  $1 -- $3"; fi
   }
   BT_STANDALONE=1
@@ -60,7 +60,7 @@ else
     set -- $off; cx=$((px + $1)); cz=$((pz + $2))
     [ "$(B openarea "$((cx - 22)) $((cz - 22)) $((cx + 22)) $((cz + 16))")" = open ] && { site="$cx $cz"; break; }
   done
-  if [ -z "$site" ]; then echo "SKIP  built T: no open ground near the player"
+  if [ -z "$site" ]; then skips=$((skips + 1)); echo "SKIP  built T: no open ground near the player"
   else
     set -- $site; cx=$1; cz=$2; crossed=""
     gy=$(B ground "$cx $cz"); [[ "$gy" =~ ^-?[0-9]+$ ]] || gy=$py
@@ -157,6 +157,6 @@ else
   B tool off >/dev/null
 fi
 if [ -n "${BT_STANDALONE:-}" ]; then
-  echo "== $passes passed, $fails failed"
+  echo "== $passes passed, $fails failed, $skips skipped"
   [ "$fails" -gt 0 ] && { printf 'FAILED: %s\n' "${failed[@]}"; exit 1; }
 fi
