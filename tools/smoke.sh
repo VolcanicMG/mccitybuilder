@@ -36,6 +36,8 @@ if [ "${1:-}" != "--no-launch" ]; then
   ~/mcdev/tools/splaunch.sh "${1:-$SELF}" || { echo "FAIL  launch"; exit 1; }
 fi
 B planner on >/dev/null; sleep 2
+# The test client runs on DEFAULT piece settings: splaunch copies Ethan's tuned piece-set files in, so they are removed (and read again); only the tuning pass installs its fixture.
+rm -f ~/mcdev/testing-claude/mccitybuilder/piecesets/*.txt; B reloadsets >/dev/null; sleep 1
 expect_screen "planner opens" PlannerScreen
 [ "$(screen)" = PlannerScreen ] || { echo "planner not open, aborting"; exit 1; }
 
@@ -604,6 +606,9 @@ done < "$SELF/src/test/resources/joint-tuned.txt"
 recover "route: start on the planner"
 . "$SELF/tools/smoke_routecheck.sh"
 . "$SELF/tools/smoke_route.sh"
+# Route chain check on every pack, the user-tuning pass (must be detected), route ends (open end / road body / hut door): helpers sourced above, run here.
+recover "route chain: start on the planner"
+rc_main
 # The piece cards' shared 3D angle survives Fix joints / Set up pieces.
 recover "preview angle: start on the planner"
 . "$SELF/tools/smoke_viewangle.sh"
@@ -628,10 +633,6 @@ recover "slopes: start on the planner"
 recover "single: start on the planner"
 . "$SELF/tools/smoke_single.sh"
 
-# Route chain check on every pack, the user-tuning pass (must be detected), route ends (open end / road body / hut door): helpers sourced at the Route
-# section, run last: run before the Tools section it leaves the plan with extra lines (13 -> 19) and the snap / end-marker / T steps then fail (bisected).
-recover "route chain: start on the planner"
-rc_main
 
 # The game log: failures the mod reports itself, exceptions out of the mod, and baked pieces with no blocks.
 echo "== log $LOG"

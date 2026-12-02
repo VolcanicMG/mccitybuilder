@@ -104,7 +104,9 @@ else
   em=$(B endmarks)
   ne=$(grep -c ' dir=' <<< "$em")
   [ "$ne" -ge 2 ] && [ "$(grep -c ' faint' <<< "$em")" = "$ne" ] && step "end markers: idle, every open end faint ($ne ends)" ok || step "end markers: idle, every open end faint" fail "$em"
-  rcell=$(grep ' dir=1,0' <<< "$em" | head -1 | cut -d' ' -f1); lcell=$(grep ' dir=-1,0' <<< "$em" | head -1 | cut -d' ' -f1)
+  # The chain's own ends (the world's built roads, once adopted, have open ends too: not the first in the list).
+  rcell=$(awk -v bx=$bx -v bz=$bz '/ dir=1,0/ { split($1, c, ","); if (c[1] - bx <= 12 && bx - c[1] <= 12 && c[2] - bz <= 3 && bz - c[2] <= 3) { print $1; exit } }' <<< "$em")
+  lcell=$(awk -v bx=$bx -v bz=$bz '/ dir=-1,0/ { split($1, c, ","); if (c[1] - bx <= 12 && bx - c[1] <= 12 && c[2] - bz <= 3 && bz - c[2] <= 3) { print $1; exit } }' <<< "$em")
   rx=${rcell%,*}; rz=${rcell#*,}; lx=${lcell%,*}; lz=${lcell#*,}
   # Before a start click, the cursor a cell off an open end: the white box already sits on the end (the cell a click would start on).
   tat $bx $py $bz $((rx - bx + 1)) $((rz - bz + 1)) >/dev/null; sleep 1.2; sc=$(B snapcell)
