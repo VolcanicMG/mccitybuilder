@@ -44,8 +44,6 @@ expect_screen "planner opens" PlannerScreen
 [ "$(screen)" = PlannerScreen ] || { echo "planner not open, aborting"; exit 1; }
 # LIVE_AUDIT=1: only the live-pack joint audit (tools/smoke_liveaudit.sh), nothing else.
 if [ -n "${LIVE_AUDIT:-}" ]; then . "$SELF/tools/smoke_liveaudit.sh"; exit 0; fi
-# LIVE_PROBE=<letters>: diagnostic probes (tools/smoke_probe.sh), nothing else.
-if [ -n "${LIVE_PROBE:-}" ]; then . "$SELF/tools/smoke_probe.sh"; exit 0; fi
 
 # aclick / ahover <anchor>: mouse click / move at the centre of a drawn panel control (bridge anchor); returns 1 when it isn't drawn.
 aclick() { local c; c=$(B anchor "$1"); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }
@@ -287,6 +285,8 @@ fi
 B materials "mode BUILDERS_FREE" >/dev/null; B tool off >/dev/null
 [ -n "${SMOKE_ONLY:-}" ] && { echo "== $passes passed, $fails failed, $skips skipped"; [ "$fails" -gt 0 ] && printf 'FAILED: %s\n' "${failed[@]}"; exit $((fails > 0)); }
 
+# LIVE_PROBE=<letters>: diagnostic probes (tools/smoke_probe.sh), nothing else.
+if [ -n "${LIVE_PROBE:-}" ]; then . "$SELF/tools/smoke_probe.sh"; exit 0; fi
 for pack in "${PACKS[@]}"; do
   echo "== $pack"
   recover "$pack: start on the planner"
