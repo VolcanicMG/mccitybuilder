@@ -29,13 +29,32 @@ if [[ "$LIVE_PROBE" == *A* ]]; then
   done
 fi
 if [[ "$LIVE_PROBE" == *B* ]]; then
+  # Colonial: default sets vs the tuning fixture, the corner move off and on, over the check's own cases: every corner piece box and the route check.
   rc_use Colonial && rc_spot || pr "B: no road family / spot"
+  pb_cases() {
+    local tag=$1 nm pts n0 i
+    for c in "zigzag E-S-E|-20,-8 0,-8 0,8 20,8" "zigzag E-N-E|-20,8 0,8 0,-8 20,-8" "zigzag S-E-S|-8,-20 -8,0 8,0 8,20" "zigzag S-W-S|8,-20 8,0 -8,0 -8,20" "L east-south|-16,-10 6,-10 6,12" "L east-north|-16,10 6,10 6,-12"; do
+      nm=${c%%|*}; pts=${c#*|}; n0=$(rc_lines)
+      local pp=""; for p in $pts; do pp+=" $((cx + ${p%,*})),$((cz + ${p#*,}))"; done
+      B drawline "road$pp" >/dev/null; sleep 1.5
+      local corners=""; for i in $(seq "$n0" $(( $(rc_lines) - 1 ))); do corners+=" $(B pieces "$i" | grep -i corner | sed 's/.*box=//' | tr '\n' ' ')"; done
+      local rcr; rcr=$(B routecheck "$n0" | head -1)
+      pr "B[$tag] $nm corner boxes:$corners | $(sed 's/ pieces=[0-9]*//; s/ stick=[0-9]*//; s/ incomplete=[0-9]*//' <<< "$rcr")"
+      B clearlines >/dev/null; sleep 1
+    done
+  }
   rc_defaults
-  pr "B default sets, sets file: $(ls "$RC_SETS" 2>/dev/null | tr '\n' ' ')"
-  pr_l "B[default]"
+  for mv in on off; do
+    B nomove $([ $mv = on ] && echo off || echo on) >/dev/null   # mv=on: the corner move is on (nomove off)
+    pr "B default sets, corner move $mv"; pb_cases "default,move=$mv"
+  done
   rc_tuned
-  pr "B tuned fixture installed, sets file: $(ls -la "$RC_SETS/Colonial.txt" 2>/dev/null | cut -c1-80) rows: $(grep -c '^joint\|^align' "$RC_SETS/Colonial.txt")"
-  pr_l "B[tuned]"
+  pr "B tuning fixture installed: $(grep -c '^joint\|^align' "$RC_SETS/Colonial.txt") rows"
+  for mv in on off; do
+    B nomove $([ $mv = on ] && echo off || echo on) >/dev/null
+    pr "B tuned sets, corner move $mv"; pb_cases "tuned,move=$mv"
+  done
+  B nomove off >/dev/null
   rc_defaults
   rc_restore
 fi

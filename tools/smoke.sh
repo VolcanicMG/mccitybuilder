@@ -374,7 +374,8 @@ for pack in "${PACKS[@]}"; do
   retry open setup
   if [[ "$ans" == ok* ]]; then sleep 1; expect_screen "$pack: Set up pieces opens" PieceSetScreen; else step "$pack: Set up pieces opens" fail "$ans"; fi
   # "Same as…": the pick list (long in big folders, it scrolls) keeps Cancel reachable as its last button.
-  retry variantpick ""
+  # (the list needs every blueprint folder of the pack read: a big pack under load takes longer than retry's 20 s)
+  t0=$SECONDS; for _ in $(seq 120); do ans=$(B variantpick ""); [[ "$ans" == loading* ]] || break; sleep 1; done; echo "NOTE  $pack: Same as… list ready after $((SECONDS - t0)) s"
   [[ "$ans" == open:*"| Cancel" ]] && step "$pack: Same as… list keeps Cancel ($(grep -o '|' <<< "$ans" | wc -l) buttons)" ok || step "$pack: Same as… list keeps Cancel" fail "${ans:0:120}"
   B modal keep >/dev/null; sleep 0.5
   B close >/dev/null; sleep 1
@@ -406,7 +407,15 @@ for pack in "${PACKS[@]}"; do
       B setupstep "$vis -1" >/dev/null; B setupstep "$vis -1" >/dev/null; B mouse "move 5 5" >/dev/null; sleep 0.6
       fi
       st=$(B setupstate)
-      got=""; for _ in $(seq 14); do B setupstep "$idx 1" >/dev/null; sleep 0.4; st2=$(B setupstate); [ "$(rowrole "$st2" "$idx")" = "$miss" ] && { got=1; break; }; done
+      # A folder of several roads (Sword and Kingdom's lane families) shows one family's tiles: the first straight row may belong to another family, so
+      # each straight row is tried until one turns the shown tile; a row that doesn't is put back.
+      got=""; first=$idx
+      for ci in $(tr ',' '\n' <<< "${st#*rows=}" | grep ':STRAIGHT$' | cut -d: -f1 | head -8); do
+        for _ in $(seq 14); do B setupstep "$ci 1" >/dev/null; sleep 0.4; st2=$(B setupstate); [ "$(rowrole "$st2" "$ci")" = "$miss" ] && break; done
+        if [ "$(rowrole "$st2" "$ci")" = "$miss" ] && [[ "$st2" == *"$miss:ok"* ]]; then idx=$ci; got=1; break; fi
+        for _ in $(seq 14); do [ "$(rowrole "$(B setupstate)" "$ci")" = STRAIGHT ] && break; B setupstep "$ci -1" >/dev/null; sleep 0.4; done
+      done
+      [ -z "$got" ] && idx=$first
       [ -n "$got" ] && [[ "$st2" == *"$miss:ok"* ]] && step "$pack: set-up picker, $t: STRAIGHT -> $miss turns its tile to a check" ok || step "$pack: set-up picker, $t: tile badge follows" fail "$miss row $idx; $st2"
       aclick save; sleep 1; B close >/dev/null; sleep 1
       B open "setup $t" >/dev/null; sleep 2; st3=$(B setupstate)

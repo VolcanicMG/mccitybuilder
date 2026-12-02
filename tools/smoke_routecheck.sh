@@ -67,7 +67,10 @@ rc_eval() {
   # A segment the layout could not complete (legs too short for the pack's pieces) has no pieces to check.
   RC_INC=$(sed -n '1s/.* incomplete=\([0-9]*\).*/\1/p' <<< "$RC_TXT"); RC_INC=${RC_INC:-0}
   [ "$RC_INC" -gt 0 ] && { RC_TXT=$(head -1 <<< "$RC_TXT"); return; }
-  { [ "$off" -gt 0 ] || [ "$stick" -gt 0 ] || [ "$unc" != "$rep" ] || { [ -n "${2:-}" ] && [ "$rep" != "$2" ]; }; } && RC_BAD=1
+  # The planner's gap count (reported) sits between the cells no piece covers (unc) and the cells no piece of the segment itself / no joint covers (uncown: a
+  # wide neighbour's box may cover a gap the segment still counts); thin = a segment with pieces that is mostly uncovered (an empty road must say NO_PIECES).
+  own=$(sed -n '1s/.* uncown=\([0-9]*\).*/\1/p' <<< "$RC_TXT"); thin=$(sed -n '1s/.* thin=\([0-9]*\).*/\1/p' <<< "$RC_TXT")
+  { [ "$off" -gt 0 ] || [ "$stick" -gt 0 ] || [ "$rep" -lt "$unc" ] || [ "$rep" -gt "${own:-$rep}" ] || [ "${thin:-0}" -gt 0 ] || { [ -n "${2:-}" ] && [ "$rep" != "$2" ]; }; } && RC_BAD=1
   RC_TXT="$(head -1 <<< "$RC_TXT")${2:+ (route reported gaps=$2)}$(tail -n +2 <<< "$RC_TXT" | head -6 | sed 's/^/ | /' | tr -d '\n')"
 }
 # rc_chain <label> <from> [gaps]: the check as one step.
@@ -104,14 +107,21 @@ rc_cases() {
   RC_FAILS=(); RC_SKIPPED=(); RC_RAN=0; RC_SKIP=""
   rc_use "$1" || { RC_SKIP="no road family"; return; }
   rc_spot || { RC_SKIP="no open ground near the player"; return; }
-  # Zigzags (two corners of opposite turn) in the four orientations, then an L each way, then the diagonal route.
-  rc_draw "$1" "zigzag E-S-E" "-20,-8 0,-8 0,8 20,8"
-  rc_draw "$1" "zigzag E-N-E" "-20,8 0,8 0,-8 20,-8"
-  rc_draw "$1" "zigzag S-E-S" "-8,-20 -8,0 8,0 8,20"
-  rc_draw "$1" "zigzag S-W-S" "8,-20 8,0 -8,0 -8,20"
-  rc_draw "$1" "L east-south" "-16,-10 6,-10 6,12"
-  rc_draw "$1" "L east-north" "-16,10 6,10 6,-12"
-  rc_auto "diagonal route"
+  # Every road family the pack has (Sword and Kingdom: a road per lane count), each with the cases; the name carries the family when there are several.
+  local fams fam n=0 nf; fams=$(B family list | sed 's/ (current.*//'); nf=$(grep -o '|' <<< "$fams" | wc -l); nf=$((nf + 1))
+  IFS='|' read -r -a RC_FAMS <<< "$fams"
+  for fam in "${RC_FAMS[@]}"; do
+    fam=${fam# }; fam=${fam% }; [ "$nf" -gt 1 ] && B family "$fam" >/dev/null && RC_TAG=" [${fam#road:}]" || RC_TAG=""
+    # Zigzags (two corners of opposite turn) in the four orientations, then an L each way, then the diagonal route.
+    rc_draw "$1" "zigzag E-S-E$RC_TAG" "-20,-8 0,-8 0,8 20,8"
+    rc_draw "$1" "zigzag E-N-E$RC_TAG" "-20,8 0,8 0,-8 20,-8"
+    rc_draw "$1" "zigzag S-E-S$RC_TAG" "-8,-20 -8,0 8,0 8,20"
+    rc_draw "$1" "zigzag S-W-S$RC_TAG" "8,-20 8,0 -8,0 -8,20"
+    rc_draw "$1" "L east-south$RC_TAG" "-16,-10 6,-10 6,12"
+    rc_draw "$1" "L east-north$RC_TAG" "-16,10 6,10 6,-12"
+    rc_auto "diagonal route$RC_TAG"
+  done
+  RC_TAG=""
 }
 # rc_known <pack> <case>: 0 when that default-set failure is on the known list.
 rc_known() { local k; for k in "${RC_KNOWN[@]}"; do [ "$k" = "$1|$2" -o "$k" = "$1|*" ] && return 0; done; return 1; }

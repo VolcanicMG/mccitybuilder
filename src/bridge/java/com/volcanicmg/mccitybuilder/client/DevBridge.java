@@ -1623,7 +1623,7 @@ public final class DevBridge {
         var lp = PlanView.linePieces;
         java.util.List<PieceCatalog.Placed> all = new java.util.ArrayList<>();
         for (int i = 0; i < lines.size() && i < lp.size(); i++) if (lines.get(i).tool().equals("road")) all.addAll(lp.get(i));
-        int checked = 0, off = 0, stick = 0, reported = 0, incomplete = 0;
+        int checked = 0, off = 0, stick = 0, reported = 0, incomplete = 0, uncOwn = 0, thin = 0;
         StringBuilder sb = new StringBuilder();
         java.util.Set<Long> unc = new java.util.TreeSet<>();
         for (int i = Math.max(0, from); i < lines.size() && i < lp.size(); i++) {
@@ -1659,15 +1659,27 @@ public final class DevBridge {
                     }
                 }
             }
+            int ownUnc = 0;
+            boolean noPieces = lp.get(i).isEmpty();
             for (int c = lo; c <= hi; c++) {
                 int x = h ? c : lat, z = h ? lat : c;
-                boolean cov = false;
+                boolean cov = false, own = false;
                 for (var q : all) if (x >= q.box()[0] && x <= q.box()[2] && z >= q.box()[1] && z <= q.box()[3]) { cov = true; break; }
+                // Covered by this segment's own pieces or a joint piece (a wide neighbour's box covering a gap doesn't count): what the planner's gap count means.
+                for (var q : lp.get(i)) if (x >= q.box()[0] && x <= q.box()[2] && z >= q.box()[1] && z <= q.box()[3]) { own = true; break; }
+                for (var q : all) if (!own && q.joint() && x >= q.box()[0] && x <= q.box()[2] && z >= q.box()[1] && z <= q.box()[3]) own = true;
                 if (!cov) unc.add(((long) x << 32) | (z & 0xffffffffL));
+                if (!own) ownUnc++;
+            }
+            uncOwn += ownUnc;
+            // A coverage floor: a segment the planner accepts (it has pieces) is mostly covered, else it must say it has none (NO_PIECES).
+            if (!noPieces && ownUnc * 10 > (hi - lo + 1) * 6) {
+                thin++;
+                sb.append("\nthin seg=").append(i).append(" uncovered ").append(ownUnc).append(" of ").append(hi - lo + 1).append(" cells with ").append(lp.get(i).size()).append(" pieces");
             }
         }
         for (long c : unc) sb.append("\nuncovered ").append((int) (c >> 32)).append(',').append((int) c);
-        return "lines=" + checked + " pieces=" + all.size() + " offline=" + off + " stick=" + stick + " uncovered=" + unc.size() + " reported=" + reported + " incomplete=" + incomplete + sb;
+        return "lines=" + checked + " pieces=" + all.size() + " offline=" + off + " stick=" + stick + " uncovered=" + unc.size() + " uncown=" + uncOwn + " thin=" + thin + " reported=" + reported + " incomplete=" + incomplete + sb;
     }
 
     private static String viewDrag(String[] a) throws ReflectiveOperationException {
