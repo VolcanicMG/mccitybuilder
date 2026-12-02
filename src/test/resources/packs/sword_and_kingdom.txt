@@ -34,19 +34,19 @@ P	walls/city wall[▲▲].blueprint	5	26	6	10
 C	-	road:infrastructure/road	CORNER	3-lane road【curve】	false	infrastructure/road/3-lane road【curve】.blueprint	-1
 C	-	road:infrastructure/road	CROSS	3 or 5-lane wide intersection【1】	false	infrastructure/road/3 or 5-lane wide intersection【1】.blueprint	-1
 C	-	road:infrastructure/road	CROSS	3 or 5-lane wide intersection【2】	false	infrastructure/road/3 or 5-lane wide intersection【2】.blueprint	-1
-C	-	road:infrastructure/road	SLOPE	3-lane road【↑↑↑】	false	infrastructure/road/3-lane road【↑↑↑】.blueprint	-1
-C	-	road:infrastructure/road	SLOPE	3-lane road【↑↑】	false	infrastructure/road/3-lane road【↑↑】.blueprint	-1
-C	-	road:infrastructure/road	SLOPE	3-lane road【↑】	false	infrastructure/road/3-lane road【↑】.blueprint	-1
-C	-	road:infrastructure/road	STRAIGHT	3-lane road【long】	false	infrastructure/road/3-lane road【long】.blueprint	0
-C	-	road:infrastructure/road	STRAIGHT	3-lane road【short】	false	infrastructure/road/3-lane road【short】.blueprint	1
-C	-	road:infrastructure/road/5-lane	CROSS	3 or 5-lane wide intersection【1】	false	infrastructure/road/3 or 5-lane wide intersection【1】.blueprint	-1
-C	-	road:infrastructure/road/5-lane	CROSS	3 or 5-lane wide intersection【2】	false	infrastructure/road/3 or 5-lane wide intersection【2】.blueprint	-1
-C	-	road:infrastructure/road/5-lane	CROSS	5 or 7-lane wide intersection	false	infrastructure/road/5 or 7-lane wide intersection.blueprint	-1
-C	-	road:infrastructure/road/5-lane	OTHER	5-lane road【grade separation】	false	infrastructure/road/5-lane road【grade separation】.blueprint	-1
-C	-	road:infrastructure/road/5-lane	SLOPE	5-lane road【↑↑】	false	infrastructure/road/5-lane road【↑↑】.blueprint	-1
-C	-	road:infrastructure/road/5-lane	SLOPE	5-lane road【↑】	false	infrastructure/road/5-lane road【↑】.blueprint	-1
-C	-	road:infrastructure/road/5-lane	STRAIGHT	5-lane road【long】	false	infrastructure/road/5-lane road【long】.blueprint	1
-C	-	road:infrastructure/road/5-lane	STRAIGHT	5-lane road【short】	false	infrastructure/road/5-lane road【short】.blueprint	0
+C	-	road:infrastructure/road	CROSS	5 or 7-lane wide intersection	false	infrastructure/road/5 or 7-lane wide intersection.blueprint	-1
+C	-	road:infrastructure/road	OTHER	5-lane road【grade separation】	false	infrastructure/road/5-lane road【grade separation】.blueprint	-1
+C	-	road:infrastructure/road	SLOPE	5-lane road【↑↑】	false	infrastructure/road/5-lane road【↑↑】.blueprint	-1
+C	-	road:infrastructure/road	SLOPE	5-lane road【↑】	false	infrastructure/road/5-lane road【↑】.blueprint	-1
+C	-	road:infrastructure/road	STRAIGHT	5-lane road【long】	false	infrastructure/road/5-lane road【long】.blueprint	1
+C	-	road:infrastructure/road	STRAIGHT	5-lane road【short】	false	infrastructure/road/5-lane road【short】.blueprint	0
+C	-	road:infrastructure/road/3-lane	CROSS	3 or 5-lane wide intersection【1】	false	infrastructure/road/3 or 5-lane wide intersection【1】.blueprint	-1
+C	-	road:infrastructure/road/3-lane	CROSS	3 or 5-lane wide intersection【2】	false	infrastructure/road/3 or 5-lane wide intersection【2】.blueprint	-1
+C	-	road:infrastructure/road/3-lane	SLOPE	3-lane road【↑↑↑】	false	infrastructure/road/3-lane road【↑↑↑】.blueprint	-1
+C	-	road:infrastructure/road/3-lane	SLOPE	3-lane road【↑↑】	false	infrastructure/road/3-lane road【↑↑】.blueprint	-1
+C	-	road:infrastructure/road/3-lane	SLOPE	3-lane road【↑】	false	infrastructure/road/3-lane road【↑】.blueprint	-1
+C	-	road:infrastructure/road/3-lane	STRAIGHT	3-lane road【long】	false	infrastructure/road/3-lane road【long】.blueprint	0
+C	-	road:infrastructure/road/3-lane	STRAIGHT	3-lane road【short】	false	infrastructure/road/3-lane road【short】.blueprint	1
 C	-	road:infrastructure/road/7-lane	CROSS	5 or 7-lane wide intersection	false	infrastructure/road/5 or 7-lane wide intersection.blueprint	-1
 C	-	road:infrastructure/road/7-lane	CROSS	7-lane wide intersection【Teleportation Stone Pedestal】	false	infrastructure/road/7-lane wide intersection【Teleportation Stone Pedestal】.blueprint	-1
 C	-	road:infrastructure/road/7-lane	STRAIGHT	7-lane road	false	infrastructure/road/7-lane road.blueprint	1

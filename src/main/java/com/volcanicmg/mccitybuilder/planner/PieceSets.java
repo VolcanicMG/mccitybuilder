@@ -464,6 +464,14 @@ public final class PieceSets {
         // A folder of roads named by lane count (Sword and Kingdom's 3-, 5- and 7-lane roads) is one road per lane count; "3 or 5-lane" pieces serve both.
         Map<String, java.util.TreeSet<Integer>> lanesIn = new TreeMap<>();
         for (Piece p : pieces) for (int n : lanes(p.base())) lanesIn.computeIfAbsent(folder(p.path()), k -> new java.util.TreeSet<>()).add(n);
+        Map<String, Integer> mainLane = new TreeMap<>();
+        Map<String, Integer> longestRun = new TreeMap<>();
+        for (Piece p : pieces)
+            if (role(p.base()) == Role.STRAIGHT && !lanes(p.base()).isEmpty() && Math.max(p.sx(), p.sz()) > longestRun.getOrDefault(folder(p.path()), 0)) {
+                longestRun.put(folder(p.path()), Math.max(p.sx(), p.sz()));
+                mainLane.put(folder(p.path()), lanes(p.base()).get(0));
+            }
+        for (var e : lanesIn.entrySet()) mainLane.putIfAbsent(e.getKey(), e.getValue().first());
         Map<String, Map<String, List<Piece>>> byFamily = new LinkedHashMap<>();
         for (Piece p : pieces) {
             String tool = toolOf(p.path(), overrides);
@@ -472,9 +480,12 @@ public final class PieceSets {
             var lf = lanesIn.get(f);
             if (lf != null && lf.size() > 1) {
                 List<Integer> ln = lanes(p.base());
-                // The lowest lane count keeps the folder's key (saved plans find it); a piece with no lane count (coastal road, stairs) is its own family.
+                int main = mainLane.get(f);
+                // The road of the folder's longest straight keeps the folder's key (saved plans find it) and takes the corners (the "3-lane" curve is the 5-lane
+                // road's corner: its arms meet 5-lane straights); a piece with no lane count (coastal road, stairs) is its own family.
+                if (!ln.isEmpty() && (role(p.base()) == Role.CORNER || role(p.base()) == Role.INNER)) ln = List.of(main);
                 for (int n : ln.isEmpty() ? List.of(-1) : ln)
-                    byFamily.computeIfAbsent(tool + ":" + (n == -1 ? f + "/other" : n == lf.first() ? f : f + "/" + n + (isCjk(p.base()) ? "格" : "-lane")), k -> new TreeMap<>()).computeIfAbsent(p.base(), k -> new ArrayList<>()).add(p);
+                    byFamily.computeIfAbsent(tool + ":" + (n == -1 ? f + "/other" : n == main ? f : f + "/" + n + (isCjk(p.base()) ? "\u683c" : "-lane")), k -> new TreeMap<>()).computeIfAbsent(p.base(), k -> new ArrayList<>()).add(p);
                 continue;
             }
             String key = prefixes.get(f).size() > 1 && !pre.isEmpty() ? f + "/" + pre : f;
