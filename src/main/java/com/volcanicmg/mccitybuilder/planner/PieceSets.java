@@ -481,9 +481,16 @@ public final class PieceSets {
             if (lf != null && lf.size() > 1) {
                 List<Integer> ln = lanes(p.base());
                 int main = mainLane.get(f);
-                // The road of the folder's longest straight keeps the folder's key (saved plans find it) and takes the corners (the "3-lane" curve is the 5-lane
-                // road's corner: its arms meet 5-lane straights); a piece with no lane count (coastal road, stairs) is its own family.
-                if (!ln.isEmpty() && (role(p.base()) == Role.CORNER || role(p.base()) == Role.INNER)) ln = List.of(main);
+                // The main road's family comes first (the tools open on the first family), whichever piece of the folder is read first.
+                byFamily.computeIfAbsent(tool + ":" + f, k -> new TreeMap<>());
+                // The road of the folder's longest straight keeps the folder's key (saved plans find it) and takes every corner (the "3-lane" curve is the 5-lane
+                // road's corner too: Ethan's tuned rows pair it with 5-lane straights); a piece with no lane count (coastal road, stairs) is its own family.
+                // The pack's own 3-lane curve is also its 3-lane road's corner (its fit there is the joint check's to judge).
+                if (!ln.isEmpty() && (role(p.base()) == Role.CORNER || role(p.base()) == Role.INNER)) {
+                    List<Integer> both = new ArrayList<>(ln);
+                    if (!both.contains(main)) both.add(main);
+                    ln = both;
+                }
                 for (int n : ln.isEmpty() ? List.of(-1) : ln)
                     byFamily.computeIfAbsent(tool + ":" + (n == -1 ? f + "/other" : n == main ? f : f + "/" + n + (isCjk(p.base()) ? "\u683c" : "-lane")), k -> new TreeMap<>()).computeIfAbsent(p.base(), k -> new ArrayList<>()).add(p);
                 continue;

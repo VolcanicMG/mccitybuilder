@@ -288,7 +288,11 @@ final class PieceCatalogJoints {
      * @return a corner's move ({@link PieceLayoutJoints#jointMove}) putting both runs on their lines' axes (they then meet it at the shift a chain's straights share),
      * {@link #MOVE_LOADING} while a piece loads, the runs' saved / built-in alignments counted as the layout counts them
      */
+    /** Dev bridge only ({@code nomove on}): corners stay centred on their cell, so a route check can be shown to fail. */
+    static boolean noCornerMove;
+
     private static int[] cornerMove(int[] c, List<Integer> outs, List<Plan.Line> at, String pack, String path, int turnC, int rot, PieceLayoutAlign.JointFix fix) {
+        if (noCornerMove) return null;
         PieceLayout.Grid jc = grid(pack, path, turnC), jw = grid(pack, path, PieceLayout.orient(turnC, rot));
         if (jc == null || jw == null) {
             jointLoading = true;

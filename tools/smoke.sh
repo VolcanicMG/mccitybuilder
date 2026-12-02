@@ -17,6 +17,8 @@ if [ "${SMOKE_LOCK_HELD:-}" != 1 ] || flock -n "$SMOKE_LOCK" true 2>/dev/null; t
 fi
 LOG=~/mcdev/testing-claude/logs/latest.log
 PACKS=("Byzantine_for_1.20" "Sword and Kingdom" "Colonial")
+# SMOKE_PACKS="A|B" runs only those packs' per-pack block, SMOKE_STOP=packs ends the run after it (diagnosis; the default is the full suite).
+[ -n "${SMOKE_PACKS:-}" ] && IFS='|' read -r -a PACKS <<< "$SMOKE_PACKS"
 B() { curl -s -m 25 -H 'X-Bridge: 1' -X POST "localhost:25599/$1" --data "$2"; }
 fails=0; passes=0; skips=0; failed=()
 
@@ -42,6 +44,8 @@ expect_screen "planner opens" PlannerScreen
 [ "$(screen)" = PlannerScreen ] || { echo "planner not open, aborting"; exit 1; }
 # LIVE_AUDIT=1: only the live-pack joint audit (tools/smoke_liveaudit.sh), nothing else.
 if [ -n "${LIVE_AUDIT:-}" ]; then . "$SELF/tools/smoke_liveaudit.sh"; exit 0; fi
+# LIVE_PROBE=<letters>: diagnostic probes (tools/smoke_probe.sh), nothing else.
+if [ -n "${LIVE_PROBE:-}" ]; then . "$SELF/tools/smoke_probe.sh"; exit 0; fi
 
 # aclick / ahover <anchor>: mouse click / move at the centre of a drawn panel control (bridge anchor); returns 1 when it isn't drawn.
 aclick() { local c; c=$(B anchor "$1"); [[ -z "$c" || "$c" == none || "$c" == usage* ]] && return 1; set -- $c; B mouse "click $5 $6" >/dev/null; }
@@ -544,6 +548,7 @@ for pack in "${PACKS[@]}"; do
   [ "${cnt:-0}" -gt 0 ] && step "$pack: search 'quarr' ($ans)" ok || step "$pack: search 'quarr'" fail "$ans"
   B search "" >/dev/null
 done
+[ "${SMOKE_STOP:-}" = packs ] && { echo "== $passes passed, $fails failed, $skips skipped (SMOKE_STOP=packs)"; [ "$fails" -gt 0 ] && printf 'FAILED: %s\n' "${failed[@]}"; exit 0; }
 
 # Walls face out on their own: Minecolonies Original's palisade drawn as a ring clockwise (every wall flips) and
 # counter-clockwise (none does), each closed on its start; screenshots smoke-palisade-ring-cw / -ccw.

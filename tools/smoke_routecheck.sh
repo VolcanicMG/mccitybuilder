@@ -200,15 +200,22 @@ rc_main() {
     [ $nfail = 0 ] && step "$pack route chain: $((RC_RAN - ${#RC_SKIPPED[@]})) of $RC_RAN cases (4 zigzags, 2 L's, a diagonal route) on the line, corners met, uncovered = reported" ok
   done
   B clearlines >/dev/null
-  echo "== Route chain check (Colonial with user piece-set tuning: must be detected)"
+  echo "== Route chain check (Colonial with user piece-set tuning, with and without the corner move)"
   if rc_use Colonial; then
-    rc_tuned
-    rc_cases Colonial
-    k=${#RC_FAILS[@]}
-    [ "$k" -gt 0 ] && step "Colonial route chain: detects tuned corner off the line ($k of $RC_RAN cases flagged: ${RC_FAILS[0]%%|*}: ${RC_FAILS[0]#*|})" ok \
-      || step "Colonial route chain: detects tuned corner off the line" fail "none of $RC_RAN cases flagged with the tuning fixture installed ($RC_SKIP)"
-    # Which joints the tuning breaks (info: the Fix joints count).
-    echo "NOTE  Colonial tuned: bad joints $(B inv "count|$(B rolepanel off | sed -n 's/.*family=\([^ ]*\).*/\1/p' | sed 's/^[a-z]*://')|1" 2>/dev/null | head -c 60)"
+    # Control: the tuning's shifted arms put corners off their lines unless the planner moves the corner onto them (cornerMove). The bridge's
+    # `nomove on` switches that move off, so the check can fail: default sets are clean either way, the tuning fixture is flagged without the move
+    # (the rows are read and matter), and clean with it.
+    rc_defaults; B nomove on >/dev/null
+    rc_cases Colonial; d0=${#RC_FAILS[@]}; r0=$RC_RAN
+    rc_tuned; rc_cases Colonial; t0=${#RC_FAILS[@]}; first=${RC_FAILS[0]%%|*}; firstn=${RC_FAILS[0]#*|}
+    B nomove off >/dev/null
+    rc_cases Colonial; t1=${#RC_FAILS[@]}; r1=$RC_RAN
+    [ "$d0" = 0 ] && [ "$t0" -gt 0 ] && step "Colonial route chain: the tuning fixture is read and matters ($t0 of $r0 cases off the line without the corner move, default sets $d0: $first: ${firstn:0:120})" ok \
+      || step "Colonial route chain: the tuning fixture is read and matters" fail "default sets without the move: $d0 of $r0 flagged, tuned without the move: $t0 flagged ($RC_SKIP)"
+    [ "$t1" = 0 ] && [ "$r1" -gt 0 ] && step "Colonial route chain: tuned sets stay on the line with the corner move ($r1 cases)" ok \
+      || step "Colonial route chain: tuned sets stay on the line with the corner move" fail "$t1 of $r1 flagged: ${RC_FAILS[0]:-} ($RC_SKIP)"
+    # The Fix joints count of the road family now drawn (info).
+    echo "NOTE  Colonial tuned: joints $(B inv "count|$(B rolepanel off | sed -n 's/.*family=\([^ ]*\).*/\1/p')|1" 2>/dev/null | head -c 80)"
     B clearlines >/dev/null
   else step "Colonial route chain with tuning: no road family (skipped)" ok; fi
   rc_defaults

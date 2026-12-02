@@ -190,6 +190,28 @@ public final class DevBridge {
                 PlanView.selectedLine = -1;
                 return "tool=" + LineView.tool;
             });
+            // on|off: corners stay centred on their cell (the planner's corner move off), the plan laid out again: the route check's negative control.
+            case "/nomove" -> client(() -> {
+                PieceCatalogJoints.noCornerMove = a.length > 0 && a[0].equals("on");
+                com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.clearCache();
+                PlanLines.linesChanged();
+                return "nomove=" + PieceCatalogJoints.noCornerMove;
+            });
+            // <family key>|list: the current tool's family set (key as /inv info lists it, with or without its "road:" prefix), or the keys it has.
+            case "/family" -> client(() -> {
+                String pk = PlannerScreen.pack();
+                var keys = PieceCatalog.familyKeys(pk, LineView.tool == null ? "road" : LineView.tool);
+                if (keys == null) return "loading";
+                if (a.length < 1 || a[0].equals("list")) return String.join(" | ", keys) + " (current " + LineView.family() + ")";
+                String want = a[0].replaceFirst("^(road|wall):", "");
+                for (String k : keys) if (k.equals(want) || k.endsWith(":" + want)) {
+                    if (LineView.wall()) LineView.wallFamily = k;
+                    else LineView.roadFamily = k;
+                    PlanLines.linesChanged();
+                    return "family=" + LineView.family();
+                }
+                return "no such family; have " + String.join(" | ", keys);
+            });
             // on|off: the Pieces panel beside the line panel (needs a tool with a family).
             case "/rolepanel" -> client(() -> {
                 setPlanner("editorOpen", a[0].equals("on"));
