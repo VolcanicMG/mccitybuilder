@@ -382,22 +382,38 @@ final class JointEditorScreen extends Screen {
         PieceLayoutAlign.JointFix fix = PieceLayoutAlign.jointFix(PieceCatalogJoints.jointLookup(pack), PieceCatalogJoints.playerAligned(pack), jp.path(), outs, sps, sts, sym);
         if (t < 0 && fix != null) t = fix.turn();
         if (fix != null && fix.turn() != t) fix = null;
+        boolean fixTurn = false;
         if (t < 0) {
-            double bs = -1;
+            // As the planner picks it (PieceCatalogJoints): the contact, the wall corners' floor, the arms' look on ties, and a road
+            // corner that would turn a closed side toward a run taken to one that doesn't.
+            boolean wallTool = fam.startsWith("wall:"), cornerRole = ROLES[role] == PieceSets.Role.CORNER || ROLES[role] == PieceSets.Role.INNER;
+            boolean roadCorner = !wallTool && cornerRole && outs.length == 2 && outs[0] % 2 != outs[1] % 2 && sp.sx() != sp.sz();
+            List<Integer> outList = new ArrayList<>();
+            for (int o : outs) outList.add(o);
+            PieceLayout.Grid sg0 = PieceCatalogGrids.gridFor(pack, sp.path(), 0);
+            if (sg0 == null) return null;
+            double[] contact = new double[4], shape = new double[4], floor = {1, 1, 1, 1}, weakest = {1, 1, 1, 1};
+            boolean[] closedRun = new boolean[4];
             for (int k = 0; k < 4; k++) {
                 PieceLayout.Grid jg = PieceCatalogGrids.gridFor(pack, jp.path(), k);
                 if (jg == null) return null;
-                double sc = 0;
+                int[] jb = PieceLayout.centred(c, jg.sx(), jg.sz());
                 for (int q = 0; q < outs.length; q++) {
-                    PieceLayout.Grid sg = PieceCatalogGrids.gridFor(pack, sp.path(), sturn(sp, outs, q, flipped));
+                    PieceLayout.Grid sg = PieceCatalogGrids.gridFor(pack, sp.path(), sts[q]);
                     if (sg == null) return null;
-                    sc += PieceLayoutJoints.faceScore(c, outs[q], PieceLayout.centred(c, jg.sx(), jg.sz()), jg, sg, width, run);
+                    contact[k] += PieceLayoutJoints.faceScore(c, outs[q], jb, jg, sg, width, run);
+                    if (!cornerRole || outs.length != 2) continue;
+                    double m = PieceLayout.fit(c, outs[q], jb, jg, sg, width, run, Math.max(3, width)).match();
+                    if (wallTool) floor[k] = Math.min(floor[k], m);
+                    if (roadCorner) weakest[k] = Math.min(weakest[k], m);
                 }
-                if (sc > bs + 1e-9) {
-                    bs = sc;
-                    t = k;
-                }
+                double[] ac = PieceLayoutJoints.armClosed(jg, outList, sg0, flipped);
+                shape[k] = ac[0] - ac[1];
+                closedRun[k] = roadCorner && PieceLayoutJoints.closedTowardRun(jg, outList, sg0, flipped);
             }
+            int pick = PieceLayoutJoints.pickTurn(contact, floor, shape);
+            t = closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, floor, shape, closedRun, weakest) : pick;
+            fixTurn = t != pick;
         }
         PieceLayout.Grid jg = PieceCatalogGrids.gridFor(pack, jp.path(), t);
         Blueprint jbp = PieceCatalog.rotated(pack, jp.path(), t);
@@ -413,6 +429,9 @@ final class JointEditorScreen extends Screen {
             PieceLayout.Fit fit = dr != null ? PieceLayoutAlign.fitAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]) : PieceLayoutAlign.fitWith(c, o, jb, jg, sg, width, run, Math.max(3, width),
                     // As the planner places it: a legacy world shift converted on this joint.
                     PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jg, sg, o), c, o, jb, width), fix == null ? null : fix.runs()[q]);
+            // A corner turned off its contact pick keeps its runs to its outer edge, as the planner's roadRun.
+            if (fixTurn && dr == null && PieceLayoutAlign.alignAt(jg, sg, o) == null)
+                fit = PieceLayoutJoints.outerFit(c, o, outs[1 - q], jb, jg, sg, width, run, Math.max(3, width), fit);
             boolean bad = dr != null && PieceLayoutAlign.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]);
             runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalogSetup.overrides(pack).containsKey(key)));
         }

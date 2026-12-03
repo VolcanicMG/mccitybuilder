@@ -104,4 +104,10 @@ if [[ "$LIVE_PROBE" == *F* ]]; then
   done
   AD_FAM=""
 fi
+if [[ "$LIVE_PROBE" == *G* ]]; then
+  # G: Fix joints vs the planner's joint turns, every route-check pack, default sets; a screenshot of Colonial's left corner.
+  rc_defaults
+  for pk in "${RC_PACKS[@]}"; do rc_editor "$pk"; done
+  rc_use Colonial; B open joint >/dev/null; sleep 4; B screenshot editor-colonial-left >/dev/null; sleep 2; B close >/dev/null
+fi
 echo "PROBE done"
