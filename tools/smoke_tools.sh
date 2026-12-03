@@ -56,13 +56,13 @@ else
   # --- D: stepping (a step shows in the layout a frame later: the readout waits)
   tat $bx $py $bz -4 0 >/dev/null; sleep 1; st0=$(B stepstate)
   dy0=$(tfield dy "$st0"); lv0=$(tfield level "$st0")
-  if [ -z "$dy0" ] || [ "$(tfield hoverLine "$st0")" -lt 0 ] 2>/dev/null; then step "step: a planned segment is hovered" fail "$st0"
+  if [ -z "$dy0" ] || [ -z "$lv0" ] || [ "$(tfield hoverLine "$st0")" -lt 0 ] 2>/dev/null; then step "step: a planned segment is hovered" fail "$st0"
   else
     B step "whole 1" >/dev/null; sleep 0.8; a=$(B stepstate)
-    [ "$(tfield dy "$a")" = $((dy0 + 1)) ] && [ "$(tfield level "$a")" = $((lv0 + 1)) ] && step "step: Shift+wheel raises the segment one block (dy $dy0 -> $((dy0 + 1)), Y $lv0 -> $((lv0 + 1)))" ok || step "step: Shift+wheel raises the segment one block" fail "$st0 -> $a"
+    [ "$(tfield dy "$a")" = $((${dy0:-0} + 1)) ] && [ "$(tfield level "$a")" = $((${lv0:-0} + 1)) ] && step "step: Shift+wheel raises the segment one block (dy $dy0 -> $((${dy0:-0} + 1)), Y $lv0 -> $((${lv0:-0} + 1)))" ok || step "step: Shift+wheel raises the segment one block" fail "$st0 -> $a"
     sleep 1.8; tat $bx $py $bz -4 0 >/dev/null; sleep 0.5
     B step "piece 1" >/dev/null; sleep 0.8; b=$(B stepstate)
-    [ "$(tfield level "$b")" = $((lv0 + 2)) ] && [ "$(grep -o '=[0-9-]*[,}]' <<< "$(sed -n 's/.*pieceDy=\({[^}]*}\).*/\1/p' <<< "$b")" | wc -l)" = 1 ] && step "step: Ctrl+wheel raises just that piece (Y $((lv0 + 1)) -> $((lv0 + 2)), one piece step)" ok || step "step: Ctrl+wheel raises just that piece" fail "$a -> $b"
+    [ "$(tfield level "$b")" = $((${lv0:-0} + 2)) ] && [ "$(grep -o '=[0-9-]*[,}]' <<< "$(sed -n 's/.*pieceDy=\({[^}]*}\).*/\1/p' <<< "$b")" | wc -l)" = 1 ] && step "step: Ctrl+wheel raises just that piece (Y $((${lv0:-0} + 1)) -> $((${lv0:-0} + 2)), one piece step)" ok || step "step: Ctrl+wheel raises just that piece" fail "$a -> $b"
     # Undo: one step per gesture (the whole step, then the piece step).
     B key key.keyboard.backspace >/dev/null; sleep 0.7; B key key.keyboard.backspace >/dev/null; sleep 0.7
     tat $bx $py $bz -4 0 >/dev/null; sleep 0.6; u=$(B stepstate)
@@ -73,14 +73,14 @@ else
     nb=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')
     B key key.keyboard.delete >/dev/null; sleep 1; gone=$(B plan)
     B key key.keyboard.backspace >/dev/null; sleep 1; tat $bx $py $bz -4 0 >/dev/null; sleep 0.8; back=$(B stepstate)
-    [[ "$gone" == *"lines=$((nb - 1))"* ]] && [ "$(tfield dy "$back")" = $((dy0 + 1)) ] && [[ "$back" == *"pieceDy={"*"=1}"* ]] && step "step: delete the segment, Undo: dy and the piece step come back" ok || step "step: delete the segment, Undo: dy and the piece step come back" fail "$gone; $back"
+    [[ "$gone" == *"lines=$((${nb:-0} - 1))"* ]] && [ "$(tfield dy "$back")" = $((${dy0:-0} + 1)) ] && [[ "$back" == *"pieceDy={"*"=1}"* ]] && step "step: delete the segment, Undo: dy and the piece step come back" ok || step "step: delete the segment, Undo: dy and the piece step come back" fail "$gone; $back"
     # A branch start cancelled (a click mid-segment splits it, Esc joins it again) keeps the piece step.
     sleep 1.8; s=$(tat $bx $py $bz 3 0); B mouse "click $s" >/dev/null; sleep 1; B key escape >/dev/null; sleep 1.5
     tat $bx $py $bz -4 0 >/dev/null; sleep 0.8; sp=$(B stepstate)
     [[ "$sp" == *"pieceDy={"*"=1}"* ]] && [[ "$(B plan)" == *"lines=$nb"* ]] && step "step: a branch start cancelled (click mid-segment, Esc) keeps the piece step" ok || step "step: a branch start cancelled keeps the piece step" fail "$sp; $(B plan)"
     # Saved and read back (what a restart sees; the file is written once a gesture pauses; a reload forgets Undo).
     sleep 1.5; rl=$(B planreload); tat $bx $py $bz -4 0 >/dev/null; sleep 0.8; r2=$(B stepstate)
-    [ "$(tfield dy "$r2")" = $((dy0 + 1)) ] && [[ "$r2" == *"pieceDy={"*"=1}"* ]] && step "step: a plan reload keeps dy and the piece step ($rl)" ok || step "step: a plan reload keeps dy and the piece step" fail "$rl; $r2"
+    [ "$(tfield dy "$r2")" = $((${dy0:-0} + 1)) ] && [[ "$r2" == *"pieceDy={"*"=1}"* ]] && step "step: a plan reload keeps dy and the piece step ($rl)" ok || step "step: a plan reload keeps dy and the piece step" fail "$rl; $r2"
   fi
   B clearlines >/dev/null; B clearlines >/dev/null; sleep 0.5
   # Undo brings a piece step AND a joint type back (a save before the restore used to prune both): an L, a piece step, a tower at the corner, delete, Undo.
@@ -105,8 +105,8 @@ else
   ne=$(grep -c ' dir=' <<< "$em")
   [ "$ne" -ge 2 ] && [ "$(grep -c ' faint' <<< "$em")" = "$ne" ] && step "end markers: idle, every open end faint ($ne ends)" ok || step "end markers: idle, every open end faint" fail "$em"
   # The chain's own ends (the world's built roads, once adopted, have open ends too: not the first in the list).
-  rcell=$(awk -v bx=$bx -v bz=$bz '/ dir=1,0/ { split($1, c, ","); if (c[1] - bx <= 12 && bx - c[1] <= 12 && c[2] - bz <= 3 && bz - c[2] <= 3) { print $1; exit } }' <<< "$em")
-  lcell=$(awk -v bx=$bx -v bz=$bz '/ dir=-1,0/ { split($1, c, ","); if (c[1] - bx <= 12 && bx - c[1] <= 12 && c[2] - bz <= 3 && bz - c[2] <= 3) { print $1; exit } }' <<< "$em")
+  rcell=$(awk -v bx=$bx -v bz=$bz '/ dir=1,0/ { split($1, c, ","); if (c[1] - bx <= 12 && c[1] - bx >= 8 && c[2] - bz <= 3 && bz - c[2] <= 3) { print $1; exit } }' <<< "$em")
+  lcell=$(awk -v bx=$bx -v bz=$bz '/ dir=-1,0/ { split($1, c, ","); if (bx - c[1] <= 12 && bx - c[1] >= 8 && c[2] - bz <= 3 && bz - c[2] <= 3) { print $1; exit } }' <<< "$em")
   rx=${rcell%,*}; rz=${rcell#*,}; lx=${lcell%,*}; lz=${lcell#*,}
   # Before a start click, the cursor a cell off an open end: the white box already sits on the end (the cell a click would start on).
   tat $bx $py $bz $((rx - bx + 1)) $((rz - bz + 1)) >/dev/null; sleep 1.2; sc=$(B snapcell)
@@ -187,12 +187,12 @@ else
     srv() { B buildercount "$bh $item" | sed -n 's/^counted=//p'; }
     r0=$(row); bu0=$(tfield bu "$r0"); s0=$(srv)
     B stock "$bh $item 37" >/dev/null; sleep 2.5; r1=$(row); s1=$(srv)
-    [ "$(tfield bu "$r1")" = $((bu0 + 37)) ] && [ "$s1" = $((s0 + 37)) ] && step "builders' stock: 37 put in a hut rack add exactly 37 (server $s0 -> $s1, panel $bu0 -> $(tfield bu "$r1"))" ok || step "builders' stock: a rack adds exactly its amount (no double count)" fail "server $s0 -> $s1; $r0 -> $r1; $(B buildercount "$bh $item" | head -8 | tr '\n' '|')"
+    [ "$(tfield bu "$r1")" = $((${bu0:-0} + 37)) ] && [ "$s1" = $((${s0:-0} + 37)) ] && step "builders' stock: 37 put in a hut rack add exactly 37 (server $s0 -> $s1, panel $bu0 -> $(tfield bu "$r1"))" ok || step "builders' stock: a rack adds exactly its amount (no double count)" fail "server $s0 -> $s1; $r0 -> $r1; $(B buildercount "$bh $item" | head -8 | tr '\n' '|')"
     B put "$bh $item 5" >/dev/null; sleep 2.5; r1b=$(row); s1b=$(srv)
-    [ "$(tfield bu "$r1b")" = $((bu0 + 42)) ] && [ "$s1b" = $((s0 + 42)) ] && step "builders' stock: 5 put in the hut block itself count once (server $s1 -> $s1b)" ok || step "builders' stock: the hut block's own inventory counts once" fail "server $s1 -> $s1b; $r1 -> $r1b; $(B buildercount "$bh $item" | head -8 | tr '\n' '|')"
+    [ "$(tfield bu "$r1b")" = $((${bu0:-0} + 42)) ] && [ "$s1b" = $((${s0:-0} + 42)) ] && step "builders' stock: 5 put in the hut block itself count once (server $s1 -> $s1b)" ok || step "builders' stock: the hut block's own inventory counts once" fail "server $s1 -> $s1b; $r1 -> $r1b; $(B buildercount "$bh $item" | head -8 | tr '\n' '|')"
     B citizenstock "$bh $item 23" >/dev/null; sleep 2.5; r2=$(row)
-    [ "$(tfield bu "$r2")" = $((bu0 + 65)) ] && step "builders' stock: 23 in the builder's inventory add exactly 23" ok || step "builders' stock: a citizen adds exactly its amount" fail "$r1 -> $r2"
-    [[ "$r2" == *"bd=[you "*" · warehouse "*" · builders $((bu0 + 65))]"* ]] && step "builders' stock: the breakdown reads you · warehouse · builders ($(sed -n 's/.*bd=\[\(.*\)\]/\1/p' <<< "$r2"))" ok || step "builders' stock: breakdown text" fail "$r2"
+    [ "$(tfield bu "$r2")" = $((${bu0:-0} + 65)) ] && step "builders' stock: 23 in the builder's inventory add exactly 23" ok || step "builders' stock: a citizen adds exactly its amount" fail "$r1 -> $r2"
+    [[ "$r2" == *"bd=[you "*" · warehouse "*" · builders $((${bu0:-0} + 65))]"* ]] && step "builders' stock: the breakdown reads you · warehouse · builders ($(sed -n 's/.*bd=\[\(.*\)\]/\1/p' <<< "$r2"))" ok || step "builders' stock: breakdown text" fail "$r2"
     B materials close >/dev/null; B clearlines >/dev/null; B clearlines >/dev/null; B tool off >/dev/null; B materials "mode INSTANT" >/dev/null
   fi
 

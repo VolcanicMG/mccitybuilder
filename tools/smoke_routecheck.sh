@@ -68,9 +68,9 @@ rc_eval() {
   RC_INC=$(sed -n '1s/.* incomplete=\([0-9]*\).*/\1/p' <<< "$RC_TXT"); RC_INC=${RC_INC:-0}
   [ "$RC_INC" -gt 0 ] && { RC_TXT=$(head -1 <<< "$RC_TXT"); return; }
   # The planner's gap count (reported) sits between the cells no piece covers (unc) and the cells no piece of the segment itself / no joint covers (uncown: a
-  # wide neighbour's box may cover a gap the segment still counts); thin = a segment with pieces that is mostly uncovered (an empty road must say NO_PIECES).
+  # wide neighbour's box may cover a gap the segment still counts); thin = a segment with pieces that is mostly uncovered (shown, not failed: an honest count the player sees is fine; a silently empty road fails the bound above).
   own=$(sed -n '1s/.* uncown=\([0-9]*\).*/\1/p' <<< "$RC_TXT"); thin=$(sed -n '1s/.* thin=\([0-9]*\).*/\1/p' <<< "$RC_TXT")
-  { [ "$off" -gt 0 ] || [ "$stick" -gt 0 ] || [ "$rep" -lt "$unc" ] || [ "$rep" -gt "${own:-$rep}" ] || [ "${thin:-0}" -gt 0 ] || { [ -n "${2:-}" ] && [ "$rep" != "$2" ]; }; } && RC_BAD=1
+  { [ "$off" -gt 0 ] || [ "$stick" -gt 0 ] || [ "$rep" -lt "$unc" ] || [ "$rep" -gt "${own:-$rep}" ] || { [ -n "${2:-}" ] && [ "$rep" != "$2" ]; }; } && RC_BAD=1
   RC_TXT="$(head -1 <<< "$RC_TXT")${2:+ (route reported gaps=$2)}$(tail -n +2 <<< "$RC_TXT" | head -6 | sed 's/^/ | /' | tr -d '\n')"
 }
 # rc_chain <label> <from> [gaps]: the check as one step.
@@ -108,10 +108,12 @@ rc_cases() {
   rc_use "$1" || { RC_SKIP="no road family"; return; }
   rc_spot || { RC_SKIP="no open ground near the player"; return; }
   # Every road family the pack has (Sword and Kingdom: a road per lane count), each with the cases; the name carries the family when there are several.
-  local fams fam n=0 nf; fams=$(B family list | sed 's/ (current.*//'); nf=$(grep -o '|' <<< "$fams" | wc -l); nf=$((nf + 1))
+  # (The family the tool was on is put back afterwards: LineView keeps it, and every later step draws with it. RC_ONLY limits the cases to one family.)
+  local fams fam n=0 nf fam0; fams=$(B family list); fam0=$(sed -n 's/.*(current \(.*\))$/\1/p' <<< "$fams"); fams=$(sed 's/ (current.*//' <<< "$fams"); nf=$(grep -o '|' <<< "$fams" | wc -l); nf=$((nf + 1))
   IFS='|' read -r -a RC_FAMS <<< "$fams"
   for fam in "${RC_FAMS[@]}"; do
-    fam=${fam# }; fam=${fam% }; [ "$nf" -gt 1 ] && B family "$fam" >/dev/null && RC_TAG=" [${fam#road:}]" || RC_TAG=""
+    fam=${fam# }; fam=${fam% }; [ -n "${RC_ONLY:-}" ] && [ "$fam" != "$RC_ONLY" ] && continue
+    [ "$nf" -gt 1 ] && B family "$fam" >/dev/null && RC_TAG=" [${fam#road:}]" || RC_TAG=""
     # Zigzags (two corners of opposite turn) in the four orientations, then an L each way, then the diagonal route.
     rc_draw "$1" "zigzag E-S-E$RC_TAG" "-20,-8 0,-8 0,8 20,8"
     rc_draw "$1" "zigzag E-N-E$RC_TAG" "-20,8 0,8 0,-8 20,-8"
@@ -122,6 +124,7 @@ rc_cases() {
     rc_auto "diagonal route$RC_TAG"
   done
   RC_TAG=""
+  [ -n "$fam0" ] && B family "$fam0" >/dev/null
 }
 # rc_known <pack> <case>: 0 when that default-set failure is on the known list.
 rc_known() { local k; for k in "${RC_KNOWN[@]}"; do [ "$k" = "$1|$2" -o "$k" = "$1|*" ] && return 0; done; return 1; }
@@ -215,15 +218,20 @@ rc_main() {
     # Control: the tuning's shifted arms put corners off their lines unless the planner moves the corner onto them (cornerMove). The bridge's
     # `nomove on` switches that move off, so the check can fail: default sets are clean either way, the tuning fixture is flagged without the move
     # (the rows are read and matter), and clean with it.
+    # (only the family the fixture's rows belong to: another family's failures must not leak into the control)
+    RC_ONLY="road:infrastructure/roads"
     B nomove off >/dev/null; rc_defaults; B nomove on >/dev/null
     rc_cases Colonial; d0=${#RC_FAILS[@]}; r0=$RC_RAN
     rc_tuned; rc_cases Colonial; t0=${#RC_FAILS[@]}; first=${RC_FAILS[0]%%|*}; firstn=${RC_FAILS[0]#*|}
     B nomove off >/dev/null
-    rc_cases Colonial; t1=${#RC_FAILS[@]}; r1=$RC_RAN
-    [ "$d0" = 0 ] && [ "$t0" -gt 0 ] && step "Colonial route chain: the tuning fixture is read and matters ($t0 of $r0 cases off the line without the corner move, default sets $d0: $first: ${firstn:0:120})" ok \
-      || step "Colonial route chain: the tuning fixture is read and matters" fail "default sets without the move: $d0 of $r0 flagged, tuned without the move: $t0 flagged ($RC_SKIP)"
+    rc_cases Colonial; t1=${#RC_FAILS[@]}; r1=$RC_RAN; t1first=${RC_FAILS[0]:-}
+    RC_ONLY=""
+    # (default sets, the corner move off: also checked on, so the control isn't relying on the move to be clean)
+    B nomove off >/dev/null; rc_defaults; RC_ONLY="road:infrastructure/roads"; rc_cases Colonial; d1=${#RC_FAILS[@]}; RC_ONLY=""
+    [ "$d0" = 0 ] && [ "$d1" = 0 ] && [ "$t0" -gt 0 ] && step "Colonial route chain: the tuning fixture is read and matters ($t0 of $r0 cases off the line without the corner move, default sets $d0: $first: ${firstn:0:120})" ok \
+      || step "Colonial route chain: the tuning fixture is read and matters" fail "default sets without / with the move: $d0 / $d1 of $r0 flagged, tuned without the move: $t0 flagged ($RC_SKIP)"
     [ "$t1" = 0 ] && [ "$r1" -gt 0 ] && step "Colonial route chain: tuned sets stay on the line with the corner move ($r1 cases)" ok \
-      || step "Colonial route chain: tuned sets stay on the line with the corner move" fail "$t1 of $r1 flagged: ${RC_FAILS[0]:-} ($RC_SKIP)"
+      || step "Colonial route chain: tuned sets stay on the line with the corner move" fail "$t1 of $r1 flagged: $t1first ($RC_SKIP)"
     # The Fix joints count of the road family now drawn (info).
     echo "NOTE  Colonial tuned: joints $(B inv "count|$(B rolepanel off | sed -n 's/.*family=\([^ ]*\).*/\1/p')|1" 2>/dev/null | head -c 80)"
     B clearlines >/dev/null

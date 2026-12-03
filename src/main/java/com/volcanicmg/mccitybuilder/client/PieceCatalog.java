@@ -326,6 +326,7 @@ final class PieceCatalog {
         jointNotes.clear();
         jointMatch.clear();
         jointGapAir.clear();
+        jointButt.clear();
         jointFixes.clear();
         fillWhy.clear();
         jointRots.clear();
@@ -536,6 +537,7 @@ final class PieceCatalog {
                         }
                         int[] sq = PieceLayout.square(c, dirs, widths);
                         butts.put(k, new int[]{sq[0], sq[1], sq[2], sq[3], who[PieceLayout.owner(dirs)], jointLoading ? 1 : 0});
+                        if (!jointLoading) jointButt.add(Plan.cell(c[0], c[1]));
                     }
                 }
                 if (joint != null) {
@@ -575,7 +577,9 @@ final class PieceCatalog {
                         PieceLayout.Grid og = grid(o.pack(), op.path(), sturn(op, od, o.flip())), sg = grid(l.pack(), primary.path(), sturn(primary, dir, l.flip()));
                         if (og != null && sg != null) {
                             int[] ob = PieceLayout.boxes(c, oout, PieceLayout.offset(c, oout, bt, true), List.of(op.run()), op.across(), 0).get(0);
-                            int[] att = PieceLayoutJoints.attach(c, d, ob, og, sg, width, primary.run(), Math.max(3, width));
+                            // The branch stays on its own line (shift 0): a search over shifts moved it up to 3 cells sideways to match the owner's side
+                            // (Colonial streets, no corner piece: both legs of an L 2 cells off their lines, the gap count wrong).
+                            int[] att = PieceLayoutJoints.attach(c, d, ob, og, sg, width, primary.run(), 0);
                             off[end] = att[0];
                             if (end == 0 || !aligned) {
                                 shift = att[1];
@@ -877,6 +881,26 @@ final class PieceCatalog {
         }
         List<Swap> replaced = replaceBuilt(lines, out, at, jointAt, frozenLines, upgraded, lineComplete);
         complete &= !lineComplete.contains(false);
+        // A gap cell another line's piece (a wide corner box) already covers isn't open: count only the bare ones.
+        for (int i = 0; i < gaps.size(); i++) {
+            int[] g = gaps.get(i);
+            if (g == null) continue;
+            int bare = 0;
+            boolean alongX = lines.get(i).x0() != lines.get(i).x1();
+            // Slices across the run: open unless every cell of it is covered.
+            for (int u = alongX ? g[0] : g[1]; u <= (alongX ? g[2] : g[3]); u++) {
+                boolean open = false;
+                for (int v = alongX ? g[1] : g[0]; v <= (alongX ? g[3] : g[2]) && !open; v++) {
+                    int x = alongX ? u : v, z = alongX ? v : u;
+                    boolean hit = false;
+                    for (List<Placed> pl : out) for (Placed q : pl) hit |= q.box()[0] <= x && x <= q.box()[2] && q.box()[1] <= z && z <= q.box()[3];
+                    open = !hit;
+                }
+                if (open) bare++;
+            }
+            if (bare < shortened.get(i)) shortened.set(i, bare);
+            if (bare == 0) gaps.set(i, null);
+        }
         return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete, replaced);
     }
 
@@ -899,6 +923,8 @@ final class PieceCatalog {
     static final Map<Long, Double> jointMatch = new HashMap<>();
     /** Per joint cell from the last layout: a run stops at the joint's box (its ring is air an overlap would clear). */
     static final java.util.Set<Long> jointGapAir = new java.util.HashSet<>();
+    /** Joint cells laid as a butt joint (the family has no piece for them: no corner / T / cross), for the planner's hint. */
+    static final java.util.Set<Long> jointButt = new java.util.HashSet<>();
 
     // Set by joint() when it returned null only because a blueprint is still loading.
     static boolean jointLoading;

@@ -304,3 +304,10 @@ known-class exemption and are counted now), `joint-audit.tsv` new (the per-pack 
   3-lane road's tiles, not the main road's.
 - Wall pictures, before 1584 / after 1576: the 8 that disappeared are lostcity roads `end-tower` / `end-flipped-tower` (4 styles): their "tower" was the bridge pillars piece,
   which is no set piece any more. Contact sheets of the changes: `/home/ethan/.claude/jobs/b19d4547/tmp/joint-audit/`.
+
+## Round 3 (smoke on 74f6125: 18 failures)
+
+- **Butt joints (no corner / T / cross piece in the family)**: `PieceCatalog.layout` butt branch no longer searches lateral shifts for the branch (`attach(..., 0)`): both legs of an L stay on their own lines; the gap count is honest (route check: reported == uncovered, within the owner-side bound). The live-line hint says "This set has no piece for this joint" (`joint_butt`, `PieceCatalog.jointButt` -> `LineView.liveButt` -> `CursorLabels.buttJoint`).
+- **Gap count**: a gap cell another line's piece already covers (a wide corner box over the middle leg of a zigzag) is no longer reported (end of `PieceCatalog.layout`). Sword and Kingdom `infrastructure/road` zigzag E-N-E / S-E-S: reported 16 -> 10 = uncovered.
+- **Adopt**: the "same pieces" failure came from the route check leaving a different road family selected (`LineView.roadFamily`); `rc_cases` now restores it. Adopt alone (`LIVE_PROBE=F`) passes with 4/4 pieces. No product loss reproduced.
+- **Harness**: tuning control only on `infrastructure/roads`; `thin` fails only when the planner does not report it; end-marker step uses its own chain marker; empty step state fails one step and carries on.

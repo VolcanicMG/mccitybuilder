@@ -621,6 +621,7 @@
   "mccitybuilder.line.fill_none_one": "No piece can fill a 1-block gap here: move the end by 1 or use Single piece",
   "mccitybuilder.line.short": "%s blocks uncovered (amber): move the end or Fill gaps (F)",
   "mccitybuilder.line.connect_short": "Can't connect here: the last segment would be too short",
+  "mccitybuilder.line.joint_butt": "This set has no piece for this joint (corner, T or cross): the lines just butt together",
   "mccitybuilder.line.joint_poor": "This set's joint piece doesn't meet the road or wall cleanly: Fix joints in the Pieces panel shows why",
   "mccitybuilder.line.short_one": "1 block uncovered (amber): move the end or Fill gaps (F)",
   "mccitybuilder.plan.nothing": "Nothing to build",

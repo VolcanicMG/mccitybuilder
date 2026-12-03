@@ -1672,6 +1672,9 @@ public final class DevBridge {
                 if (!own) ownUnc++;
             }
             uncOwn += ownUnc;
+            sb.append("\nline seg=").append(i).append(' ').append(l.x0()).append(',').append(l.z0()).append('>').append(l.x1()).append(',').append(l.z1()).append(" cells=").append(hi - lo + 1)
+                    .append(" short=").append(i < PlanView.lineShort.size() ? PlanView.lineShort.get(i) : -1).append(" uncown=").append(ownUnc).append(" pieces=").append(lp.get(i).size())
+                    .append(" offs=").append(i < PlanView.lineOffs.size() ? PlanView.lineOffs.get(i)[0] + "/" + PlanView.lineOffs.get(i)[1] : "-").append(" bad=").append(i < PlanView.lineBad.size() && PlanView.lineBad.get(i));
             // A coverage floor: a segment the planner accepts (it has pieces) is mostly covered, else it must say it has none (NO_PIECES).
             if (!noPieces && ownUnc * 10 > (hi - lo + 1) * 6) {
                 thin++;

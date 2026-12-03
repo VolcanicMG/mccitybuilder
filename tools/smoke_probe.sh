@@ -2,6 +2,7 @@
 # Diagnostic probes (LIVE_PROBE=<letters> tools/smoke.sh, under the smoke lock; nothing else runs): numbers for the default-set route checks.
 #   A  Sword and Kingdom: the families, the road tool's default family, an L drawn in each family with every piece box and the route check's cells
 #   B  Colonial: the same L with the default sets and with the tuning fixture installed (joint / run boxes differ?), the route check on both
+#   F  the adopt steps alone (tools/smoke_adopt.sh)
 #   C  Sword and Kingdom: the set-up screen's "Same as…" list answers over 40 s, per family
 # Sourced by smoke.sh (helpers B, step, retry ...); the route check's own helpers come from smoke_routecheck.sh.
 . "$SELF/tools/smoke_routecheck.sh"
@@ -75,5 +76,25 @@ if [[ "$LIVE_PROBE" == *D* ]]; then
   pr "D client: $cp_"
   co=$(sed -n 's|.*modFolders=mccitybuilder%%\([^:]*\)/build/classes.*|\1|p' <<< "$cp_"); [ -n "$co" ] && pr "D client commit: $(git -C "$co" rev-parse --short HEAD 2>/dev/null)"
   for i in 1 2 3; do echo "PROBE D run $i"; . "$SELF/tools/smoke_tools.sh"; done
+fi
+if [[ "$LIVE_PROBE" == *E* ]]; then
+  # E: the route check's cases with the full numbers, per pack (LIVE_PACKS, default Colonial|Sword and Kingdom) and family (LIVE_FAM: a substring).
+  IFS='|' read -r -a ep <<< "${LIVE_PACKS:-Colonial|Sword and Kingdom}"
+  for pk in "${ep[@]}"; do
+    rc_use "$pk" && rc_spot || { pr "E[$pk]: no road family / spot"; continue; }
+    fams=$(B family list | sed 's/ (current.*//'); IFS='|' read -r -a ef <<< "$fams"
+    for fam in "${ef[@]}"; do
+      fam=${fam# }; fam=${fam% }
+      [ -n "${LIVE_FAM:-}" ] && [[ "$fam" != *$LIVE_FAM* ]] && continue
+      B family "$fam" >/dev/null
+      pr_l "E[$pk $fam] L"
+      pr_l "E[$pk $fam] zigzag E-N-E" "-20,8 0,8 0,-8 20,-8"
+      pr_l "E[$pk $fam] zigzag S-E-S" "-8,-20 -8,0 8,0 8,20"
+    done
+  done
+fi
+if [[ "$LIVE_PROBE" == *F* ]]; then
+  rc_defaults
+  AD_STANDALONE=""; . "$SELF/tools/smoke_adopt.sh"
 fi
 echo "PROBE done"

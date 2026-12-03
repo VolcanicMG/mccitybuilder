@@ -75,7 +75,7 @@ else
         set -- $got; k=$1; x0=$2; x1=$3
         pcs1=$(B pieces "$k" | sort)
         [ "$pcs1" = "$pcs0" ] && step "adopt: the road is built again, same $(wc -l <<< "$pcs0") pieces ($x0..$x1)" ok \
-          || step "adopt: the road is built again with the same pieces" fail "before [$pcs0] after [$pcs1]"
+          || step "adopt: the road is built again with the same pieces" fail "before [$pcs0] after [$pcs1]; $(B lineinfo | grep " road " | tail -3 | cut -c1-200); $(B family list | cut -c1-200); $(grep 'adopted\|kept as they are' ~/mcdev/testing-claude/logs/latest.log 2>/dev/null | tail -3 | cut -c1-300)"
         # Again (a reopen): nothing added twice.
         n1=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p'); B planner off >/dev/null; sleep 1; B planner on >/dev/null; sleep 3
         n2=$(B plan | sed -n 's/.*lines=\([0-9]*\).*/\1/p')

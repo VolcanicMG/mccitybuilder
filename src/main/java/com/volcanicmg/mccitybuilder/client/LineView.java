@@ -61,6 +61,7 @@ final class LineView {
     static int[] drawnBox, drawnEndBox;
     // The live layout's per-joint match / gap-air as laid out for the drop (the end markers' verdict).
     static java.util.Map<Long, Double> liveMatch = java.util.Map.of();
+    static java.util.Set<Long> liveButt = java.util.Set.of();
     static java.util.Set<Long> liveGapAir = java.util.Set.of();
     // The snap capture radius (cells) of the last aim: the end markers draw it.
     static double captureR = 2;
@@ -424,6 +425,7 @@ final class LineView {
             // The joint check's numbers of this very layout (every later layout, trials included, clears them).
             liveMatch = new java.util.HashMap<>(PieceCatalog.jointMatch);
             liveGapAir = new java.util.HashSet<>(PieceCatalog.jointGapAir);
+            liveButt = new java.util.HashSet<>(PieceCatalog.jointButt);
             int last = all.size() - 1;
             List<PieceCatalog.Placed> ps = new ArrayList<>(lay.lines().get(last));
             for (Plan.Line part : parts) if (part != parts.get(parts.size() - 1)) ps.addAll(lay.lines().get(all.indexOf(part)));

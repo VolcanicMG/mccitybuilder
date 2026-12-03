@@ -78,6 +78,7 @@ final class CursorLabels {
                 warn = Component.translatable(LineView.liveEndHit ? "mccitybuilder.line.overlaps_built" : "mccitybuilder.line.crossing").getString();
                 warnColour = 0xFFFF8080;
             } else if (LineView.liveShort > 0) warn = Component.translatable(LineView.liveShort == 1 ? "mccitybuilder.line.short_one" : "mccitybuilder.line.short", LineView.liveShort).getString();
+            else if (buttJoint(LineView.start) || buttJoint(LineView.end)) warn = Component.translatable("mccitybuilder.line.joint_butt").getString();
             else if (poorJoint(LineView.start) || poorJoint(LineView.end)) warn = Component.translatable("mccitybuilder.line.joint_poor").getString();
         }
         // What snapped, under the hint: a badge with the joint's piece icon, in the state's colour (cyan snapped, green
@@ -121,6 +122,11 @@ final class CursorLabels {
         if (icon != null) snapBadge(g, mx, my, icon, warn, warnColour);
         else cursorWarn(g, mx, my, warn, warnColour);
         g.pose().popPose();
+    }
+
+    /** @return whether the live line meets another at {@code cell} with no joint piece (the set has none for it: lines just butt together) */
+    private static boolean buttJoint(int[] cell) {
+        return cell != null && LineView.liveButt.contains(com.volcanicmg.mccitybuilder.planner.Plan.cell(cell[0], cell[1]));
     }
 
     /** @return whether the joint the live line makes at {@code cell} is a real problem: its pieces touch with under 0.3 match (the joint check's "nofit"), not a run that merely abuts the joint */
