@@ -215,7 +215,7 @@ rc_main() {
     # Control: the tuning's shifted arms put corners off their lines unless the planner moves the corner onto them (cornerMove). The bridge's
     # `nomove on` switches that move off, so the check can fail: default sets are clean either way, the tuning fixture is flagged without the move
     # (the rows are read and matter), and clean with it.
-    rc_defaults; B nomove on >/dev/null
+    B nomove off >/dev/null; rc_defaults; B nomove on >/dev/null
     rc_cases Colonial; d0=${#RC_FAILS[@]}; r0=$RC_RAN
     rc_tuned; rc_cases Colonial; t0=${#RC_FAILS[@]}; first=${RC_FAILS[0]%%|*}; firstn=${RC_FAILS[0]#*|}
     B nomove off >/dev/null
@@ -228,6 +228,7 @@ rc_main() {
     echo "NOTE  Colonial tuned: joints $(B inv "count|$(B rolepanel off | sed -n 's/.*family=\([^ ]*\).*/\1/p')|1" 2>/dev/null | head -c 80)"
     B clearlines >/dev/null
   else step "Colonial route chain with tuning: no road family (skipped)" ok; fi
+  B nomove off >/dev/null
   rc_defaults
   echo "== Route ends (open end, road body, hut door)"
   for pack in "${RC_PACKS[@]}"; do rc_ends "$pack"; done

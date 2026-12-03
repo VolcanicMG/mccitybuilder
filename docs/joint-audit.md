@@ -284,3 +284,23 @@ known-class exemption and are counted now), `joint-audit.tsv` new (the per-pack 
 | sandstone | walls/fancy | offcentre | 4: T, T-split-flipped, cross, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | T: S:nofit off 2.0  match 0.20 depth 0 shift -2;  |
 | spacewars | walls | nofit | 3: L-right-tower, T-split, cross-flipped | 0, 1, 2, 3, 4, 5, 8 | L-right-tower: W:nofit  match 0.15 depth 0 shift 0;  |
 
+
+# Round 2: third-party packs, Sword and Kingdom, the route check
+
+- **Live audit** (`LIVE_AUDIT=1 tools/smoke.sh`, `tools/smoke_liveaudit.sh`, under the smoke lock): Byzantine, Nile, Shogun, Sword and Kingdom and its Chinese twin were
+  already tuned; left: Byzantine / Shogun palisades 1 real + 4 minor, Byzantine retainingwall 3 minor, Nile boulevard 2 minor, Nile walls 3 minor, S&K walls tower 1
+  minor (`inv tune`: no clean alternative for Nile walls and the tower). They stay baselined in `joint-tuned.txt`.
+- **Sword and Kingdom roads** (`PieceSets.classify`, `lanes`, `widthClusters`): its `infrastructure/road` folder holds 3-, 5- and 7-lane roads and a coastal one, each with
+  long / short pieces in different blueprint directions. One family-wide run axis made the 3-lane long piece run 3 across 30 (no straights fitted). Now one family per lane
+  count: the road of the longest straight (5-lane) keeps the folder key and is created first (the tools open on it), the 3-lane curve is the corner of the 5-lane and the 3-lane
+  roads (Ethan's tuned rows pair it with the 5-lane straights; with the 3-lane ones the joint check lists it as minor), the 7-lane road has no corner and its 33-long piece
+  cannot fill a 20-cell leg (the planner says NO_PIECES), coastal road and stairs are `other`. Probe numbers (L / zigzag, offline / uncovered / reported):
+  5-lane 0 / 14 / 14 and 0 / 16 / 16, 3-lane 0 / 14 / 14 and 0 / 7 / 7, 7-lane 0 / 45 / 45 and 0 / 57 / 57 (NO_PIECES, refused), other 0 / 9 / 9 and 0 / 5 / 9.
+- **Route check** (`tools/smoke_routecheck.sh`, bridge `routecheck`): runs every road family of a pack; a segment with pieces that is more than 60 % uncovered fails (an empty
+  road must say NO_PIECES); the planner's gap count must lie between the cells no piece covers and the cells the segment's own pieces and joints leave (a wide neighbour's box can
+  cover a gap the segment still counts: the 12-wide coastal road, 9 reported against 5 uncovered). Colonial tuning fixture: with the corner move off (`nomove on`) it puts corners
+  off their lines (5 to 6 straights off, different corner boxes), with it on the chains stay on the line; default sets are clean either way.
+- **Known limit (set-up screen):** in a multi-road folder the tiles show one road (the family picker above them switches); giving a 3-lane piece a role changes the
+  3-lane road's tiles, not the main road's.
+- Wall pictures, before 1584 / after 1576: the 8 that disappeared are lostcity roads `end-tower` / `end-flipped-tower` (4 styles): their "tower" was the bridge pillars piece,
+  which is no set piece any more. Contact sheets of the changes: `/home/ethan/.claude/jobs/b19d4547/tmp/joint-audit/`.
