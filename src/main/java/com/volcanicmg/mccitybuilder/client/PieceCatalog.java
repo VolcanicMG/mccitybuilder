@@ -797,7 +797,7 @@ final class PieceCatalog {
             }
             // Follow ground (slopes): slope pieces swapped in for steps, never re-tiled (before the steps by hand).
             if (l.followSlopes() && !l.built() && run.size() > 1) {
-                int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, walk ? ground : null, land, freeEnd, seam, fill);
+                int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, walk ? ground : null, freeEnd, seam, fill);
                 // A slope still loading: laid out again once it has (the steps show until then).
                 if (sw == null) ok = false;
                 else lv = sw;

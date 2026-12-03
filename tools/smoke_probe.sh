@@ -120,5 +120,6 @@ if [[ "$LIVE_PROBE" == *U* ]]; then
   B planentry clear >/dev/null; B cmd "gamemode creative" >/dev/null; B materials "mode INSTANT" >/dev/null; B cmd "time set day" >/dev/null
   . "$SELF/tools/smoke_buried.sh"
 fi
+if [[ "$LIVE_PROBE" == *W* ]]; then . "$SELF/tools/smoke_slopes.sh"; fi
 if [[ "$LIVE_PROBE" == *V* ]]; then . "$SELF/tools/smoke_tools.sh"; fi
 echo "PROBE done"

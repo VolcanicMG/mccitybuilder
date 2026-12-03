@@ -120,13 +120,12 @@ final class PieceCatalogPick {
      * @param ground per tile its own ground level, or null: else the levels are first shaped so no seam steps more
      *               than the tallest slope and the free ends ({@code free}) meet their ground, so the swap can cover
      *               what a walkable climb needs ({@link PieceLayout#clampClimb}; the final clamp to 1 comes after)
-     * @param land per tile the land under it ({@link PieceCatalogPlace#land})
      * @param seam out: per seam a placed slope covers, its rise ({@link PieceLayout#clampClimb}); @param fill out: per
      *             tile, the index in {@code placed} of the straight sharing it with a shorter slope (-1: none)
      * @return the levels after the swap (stacks climb tile by tile)
      */
     static int[] swapSlopes(Plan.Line l, PieceSets.Family f, PieceSets.Piece primary, List<Placed> placed, List<Integer> run, int[] lv, int dir,
-                                    int[] a, int[] b, Map<Long, List<int[]>> at, Map<Long, Placed> joints, int[] ground, int[] land, boolean[] free, int[] seam, int[] fill) {
+                                    int[] a, int[] b, Map<Long, List<int[]>> at, Map<Long, Placed> joints, int[] ground, boolean[] free, int[] seam, int[] fill) {
         if (f == null || primary == null) return lv;
         List<SlopeFit> fits = slopeFits(l.pack(), f, primary);
         if (fits == null) return null;
@@ -158,7 +157,8 @@ final class PieceCatalogPick {
         if (ground != null) {
             int tallest = 1;
             for (PieceLayoutSlopes.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
-            int[][] cv = covers(l.pack(), placed, run, ground, land);
+            // (Not held to the land under a tile here: a slope may take it, with its own shape; the final clamp is.)
+            int[][] cv = covers(l.pack(), placed, run, ground, ground);
             lv = PieceLayoutHeights.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
         }
         PieceLayoutSlopes.SlopeSwaps sw = PieceLayoutSlopes.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);
