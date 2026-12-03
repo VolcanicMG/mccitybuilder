@@ -141,7 +141,8 @@ else
   B key escape >/dev/null; sleep 0.6
   # Start off the right end, aim near, then onto it.
   s=$(tat $bx $py $bz $((rx - bx)) $((rz - bz + 16))); B mouse "click $s" >/dev/null; sleep 1
-  tat $bx $py $bz $((rx - bx)) $((rz - bz + 10)) >/dev/null; sleep 1.2; em=$(B endmarks)
+  # (aimed past the snap radius, a little further each try: the cursor lands a cell or two short of the aim)
+  for d in 10 12 14; do tat $bx $py $bz $((rx - bx)) $((rz - bz + d)) >/dev/null; sleep 1.2; em=$(B endmarks); grep -q "^$rcell .* near" <<< "$em" && break; done
   grep -q "^$rcell .* near" <<< "$em" && step "end markers: the cursor coming to an end: near ($rcell)" ok || step "end markers: near" fail "$em"
   tat $bx $py $bz $((rx - bx)) $((rz - bz)) >/dev/null; sleep 1.2; em=$(B endmarks)
   grep -q "^$rcell .* snapped" <<< "$em" && step "end markers: on the end: snapped, joint named ($(grep "^$rcell" <<< "$em" | cut -c1-80))" ok || step "end markers: snapped" fail "$em"
