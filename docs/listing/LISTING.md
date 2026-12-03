@@ -139,20 +139,20 @@ First public release.
 ### Shots for 0.3.3 (1920x1080, `Downloads/citybuilder-curseforge/`, `cf3-*`)
 
 Real screenshots of the Showcase world (Colonial pack; roads and walls rebuilt with the 0.3.3 code; routecheck on the
-rebuilt town: 38 pieces, offline 0, stick 0, uncovered 0, incomplete 0). No painting over; only the planner's own UI.
+rebuilt town: 40 pieces, offline 0, stick 0, uncovered 0, incomplete 0). No painting over; only the planner's own UI.
 The colony border line is hidden with a dev-bridge command where the HUD is cleared.
 
 - `cf3-01-hero.png`: the town from the planner camera, HUD cleared.
 - `cf3-02-hero-low.png`: second hero, low angle over the houses and the cross, no UI.
 - `cf3-03-draw-road.png`: drawing a road over bare ground with the live ghost ("24 blocks · 3 pieces").
 - `cf3-04-snap-t.png`: snapping a T onto a built road ("T · onto the road" badge, green in-world ghost).
-- `cf3-05-t-and-cross.png`: a cross and T on built roads, joints lined up.
+- `cf3-05-t-and-cross.png`: a cross and a T on built roads, joints lined up, grass on both sides.
 - `cf3-06-walled-town-gate.png`: the walled town from outside with the gate in the south wall.
 - `cf3-07-auto-route.png`: auto-route preview (62 blocks, 1 turn) with Accept / Try another / Cancel.
-- `cf3-10-materials.png`: Materials, hover "you 40 · warehouse 100 · builders 32".
+- `cf3-10-materials.png`: Materials, hover "you 40 · warehouse 110 · builders 32".
 - `cf3-12-pieces-picker.png`: Pieces panel with the 3D picker open ("Straight: pick a piece").
 - `cf3-13-fix-joints.png`: Fix joints, Simple mode (joint list with check marks, Reset to default, green Save).
-- `cf3-14-citizen-card.png`: citizen hover card with a real need (Influenza / "Please build a Hospital").
+- `cf3-14-citizen-card.png`: citizen hover card for a fed, healthy, employed Builder (Health 20/20, Food Full, Happiness Content, skills 99).
 - `cf3-16-plan-mode.png`: plan mode with two planned huts and a road, the whole walled town in view.
 - `cf3-17-guide.png`: the 3D guide, "Joints" page.
 
