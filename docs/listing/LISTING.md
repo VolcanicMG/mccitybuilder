@@ -66,7 +66,7 @@ pieces can be edited (drag, nudge, raise, turn, mirror, delete).
 
 **Fix joints**: a badge counts joints that don't fit; Set up pieces and the joint editor mend them. The editor has a Simple mode that lists the set's joints with a check mark each, and Reset to default.
 
-**Hand stepping**: Shift / Ctrl + wheel raises a segment or one piece, with a live "Y nn (+n)" readout.
+**Hand stepping**: Shift / Ctrl + wheel raises the road you are drawing, a segment or one piece, with a live "Y nn (+n)" readout.
 
 **Endpoint markers**: open ends glow, with corner brackets, chevrons and a joint badge ("L / T / + · fits") before you click.
 
@@ -152,11 +152,11 @@ The colony border line is hidden with a dev-bridge command where the HUD is clea
 - `cf3-10-materials.png`: Materials panel (Need, Have, Short columns for road items, "Needs 131 items · covered").
 - `cf3-12-pieces-picker.png`: Pieces panel with the 3D picker open ("Straight: pick a piece").
 - `cf3-13-fix-joints.png`: Fix joints, Simple mode (joint list with check marks, Reset to default, green Save).
-- `cf3-14-citizen-card.png`: citizen hover card for a fed, healthy, employed Builder (Health 20/20, Food Full, Happiness Content, skills 99).
+- `cf3-14-citizen-card.png`: citizen hover card for an idle Builder (Health 20/20, Food Full, Happiness Content with its factors, skills 99).
 - `cf3-16-plan-mode.png`: plan mode with two planned huts and a planned road, HUD on (plan panel with "2 planned · 0 conflicts").
 - `cf3-17-guide.png`: the 3D guide, "Joints" page.
 
-Not taken: the slopes road (no pack gave a clean climb; Shogun's avenue left the deck buried in the hill, Caledonia's stairs
+Not taken: the slopes road (no pack gave a clean climb; Shogun's avenue left the deck buried in the hill, fixed since; Caledonia's stairs
 did not fit a gentle slope); route to a door and the single-piece corner (no clean frame); the builder queue (the builder
 stalls on a tool request, so no one works on a site). Findings are kept outside the repo.
 
