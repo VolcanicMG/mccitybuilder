@@ -134,9 +134,26 @@ final class PlanAdopt {
         Map<Long, Integer> joints = new HashMap<>();
         for (var en : by.entrySet()) {
             String pack = en.getKey().substring(0, en.getKey().indexOf('|'));
-            Adopt.Result r = Adopt.adopt(en.getValue(), layout, failed.computeIfAbsent(pack + "|" + PieceCatalogSetup.setup(pack).hashCode(), k -> new java.util.HashSet<>()));
+            String set = pack + "|" + PieceCatalogSetup.setup(pack).hashCode();
+            Adopt.Result r = Adopt.adopt(en.getValue(), layout, failed.computeIfAbsent(set, k -> new java.util.HashSet<>()));
             waiting |= r.loading();
-            for (String w : r.why()) CityBuilder.LOGGER.info("CityBuilder: recorded pieces kept as they are (no segment reproduces them): {}", w);
+            // Built before corners moved onto their lines' axes: the rest again with the corners centred on their cells.
+            List<Adopt.Rec> rest = Adopt.uncovered(en.getValue(), r.built().values());
+            if (!rest.isEmpty() && !r.loading()) {
+                Adopt.Result old;
+                boolean was = PieceCatalogJoints.noCornerMove;
+                PieceCatalogJoints.noCornerMove = true;
+                com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.clearCache();
+                try {
+                    old = Adopt.adopt(rest, layout, failed.computeIfAbsent(set + "|centred", k -> new java.util.HashSet<>()));
+                } finally {
+                    PieceCatalogJoints.noCornerMove = was;
+                    com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.clearCache();
+                }
+                waiting |= old.loading();
+                r = r.plus(old);
+                for (String w : old.why()) CityBuilder.LOGGER.info("CityBuilder: recorded pieces kept as they are (no segment reproduces them): {}", w);
+            }
             // Never over a segment the plan has (its key, or two cells of it): that group stays as it is.
             boolean clash = false;
             for (Plan.Line l : r.lines())

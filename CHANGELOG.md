@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Roads: corners move onto their lines, so a chain of turns (and an auto-route) lines up, also with a saved corner
+  nudge. A set with no piece for a joint keeps both lines straight and says so; the uncovered count is the real one.
+  Built-in sets cleaned up (docs/joint-audit.md): no holes at joints, Jungle's diagonals and Lost Cities' bridge pieces
+  are no straights / crosses, Sword and Kingdom has one road per lane count. A joint that barely fits shows a hint.
+- Fix joints: "Reset to default" in Simple mode; the check flags a road whose two arms don't line up across a T / cross.
+  Closing Fix joints / Set up pieces puts the preview angle of every tile back.
+- Built roads the plan lost come back even when they were built before corners moved (their old corner position is
+  tried too).
 - Fill gaps says why a gap stays open instead of always "still loading": no piece fits ("No piece can fill a 1-block
   gap here: move the end by 1 or use Single piece"), a piece of the set failed to load (named), or pieces really still
   loading (and after 10 s, that they haven't loaded). "1 segment" / "N segments" read properly.

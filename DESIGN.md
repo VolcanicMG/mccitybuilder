@@ -1124,6 +1124,13 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   (`line.remove_refused`); without the server part nothing is sent and it stays (`line.built_kept`). A T's replaced
   segment that the server kept a piece of (`kept x y z`) comes back into the plan with that piece.
 
+A group the normal layout doesn't reproduce is tried once more with the corners centred on their cells
+(`PieceCatalogJoints.noCornerMove`): roads built before corners moved onto their lines' axes, or with a saved corner
+nudge. Adoption depends on the piece-set tuning in force: with Ethan's tuning 73 of his 74 recorded pieces come back, on
+default sets 55 (a loop he built with the nudges can't match without them). Adopted pieces are frozen, so later tuning
+changes don't undo an adoption. Known limit: in a set with only long pieces an adopted road's free end can lie a few
+cells past its last piece.
+
 ### Single pieces (`SinglePicker.singlePanel`, `PlannerPlacing.single`, `PieceLayout.snapFlush`)
 
 - The road / wall panel's Single piece button (beside Edit) opens a picker where the Pieces panel opens: the family's

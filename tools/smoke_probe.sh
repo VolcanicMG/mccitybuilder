@@ -94,7 +94,14 @@ if [[ "$LIVE_PROBE" == *E* ]]; then
   done
 fi
 if [[ "$LIVE_PROBE" == *F* ]]; then
-  rc_defaults
-  AD_STANDALONE=""; . "$SELF/tools/smoke_adopt.sh"
+  # AD_TUNED=1: with the user tuning fixture installed (roads built with it only reproduce with it).
+  if [ -n "${AD_TUNED:-}" ]; then rc_tuned; else rc_defaults; fi
+  # AD_FAMS="road:a|road:b": the adopt steps once per road family of Minecolonies Original (default: its first road).
+  IFS='|' read -r -a adf <<< "${AD_FAMS:-}"; [ ${#adf[@]} = 0 ] && adf=("")
+  for AD_FAM in "${adf[@]}"; do
+    pr "F family=${AD_FAM:-default}"
+    AD_STANDALONE=""; . "$SELF/tools/smoke_adopt.sh"
+  done
+  AD_FAM=""
 fi
 echo "PROBE done"

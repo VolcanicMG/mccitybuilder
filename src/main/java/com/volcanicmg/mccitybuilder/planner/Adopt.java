@@ -51,6 +51,16 @@ public final class Adopt {
      * @param why     per group that didn't reproduce: its size and why (for the log)
      */
     public record Result(List<Plan.Line> lines, Map<String, List<Plan.BuiltPiece>> built, Map<Long, Integer> joints, boolean loading, List<String> why) {
+        /** @return this and the other's segments (of other pieces), with the other's reasons: what neither pass could adopt */
+        public Result plus(Result o) {
+            List<Plan.Line> ls = new ArrayList<>(lines);
+            ls.addAll(o.lines);
+            Map<String, List<Plan.BuiltPiece>> bs = new HashMap<>(built);
+            bs.putAll(o.built);
+            Map<Long, Integer> js = new HashMap<>(joints);
+            js.putAll(o.joints);
+            return new Result(ls, bs, js, loading || o.loading, o.why);
+        }
     }
 
     static boolean isJoint(PieceSets.Role r) {

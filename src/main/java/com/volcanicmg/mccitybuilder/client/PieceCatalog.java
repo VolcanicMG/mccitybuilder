@@ -881,7 +881,8 @@ final class PieceCatalog {
         }
         List<Swap> replaced = replaceBuilt(lines, out, at, jointAt, frozenLines, upgraded, lineComplete);
         complete &= !lineComplete.contains(false);
-        // A gap cell another line's piece (a wide corner box) already covers isn't open: count only the bare ones.
+        // A gap cell a piece of the same tool (a wide corner box) already covers isn't open: count only the bare ones. A wall's
+        // box over a road's gap doesn't count: the road is still open under it.
         for (int i = 0; i < gaps.size(); i++) {
             int[] g = gaps.get(i);
             if (g == null) continue;
@@ -893,7 +894,10 @@ final class PieceCatalog {
                 for (int v = alongX ? g[1] : g[0]; v <= (alongX ? g[3] : g[2]) && !open; v++) {
                     int x = alongX ? u : v, z = alongX ? v : u;
                     boolean hit = false;
-                    for (List<Placed> pl : out) for (Placed q : pl) hit |= q.box()[0] <= x && x <= q.box()[2] && q.box()[1] <= z && z <= q.box()[3];
+                    for (int j = 0; j < out.size() && !hit; j++) {
+                        if (!lines.get(j).tool().equals(lines.get(i).tool())) continue;
+                        for (Placed q : out.get(j)) hit |= q.box()[0] <= x && x <= q.box()[2] && q.box()[1] <= z && z <= q.box()[3];
+                    }
                     open = !hit;
                 }
                 if (open) bare++;

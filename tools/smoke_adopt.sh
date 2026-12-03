@@ -30,6 +30,8 @@ echo "== Adopt (a built road the plan lost)"
 B pack "Minecolonies Original" >/dev/null; sleep 2
 B cmd "gamemode creative" >/dev/null; B materials "mode INSTANT" >/dev/null; sleep 1
 B tool off >/dev/null; B tool road >/dev/null; sleep 1
+# AD_FAM="road:<key>": the steps on that road family (diagnosis; the default is the pack's own first road).
+[ -n "${AD_FAM:-}" ] && B family "$AD_FAM" >/dev/null && sleep 1
 # What the copied world's records gave back on planner entry (Ethan's own roads / walls).
 own=$(grep -o "adopted [0-9]* built segments ([0-9]* of [0-9]* recorded pieces[^)]*)" ~/mcdev/testing-claude/logs/latest.log 2>/dev/null | head -1)
 echo "NOTE  adopt: world records on entry: ${own:-none adopted}"

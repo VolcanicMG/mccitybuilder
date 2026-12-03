@@ -284,7 +284,7 @@ final class PieceCatalogJoints {
         return PieceLayoutJoints.jointMove(o2, fw);
     }
 
-    /** Dev bridge only ({@code nomove on}): corners stay centred on their cell, so a route check can be shown to fail. */
+    /** Corners stay centred on their cell: adoption of roads built before they moved ({@link PlanAdopt}), and the dev bridge's {@code nomove on}. */
     static boolean noCornerMove;
 
     /**
