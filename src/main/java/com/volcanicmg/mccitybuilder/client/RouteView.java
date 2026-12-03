@@ -596,7 +596,9 @@ final class RouteView {
             case START -> net.minecraft.network.chat.Component.translatable("mccitybuilder.route.pick_start");
             case END -> net.minecraft.network.chat.Component.translatable("mccitybuilder.route.pick_end");
             case SAMPLING, ROUTING -> net.minecraft.network.chat.Component.translatable("mccitybuilder.route.busy");
-            case PREVIEW -> net.minecraft.network.chat.Component.translatable(gaps > 0 ? "mccitybuilder.route.found_gap" : "mccitybuilder.route.found", length, turns(), gaps);
+            case PREVIEW -> net.minecraft.network.chat.Component.translatable(gaps > 0 ? "mccitybuilder.route.found_gap" : "mccitybuilder.route.found", length,
+                    net.minecraft.network.chat.Component.translatable(turns() == 1 ? "mccitybuilder.route.turns_one" : "mccitybuilder.route.turns", turns()),
+                    net.minecraft.network.chat.Component.translatable(gaps == 1 ? "mccitybuilder.route.cells_one" : "mccitybuilder.route.cells", gaps));
             case FAILED -> failText();
         };
     }

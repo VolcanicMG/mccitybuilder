@@ -6,6 +6,8 @@
   nudge. A set with no piece for a joint keeps both lines straight and says so; the uncovered count is the real one.
   Built-in sets cleaned up (docs/joint-audit.md): no holes at joints, Jungle's diagonals and Lost Cities' bridge pieces
   are no straights / crosses, Sword and Kingdom has one road per lane count. A joint that barely fits shows a hint.
+- Buttons read as enabled: their labels were darker than a disabled button's (toolbar, Plan, dialogs, queue). Hut labels
+  move clear of the markers' icons, and nothing in the world draws over a panel. "1 turn" / "1 cell" in the route text.
 - Fix joints shows the corner the planner builds: it left out the planner's road-corner turn, so Colonial's default corners
   were shown with a closed side across the road and still called "Fits".
 - Fix joints: "Reset to default" in Simple mode; the check flags a road whose two arms don't line up across a T / cross.

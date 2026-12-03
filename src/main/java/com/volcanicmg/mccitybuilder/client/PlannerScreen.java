@@ -70,6 +70,8 @@ final class PlannerScreen extends Screen {
         return font.plainSubstrByWidth(text, Math.max(0, w - font.width("…"))) + "…";
     }
     final List<int[]> panels = new ArrayList<>();
+    /** The last frame's panels: what is drawn before the panels (world markers and labels) keeps clear of them. */
+    List<int[]> lastPanels = List.of();
     // Labels by the cursor this frame {x, y, w, h} (the length readout first): each new one stacks clear of them.
     final List<int[]> labelBoxes = new ArrayList<>();
 
@@ -252,6 +254,7 @@ final class PlannerScreen extends Screen {
         hits.clear();
         fitTips.clear();
         palettePanel.setupHits.clear();
+        lastPanels = List.copyOf(panels);
         panels.clear();
         anchors.clear();
         labelBoxes.clear();

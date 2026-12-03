@@ -36,6 +36,16 @@ final class MarkerOverlay {
     // Where each overlay marker was drawn this frame: {index, x, y}.
     final List<int[]> drawnMarkers = new ArrayList<>();
 
+    private static boolean hit(int[] a, int[] b) {
+        return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    }
+
+    /** @return whether a screen box {x0, y0, x1, y1} touches a panel of the last frame */
+    private boolean underPanel(int[] r) {
+        for (int[] p : ui.lastPanels) if (hit(r, new int[]{p[0], p[1], p[0] + p[2], p[1] + p[3]})) return true;
+        return false;
+    }
+
     /** Citizen markers projected to the screen: a hammer badge for builders, a job-coloured square for workers, hollow when out of range. */
     void overlayMarkers(GuiGraphics g) {
         drawnMarkers.clear();
@@ -62,6 +72,14 @@ final class MarkerOverlay {
         // Staffing "assigned/slots" over each hut with jobs (red none, amber under, green full); a label that would
         // overlap one already drawn is skipped, and they fade when the camera is high.
         List<int[]> labels = new ArrayList<>();
+        // The markers' boxes: a label moves up clear of them instead of lying under an icon.
+        List<int[]> boxes = new ArrayList<>();
+        for (OverlayView.Marker m : ms) {
+            double[] ndc = PlannerCamera.project(m.pos().x, m.pos().y, m.pos().z);
+            if (ndc == null || Math.abs(ndc[0]) > 1.05 || Math.abs(ndc[1]) > 1.05) continue;
+            int sx = (int) Math.round((ndc[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - ndc[1]) / 2 * ui.height);
+            boxes.add(new int[]{sx - 8, sy - 8, sx + 8, sy + 8});
+        }
         int alpha = PlannerCamera.heightAboveGround() > 90 ? 0x80 : 0xC0;
         if (com.volcanicmg.mccitybuilder.Config.SHOW_STAFFING.get()) for (var en : OverlayView.counts.entrySet()) {
             BlockPos p = en.getKey();
@@ -75,8 +93,16 @@ final class MarkerOverlay {
             int sx = (int) Math.round((ndc[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - ndc[1]) / 2 * ui.height), tw = ui.font().width(t);
             int half = Math.max(tw, ui.font().width(n)) / 2, top = n.isEmpty() ? sy - 6 : sy - 16;
             int[] r = {sx - half - 2, top, sx + half + 2, sy + 5};
-            boolean overlap = false;
-            for (int[] o : labels) overlap |= r[0] < o[2] && o[0] < r[2] && r[1] < o[3] && o[1] < r[3];
+            for (int tries = 0; tries < 4; tries++) {
+                int up = 0;
+                for (int[] o : boxes) if (hit(r, o)) up = Math.max(up, r[3] - o[1] + 1);
+                if (up == 0) break;
+                r[1] -= up;
+                r[3] -= up;
+                sy -= up;
+            }
+            boolean overlap = underPanel(r);
+            for (int[] o : labels) overlap |= hit(r, o);
             if (overlap) continue;
             labels.add(r);
             int col = c[0] == 0 ? 0xFF6060 : c[0] < c[1] ? 0xFFC040 : 0x70E070;
@@ -90,6 +116,8 @@ final class MarkerOverlay {
             double[] ndc = PlannerCamera.project(m.pos().x, m.pos().y, m.pos().z);
             if (ndc == null || Math.abs(ndc[0]) > 1.05 || Math.abs(ndc[1]) > 1.05) continue;
             int sx = (int) Math.round((ndc[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - ndc[1]) / 2 * ui.height);
+            // Item icons draw above the panels' flat fills: a marker behind a panel isn't drawn.
+            if (underPanel(new int[]{sx - 8, sy - 8, sx + 8, sy + 8})) continue;
             if (m.citizen() != null && linked.contains(m.citizen().getId())) {
                 g.fill(sx - 10, sy - 10, sx + 10, sy + 10, 0xFFFFFFFF);
                 g.fill(sx - 9, sy - 9, sx + 9, sy + 9, 0xFF202020);
