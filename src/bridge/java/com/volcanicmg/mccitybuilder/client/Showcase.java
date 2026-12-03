@@ -209,4 +209,32 @@ final class Showcase {
             }
         return "mounds=" + mounds + " plants=" + plants;
     }
+
+    /** Removes cut-off trees in the box (y 70..90): leaves with no log within 4 blocks, and logs standing on air or leaves. Keep the box clear of wall pieces. */
+    static String orphans(int x0, int z0, int x1, int z1) {
+        ServerLevel lv = level();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(), q = new BlockPos.MutableBlockPos();
+        int n = 0;
+        for (int pass = 0; pass < 3; pass++)
+            for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
+                for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++)
+                    for (int y = 70; y <= 90; y++) {
+                        BlockState s = lv.getBlockState(p.set(x, y, z));
+                        if (s.is(net.minecraft.tags.BlockTags.LOGS)) {
+                            BlockState b = lv.getBlockState(q.set(x, y - 1, z));
+                            if (b.isAir() || b.is(net.minecraft.tags.BlockTags.LEAVES)) {
+                                lv.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                                n++;
+                            }
+                        } else if (s.is(net.minecraft.tags.BlockTags.LEAVES)) {
+                            boolean log = false;
+                            for (int i = -4; i <= 4 && !log; i++) for (int j = -4; j <= 4 && !log; j++) for (int k = -4; k <= 4 && !log; k++) log = lv.getBlockState(q.set(x + i, y + j, z + k)).is(net.minecraft.tags.BlockTags.LOGS);
+                            if (!log) {
+                                lv.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                                n++;
+                            }
+                        }
+                    }
+        return "orphans " + n;
+    }
 }

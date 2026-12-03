@@ -69,6 +69,8 @@ public final class DevBridge {
         }
     }
 
+    private static volatile boolean borderHidden;
+    private static Thread borderThread;
     private static final java.util.concurrent.atomic.AtomicLong recvBytes = new java.util.concurrent.atomic.AtomicLong(), recvPages = new java.util.concurrent.atomic.AtomicLong();
 
     private static String route(String path, String body) throws Exception {
@@ -672,6 +674,27 @@ public final class DevBridge {
                 return "ok";
             });
             // The tool's Clear (armed, then confirmed); answers the planned segment count.
+            // x0 z0 x1 z1: removes cut-off trees (orphan leaves, floating logs) in that box.
+            case "/orphans" -> server(() -> Showcase.orphans(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])));
+            // off|on: hides the drawn colony border (the amber ribbon) for gallery shots: a daemon thread empties it between the planner's claim syncs.
+            case "/border" -> client(() -> {
+                borderHidden = a.length > 0 && a[0].equals("off");
+                if (borderHidden && borderThread == null) {
+                    borderThread = new Thread(() -> {
+                        while (true) {
+                            if (borderHidden) PlannerBorder.border = java.util.List.of();
+                            try {
+                                Thread.sleep(20);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                        }
+                    }, "border-hider");
+                    borderThread.setDaemon(true);
+                    borderThread.start();
+                }
+                return "hidden=" + borderHidden;
+            });
             case "/clearlines" -> client(() -> {
                 LineActions.clearTool();
                 LineActions.clearTool();
