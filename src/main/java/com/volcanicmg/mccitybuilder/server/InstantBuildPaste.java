@@ -364,15 +364,16 @@ final class InstantBuildPaste {
                 }
             } finally {
                 pastes.remove(p.getUUID());
-                release(p, level, r, stamp);
+                // Before the release: it starts the batch's next piece, at once when its blueprint is loaded already.
                 chunks.forEach(c -> busyChunks.remove(c, now));
+                release(p, level, r, stamp);
             }
         });
         PlaceStructureOperation op = new PlaceStructureOperation(new StructurePlacer(handler), p);
         pastes.put(p.getUUID(), () -> {
             if (queued(op)) return;
-            release(p, level, r, stamp);
             chunks.forEach(c -> busyChunks.remove(c, now));
+            release(p, level, r, stamp);
         });
         Manager.addToQueue(op);
         done(p);
