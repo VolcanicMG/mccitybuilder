@@ -2,6 +2,7 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.volcanicmg.mccitybuilder.planner.PieceLayout;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
@@ -88,6 +89,12 @@ final class PieceCatalogPlace {
             hi = Math.max(hi, g);
         }
         return new int[]{lo, hi};
+    }
+
+    /** @return the land a road piece has to clear ({@link PieceLayoutHeights#land}); {@code dir} its run's direction, -1 a joint (both ways) */
+    static int land(int[] b, int dir) {
+        int x = dir % 2 == 0 || dir < 0 ? PieceLayoutHeights.land(PieceCatalogPlace::ground, b, true) : Integer.MIN_VALUE;
+        return dir % 2 == 0 ? x : Math.max(x, PieceLayoutHeights.land(PieceCatalogPlace::ground, b, false));
     }
 
     static Placed relevel(String pack, Placed p, int level) {

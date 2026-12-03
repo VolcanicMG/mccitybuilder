@@ -129,6 +129,8 @@ final class LineView {
     }
 
     static void endChain() {
+        // The height set while drawing belongs to that chain: the next one starts on its ground again.
+        if (start != null) dy = 0;
         // Nothing drawn from a branch start: the segment it split is whole again.
         if (chain.isEmpty() && startSplit != null) {
             List<Plan.Line> m = PlanMove.unsplit(PlanView.lines, startSplit);
@@ -395,14 +397,14 @@ final class LineView {
             if (merge && !chain.isEmpty() && all.remove(chain.get(chain.size() - 1))) {
                 // Straight on: the chain's last segment, extended, is what is laid out live.
                 Plan.Line prev = chain.get(chain.size() - 1);
-                nl = prev.between(prev.x0(), prev.z0(), b[0], b[1]);
+                nl = onward(prev, b);
             }
             // Connecting: the first segment to the elbow, the live one from there to the hovered end.
             Plan.Line leg = connect == null ? null : next(a, elbowNow());
             if (leg != null) {
                 // Straight on from the chain's last segment: that one extends to the elbow, as the click does.
                 Plan.Line prev = chain.isEmpty() ? null : chain.get(chain.size() - 1);
-                if (straightOn(connect) && all.remove(prev)) leg = prev.between(prev.x0(), prev.z0(), connect[0], connect[1]);
+                if (straightOn(connect) && all.remove(prev)) leg = onward(prev, connect);
                 all.add(leg);
                 nl = next(elbowNow(), b);
             }
@@ -671,7 +673,7 @@ final class LineView {
         if (merge && !chain.isEmpty() && !PlanLines.locked(chain.get(chain.size() - 1))) {
             // Straight on: the last segment grows instead of a second one butting against it.
             Plan.Line prev = chain.get(chain.size() - 1);
-            l = prev.between(prev.x0(), prev.z0(), end[0], end[1]);
+            l = onward(prev, end);
             PlanLines.replaceLine(prev, l);
             chain.set(chain.size() - 1, l);
         } else {
@@ -852,6 +854,11 @@ final class LineView {
         return autoSide() ? l.faced(l.flip()) : l;
     }
 
+
+    /** @return the chain's last segment going straight on to {@code c}, at the height set while drawing */
+    static Plan.Line onward(Plan.Line prev, int[] c) {
+        return prev.between(prev.x0(), prev.z0(), c[0], c[1]).withHeight(prev.height(), dy, prev.base());
+    }
 
     static int groundY(int x, int z) {
         Integer g = Planner.groundAt(x, z);

@@ -34,34 +34,36 @@ final class PieceCatalogClimb {
     // Per pack | path | turns: how far the piece may be cut / raised and stay whole (PieceLayoutHeights.cover).
     static final Map<String, int[]> covers = new HashMap<>();
 
+    /** @return how far the piece may be cut / raised ({@link PieceLayoutHeights#cover}), null for a slope (no limit) or while it loads */
+    static int[] cover(String pack, Placed p) {
+        if (p.role() == PieceSets.Role.SLOPE) return null;
+        String k = pack + "|" + p.path() + "|" + PieceLayout.normOrient(p.turns());
+        int[] c = covers.get(k);
+        PieceLayout.Grid g = c == null ? grid(pack, p.path(), p.turns()) : null;
+        if (g != null) covers.put(k, c = PieceLayoutHeights.cover(g));
+        return c;
+    }
+
     /**
-     * @return per run tile {lowest, highest} level its piece may stand at ({@link PieceLayout#cover}): cut no deeper than
-     * its air, raised no higher than its foundation, both from where plain Follow ground puts it ({@code ground}: its
-     * own ground and the segment's dy). Uneven ground under a rigid piece isn't held against it: it always sat that way.
-     * Slopes and pieces still loading have no limit.
+     * @param ground per tile its own ground and the segment's dy; @param land the land under it and the dy ({@link PieceCatalogPlace#land})
+     * @return {lowest, highest} level per run tile ({@link PieceLayoutHeights#bounds}); slopes and pieces still loading have no limit
      */
-    static int[][] covers(String pack, List<Placed> placed, List<Integer> run, int[] ground) {
+    static int[][] covers(String pack, List<Placed> placed, List<Integer> run, int[] ground, int[] land) {
         int[][] out = new int[2][run.size()];
         for (int q = 0; q < run.size(); q++) {
-            Placed p = placed.get(run.get(q));
-            int[] c = null;
-            if (p.role() != PieceSets.Role.SLOPE) {
-                String k = pack + "|" + p.path() + "|" + PieceLayout.normOrient(p.turns());
-                c = covers.get(k);
-                PieceLayout.Grid g = c == null ? grid(pack, p.path(), p.turns()) : null;
-                if (g != null) covers.put(k, c = PieceLayoutHeights.cover(g));
-            }
-            out[0][q] = c == null ? -PieceLayoutHeights.ANY : ground[q] - c[0];
-            out[1][q] = c == null ? PieceLayoutHeights.ANY : ground[q] + c[1];
+            int[] c = cover(pack, placed.get(run.get(q)));
+            int[] b = c == null ? new int[]{-PieceLayoutHeights.ANY, PieceLayoutHeights.ANY} : PieceLayoutHeights.bounds(ground[q], land[q], c);
+            out[0][q] = b[0];
+            out[1][q] = b[1];
         }
         return out;
     }
 
     /**
      * A road run's climb inputs: slope seams and filler indices ({@link #swapSlopes}), end tiles pinned by a joint or
-     * another segment, caps, free ends and every tile's own ground, the hand steps per tile.
+     * another segment, caps, free ends, every tile's own ground and the land under it, the hand steps per tile.
      */
-    record Climb(int[] seam, int[] fill, boolean[] pin, boolean[] cap, boolean[] free, int[] ground, int[] hand) {
+    record Climb(int[] seam, int[] fill, boolean[] pin, boolean[] cap, boolean[] free, int[] ground, int[] land, int[] hand) {
     }
 
     /**
@@ -107,7 +109,7 @@ final class PieceCatalogClimb {
             boolean[] fixed = c.pin().clone();
             for (int q = 0; q < base.length; q++)
                 fixed[q] |= c.cap()[q] && (q > 0 && c.seam()[q - 1] != 0 || q + 1 < base.length && c.seam()[q] != 0);
-            int[][] cv = covers(pack, ps, run, c.ground());
+            int[][] cv = covers(pack, ps, run, c.ground(), c.land());
             PieceLayoutHeights.Clamp cl = PieceLayoutHeights.clampClimb(base, c.seam(), fixed, c.ground(), c.free(), cv[0], cv[1], 1);
             int[] lv = cl.lv();
             if (cl.steep() >= 0) steep.put(li, run.get(cl.steep()));

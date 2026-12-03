@@ -157,7 +157,8 @@ final class PieceCatalogPick {
         if (ground != null) {
             int tallest = 1;
             for (PieceLayoutSlopes.SlopeShape sh : shapes) tallest = Math.max(tallest, sh.rise());
-            int[][] cv = covers(l.pack(), placed, run, ground);
+            // (Not held to the land under a tile here: a slope may take it, with its own shape; the final clamp is.)
+            int[][] cv = covers(l.pack(), placed, run, ground, ground);
             lv = PieceLayoutHeights.clampClimb(lv, new int[n - 1], fixed, ground, free, cv[0], cv[1], tallest).lv();
         }
         PieceLayoutSlopes.SlopeSwaps sw = PieceLayoutSlopes.slopeSwaps(lv, lens, locked, fixed, shapes, fillers);

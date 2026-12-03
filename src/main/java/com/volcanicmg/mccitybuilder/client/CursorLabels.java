@@ -100,7 +100,7 @@ final class CursorLabels {
                     : Component.translatable("mccitybuilder.line.snap.connect").getString() + " · " + warn;
         // Snapped with a problem (a gap, a clash): the same badge, amber / red, saying what's wrong.
         if (icon == null && LineSnapView.snap != null && warn != null && !"connect".equals(LineSnapView.snap)) icon = LineSnapView.snapIcon();
-        if (LineWheel.stepText() != null && LineView.start == null) {
+        if (LineWheel.stepText() != null) {
             icon = null;
             warn = LineWheel.stepText();
             warnColour = 0xFFFFC040;

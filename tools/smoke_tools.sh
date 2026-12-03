@@ -98,6 +98,23 @@ else
   else step "step: delete a segment, Undo: the piece step and the joint type both come back" fail "no L drawn: $(B plan)"; fi
   B clearlines >/dev/null; B clearlines >/dev/null; sleep 0.5
 
+  # --- D2: Shift / Ctrl + wheel while drawing raises the segment being drawn; the next chain starts on its ground again.
+  B camera "$bx $bz $((py + 28)) 0 62" >/dev/null; sleep 2
+  s=$(tat $bx $py $bz -10 0); sleep 0.5; B mouse "click $s" >/dev/null; sleep 0.8
+  tat $bx $py $bz 0 0 >/dev/null; sleep 1; d0=$(B step "whole 0"); B step "whole 1" >/dev/null; sleep 0.5; d1=$(B stepstate)
+  y1=$(sed -n 's/.*text=Y \(-\?[0-9]*\) (+1).*/\1/p' <<< "$d1")
+  B step "whole 1" >/dev/null; sleep 0.5; B step "piece 1" >/dev/null; sleep 0.8; d3=$(B stepstate)
+  y3=$(sed -n 's/.*text=Y \(-\?[0-9]*\) (+3).*/\1/p' <<< "$d3")
+  [ -n "$y1" ] && [ "$y3" = $((y1 + 2)) ] && step "draw: Shift / Ctrl + wheel raises the segment being drawn (Y $y1 (+1) -> Y $y3 (+3))" ok || step "draw: Shift / Ctrl + wheel raises the segment being drawn" fail "$d0; $d1; $d3"
+  B screenshot draw-raised >/dev/null
+  s=$(tat $bx $py $bz 0 0); sleep 0.5; B mouse "click $s" >/dev/null; sleep 1
+  # Straight on with one more step: the segment grown by the next click takes it.
+  tat $bx $py $bz 10 0 >/dev/null; sleep 0.8; B step "whole 1" >/dev/null; sleep 0.8; s=$(tat $bx $py $bz 10 0); sleep 0.5; B mouse "click $s" >/dev/null; sleep 1
+  B key escape >/dev/null; sleep 1.5; tat $bx $py $bz -4 0 >/dev/null; sleep 1; d4=$(B stepstate)
+  [ "$(tfield dy "$d4")" = 4 ] && [ "$(tfield level "$d4")" = $((y3 + 1)) ] && step "draw: the dropped segment stands there, going straight on keeps the height (+4, Y $((y3 + 1)))" ok || step "draw: the dropped segment stands at the drawn height" fail "$d4"
+  [ "$(tfield drawDy "$d4")" = 0 ] && step "draw: the next chain starts on its ground again" ok || step "draw: the next chain starts on its ground again" fail "$d4"
+  B clearlines >/dev/null; B clearlines >/dev/null; sleep 0.5
+
   # --- G: end markers
   chain $bx $py $bz -10 0 10 0
   B camera "$bx $bz $((py + 28)) 0 62" >/dev/null; sleep 2
@@ -125,14 +142,19 @@ else
   done
   # A T aimed into the road's last piece past the snap radius (inside it a free end may move onto the line by design):
   # a T there, never the end moved to the cursor (the road keeps its length).
-  sr=$(B endmarks | tail -1 | sed -n 's/.* r=\([0-9]*\).*/\1/p'); k=$(( ${sr:-3} + 2 ))
+  # (The radius goes with the cursor's distance: read where the T is aimed.)
+  k=5
+  for _ in 1 2; do
+    tat $bx $py $bz $((rx - bx - k)) $((rz - bz)) >/dev/null; sleep 1.2
+    sr=$(B endmarks | tail -1 | sed -n 's/.* r=\([0-9]*\).*/\1/p'); k=$(( ${sr:-3} + 2 ))
+  done
   s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz - 12))); B mouse "click $s" >/dev/null; sleep 0.8
   s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz))); sleep 1.2; sc=$(B snapcell)
   B mouse "click $s" >/dev/null; sleep 0.8; B key escape >/dev/null; sleep 1
   # The old road's cells on its row still reach its right end (split by the T or not).
   far=-999999; for l in $(B route lines); do a=${l%>*}; b=${l#*>}; [ "${a#*,}" = "$rz" ] && [ "${b#*,}" = "$rz" ] && { [ ${a%,*} -gt $far ] && far=${a%,*}; [ ${b%,*} -gt $far ] && far=${b%,*}; }; done
   [ "$(tfield snap "$sc")" != join_moved ] && [ "$far" = "$rx" ] && step "snap: a T into the road's last piece stays a T, the road keeps its length (snap=$(tfield snap "$sc"))" ok \
-    || step "snap: a T into the road's last piece" fail "$sc / right end now $far, was $rx; $(B route lines)"
+    || step "snap: a T into the road's last piece" fail "k=$k $(B endmarks | tail -1 | grep -o " r=.*") $sc / right end now $far, was $rx; $(B route lines)"
   B route undo >/dev/null; sleep 1
   # A real overlap still shows red: a run alongside the segment, 3 off its centreline.
   s=$(tat $bx $py $bz $((rx - bx + 16)) $((rz - bz + 3))); B mouse "click $s" >/dev/null; sleep 0.8

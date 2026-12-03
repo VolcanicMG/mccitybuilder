@@ -314,6 +314,8 @@ final class InstantBuildClear {
                     if (!PasteRules.restore(palette[st[y][z][x]].getBlock() == ModBlocks.blockSubstitution.get(), snap.cells()[i] < 0, covered.test(w),
                             have.getBlock() instanceof AbstractBlockHut<?> || entityKept.contains(w))) continue;
                     BlockState want = snap.palette()[snap.cells()[i]];
+                    // The paste found this block already there: whatever the player made of it since stays.
+                    if (want.equals(palette[st[y][z][x]])) continue;
                     if (have.equals(want) && !snap.bes().containsKey(i)) continue;
                     if (!have.isAir() && NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, w, have, p)).isCanceled()
                             || !want.isAir() && placeChecked.add(net.minecraft.world.level.ChunkPos.asLong(w.getX() >> 4, w.getZ() >> 4))
