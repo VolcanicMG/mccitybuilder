@@ -36,7 +36,9 @@ final class LineWheel {
      * @return true when the wheel was used here (a segment is hovered, even if nothing moved yet), false to leave it to the camera
      */
     static boolean scrollStep(double delta, boolean whole) {
-        if (!active() || start != null || dragging() || lifted != null || RouteView.on || hoverLine < 0 || hoverLine >= PlanView.lines.size()) return false;
+        if (!active() || dragging() || lifted != null || RouteView.on) return false;
+        if (start != null) return draftStep(delta);
+        if (hoverLine < 0 || hoverLine >= PlanView.lines.size()) return !edit && whole && PlanLines.selectedLine() == null && draftStep(delta);
         Plan.Line l = PlanView.lines.get(hoverLine);
         long now = System.currentTimeMillis();
         if (PlanLines.locked(l)) {
@@ -69,6 +71,7 @@ final class LineWheel {
         }
         if (fresh) checkpoint();
         PlanLines.holdSave(600);
+        draft = false;
         stepLine = hoverLine;
         stepWhole = whole;
         stepUntil = now + 1800;
@@ -84,9 +87,40 @@ final class LineWheel {
         return true;
     }
 
+    // The last step was the road / wall being drawn ({@link LineView#dy}), not a planned one.
+    static boolean draft;
+
+    /**
+     * Shift / Ctrl + wheel while drawing (Shift alone before the first click, with nothing hovered), like a hut's ghost: the
+     * segment being drawn and the next ones go up or down (PgUp / PgDn's offset). The chain's end sets it back to 0.
+     */
+    private static boolean draftStep(double delta) {
+        long now = System.currentTimeMillis();
+        if (!"draft".equals(stepTarget)) {
+            wheel.reset();
+            stepTarget = "draft";
+        }
+        int d = wheel.feed(delta, now);
+        if (d == 0) return true;
+        dy = com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(dy, d, 0);
+        draft = true;
+        stepUntil = now + 1800;
+        return true;
+    }
+
+    /** @return the label of a draft step: the drawn segment's level and the offset */
+    private static String draftText() {
+        int level = Integer.MIN_VALUE;
+        for (PieceCatalog.Placed p : live) if (!p.joint() && level == Integer.MIN_VALUE) level = p.level();
+        String by = (dy >= 0 ? "+" : "") + dy;
+        return level == Integer.MIN_VALUE ? by : net.minecraft.network.chat.Component.translatable("mccitybuilder.line.height.y", level, by).getString();
+    }
+
     /** @return "Y 72 (+3)" for the segment or piece just stepped (its level now, the step), or null once it fades */
     static String stepText() {
-        if (System.currentTimeMillis() > stepUntil || stepLine < 0 || stepLine >= PlanView.lines.size() || stepLine >= PlanView.linePieces.size()) return null;
+        if (System.currentTimeMillis() > stepUntil) return null;
+        if (draft) return draftText();
+        if (start != null || stepLine < 0 || stepLine >= PlanView.lines.size() || stepLine >= PlanView.linePieces.size()) return null;
         int level = Integer.MIN_VALUE;
         // The piece stepped (Ctrl), else the segment's flat level or its first straight.
         for (PieceCatalog.Placed q : PlanView.linePieces.get(stepLine)) {

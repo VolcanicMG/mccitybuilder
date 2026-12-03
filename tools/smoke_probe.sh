@@ -114,4 +114,11 @@ if [[ "$LIVE_PROBE" == *S* ]]; then
   # S: the slopes / climb section three times over in one client.
   for run in 1 2 3; do pr "S run $run"; . "$SELF/tools/smoke_slopes.sh"; done
 fi
+if [[ "$LIVE_PROBE" == *U* ]]; then
+  # U: the ridge checks alone (smoke_slopes.sh's helpers, not its steps).
+  eval "$(sed '/^echo "== Smart slopes"/,$d' "$SELF/tools/smoke_slopes.sh")"
+  B planentry clear >/dev/null; B cmd "gamemode creative" >/dev/null; B materials "mode INSTANT" >/dev/null; B cmd "time set day" >/dev/null
+  . "$SELF/tools/smoke_buried.sh"
+fi
+if [[ "$LIVE_PROBE" == *V* ]]; then . "$SELF/tools/smoke_tools.sh"; fi
 echo "PROBE done"

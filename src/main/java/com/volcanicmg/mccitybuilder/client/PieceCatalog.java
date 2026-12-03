@@ -779,11 +779,16 @@ final class PieceCatalog {
             // Roads following the ground: no seam steps over 1 block and free ends meet their ground (after the joints, below).
             boolean walk = "road".equals(l.tool()) && l.height() == Plan.FOLLOW && !l.built() && run.size() > 1;
             boolean[] pin = new boolean[run.size()], cap = new boolean[run.size()], freeEnd = new boolean[run.size()];
-            int[] ground = new int[run.size()];
+            int[] ground = new int[run.size()], land = new int[run.size()];
+            boolean follows = "road".equals(l.tool()) && l.height() == Plan.FOLLOW && !l.built();
             for (int q = 0; q < run.size(); q++) {
                 cap[q] = placed.get(run.get(q)).role() == PieceSets.Role.END;
                 ground[q] = own[q] + l.dy();
+                if (follows) land[q] = land(placed.get(run.get(q)).box(), dir) + l.dy();
             }
+            // One piece alone: no climb to spread, but land under it never stays over its deck either.
+            int[] c0 = follows && run.size() == 1 ? PieceCatalogClimb.cover(l.pack(), placed.get(run.get(0))) : null;
+            if (c0 != null) lv[0] = Math.max(lv[0], PieceLayoutHeights.bounds(ground[0], land[0], c0)[0]);
             for (int end = 0; end < 2 && run.size() > 0; end++) {
                 long k = end == 0 ? key(a[0], a[1]) : key(b[0], b[1]);
                 // The end tiles a joint or another segment levels are pinned; the others meet the land.
@@ -792,7 +797,7 @@ final class PieceCatalog {
             }
             // Follow ground (slopes): slope pieces swapped in for steps, never re-tiled (before the steps by hand).
             if (l.followSlopes() && !l.built() && run.size() > 1) {
-                int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, walk ? ground : null, freeEnd, seam, fill);
+                int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, walk ? ground : null, land, freeEnd, seam, fill);
                 // A slope still loading: laid out again once it has (the steps show until then).
                 if (sw == null) ok = false;
                 else lv = sw;
@@ -812,7 +817,7 @@ final class PieceCatalog {
             if (walk) {
                 int[] hand = new int[run.size()];
                 for (int q = 0; q < run.size(); q++) hand[q] = lv[q] - lvOwn[q];
-                climbs.put(i, new Climb(seam, fill, pin, cap, freeEnd, ground, hand));
+                climbs.put(i, new Climb(seam, fill, pin, cap, freeEnd, ground, land, hand));
             }
             int segMax = Integer.MIN_VALUE;
             for (int h : hi) segMax = Math.max(segMax, h);
@@ -848,7 +853,11 @@ final class PieceCatalog {
                 anyBuilt |= kinds[q] == PieceLayoutHeights.BUILT;
             }
             // Next to a built segment: its level, so the new joint and runs join it flush.
-            int level = PieceLayoutHeights.jointLevel(j.level(), nb, kinds);
+            // A road joint too: land under it never stays over its deck.
+            Plan.Line jl = lines.get(where[0]);
+            int[] jc = "road".equals(jl.tool()) && jl.height() == Plan.FOLLOW && !jl.built() ? PieceCatalogClimb.cover(jl.pack(), j) : null;
+            int jown = jc == null ? j.level() : Math.max(j.level(), PieceLayoutHeights.bounds(j.level(), land(j.box(), -1), jc)[0]);
+            int level = PieceLayoutHeights.jointLevel(jown, nb, kinds);
             ps.set(where[1], relevel(lines.get(where[0]).pack(), j, level));
             for (int[] n : next)
                 if (n[2] == 1 && anyBuilt) setTo(out, lines, lineRun, lineLv, n, level);

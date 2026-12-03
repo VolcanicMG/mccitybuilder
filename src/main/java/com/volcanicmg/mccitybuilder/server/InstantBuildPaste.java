@@ -294,9 +294,10 @@ final class InstantBuildPaste {
                         reject(p, r, "a claim or protection refused placing at " + world.toShortString());
                         return false;
                     }
-                    // Cells the paste leaves as they are aren't the snapshot's to put back: a substitution, a block
-                    // already as the blueprint has it, a kept one (the hut block itself it does place).
-                    if (want.getBlock() == ModBlocks.blockSubstitution.get() || a != PasteRules.Action.PLACE && !(placesHut && local.equals(offset)))
+                    // Cells the paste leaves as they are aren't the snapshot's to put back: a substitution, a kept one
+                    // (the hut block itself it does place). A decoration's block that already stood there is part of it.
+                    if (want.getBlock() == ModBlocks.blockSubstitution.get() || a != PasteRules.Action.PLACE && !(placesHut && local.equals(offset))
+                            && (placesHut || !have.equals(want)))
                         keptCells.add(world);
                     if (a == PasteRules.Action.PLACE) continue;
                     if (a == PasteRules.Action.KEEP) kept++;

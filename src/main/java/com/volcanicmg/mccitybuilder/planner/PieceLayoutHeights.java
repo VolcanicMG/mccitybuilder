@@ -149,23 +149,51 @@ public final class PieceLayoutHeights {
 
     /**
      * How far a road piece may stand off its ground and stay whole: {max cut, max raise} in blocks. Raised, the lowest
-     * block of every deck column (one with a block at or below the ground layer) must still rest on the land; cut, the
-     * layers above the ground layer must paste in every deck column (air or blocks replace the hill; substitution
+     * block of every deck column (one with a block at or below the surface layer, {@code ground + 1}: it replaces the
+     * ground's top block) must still rest on the land; cut, the layers above it must paste in every deck column (air or blocks replace the hill; substitution
      * leaves it on top of the deck). A one-layer piece: cut 0, raise 1 (it rests on the top ground block).
      */
     public static int[] cover(Grid g) {
-        int cut = ANY, raise = ANY;
+        int cut = ANY, raise = ANY, deck = g.ground() + 1;
         for (int z = 0; z < g.sz(); z++)
             for (int x = 0; x < g.sx(); x++) {
                 int b = -1;
                 for (int y = 0; y < g.sy() && b < 0; y++) if (g.id(x, y, z) > 0) b = y;
-                if (b < 0 || b > g.ground()) continue;
-                raise = Math.min(raise, g.ground() + 1 - b);
+                if (b < 0 || b > deck) continue;
+                raise = Math.min(raise, deck + 1 - b);
                 int c = 0;
-                for (int y = g.ground() + 1; y < g.sy() && g.id(x, y, z) != 0; y++) c++;
+                for (int y = deck + 1; y < g.sy() && g.id(x, y, z) != 0; y++) c++;
                 cut = Math.min(cut, c);
             }
         return new int[]{cut == ANY ? 0 : cut, raise == ANY ? 1 : raise};
+    }
+
+    /**
+     * The land a road piece has to clear: the middle height of each slice across the run (a trunk or a block at one
+     * side doesn't count, a ridge across the road does), the highest of those.
+     *
+     * @param g      the ground at box cell x, z; @param box {x0, z0, x1, z1}; @param alongX the run goes along x
+     */
+    public static int land(java.util.function.IntBinaryOperator g, int[] box, boolean alongX) {
+        int best = Integer.MIN_VALUE, n = alongX ? box[2] - box[0] : box[3] - box[1], across = alongX ? box[3] - box[1] : box[2] - box[0];
+        for (int i = 0; i <= n; i++) {
+            int[] s = new int[across + 1];
+            for (int k = 0; k <= across; k++) s[k] = alongX ? g.applyAsInt(box[0] + i, box[1] + k) : g.applyAsInt(box[0] + k, box[1] + i);
+            java.util.Arrays.sort(s);
+            best = Math.max(best, s[across / 2]);
+        }
+        return best;
+    }
+
+    /**
+     * @param own   the piece's ground level; @param land {@link #land} under it; @param cover its {@link #cover}
+     * @return {lowest, highest} level it may stand at: cut no deeper than its air (from its own ground, and never so
+     * that land elsewhere under it stays as a roof over the deck), raised no higher than its foundation unless that
+     * land asks for it (uneven ground under a rigid piece otherwise isn't held against it)
+     */
+    public static int[] bounds(int own, int land, int[] cover) {
+        int min = Math.max(own, land) - cover[0];
+        return new int[]{min, Math.max(own + cover[1], min)};
     }
 
     /**
@@ -175,8 +203,8 @@ public final class PieceLayoutHeights {
      * the low side and half by cutting into the high side, ties raised, each only as far as the piece allows (the
      * rest goes the other way); tiles already within reach are left as they are. Pinned tiles keep their level and the
      * climb spreads away from them. Tried in order: free ends exactly on their ground, then within one; then (too steep
-     * for the run or its pieces) without the cover, then without the free ends, then the pins alone: every seam stays
-     * within reach and the tile furthest out of reach is reported as {@link Clamp#steep}. Two pins too close for their
+     * for the run or its pieces) with the cover only where it can hold (the least out of reach first), then without the
+     * free ends too, then the pins alone: every seam stays within reach and the tile furthest out of reach is reported as {@link Clamp#steep}. Two pins too close for their
      * difference: the lower one is raised and reported.
      *
      * @param lv     the run's levels (without the player's hand steps)
@@ -216,6 +244,7 @@ public final class PieceLayoutHeights {
             }
             out = within(g, lo, hi, step);
             relaxed = t >= 2;
+            if (out != null && tries[t][1] == 0) out = keep(g, out, lo, hi, fixed, shift(min, negate(off)), shift(max, negate(off)), step);
         }
         // Pins too close for their difference: each tile at least every pin's level less the distance (lower pins raised).
         boolean pinsHold = out != null;
@@ -238,6 +267,31 @@ public final class PieceLayoutHeights {
         }
         for (int i = 0; i < n && steep < 0 && !pinsHold; i++) if (fixed[i] && out[i] != lv[i]) steep = i;
         return new Clamp(out, steep);
+    }
+
+    /**
+     * A climb not every piece's cover can hold: the covers that still can are kept, buried before floating, the least
+     * out of reach first, so one spot too steep doesn't bury the rest of the road.
+     *
+     * @param out the levels within {@code lo} / {@code hi} alone (both narrowed here); @param min, max per tile its cover
+     */
+    private static int[] keep(int[] g, int[] out, int[] lo, int[] hi, boolean[] fixed, int[] min, int[] max, int step) {
+        int[] first = out;
+        for (int side = 0; side < 2; side++) {
+            boolean low = side == 0;
+            List<Integer> order = new java.util.ArrayList<>();
+            for (int i = 0; i < g.length; i++) if (!fixed[i]) order.add(i);
+            order.sort(java.util.Comparator.comparingInt(i -> low ? min[i] - first[i] : first[i] - max[i]));
+            for (int i : order) {
+                int[] b = low ? lo : hi;
+                int was = b[i];
+                b[i] = low ? Math.max(was, min[i]) : Math.min(was, max[i]);
+                int[] r = within(g, lo, hi, step);
+                if (r == null) b[i] = was;
+                else out = r;
+            }
+        }
+        return out;
     }
 
     /**

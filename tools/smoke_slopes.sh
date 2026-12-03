@@ -179,6 +179,7 @@ if [[ "$ans" == "Shogun of "* ]]; then
   sl_hill -3530 -4616 -4586 64 19 2 30 2
 else step "climb Shogun thin: pack not in this instance (skipped)" ok; fi
 B slopes off >/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/smoke_buried.sh"
 # A set without usable slopes: the mode is refused, the picker has no Slopes group.
 ans=$(B pack "Medieval Birch")
 if [[ "$ans" == "Medieval Birch of "* ]]; then

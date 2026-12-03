@@ -3832,18 +3832,18 @@ public final class SelfCheck {
 
     /** {@link PieceLayout#cover}: a piece is never raised past its foundation nor cut past its air. */
     private static void coverChecks() {
-        // One layer (a deck at the ground layer): rests on the land raised 1, can't cut (no air above it).
+        // One layer (the deck in the surface layer, ground + 1): rests on the land raised 1, can't cut (no air above it).
         int[] one = new int[4 * 3];
         java.util.Arrays.fill(one, 1);
-        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 1, 3, one, 0)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
-        // Solid layers 0-2, the deck at the ground layer 2, two layers of pasted air above: raise 3, cut 2.
+        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 1, 3, one, -1)), new int[]{0, 1}), "cover: a one-layer piece: cut 0, raise 1");
+        // Solid layers 0-2, the deck in the surface layer 2, two layers of pasted air above: raise 3, cut 2.
         int[] deep = new int[4 * 5 * 3];
         for (int i = 0; i < deep.length; i++) deep[i] = i < 4 * 3 * 3 ? 1 : PieceLayout.Grid.AIR;
-        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, deep, 2)), new int[]{2, 3}), "cover: a foundation and air above");
+        check(java.util.Arrays.equals(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, deep, 1)), new int[]{2, 3}), "cover: a foundation and air above");
         // Air substituted (0) above: nothing clears the hill.
         int[] sub = deep.clone();
         for (int i = 4 * 3 * 3; i < sub.length; i++) sub[i] = 0;
-        check(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, sub, 2))[0] == 0, "cover: substitution above never cuts");
+        check(PieceLayoutHeights.cover(new PieceLayout.Grid(4, 5, 3, sub, 1))[0] == 0, "cover: substitution above never cuts");
         // A terrace of 3 under one-layer pieces: never beyond their cover; with no way within it, flagged.
         int[] hill = {0, 0, 0, 0, 3, 3, 3, 3};
         boolean[] none = new boolean[8], ends = {true, false, false, false, false, false, false, true};
@@ -3853,6 +3853,27 @@ public final class SelfCheck {
         boolean inside = footed.steep() < 0;
         for (int i = 0; i < 8; i++) inside &= footed.lv()[i] >= hill[i] && footed.lv()[i] <= hill[i] + 2;
         check(inside && clampOk(footed.lv(), new int[7]), "cover: a 1-layer foundation is raised at most 2, never cut " + java.util.Arrays.toString(footed.lv()));
+        // The land a road piece clears: a ridge across it counts, a trunk at one side doesn't.
+        java.util.function.IntBinaryOperator ridge = (x, z) -> x >= 3 && x <= 5 ? 74 : 73, trunk = (x, z) -> x == 4 && z <= 1 ? 80 : 73;
+        int[] wide = {0, 0, 11, 4};
+        check(PieceLayoutHeights.land(ridge, wide, true) == 74 && PieceLayoutHeights.land(trunk, wide, true) == 73, "land: a ridge counts, a trunk doesn't");
+        check(PieceLayoutHeights.land((x, z) -> ridge.applyAsInt(z, x), new int[]{0, 0, 4, 11}, false) == 74, "land: along z too");
+        // Cut 1: 72 under a ridge at 74 left a roof (the buried Shogun avenue); 73 clears it. Cut 0: up to the ridge.
+        check(java.util.Arrays.equals(PieceLayoutHeights.bounds(73, 74, new int[]{1, 3}), new int[]{73, 76})
+                && java.util.Arrays.equals(PieceLayoutHeights.bounds(70, 74, new int[]{0, 1}), new int[]{74, 74})
+                && java.util.Arrays.equals(PieceLayoutHeights.bounds(70, 69, new int[]{1, 2}), new int[]{69, 72}), "bounds: never below land it can't clear");
+        // The same in a run: the piece under the ridge and its neighbours stay walkable.
+        int[] bg = {71, 71, 73, 72, 71}, bl = {71, 71, 74, 72, 71}, bmin = new int[5], bmax = new int[5];
+        for (int i = 0; i < 5; i++) {
+            bmin[i] = PieceLayoutHeights.bounds(bg[i], bl[i], new int[]{1, 3})[0];
+            bmax[i] = PieceLayoutHeights.bounds(bg[i], bl[i], new int[]{1, 3})[1];
+        }
+        var under = PieceLayoutHeights.clampClimb(bg, new int[4], new boolean[5], bg, new boolean[]{true, false, false, false, true}, bmin, bmax, 1);
+        check(under.steep() < 0 && under.lv()[2] >= 73 && clampOk(under.lv(), new int[4]), "bounds: no roof left over the deck " + java.util.Arrays.toString(under.lv()));
+        // One spot too steep for thin pieces: flagged there, the rest of the road still never buried.
+        int[] og = {0, 1, 2, 2, 2, 3}, ol = {0, 4, 2, 3, 2, 3};
+        var one1 = PieceLayoutHeights.clampClimb(og, new int[5], new boolean[6], og, new boolean[]{true, false, false, false, false, true}, ol, plus(ol, 1), 1);
+        check(one1.steep() >= 0 && one1.lv()[3] >= 3 && clampOk(one1.lv(), new int[5]), "cover: one steep spot doesn't bury the rest " + java.util.Arrays.toString(one1.lv()) + " " + one1.steep());
         // A gentle grade under one-layer pieces (bounds from each piece's own Follow level): left as it is, not flagged.
         int[] gentle = {0, 1, 1, 2, 3, 3, 4};
         boolean[] ends7 = {true, false, false, false, false, false, true};

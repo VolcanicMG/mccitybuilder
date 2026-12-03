@@ -1775,7 +1775,7 @@ public final class DevBridge {
     private static String stepState() {
         int i = LineView.hoverLine;
         var p = LineView.hoverPiece;
-        return "hoverLine=" + i + " dy=" + (i >= 0 && i < PlanView.lines.size() ? PlanView.lines.get(i).dy() : "-") + " lines=" + PlanView.lines.size()
+        return "hoverLine=" + i + " drawDy=" + LineView.dy + " dy=" + (i >= 0 && i < PlanView.lines.size() ? PlanView.lines.get(i).dy() : "-") + " lines=" + PlanView.lines.size()
                 + " piece=" + (p == null ? "-" : p.box()[0] + "," + p.box()[1] + " level=" + p.level() + " y0=" + p.y0() + " joint=" + p.joint())
                 + " pieceDy=" + PlanView.pieceDy + " joints=" + PlanView.jointTypes + " text=" + LineWheel.stepText();
     }

@@ -121,6 +121,7 @@ public final class Hints {
                 row("*", "C"),
                 row("R"),
                 row("H"),
+                row("#shift", "/", "Ctrl", "+", "#wheel"),
                 row("#pgup", "/", "#pgdn"),
                 row("w", "G"),
                 row("*", "f", "F"),

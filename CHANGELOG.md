@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Roads following the ground are never left under the land: a piece stood on its centre's ground, so a ridge under the
+  rest of it stayed as a roof over the deck (Shogun's avenue on a gentle hill). One spot too steep for its pieces no
+  longer buries the rest of the road. Joints and one-piece roads too. A tree
+  trunk on the way doesn't raise the road.
+- Taking down a road, wall or decoration no longer puts grass into a newer one built over part of it (a block both had).
+- Shift + wheel (or Ctrl + wheel) while drawing a road or wall raises / lowers it, like a hut's ghost, with its level at
+  the cursor; the next road starts on the ground again.
 - Roads: corners move onto their lines, so a chain of turns (and an auto-route) lines up, also with a saved corner
   nudge. A set with no piece for a joint keeps both lines straight and says so; the uncovered count is the real one.
   Built-in sets cleaned up (docs/joint-audit.md): no holes at joints, Jungle's diagonals and Lost Cities' bridge pieces

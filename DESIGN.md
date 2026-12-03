@@ -279,7 +279,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   container goes; one BreakEvent per block before anything changes, all or nothing; removed top down.
 - Snapshots (`server/Snapshots`): every creative paste (PLACE, DECO and so road / wall pieces, the new site of MOVE
   and DECO_MOVE) first stores its footprint box as it stands (block states and block entity data, no container
-  contents; cells the paste keeps marked untouched), one compressed NBT per placement under
+  contents; cells the paste keeps marked untouched; a decoration's block that already stood there counts as its own, so an
+  older placement's removal leaves it, and its own restore doesn't touch it), one compressed NBT per placement under
   `<world>/data/mccitybuilder/snapshots/<sha1 of key>.nbt` (key: dimension + record key, or dimension + colony + hut
   position). DECO_DELETE and a move's old site restore it instead of `delete` when it exists: only non-placeholder
   cells the paste may have changed, never a cell inside another live record's box (`BuiltRecords` keeps boxes for
@@ -683,11 +684,15 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   measures a piece's grid (cached per path / turn): raised, the lowest block of every deck column must still rest on
   the land (a one-layer piece: 1); cut, the layers above its ground layer must paste in every deck column (air or
   blocks replace the hill; substitution leaves it on the deck; a one-layer piece: 0). The bounds are taken from where
-  plain Follow ground puts the piece (its own centre ground + dy): uneven ground under a rigid piece (a 12-long thin
-  straight on a 1:8 grade) isn't held against it, it always sat that way; only moving it past its cover is. Deep blueprints (Caledonia: 8 layers of dirt below, air above) split the climb either way (a
+  plain Follow ground puts the piece (its own centre ground + dy), except that land elsewhere under it never stays over its deck (`PieceLayoutHeights.bounds`: the
+  lowest level is the highest of its own ground and `land`, less its cut; `land` is the highest slice across the run by the
+  slice's middle height, so a ridge counts and a trunk doesn't): the ridge raises the piece, even past its raise (uneven ground below a rigid
+  piece isn't held against it). Joints and one-piece runs take the same bound. Deep blueprints (Caledonia: 8 layers of dirt below, air above) split the climb either way (a
   3-block terrace under 19-long tiles is 2 up / 2 down, not 4 either way); thin ones (Shogun / Byzantine straights,
   12 x 1 x 4) only rise 1 per piece. Out of reach of every piece's cover too, the segment is flagged (below) and the
-  cover is the first thing let go (the free ends' 1 block is kept longer). Free ends (no joint or segment there, a cap included) stay on their own ground (+ the segment's dy), else
+  cover is the first thing let go (the free ends' 1 block is kept longer), only at the pieces that can't hold it: the others keep
+  theirs, never-buried before never-floating, the least out of reach first (`PieceLayoutHeights.keep`). (A `Grid`'s `ground` is
+  the layer below the surface: `cover` counts from `ground + 1`, the layer that replaces the ground's top block.) Free ends (no joint or segment there, a cap included) stay on their own ground (+ the segment's dy), else
   within 1 of it (no lip onto the road). Too steep for that (the run too short for its climb): the pins alone hold,
   every seam stays within 1, and the free end left furthest off its ground is reported (`Clamp.steep`); pins too close
   for their difference raise the lower one and report it. A reported piece gets an amber box (planned and live,
@@ -1178,6 +1183,9 @@ cells past its last piece.
 
 ### Stepping planned segments and pieces by hand (`planner/ScrollStep`, `client/LineWheel.scrollStep`)
 
+- Shift / Ctrl + wheel while drawing (Shift alone before the first click with nothing hovered) changes `LineView.dy`
+  (`LineWheel.draftStep`), for the segment being drawn and the chain's next ones (one going straight on takes it:
+  `LineView.onward`); `endChain` sets it back to 0.
 - Shift + wheel on a hovered planned segment (road / wall tool on, not drawing, not editing) changes its `dy` (the PgUp / PgDn offset);
   Ctrl + wheel changes `PlanView.pieceDy` for the hovered piece (key: `Plan.pieceKey` = tool + the piece's box corner, not the segment's own key, which changes on a split / join, so steps survive a branch start, a T, drawing across and their Undo; `prunePieceDy` drops keys whose corner lies inside no same-tool segment any more). A hut ghost keeps Shift + wheel,
   the camera zoom keeps the plain wheel.
