@@ -145,15 +145,15 @@ The colony border line is hidden with a dev-bridge command where the HUD is clea
 - `cf3-01-hero.png`: the town from the planner camera, HUD cleared.
 - `cf3-02-hero-low.png`: second hero, low angle over the houses and the cross, no UI.
 - `cf3-03-draw-road.png`: drawing a road over bare ground with the live ghost ("24 blocks · 3 pieces").
-- `cf3-04-snap-t.png`: snapping a T onto a built road ("T · onto the road" badge, green in-world ghost).
+- `cf3-04-snap-t.png`: drawing a road that ends on a built road, the live ghost showing "16 blocks · 5 pieces" and a "2 pieces" tag (green in-world ghost).
 - `cf3-05-t-and-cross.png`: a cross and a T on built roads, joints lined up, grass on both sides.
 - `cf3-06-walled-town-gate.png`: the walled town from outside with the gate in the south wall.
 - `cf3-07-auto-route.png`: auto-route preview (62 blocks, 1 turn) with Accept / Try another / Cancel.
-- `cf3-10-materials.png`: Materials, hover "you 40 · warehouse 110 · builders 32".
+- `cf3-10-materials.png`: Materials panel (Need, Have, Short columns for road items, "Needs 131 items · covered").
 - `cf3-12-pieces-picker.png`: Pieces panel with the 3D picker open ("Straight: pick a piece").
 - `cf3-13-fix-joints.png`: Fix joints, Simple mode (joint list with check marks, Reset to default, green Save).
 - `cf3-14-citizen-card.png`: citizen hover card for a fed, healthy, employed Builder (Health 20/20, Food Full, Happiness Content, skills 99).
-- `cf3-16-plan-mode.png`: plan mode with two planned huts and a road, the whole walled town in view.
+- `cf3-16-plan-mode.png`: plan mode with two planned huts and a planned road, HUD on (plan panel with "2 planned · 0 conflicts").
 - `cf3-17-guide.png`: the 3D guide, "Joints" page.
 
 Not taken: the slopes road (no pack gave a clean climb; Shogun's avenue left the deck buried in the hill, Caledonia's stairs
