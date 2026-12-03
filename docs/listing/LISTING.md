@@ -48,11 +48,23 @@ join automatically, loops close with one click, and *Fill gaps* closes the cells
 
 **Auto-route**: pick two points and the road tool finds a way round buildings and walls; Accept it, or Try another.
 
+**Join and branch**: a new road can T into the middle of a road you already built, and a built T becomes a cross. In
+Instant mode the pieces are swapped in place; in Builders modes the new T / cross piece is an ordinary builder order that
+builds over the old road, so the road stays walkable.
+
+**Routes to doors**: a route can end at a hut's front door; the road reaches the door cell.
+
+**Slopes**: Height "Follow ground (slopes)" swaps your style pack's slope pieces in where the ground climbs, so a road
+goes up a hill in steps the set can cover (for sets that have slope pieces, e.g. Shogun's avenue or Caledonia).
+
+**Single piece**: pick one piece from the set in a 3D picker and place it flush against what is already there; placed
+pieces can be edited (drag, nudge, raise, turn, mirror, delete).
+
 **Materials check**: totals for the plan and each item's stock split into you, the warehouse and your builders' own inventories.
 
 **Walls face outward**: a wall ring turns its good side out by itself, and a gate is one click.
 
-**Fix joints**: a badge counts joints that don't fit; Set up pieces and the joint editor mend them.
+**Fix joints**: a badge counts joints that don't fit; Set up pieces and the joint editor mend them. The editor has a Simple mode that lists the set's joints with a check mark each, and Reset to default.
 
 **Hand stepping**: Shift / Ctrl + wheel raises a segment or one piece, with a live "Y nn (+n)" readout.
 
@@ -124,6 +136,34 @@ First public release.
 
 ## Gallery to capture (screenshots / GIFs)
 
+### Shots for 0.3.3 (1920x1080, `Downloads/citybuilder-curseforge/`, `cf3-*`)
+
+Real screenshots of the Showcase world (Colonial pack, roads and walls rebuilt with the 0.3.3 code; routecheck: 54 pieces,
+offline 0, stick 0, uncovered 0). No painting over; only the planner's own UI.
+
+- `cf3-01-hero.png`: the town from the planner camera, HUD cleared.
+- `cf3-02-hero-low.png`: second hero, low angle over the houses and a street corner, no UI.
+- `cf3-03-draw-road.png`: drawing a road with the live ghost.
+- `cf3-04-snap-t.png`: snapping a T onto a built road (badge and the green in-world ghost).
+- `cf3-05-t-and-cross.png`: a T and a cross branched off built roads, joints lined up.
+- `cf3-06-walled-town-gate.png`: the walled town from outside with the gate in the south wall.
+- `cf3-07-auto-route.png`: auto-route preview with Accept / Try another / Cancel.
+- `cf3-08-route-to-door.png`: a short route that ends at a hut's front door.
+- `cf3-09-slopes-hill.png`: a road with slopes climbing a hill (Follow ground (slopes), Shogun's avenue).
+- `cf3-10-materials.png`: Materials, hover "you 40 . warehouse 90 . builders 32".
+- `cf3-11-single-piece.png`: Single piece picker with a flush ghost.
+- `cf3-12-pieces-picker.png`: Pieces panel with the 3D picker open ("Straight: pick a piece").
+- `cf3-13-fix-joints.png`: Fix joints, Simple mode, green Save.
+- `cf3-14-citizen-card.png`: citizen hover card with a real need (Hospital / Influenza).
+- `cf3-15-builder-queue.png`: builder queue with orders, one claimed and in progress.
+- `cf3-16-plan-mode.png`: plan mode with a district of huts and a road planned, before Build all.
+- `cf3-17-guide.png`: the 3D guide, "Joints" page.
+
+Not taken: none left out. Caveats: the slopes hill is a terraced graded mound added to the world (it is not a natural biome hill); in the
+route previews small red boxes sit on lamp cells of the pieces (the planner's own piece markers).
+
+### Older list (0.1 / 0.2 captures)
+
 1. Hero: a finished colony from above with walls and roads (the page banner).
 2. Placing a hut with the ghost preview.
 3. Drawing a wall loop that snaps closed and drops.
@@ -133,20 +173,3 @@ First public release.
 7. Selected hut with lines to its workers.
 8. The 3D help (Closing a loop).
 9. Plan mode district before Build all.
-
-### Shots (1920x1080, `Downloads/citybuilder-mockups/curseforge/`, `cf2-*`)
-
-- `cf2-1-hero.png`: the town from the planner camera, HUD cleared.
-- `cf2-2-draw-road.png`: drawing a road with the live ghost.
-- `cf2-3-tee.png`: snapped T badge ("T . onto the road"), no overlap, no amber gap (0.3.3-test8).
-- `cf2-4-wall.png`: the walled town from outside, gate in the south wall.
-- `cf2-5-route.png`: auto-route preview with Accept / Try another / Cancel.
-- `cf2-6-materials.png`: Materials hover "you 30 . warehouse 60 . builders 24".
-- `cf2-7-single.png`: Single piece picker with a flush ghost and a placed single.
-- `cf2-8-pieces.png`: Pieces panel with the 3D part picker open ("Straight: pick a piece").
-- `cf2-10b-citizen-card.png`: citizen hover card with a real need ("Please build a Hospital").
-- `cf2-10-queue-card.png`: builder queue (2 orders) and a citizen hover card.
-- `cf2-11-guide.png`: guide page "Roads vs walls".
-- `cf2-12-hero-low.png`: second hero, lower angle (grass and houses, no UI).
-
-Not taken: slopes road (hill built, road did not climb it convincingly; removed), route from a hut front (ends inside a hut footprint are refused), plan mode.
