@@ -56,6 +56,13 @@ sl_deck() {
     END { bad = 0; for (i = 2; i <= n; i++) { d = top[i] - top[i - 1]; if (d < 0) d = -d; if (!(i in top) || d > max) bad++ } print bad }'
 }
 
+# sl_settle <x0> <x1> <z> <y0> <y1>: waits until the row's heights stop changing (two equal readings 2 s apart, up to 40 s): "built" is the
+# server's yes, the pastes follow. Says so when the first reading was not the settled one.
+sl_settle() {
+  local a b first i; first=$(sl_tops "$@"); a=$first
+  for i in $(seq 20); do sleep 2; b=$(sl_tops "$@"); [ "$a" = "$b" ] && break; a=$b; done
+  [ "$first" = "$b" ] || echo "NOTE  the deck was still being pasted at the first reading: $first -> $b"
+}
 echo "== Smart slopes"
 B planentry clear >/dev/null; B cmd "gamemode creative" >/dev/null; B materials "mode INSTANT" >/dev/null; B cmd "time set day" >/dev/null
 # The hill: flat at 64, then three steps of one block every 16 (Fortress) / two steps of two every 19 (Caledonia).
@@ -120,7 +127,7 @@ for spec in "Caledonia|road:infrastructure/roads|3|-3518|-3436|off" "Caledonia|r
   fi
   sl_build || { step "climb $pk slopes=$sl: Build button" fail "no build anchor"; continue; }
   if sl_built; then
-    sleep 3
+    sl_settle $((xa + 1)) $((xb - 1)) $z 60 80
     bad=$(sl_deck $((xa + 1)) $((xb - 1)) $z 60 80 1)
     [ "$bad" = 0 ] && step "climb $pk slopes=$sl: no seam steps over 1 block" ok || step "climb $pk slopes=$sl: no seam steps over 1 block" fail "$bad bad columns; deck $(sl_tops $((xa + 1)) $((xb - 1)) $z 60 80); $ps"
     # Each free end's deck within 1 of the ground just past it (no lip onto the road).

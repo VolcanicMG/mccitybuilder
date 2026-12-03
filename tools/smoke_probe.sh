@@ -110,4 +110,8 @@ if [[ "$LIVE_PROBE" == *G* ]]; then
   for pk in "${RC_PACKS[@]}"; do rc_editor "$pk"; done
   rc_use Colonial; B open joint >/dev/null; sleep 4; B screenshot editor-colonial-left >/dev/null; sleep 2; B close >/dev/null
 fi
+if [[ "$LIVE_PROBE" == *S* ]]; then
+  # S: the slopes / climb section three times over in one client.
+  for run in 1 2 3; do pr "S run $run"; . "$SELF/tools/smoke_slopes.sh"; done
+fi
 echo "PROBE done"
