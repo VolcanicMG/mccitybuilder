@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 final class VanillaUi {
     /** Inventory-style panel colours, label text, button ink, inset slot, swatch border. */
     static final int PANEL = 0xFFC6C6C6, HIGHLIGHT = 0xFFFFFFFF, SHADOW = 0xFF555555, OUTLINE = 0xFF000000, LABEL = 0xFF404040,
-            INK = 0xFF3F3F3F, INK_SELECTED = 0xFFFFFFFF, INK_DISABLED = 0xFFA0A0A0,
+            INK = 0xFFE0E0E0, INK_SELECTED = 0xFFFFFFFF, INK_DISABLED = 0xFFA0A0A0,
             SLOT = 0xFF8B8B8B, SLOT_DARK = 0xFF373737, SLOT_LIGHT = 0xFFFFFFFF, SWATCH_BORDER = 0xFF373737;
 
     private static final ResourceLocation BUTTON = ResourceLocation.withDefaultNamespace("widget/button"),
@@ -71,7 +71,8 @@ final class VanillaUi {
     /** A label centred in a button, cut with an ellipsis when wider than the button (it never overflows). */
     static void buttonLabel(GuiGraphics g, net.minecraft.client.gui.Font font, String text, int x, int y, int w, int h, int color) {
         String t = font.width(text) <= w - 4 ? text : font.plainSubstrByWidth(text, Math.max(0, w - 4 - font.width("…"))) + "…";
-        g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2, color, false);
+        // Vanilla's enabled label (light, shadowed): a dark one read as disabled on the dark button.
+        g.drawString(font, t, x + (w - font.width(t)) / 2, y + (h - 8) / 2, color, color != INK_DISABLED);
     }
 
     /** @return icon / label colour for a button state */
