@@ -139,7 +139,7 @@ First public release.
 ### Shots for 0.3.3 (1920x1080, `Downloads/citybuilder-curseforge/`, `cf3-*`)
 
 Real screenshots of the Showcase world (Colonial pack; roads and walls rebuilt with the 0.3.3 code; routecheck on the
-rebuilt town: 42 pieces, offline 0, stick 0, uncovered 0, incomplete 0). No painting over; only the planner's own UI.
+rebuilt town: 38 pieces, offline 0, stick 0, uncovered 0, incomplete 0). No painting over; only the planner's own UI.
 The colony border line is hidden with a dev-bridge command where the HUD is cleared.
 
 - `cf3-01-hero.png`: the town from the planner camera, HUD cleared.
@@ -148,20 +148,17 @@ The colony border line is hidden with a dev-bridge command where the HUD is clea
 - `cf3-04-snap-t.png`: snapping a T onto a built road ("T · onto the road" badge, green in-world ghost).
 - `cf3-05-t-and-cross.png`: a cross and T on built roads, joints lined up.
 - `cf3-06-walled-town-gate.png`: the walled town from outside with the gate in the south wall.
-- `cf3-07-auto-route.png`: auto-route preview (44 blocks, 1 turn) with Accept / Try another / Cancel.
-- `cf3-08-route-to-door.png`: a 30-block route ending at a house's front door, Accept bar clear of it.
-- `cf3-10-materials.png`: Materials, hover "you 40 · warehouse 90 · builders 32".
-- `cf3-11-single-piece.png`: Single piece picker with a flush corner ghost at a road end.
+- `cf3-07-auto-route.png`: auto-route preview (62 blocks, 1 turn) with Accept / Try another / Cancel.
+- `cf3-10-materials.png`: Materials, hover "you 40 · warehouse 100 · builders 32".
 - `cf3-12-pieces-picker.png`: Pieces panel with the 3D picker open ("Straight: pick a piece").
 - `cf3-13-fix-joints.png`: Fix joints, Simple mode (joint list with check marks, Reset to default, green Save).
 - `cf3-14-citizen-card.png`: citizen hover card with a real need (Influenza / "Please build a Hospital").
-- `cf3-15-builder-queue.png`: builder queue with 4 orders, one claimed, and its site marked out beside the builder's hut.
-- `cf3-16-plan-mode.png`: plan mode with two planned huts, before Build all.
+- `cf3-16-plan-mode.png`: plan mode with two planned huts and a road, the whole walled town in view.
 - `cf3-17-guide.png`: the 3D guide, "Joints" page.
 
 Not taken: the slopes road (no pack gave a clean climb; Shogun's avenue left the deck buried in the hill, Caledonia's stairs
-did not fit a gentle slope: see the product findings, screenshots in `findings/`). The builder in 15 stands at its hut
-waiting for a tool, not on the site.
+did not fit a gentle slope); route to a door and the single-piece corner (no clean frame); the builder queue (the builder
+stalls on a tool request, so no one works on a site). Findings are kept outside the repo.
 
 ### Older list (0.1 / 0.2 captures)
 
