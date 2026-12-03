@@ -190,6 +190,12 @@ final class CitizenCard {
         return rows;
     }
 
+    /** @return the text in {@code w} px, cut with an ellipsis when it is longer */
+    private static FormattedCharSequence fit(Font font, Component text, int w) {
+        if (font.width(text) <= w) return text.getVisualOrderText();
+        return Component.literal(font.plainSubstrByWidth(text.getString(), Math.max(0, w - font.width("…"))) + "…").setStyle(text.getStyle()).getVisualOrderText();
+    }
+
     /** Draws chips left to right, wrapping at {@code w}. @return the y below them */
     private static int chips(GuiGraphics g, Font font, List<Chip> chips, int x0, int y, int w) {
         if (chips.isEmpty()) return y;
@@ -214,7 +220,20 @@ final class CitizenCard {
      */
     static void draw(GuiGraphics g, Font font, OverlayView.Marker m, int mx, int my, int sw, int sh, int itemBudget) {
         Content ct = content(m, net.minecraft.client.gui.screens.Screen.hasShiftDown() || showFull);
-        int inner = W - 2 * PAD;
+        // As wide as its longest text needs, no wider than the screen; past that, an ellipsis.
+        int labelW = 66, valueW = 0, skillW = 0, need = W;
+        for (Stat st : ct.stats()) {
+            labelW = Math.max(labelW, font.width(st.label()));
+            valueW = Math.max(valueW, font.width(st.value()));
+        }
+        for (Chip k : ct.skills()) skillW = Math.max(skillW, font.width(k.text()) + 4);
+        int iconW = ct.icon().isEmpty() ? 0 : 19;
+        need = Math.max(need, iconW + Math.max(font.width(ct.name()), font.width(ct.sub())));
+        need = Math.max(need, Math.max(14 + labelW + BAR_W + 4 + valueW, 2 * skillW + 2 * PAD));
+        if (ct.status() != null) need = Math.max(need, font.width(ct.status()) + 8);
+        for (Chip k : ct.factors()) need = Math.max(need, font.width(k.text()) + 6 + 12 + 2 * PAD);
+        int w = Math.min(need, sw - 16), inner = w - 2 * PAD;
+        labelW = Math.min(labelW, w - 14 - BAR_W - 4 - valueW);
         List<FormattedCharSequence> probLines = new ArrayList<>();
         for (MutableComponent p : ct.problems()) probLines.addAll(font.split(p, inner - 12));
         if (ct.more() > 0) probLines.add(Component.translatable("mccitybuilder.citizen.more", ct.more()).getVisualOrderText());
@@ -224,12 +243,12 @@ final class CitizenCard {
         int h = 20 + (probLines.isEmpty() ? 0 : probLines.size() * 10 + 6) + (ct.status() == null ? 0 : 14) + ct.stats().size() * ROW + chipRows * 11 + skillRows * 10 + 2
                 + (ct.wear().isEmpty() ? 0 : 18) + foot.size() * 10;
         int x = mx + 12, y = my - 12;
-        if (x + W > sw - 4) x = mx - 12 - W;
+        if (x + w > sw - 4) x = mx - 12 - w;
         if (y + h > sh - 4) y = Math.max(4, my - h - 4);
         if (x < 4) x = 4;
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
-        TooltipRenderUtil.renderTooltipBackground(g, x, y, W, h, 0);
+        TooltipRenderUtil.renderTooltipBackground(g, x, y, w, h, 0);
         int cy = y;
         // Header: the job's / hut's item, the name in bold, the job and workplace underneath.
         if (!ct.icon().isEmpty() && itemBudget-- > 0) {
@@ -239,13 +258,13 @@ final class CitizenCard {
             g.pose().popPose();
         }
         int tx = ct.icon().isEmpty() ? x : x + 19;
-        g.drawString(font, ct.name(), tx, cy, 0xFFFFFFFF, false);
-        g.drawString(font, font.plainSubstrByWidth(ct.sub().getString(), x + W - tx), tx, cy + 10, 0xFFA0A0A0, false);
+        g.drawString(font, fit(font, ct.name(), x + w - tx), tx, cy, 0xFFFFFFFF, false);
+        g.drawString(font, fit(font, ct.sub(), x + w - tx), tx, cy + 10, 0xFFA0A0A0, false);
         cy += 20;
         // "Can't work": a red strip with a warning glyph.
         if (!probLines.isEmpty()) {
             int sh2 = probLines.size() * 10 + 4;
-            g.fill(x - 2, cy, x + W + 2, cy + sh2, 0x60A01818);
+            g.fill(x - 2, cy, x + w + 2, cy + sh2, 0x60A01818);
             g.fill(x, cy + 2, x + 9, cy + 11, 0xFFD03030);
             g.drawString(font, "!", x + 3, cy + 3, 0xFFFFFFFF, false);
             for (int i = 0; i < probLines.size(); i++) g.drawString(font, probLines.get(i), x + 12, cy + 2 + i * 10, 0xFFFF7070, false);
@@ -253,7 +272,7 @@ final class CitizenCard {
         }
         // Status chip.
         if (ct.status() != null) {
-            String s = ct.status().getString();
+            FormattedCharSequence s = fit(font, ct.status(), w - 8);
             int cw = font.width(s) + 8;
             g.fill(x, cy, x + cw, cy + 11, ct.statusColor());
             g.drawString(font, s, x + 4, cy + 2, 0xFFFFFFFF, false);
@@ -264,18 +283,18 @@ final class CitizenCard {
         for (Stat st : ct.stats()) {
             if (st.sprite() != null) g.blitSprite(st.sprite(), x, cy, 9, 9);
             else if (st.texture() != null) g.blit(st.texture(), x, cy, 0, 0, 9, 9, 9, 9);
-            g.drawString(font, font.plainSubstrByWidth(st.label().getString(), 66), x + 12, cy + 1, 0xFFC0C0C0, false);
-            int bx = x + 80;
+            g.drawString(font, fit(font, st.label(), labelW), x + 12, cy + 1, 0xFFC0C0C0, false);
+            int bx = x + 14 + labelW;
             g.fill(bx, cy + 2, bx + BAR_W, cy + 7, 0xFF303030);
             g.fill(bx, cy + 2, bx + (int) Math.round(BAR_W * Math.max(0, Math.min(1, st.fill()))), cy + 7, st.color());
-            g.drawString(font, font.plainSubstrByWidth(st.value(), x + W - bx - BAR_W - 4), bx + BAR_W + 4, cy + 1, 0xFFE0E0E0, false);
+            g.drawString(font, fit(font, Component.literal(st.value()), x + w - bx - BAR_W - 4), bx + BAR_W + 4, cy + 1, 0xFFE0E0E0, false);
             cy += ROW;
             if (++si == 3) cy = chips(g, font, ct.factors(), x + 12, cy, inner - 12);
         }
         // Every other skill (Shift), two columns.
         for (int i = 0; i < ct.skills().size(); i++) {
             Chip k = ct.skills().get(i);
-            g.drawString(font, font.plainSubstrByWidth(k.text(), inner / 2 - 4), x + (i % 2) * (inner / 2), cy, k.color(), false);
+            g.drawString(font, fit(font, Component.literal(k.text()), inner / 2 - 4), x + (i % 2) * (inner / 2), cy, k.color(), false);
             if (i % 2 == 1 || i == ct.skills().size() - 1) cy += 10;
         }
         cy += 2;
