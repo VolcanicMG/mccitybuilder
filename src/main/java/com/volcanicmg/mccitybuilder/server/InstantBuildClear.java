@@ -231,11 +231,11 @@ final class InstantBuildClear {
             return false;
         };
         Snapshots.Snap snap = Snapshots.load(level, snapKey);
-        if (snap == null || !snap.origin().equals(origin) || snap.sx() != bp.getSizeX() || snap.sy() != bp.getSizeY() || snap.sz() != bp.getSizeZ())
-            return keepBoxes == null ? delete(p, r, level, bp, origin, far, report) : delete(p, r, level, bp, origin, far, report, under, under);
+        boolean known = snap != null && snap.origin().equals(origin) && snap.sx() == bp.getSizeX() && snap.sy() == bp.getSizeY() && snap.sz() == bp.getSizeZ();
         // What still stands over it: the cells newer placements changed (their snapshots say which; a newer record
         // without one, by its box) and the colony's buildings. An older placement under it comes back from this
         // snapshot, which holds its blocks. Newer placements take over what stood before this one.
+        // Without its own snapshot (a builder's piece) its age isn't known: every snapshot over it counts as newer.
         int[] mine = {origin.getX(), origin.getY(), origin.getZ(), far.getX(), far.getY(), far.getZ()};
         List<int[]> live = new ArrayList<>();
         List<String> newer = new ArrayList<>();
@@ -244,14 +244,13 @@ final class InstantBuildClear {
             if (!PasteRules.overlap(mine, en.getValue())) continue;
             String yk = Snapshots.recordSnapKey(level, en.getKey());
             Snapshots.Snap y = Snapshots.load(level, yk);
-            if (y != null && y.time() < snap.time()) continue;
-            if (y == null) live.add(en.getValue());
-            else {
-                newer.add(yk);
-                newerSnaps.add(y);
-            }
+            if (y != null && known && y.time() < snap.time()) continue;
+            if (y == null && known) live.add(en.getValue());
+            if (y == null) continue;
+            newer.add(yk);
+            newerSnaps.add(y);
         }
-        if (colony != null)
+        if (known && colony != null)
             for (IBuilding b : colony.getServerBuildingManager().getBuildings().values()) {
                 var c = b.getCorners();
                 if (c == null || b.getPosition().equals(retired)) continue;
@@ -267,6 +266,7 @@ final class InstantBuildClear {
             }
             return false;
         };
+        if (!known) return delete(p, r, level, bp, origin, far, report, covered, covered);
         int n = restore(p, r, level, bp, origin, far, snap, covered, report);
         if (n >= 0) {
             Snapshots.handOver(level, snap, newer, under);

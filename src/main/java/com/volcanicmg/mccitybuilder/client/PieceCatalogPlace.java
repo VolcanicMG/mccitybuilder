@@ -80,6 +80,27 @@ final class PieceCatalogPlace {
         return g == null ? 64 : g;
     }
 
+    /** How far below a column's top its natural ground is looked for. */
+    private static final int TERRAIN_DEPTH = 32;
+
+    /**
+     * @return the level of the natural ground in a column: walls, roofs, bridges and tree trunks on it don't count (a road
+     * isn't lifted over them); far below everything when there is none or the column isn't loaded
+     */
+    private static int terrain(int x, int z) {
+        if (groundOverride != null) return groundOverride.applyAsInt(x, z);
+        Integer g = Planner.groundAt(x, z);
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (g == null || level == null) return -PieceLayoutHeights.ANY;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int y = g - 1; y >= Math.max(level.getMinBuildHeight(), g - TERRAIN_DEPTH); y--) {
+            var s = level.getBlockState(p.set(x, y, z));
+            if (!s.getFluidState().isEmpty() || s.is(net.minecraft.tags.BlockTags.OVERWORLD_CARVER_REPLACEABLES)
+                    || s.is(net.minecraft.tags.BlockTags.NETHER_CARVER_REPLACEABLES) || s.is(net.minecraft.world.level.block.Blocks.END_STONE)) return y + 1;
+        }
+        return -PieceLayoutHeights.ANY;
+    }
+
     /** @return {lowest, highest} ground level under a footprint (corners and centre) */
     static int[] under(int[] b) {
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
@@ -93,8 +114,8 @@ final class PieceCatalogPlace {
 
     /** @return the land a road piece has to clear ({@link PieceLayoutHeights#land}); {@code dir} its run's direction, -1 a joint (both ways) */
     static int land(int[] b, int dir) {
-        int x = dir % 2 == 0 || dir < 0 ? PieceLayoutHeights.land(PieceCatalogPlace::ground, b, true) : Integer.MIN_VALUE;
-        return dir % 2 == 0 ? x : Math.max(x, PieceLayoutHeights.land(PieceCatalogPlace::ground, b, false));
+        int x = dir % 2 == 0 || dir < 0 ? PieceLayoutHeights.land(PieceCatalogPlace::terrain, b, true) : Integer.MIN_VALUE;
+        return dir % 2 == 0 ? x : Math.max(x, PieceLayoutHeights.land(PieceCatalogPlace::terrain, b, false));
     }
 
     static Placed relevel(String pack, Placed p, int level) {

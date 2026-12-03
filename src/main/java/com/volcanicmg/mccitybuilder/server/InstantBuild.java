@@ -191,12 +191,13 @@ public final class InstantBuild {
             if (e.getEntity() instanceof ServerPlayer p) PlanShare.forget(p, false);
         });
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
+            // The batch goes first: what the paste below frees must not start its next piece for a player who left.
+            batches.remove(e.getEntity().getUUID());
             // A paste that left Structurize's queue without finishing frees its positions and chunks now, not in BUSY_MS.
             Runnable gone = pastes.remove(e.getEntity().getUUID());
             if (gone != null) gone.run();
             lastRequest.remove(e.getEntity().getUUID());
             busyPlayers.remove(e.getEntity().getUUID());
-            batches.remove(e.getEntity().getUUID());
             settleGroups(e.getEntity().getUUID());
             batchStats.remove(e.getEntity().getUUID());
             refused.remove(e.getEntity().getUUID());

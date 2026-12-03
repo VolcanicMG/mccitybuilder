@@ -32,7 +32,7 @@ final class LineUndo {
     // entries only from a plan clear (null otherwise: hut / decoration edits aren't undone).
     record Snap(List<Plan.Line> lines, java.util.Map<Long, Integer> joints, java.util.Map<String, List<Plan.BuiltPiece>> built, List<Plan.Line> chain,
                         int[] start, int[] prevDir, int chainBase, Plan.Line selected, int[] selectedJoint, List<Plan.Entry> entries, int builtMark,
-                        Boolean chainFlip, java.util.Map<String, Integer> pieceDy) {
+                        Boolean chainFlip, java.util.Map<String, Integer> pieceDy, int dy) {
     }
 
     static final java.util.ArrayDeque<Snap> undos = new java.util.ArrayDeque<>();
@@ -42,7 +42,7 @@ final class LineUndo {
         return new Snap(new ArrayList<>(PlanView.lines), new java.util.HashMap<>(PlanView.jointTypes), new java.util.HashMap<>(PlanView.builtPieces), new ArrayList<>(chain),
                 start == null ? null : start.clone(), prevDir == null ? null : prevDir.clone(), chainBase, PlanLines.selectedLine(),
                 selectedJoint == null ? null : selectedJoint.clone(), entries ? new ArrayList<>(PlanView.entries) : null, PlanLines.builtMark(), chainFlip,
-                new java.util.HashMap<>(PlanView.pieceDy));
+                new java.util.HashMap<>(PlanView.pieceDy), dy);
     }
 
     static boolean same(Snap a, Snap b) {
@@ -111,7 +111,7 @@ final class LineUndo {
                 // Huts and decorations planned since stay (their edits aren't undone); a single piece placed since goes.
                 for (Plan.Entry e : PlanView.entries) if (!es.contains(e) && !e.single()) es.add(e);
             }
-            Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip(), s.pieceDy());
+            Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip(), s.pieceDy(), s.dy());
             if (same(to, now)) continue;
             closeJointMenu(false);
             PlanView.jointTypes.clear();
@@ -132,6 +132,7 @@ final class LineUndo {
             prevDir = s.prevDir();
             chainBase = s.chainBase();
             chainFlip = s.chainFlip();
+            dy = s.dy();
             end = null;
             int at = s.selected() == null ? -1 : ls.indexOf(s.selected());
             select(at >= 0 ? List.of(at) : List.of(), false);

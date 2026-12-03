@@ -795,6 +795,11 @@ final class PieceCatalog {
                 if (joints.containsKey(k) || at.getOrDefault(k, List.of()).size() > 1) pin[end == 0 ? 0 : run.size() - 1] = true;
                 else freeEnd[end == 0 ? 0 : run.size() - 1] = true;
             }
+            // A pinned end tile rises over the land under it before its joint takes a level from it.
+            for (int q : new int[]{0, run.size() - 1}) {
+                int[] c = follows && run.size() > 1 && pin[q] ? PieceCatalogClimb.cover(l.pack(), placed.get(run.get(q))) : null;
+                if (c != null) lv[q] = Math.max(lv[q], PieceLayoutHeights.bounds(ground[q], land[q], c)[0]);
+            }
             // Follow ground (slopes): slope pieces swapped in for steps, never re-tiled (before the steps by hand).
             if (l.followSlopes() && !l.built() && run.size() > 1) {
                 int[] sw = swapSlopes(l, f, primary, placed, run, lv, dir, a, b, at, joints, walk ? ground : null, freeEnd, seam, fill);

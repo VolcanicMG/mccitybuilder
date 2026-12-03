@@ -102,7 +102,8 @@ final class CursorLabels {
         if (icon == null && LineSnapView.snap != null && warn != null && !"connect".equals(LineSnapView.snap)) icon = LineSnapView.snapIcon();
         if (LineWheel.stepText() != null) {
             icon = null;
-            warn = LineWheel.stepText();
+            // A real problem stays readable behind the level.
+            warn = warn != null && LineWheel.draft ? LineWheel.stepText() + " · " + warn : LineWheel.stepText();
             warnColour = 0xFFFFC040;
         }
         if (RouteView.on) {

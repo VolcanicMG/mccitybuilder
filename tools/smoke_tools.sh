@@ -100,6 +100,10 @@ else
 
   # --- D2: Shift / Ctrl + wheel while drawing raises the segment being drawn; the next chain starts on its ground again.
   B camera "$bx $bz $((py + 28)) 0 62" >/dev/null; sleep 2
+  # Before the first click, over nothing: a height set there goes with the tool.
+  tat $bx $py $bz -10 8 >/dev/null; sleep 0.8; du=$(B step "whole 1"); sleep 0.5; d7=$(B stepstate)
+  B tool off >/dev/null; sleep 0.5; B tool road >/dev/null; sleep 1.5; d8=$(B stepstate)
+  [ "$(tfield drawDy "$d7")" = 1 ] && [ "$(tfield drawDy "$d8")" = 0 ] && step "draw: a height set before the first click goes with the tool (1 -> 0)" ok || step "draw: a height set before the first click goes with the tool" fail "$du; $d7; $d8"
   s=$(tat $bx $py $bz -10 0); sleep 0.5; B mouse "click $s" >/dev/null; sleep 0.8
   tat $bx $py $bz 0 0 >/dev/null; sleep 1; d0=$(B step "whole 0"); B step "whole 1" >/dev/null; sleep 0.5; d1=$(B stepstate)
   y1=$(sed -n 's/.*text=Y \(-\?[0-9]*\) (+1).*/\1/p' <<< "$d1")
@@ -113,6 +117,12 @@ else
   B key escape >/dev/null; sleep 1.5; tat $bx $py $bz -4 0 >/dev/null; sleep 1; d4=$(B stepstate)
   [ "$(tfield dy "$d4")" = 4 ] && [ "$(tfield level "$d4")" = $((y3 + 1)) ] && step "draw: the dropped segment stands there, going straight on keeps the height (+4, Y $((y3 + 1)))" ok || step "draw: the dropped segment stands at the drawn height" fail "$d4"
   [ "$(tfield drawDy "$d4")" = 0 ] && step "draw: the next chain starts on its ground again" ok || step "draw: the next chain starts on its ground again" fail "$d4"
+  # Undo after the chain ended goes on at the drawn height; undo past the start click is back on the ground.
+  B key key.keyboard.backspace >/dev/null; sleep 1; d5=$(B stepstate)
+  [ "$(tfield drawDy "$d5")" = 4 ] || [ "$(tfield drawDy "$d5")" = 3 ] && step "draw: Undo after Esc goes on at the drawn height" ok || step "draw: Undo after Esc goes on at the drawn height" fail "$d5"
+  for _ in 1 2 3; do B key key.keyboard.backspace >/dev/null; sleep 0.6; done; d6=$(B stepstate)
+  [ "$(tfield drawDy "$d6")" = 0 ] && step "draw: Undo past the start is back on the ground" ok || step "draw: Undo past the start is back on the ground" fail "$d6"
+  B tool off >/dev/null; sleep 0.5; B tool road >/dev/null; sleep 1.5
   B clearlines >/dev/null; B clearlines >/dev/null; sleep 0.5
 
   # --- G: end markers
@@ -148,8 +158,13 @@ else
     tat $bx $py $bz $((rx - bx - k)) $((rz - bz)) >/dev/null; sleep 1.2
     sr=$(B endmarks | tail -1 | sed -n 's/.* r=\([0-9]*\).*/\1/p'); k=$(( ${sr:-3} + 2 ))
   done
-  s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz - 12))); B mouse "click $s" >/dev/null; sleep 0.8
-  s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz))); sleep 1.2; sc=$(B snapcell)
+  # (And once more while drawing: the radius at the aim then is the one that counts.)
+  for _ in 1 2 3; do
+    s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz - 12))); B mouse "click $s" >/dev/null; sleep 0.8
+    s=$(tat $bx $py $bz $((rx - bx - k)) $((rz - bz))); sleep 1.2; sc=$(B snapcell)
+    sr=$(B endmarks | tail -1 | sed -n 's/.* r=\([0-9]*\).*/\1/p'); [ "$k" -gt $((${sr:-3} + 1)) ] && break
+    k=$((sr + 2)); B key escape >/dev/null; sleep 0.8
+  done
   B mouse "click $s" >/dev/null; sleep 0.8; B key escape >/dev/null; sleep 1
   # The old road's cells on its row still reach its right end (split by the T or not).
   far=-999999; for l in $(B route lines); do a=${l%>*}; b=${l#*>}; [ "${a#*,}" = "$rz" ] && [ "${b#*,}" = "$rz" ] && { [ ${a%,*} -gt $far ] && far=${a%,*}; [ ${b%,*} -gt $far ] && far=${b%,*}; }; done

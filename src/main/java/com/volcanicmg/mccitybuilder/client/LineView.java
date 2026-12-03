@@ -102,6 +102,13 @@ final class LineView {
         tool = t.equals(tool) ? null : t;
         RouteView.reset();
         endChain();
+        dropDy();
+    }
+
+    /** A height set before the first click doesn't outlive its tool. */
+    static void dropDy() {
+        dy = 0;
+        if (LineWheel.draft) LineWheel.stepUntil = 0;
     }
 
     // Where the chain's start split a segment (a branch), until its first segment is dropped.
@@ -130,7 +137,7 @@ final class LineView {
 
     static void endChain() {
         // The height set while drawing belongs to that chain: the next one starts on its ground again.
-        if (start != null) dy = 0;
+        if (start != null) dropDy();
         // Nothing drawn from a branch start: the segment it split is whole again.
         if (chain.isEmpty() && startSplit != null) {
             List<Plan.Line> m = PlanMove.unsplit(PlanView.lines, startSplit);

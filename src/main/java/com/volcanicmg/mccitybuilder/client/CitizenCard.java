@@ -180,7 +180,7 @@ final class CitizenCard {
         if (chips.isEmpty()) return 0;
         int rows = 1, x = 0;
         for (Chip c : chips) {
-            int cw = font.width(c.text()) + 6;
+            int cw = Math.min(w, font.width(c.text()) + 6);
             if (x > 0 && x + cw > w) {
                 rows++;
                 x = 0;
@@ -190,10 +190,19 @@ final class CitizenCard {
         return rows;
     }
 
+    /** Cuts the lines to {@code max}, the last one left saying how many more there were. */
+    private static void shorten(List<FormattedCharSequence> lines, int max) {
+        if (lines.size() <= max || max < 1) return;
+        int more = lines.size() - max + 1;
+        while (lines.size() >= max) lines.remove(lines.size() - 1);
+        lines.add(Component.translatable("mccitybuilder.citizen.more", more).getVisualOrderText());
+    }
+
     /** @return the text in {@code w} px, cut with an ellipsis when it is longer */
     private static FormattedCharSequence fit(Font font, Component text, int w) {
         if (font.width(text) <= w) return text.getVisualOrderText();
-        return Component.literal(font.plainSubstrByWidth(text.getString(), Math.max(0, w - font.width("…"))) + "…").setStyle(text.getStyle()).getVisualOrderText();
+        return net.minecraft.locale.Language.getInstance().getVisualOrder(net.minecraft.network.chat.FormattedText.composite(
+                font.substrByWidth(text, Math.max(0, w - font.width("…"))), Component.literal("…")));
     }
 
     /** Draws chips left to right, wrapping at {@code w}. @return the y below them */
@@ -201,13 +210,13 @@ final class CitizenCard {
         if (chips.isEmpty()) return y;
         int x = 0;
         for (Chip c : chips) {
-            int cw = font.width(c.text()) + 6;
+            int cw = Math.min(w, font.width(c.text()) + 6);
             if (x > 0 && x + cw > w) {
                 y += 11;
                 x = 0;
             }
             g.fill(x0 + x, y, x0 + x + cw, y + 10, c.color());
-            g.drawString(font, c.text(), x0 + x + 3, y + 1, 0xFFFFFFFF, false);
+            g.drawString(font, fit(font, Component.literal(c.text()), cw - 6), x0 + x + 3, y + 1, 0xFFFFFFFF, false);
             x += cw + 2;
         }
         return y + 11;
@@ -233,15 +242,19 @@ final class CitizenCard {
         if (ct.status() != null) need = Math.max(need, font.width(ct.status()) + 8);
         for (Chip k : ct.factors()) need = Math.max(need, font.width(k.text()) + 6 + 12 + 2 * PAD);
         int w = Math.min(need, sw - 16), inner = w - 2 * PAD;
-        labelW = Math.min(labelW, w - 14 - BAR_W - 4 - valueW);
+        labelW = Math.max(0, Math.min(labelW, w - 14 - BAR_W - 4 - valueW));
         List<FormattedCharSequence> probLines = new ArrayList<>();
         for (MutableComponent p : ct.problems()) probLines.addAll(font.split(p, inner - 12));
         if (ct.more() > 0) probLines.add(Component.translatable("mccitybuilder.citizen.more", ct.more()).getVisualOrderText());
         List<FormattedCharSequence> foot = new ArrayList<>();
         for (Component f : ct.footer()) foot.addAll(font.split(f, inner - (ct.wear().isEmpty() ? 0 : 0)));
         int chipRows = chipRows(font, ct.factors(), inner - 12), skillRows = (ct.skills().size() + 1) / 2;
-        int h = 20 + (probLines.isEmpty() ? 0 : probLines.size() * 10 + 6) + (ct.status() == null ? 0 : 14) + ct.stats().size() * ROW + chipRows * 11 + skillRows * 10 + 2
-                + (ct.wear().isEmpty() ? 0 : 18) + foot.size() * 10;
+        int fixed = 20 + (ct.status() == null ? 0 : 14) + ct.stats().size() * ROW + chipRows * 11 + skillRows * 10 + 2 + (ct.wear().isEmpty() ? 0 : 18);
+        // No taller than the screen: the footer gives way first, then the problems, each ending in "+N more".
+        int room = Math.max(0, (sh - 12 - fixed - (probLines.isEmpty() ? 0 : 6)) / 10);
+        shorten(foot, Math.max(Math.min(foot.size(), 1), room - probLines.size()));
+        shorten(probLines, Math.max(1, room - foot.size()));
+        int h = fixed + (probLines.isEmpty() ? 0 : probLines.size() * 10 + 6) + foot.size() * 10;
         int x = mx + 12, y = my - 12;
         if (x + w > sw - 4) x = mx - 12 - w;
         if (y + h > sh - 4) y = Math.max(4, my - h - 4);

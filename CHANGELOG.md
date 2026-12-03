@@ -9,7 +9,12 @@
 - Taking down a road, wall or decoration no longer puts grass into a newer one built over part of it (a block both had).
 - An instant-built road or wall no longer misses a piece now and then (the next piece could start before the last one freed
   its chunk, and was refused).
-- The citizen card grows with its text: long skill names were cut off ("Adaptabilit").
+- The citizen card grows with its text: long skill names were cut off ("Adaptabilit"), and it never runs off the bottom
+  of a small window ("+N more" instead).
+- A road isn't lifted over walls, gatehouses, roofs or tree trunks in its way; a run's first piece at a joint clears the
+  land under it too.
+- Undo restores the height set while drawing; a height set before the first click goes when the tool is turned off.
+- Taking down a builder-built road under a newer instant one leaves the newer one whole too.
 - Shift + wheel (or Ctrl + wheel) while drawing a road or wall raises / lowers it, like a hut's ghost, with its level at
   the cursor; the next road starts on the ground again.
 - Roads: corners move onto their lines, so a chain of turns (and an auto-route) lines up, also with a saved corner

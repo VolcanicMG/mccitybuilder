@@ -252,6 +252,7 @@ public final class Planner {
         stopPlacing();
         PlannerScreen.tipStep = -1;
         LineSingle.restoreLifted();
+        if (LineView.start == null) LineView.dropDy();
         PlanLines.flushSave();
         PlanRender.hide();
         selected = null;

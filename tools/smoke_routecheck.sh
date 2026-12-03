@@ -129,7 +129,7 @@ rc_cases() {
 # rc_editor <pack>: the joint editor's auto piece + turn of both corners and the T against a drawn chain's (Colonial's corner: the
 # editor skipped the planner's road corner pick and called a corner with a closed side toward its road "Fits").
 rc_editor() {
-  local k pts ans n0 i live ed bad="" ok=""
+  local k pts ans n0 i live ed bad="" ok="" other=""
   rc_use "$1" && rc_spot || { echo "SKIP  $1: joint editor vs planner: no road set or open ground"; skips=$((skips + 1)); return; }
   for k in 0 1 2; do
     n0=$(rc_lines)
@@ -147,10 +147,12 @@ rc_editor() {
     [ "$ed" = "no such case" ] && continue
     # The same piece, the same rotation (columns: path x y z rotation box).
     if awk -v e="$ed" 'BEGIN { split(e, t, " ") } $1 == t[1] { f = 1; if ($5 == t[2]) m = 1 } END { exit !(f && m) }' <<< "$live"; then ok+=" $k:$ed"
-    elif ! grep -qF "${ed% *} " <<< "$live"; then ok+=" $k:other-piece"
+    elif [ -z "${live//[$'\n ']/}" ]; then bad+=" case$k nothing drawn"
+    elif ! grep -qF "${ed% *} " <<< "$live"; then other+=" $k:other-piece"
     else bad+=" case$k editor=$ed planner=$(awk -v e="${ed% *}" '$1 == e { printf "%s ", $5 }' <<< "$live")"; fi
   done
-  [ -z "$bad" ] && step "$1: Fix joints shows the planner's joint turn ($ok )" ok || step "$1: Fix joints shows the planner's joint turn" fail "$bad"
+  [ -z "$bad" ] && [ -z "$ok" ] && bad="nothing compared:$other"
+  [ -z "$bad" ] && step "$1: Fix joints shows the planner's joint turn ($ok$other )" ok || step "$1: Fix joints shows the planner's joint turn" fail "$bad"
 }
 # rc_known <pack> <case>: 0 when that default-set failure is on the known list.
 rc_known() { local k; for k in "${RC_KNOWN[@]}"; do [ "$k" = "$1|$2" -o "$k" = "$1|*" ] && return 0; done; return 1; }
