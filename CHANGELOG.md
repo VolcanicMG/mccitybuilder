@@ -6,6 +6,8 @@
   nudge. A set with no piece for a joint keeps both lines straight and says so; the uncovered count is the real one.
   Built-in sets cleaned up (docs/joint-audit.md): no holes at joints, Jungle's diagonals and Lost Cities' bridge pieces
   are no straights / crosses, Sword and Kingdom has one road per lane count. A joint that barely fits shows a hint.
+- Fix joints shows the corner the planner builds: it left out the planner's road-corner turn, so Colonial's default corners
+  were shown with a closed side across the road and still called "Fits".
 - Fix joints: "Reset to default" in Simple mode; the check flags a road whose two arms don't line up across a T / cross.
   Closing Fix joints / Set up pieces puts the preview angle of every tile back.
 - Built roads the plan lost come back even when they were built before corners moved (their old corner position is

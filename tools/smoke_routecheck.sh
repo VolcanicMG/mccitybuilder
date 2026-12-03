@@ -126,6 +126,32 @@ rc_cases() {
   RC_TAG=""
   [ -n "$fam0" ] && B family "$fam0" >/dev/null
 }
+# rc_editor <pack>: the joint editor's auto piece + turn of both corners and the T against a drawn chain's (Colonial's corner: the
+# editor skipped the planner's road corner pick and called a corner with a closed side toward its road "Fits").
+rc_editor() {
+  local k pts ans n0 i live ed bad="" ok=""
+  rc_use "$1" && rc_spot || { echo "SKIP  $1: joint editor vs planner: no road set or open ground"; skips=$((skips + 1)); return; }
+  for k in 0 1 2; do
+    n0=$(rc_lines)
+    case $k in 0) pts="-20,0 0,0 0,-16";; 1) pts="-20,0 0,0 0,16";; 2) pts="-20,0 0,0 20,0";; esac
+    ans=""; for p in $pts; do ans+=" $((cx + ${p%,*})),$((cz + ${p#*,}))"; done
+    B drawline "road$ans" >/dev/null
+    [ $k = 2 ] && B drawline "road $cx,$cz $cx,$((cz + 16))" >/dev/null
+    sleep 1.5; live=""
+    for i in $(seq "$n0" $(($(rc_lines) - 1))); do live+=$(B pieces "$i")$'\n'; done
+    B clearlines >/dev/null; sleep 1
+    ans=$(B open joint); for i in 1 2 3 4 5 6; do [[ "$ans" == ok* ]] && break; sleep 2; ans=$(B open joint); done
+    [[ "$ans" == ok* ]] || { bad+=" editor:$ans"; break; }
+    sleep 1; ed=loading; for i in $(seq 20); do ed=$(B jointturn $k); [ "$ed" = loading ] || break; sleep 0.5; done
+    B close >/dev/null; sleep 1; B modal discard >/dev/null
+    [ "$ed" = "no such case" ] && continue
+    # The same piece, the same rotation (columns: path x y z rotation box).
+    if awk -v e="$ed" 'BEGIN { split(e, t, " ") } $1 == t[1] { f = 1; if ($5 == t[2]) m = 1 } END { exit !(f && m) }' <<< "$live"; then ok+=" $k:$ed"
+    elif ! grep -qF "${ed% *} " <<< "$live"; then ok+=" $k:other-piece"
+    else bad+=" case$k editor=$ed planner=$(awk -v e="${ed% *}" '$1 == e { printf "%s ", $5 }' <<< "$live")"; fi
+  done
+  [ -z "$bad" ] && step "$1: Fix joints shows the planner's joint turn ($ok )" ok || step "$1: Fix joints shows the planner's joint turn" fail "$bad"
+}
 # rc_known <pack> <case>: 0 when that default-set failure is on the known list.
 rc_known() { local k; for k in "${RC_KNOWN[@]}"; do [ "$k" = "$1|$2" -o "$k" = "$1|*" ] && return 0; done; return 1; }
 
@@ -238,6 +264,8 @@ rc_main() {
   else step "Colonial route chain with tuning: no road family (skipped)" ok; fi
   B nomove off >/dev/null
   rc_defaults
+  echo "== Fix joints shows what the planner builds (default sets: joint piece and turn)"
+  for pack in "${RC_PACKS[@]}"; do rc_editor "$pack"; done
   echo "== Route ends (open end, road body, hut door)"
   for pack in "${RC_PACKS[@]}"; do rc_ends "$pack"; done
   rc_restore

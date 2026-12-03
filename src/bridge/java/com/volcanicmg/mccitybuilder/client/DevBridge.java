@@ -426,6 +426,17 @@ public final class DevBridge {
                 for (var c : s.jointEditorDraw.listed) sb.append(' ').append(c.role() == s.role && c.kase() == s.kase ? "*" : "").append(s.caseLabel(c)).append(';');
                 return sb.toString();
             });
+            // <case 0 left | 1 right | 2 T>: the joint piece and rotation the open joint editor gives that case on auto: "path rotation".
+            case "/jointturn" -> client(() -> {
+                if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
+                int k = Integer.parseInt(a[0]);
+                for (var c : s.jointEditorDraw.listed) {
+                    if (c.kase() != k) continue;
+                    var lay = s.layout(c.role(), k, false, -1);
+                    return lay == null ? "loading" : lay.jointPath().replace(' ', '_') + " " + PieceCatalog.rotation(lay.turn()).ordinal();
+                }
+                return "no such case";
+            });
             // The joint editor's Save button (Save closes the editor when everything saved).
             case "/jointsave" -> client(() -> {
                 if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
