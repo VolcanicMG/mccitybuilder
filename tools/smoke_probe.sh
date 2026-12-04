@@ -122,4 +122,25 @@ if [[ "$LIVE_PROBE" == *U* ]]; then
 fi
 if [[ "$LIVE_PROBE" == *W* ]]; then . "$SELF/tools/smoke_slopes.sh"; fi
 if [[ "$LIVE_PROBE" == *V* ]]; then . "$SELF/tools/smoke_tools.sh"; fi
+if [[ "$LIVE_PROBE" == *J* ]]; then
+  # J: Fix joints' cases with the walls facing each way the planner lays them out: the list, each case's issues, a screenshot of each.
+  jshot() { # pack family label shot-name
+    local a i
+    B pack "$1" >/dev/null; for i in $(seq 60); do [ "$(B inv info)" != loading ] && break; sleep 1; done
+    B close >/dev/null; sleep 1
+    for i in $(seq 40); do a=$(B inv "open|$2|1|$3"); [ "$a" = ok ] && break; sleep 1; done
+    sleep 5; pr "J $1 $2 '$3': $a; $(B jointcases)"
+    B screenshot "faces-$4" >/dev/null; sleep 1; B close >/dev/null; sleep 1
+  }
+  jshot Shogun wall:walls/palisades "Inner corner (turning left)" pal-inner-left
+  jshot Shogun wall:walls/palisades "Corner (turning left)" pal-corner-left
+  jshot Shogun wall:walls/palisades "T-junction, branch" pal-tee-inside
+  jshot Shogun wall:walls/palisades "End cap, other" pal-end-other
+  jshot Shogun wall:walls/palisades "Tower at an inner" pal-tower-inner
+  pr "J Shogun palisades issues: $(B inv "issues|wall:walls/palisades|1" | tr '\n' ';')"
+  jshot "Medieval Oak" wall:walls "Corner on an inner bend (turning left)" oak-corner-inward
+  jshot "Medieval Oak" wall:walls "T-junction, branch" oak-tee-inside
+  pr "J Medieval Oak issues: $(B inv "issues|wall:walls|1" | tr '\n' ';')"
+  jshot Colonial road:infrastructure/roads "End cap" colonial-road-end
+fi
 echo "PROBE done"

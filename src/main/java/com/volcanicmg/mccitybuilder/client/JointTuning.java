@@ -56,7 +56,7 @@ final class JointTuning {
             if (next < cs.size()) {
                 long t0 = System.nanoTime();
                 int i = next++;
-                Layout l = s.layout(cs.get(i).role(), cs.get(i).kase(), false, -1);
+                Layout l = s.layout(cs.get(i).role(), cs.get(i).kase(), cs.get(i).faces(), -1);
                 states[i] = l == null ? (s.jointTuning.failedPiece(cs.get(i)) ? JointCount.SETTLED : JointCount.LOADING) : JointCount.stateOf(s.jointTuning.issues(l));
                 long dt = System.nanoTime() - t0;
                 nanos += dt;
@@ -190,7 +190,7 @@ final class JointTuning {
         double best = -1;
         List<PieceLayout.Fit> bestFits = null;
         for (int t : PieceLayout.ORIENTS) {
-            Layout l = ui.layout(ui.role, ui.kase, ui.flipped, t);
+            Layout l = ui.layout(ui.role, ui.kase, ui.faces, t);
             if (l == null) continue;
             List<PieceLayout.Fit> picks = new ArrayList<>();
             double sum = 0;

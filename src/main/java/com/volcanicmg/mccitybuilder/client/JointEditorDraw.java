@@ -91,14 +91,13 @@ final class JointEditorDraw {
                     if (java.util.Arrays.stream(ks).noneMatch(k -> k == ui.kase)) ui.kase = ks[0];
                     ui.dropDrafts();
                 }));
-        iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.case", CASES[ui.kase] + (ui.flipped ? " (flipped)" : "")).getString(), mx, my, d -> ui.confirm(() -> {
-            // The cases this role makes (corners turn left or right; a tower stands at any joint), each also flipped.
+        iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.case", CASES[ui.kase] + (ui.faces != 0 ? " (" + Integer.bitCount(ui.faces) + " flipped)" : "")).getString(), mx, my, d -> ui.confirm(() -> {
+            // The cases this role makes (corners turn left or right; a tower stands at any joint); Flip turns single walls.
             int[] ks = kases(ROLES[ui.role]);
             int at = 0;
             for (int i = 0; i < ks.length; i++) if (ks[i] == ui.kase) at = i;
-            int k = Math.floorMod(at * 2 + (ui.flipped ? 1 : 0) + d, ks.length * 2);
-            ui.kase = ks[k / 2];
-            ui.flipped = k % 2 == 1;
+            ui.kase = ks[Math.floorMod(at + d, ks.length)];
+            ui.faces = 0;
             ui.runSel = 0;
             ui.dropDrafts();
         }));
@@ -119,6 +118,12 @@ final class JointEditorDraw {
                     r == ui.runSel, false, run.bad() ? 0xFFFF6060 : 0, mx, my, () -> ui.runSel = fr);
         }
         iy += 20;
+        // The selected wall facing the other way (the planner flips walls to suit a joint): its own alignments.
+        ui.button(g, ix, iy, iw, 20, tr("mccitybuilder.align.flipwall"), (ui.faces >> ui.runSel & 1) == 1, false, 0, mx, my, () -> ui.confirm(() -> {
+            ui.faces ^= 1 << ui.runSel;
+            ui.dropDrafts();
+        }));
+        iy += 22;
         iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.shift", sel.fit().shift()).getString(), mx, my, d -> ui.adjust(sel, d, 0));
         iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.depth", sel.fit().depth()).getString(), mx, my, d -> ui.adjust(sel, 0, d));
         String match = Component.translatable("mccitybuilder.align.match", String.format("%.2f", sel.fit().match())).getString();
@@ -131,7 +136,7 @@ final class JointEditorDraw {
         ui.button(g, ix + hw + 2, iy, iw - hw - 2, 20, tr("mccitybuilder.align.nextbest"), false, false, 0, mx, my, () -> ui.nextBest(lay, sel));
         iy += 22;
         if (ui.mirrorKase() >= 0) {
-            ui.button(g, ix, iy, iw, 20, Component.translatable("mccitybuilder.align.mirror", ui.caseLabel(new Case(ui.role, ui.mirrorKase()))).getString(), false, false, 0, mx, my,
+            ui.button(g, ix, iy, iw, 20, Component.translatable("mccitybuilder.align.mirror", ui.caseLabel(new Case(ui.role, ui.mirrorKase(), ui.faces))).getString(), false, false, 0, mx, my,
                     () -> ui.copyMirrored(lay));
             iy += 22;
         }
@@ -174,7 +179,7 @@ final class JointEditorDraw {
         int rh = 12, ry = y + 1;
         VanillaUi.slot(g, x, y, w, cs.size() * rh + 2);
         for (Case cz : cs) {
-            boolean cur = cz.role() == ui.role && cz.kase() == ui.kase, over = in(mx, my, x + 1, ry, w - 2, rh);
+            boolean cur = cz.role() == ui.role && cz.kase() == ui.kase && cz.faces() == ui.faces, over = in(mx, my, x + 1, ry, w - 2, rh);
             // As vanilla's lists: the selected row black inside a white frame.
             if (cur) {
                 g.fill(x + 1, ry, x + w - 1, ry + rh, 0xFFFFFFFF);

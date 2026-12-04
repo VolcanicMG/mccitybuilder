@@ -48,7 +48,8 @@ final class JointEditorScreen extends Screen {
     int role, kase, turn = -1, runSel;
     // The hovered button's tooltip this frame, or null.
     String hoverTip;
-    boolean flipped;
+    // Per wall (bit q = line q), facing the other way from the case's own layout.
+    int faces;
     // Unsaved adjustments: override key -> {shift, depth}.
     final Map<String, int[]> drafts = new HashMap<>();
     record Hit(int x, int y, int w, int h, Runnable run) {
@@ -73,8 +74,11 @@ final class JointEditorScreen extends Screen {
     final List<float[]> armAt = new ArrayList<>();
     double pressX, pressY;
 
-    /** One joint case of the family: a joint role laid out in one of {@link #CASES}. */
-    record Case(int role, int kase) {
+    /** One joint case of the family: a joint role laid out in one of {@link #CASES}, its walls facing as {@link #faces}. */
+    record Case(int role, int kase, int faces) {
+        Case(int role, int kase) {
+            this(role, kase, 0);
+        }
     }
 
     /** What the joint check found for a case: still loading, or the problems (translation key suffixes: overlap, nofit, offcentre). */
@@ -245,7 +249,7 @@ final class JointEditorScreen extends Screen {
         List<List<List<PieceLayout.Fit>>> perTurn = new ArrayList<>();
         List<Layout> lays = new ArrayList<>();
         for (int t = 0; t < 4; t++) {
-            Layout l = layout(role, kase, flipped, t);
+            Layout l = layout(role, kase, faces, t);
             lays.add(l);
             if (l == null) {
                 perTurn.add(null);
@@ -353,13 +357,14 @@ final class JointEditorScreen extends Screen {
         return PieceLayout.boxes(new int[]{0, 0}, r.out(), r.fit().off(), List.of(lay.run, lay.run), lay.width, r.fit().shift());
     }
 
-    /** @return the selected case laid out ({@link #layout(int, int, boolean, int)}) */
+    /** @return the selected case laid out ({@link #layout(int, int, int, int)}) */
     Layout layout() {
-        return layout(role, kase, flipped, turn);
+        return layout(role, kase, faces, turn);
     }
 
     /** @return a case's joint laid out as the planner would (overrides and drafts applied), or null while pieces load */
-    Layout layout(int role, int kase, boolean flipped, int turn) {
+    Layout layout(int role, int kase, int faces, int turn) {
+        if (facing(role, kase)) faces = ~faces;
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
         if (f == null) return null;
         List<PieceSets.Group> st = PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT), js = PieceCatalogSetup.groups(pack, f, ROLES[role]);
@@ -373,7 +378,7 @@ final class JointEditorScreen extends Screen {
         int[] sts = new int[outs.length];
         String[] sps = new String[outs.length];
         for (int q = 0; q < outs.length; q++) {
-            sts[q] = sturn(sp, outs, q, flipped);
+            sts[q] = sturn(sp, outs, q, (faces >> q & 1) == 1);
             sps[q] = sp.path();
         }
         // The configuration's built-in setting holds for its own turn only.
@@ -407,9 +412,9 @@ final class JointEditorScreen extends Screen {
                     if (wallTool) floor[k] = Math.min(floor[k], m);
                     if (roadCorner) weakest[k] = Math.min(weakest[k], m);
                 }
-                double[] ac = PieceLayoutJoints.armClosed(jg, outList, sg0, flipped);
+                double[] ac = PieceLayoutJoints.armClosed(jg, outList, sg0, (faces & 1) == 1);
                 shape[k] = ac[0] - ac[1];
-                closedRun[k] = roadCorner && PieceLayoutJoints.closedTowardRun(jg, outList, sg0, flipped);
+                closedRun[k] = roadCorner && PieceLayoutJoints.closedTowardRun(jg, outList, sg0, (faces & 1) == 1);
             }
             int pick = PieceLayoutJoints.pickTurn(contact, floor, shape);
             t = closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, floor, shape, closedRun, weakest) : pick;
@@ -421,7 +426,7 @@ final class JointEditorScreen extends Screen {
         int[] jb = PieceLayout.centred(c, jg.sx(), jg.sz());
         List<Run> runs = new ArrayList<>();
         for (int q = 0; q < outs.length; q++) {
-            int o = outs[q], stt = sturn(sp, outs, q, flipped);
+            int o = outs[q], stt = sturn(sp, outs, q, (faces >> q & 1) == 1);
             PieceLayout.Grid sg = PieceCatalogGrids.gridFor(pack, sp.path(), stt);
             if (sg == null) return null;
             String key = PieceLayoutAlign.alignKey(jp.path(), t, sp.path(), stt, o);
@@ -437,6 +442,18 @@ final class JointEditorScreen extends Screen {
         }
         PieceLayoutAlign.JointKey jk = PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym);
         return new Layout(jp.path(), t, jbp, jg, jb, width, run, runs, jk.key(), jk.rot(), ROLES[role] == PieceSets.Role.TOWER);
+    }
+
+    /**
+     * @return whether a corner case's walls face the other way to be the joint its role is: the planner puts an inner
+     * corner where the walls' outside wraps the bend ({@link PieceLayout#concave}), an outer corner elsewhere
+     */
+    static boolean facing(int role, int kase) {
+        PieceSets.Role r = ROLES[role];
+        if (r != PieceSets.Role.CORNER && r != PieceSets.Role.INNER || kase > 1) return false;
+        int[] o = OUTS[kase];
+        boolean concave = PieceLayout.concave(o[0], PieceLayout.outside((o[0] + 2) % 4, false), o[1], PieceLayout.outside(o[1], false));
+        return concave != (r == PieceSets.Role.INNER);
     }
 
     /** @return the straight's turns on line q (the first arrives at the joint, the rest leave; +2 when flipped) */
@@ -530,12 +547,12 @@ final class JointEditorScreen extends Screen {
         say(Component.translatable(builtIn ? "mccitybuilder.align.autodone.builtin" : "mccitybuilder.align.autodone").getString());
     }
 
-    /** @return the alignment keys the joint piece's other cases (the role's other cases, flipped or not) use at their turns now */
+    /** @return the alignment keys the joint piece's other cases (the role's other cases, its walls facing any way) use at their turns now */
     java.util.Set<String> usedByOtherCases() {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (int k : kases(ROLES[role]))
-            for (boolean fl : new boolean[]{false, true}) {
-                if (k == kase && fl == flipped) continue;
+            for (int fl = 0; fl < 1 << OUTS[k].length; fl++) {
+                if (k == kase && fl == faces) continue;
                 Layout l = layout(role, k, fl, -1);
                 if (l != null) for (Run r : l.runs) out.add(r.key());
             }
@@ -559,7 +576,7 @@ final class JointEditorScreen extends Screen {
 
     /** @return the L corner case on the other hand (the same role), or -1 when this case has no mirror */
     int mirrorKase() {
-        return (ROLES[role] == PieceSets.Role.CORNER || ROLES[role] == PieceSets.Role.INNER) && kase < 2 && !flipped ? 1 - kase : -1;
+        return (ROLES[role] == PieceSets.Role.CORNER || ROLES[role] == PieceSets.Role.INNER) && kase < 2 && (faces == 0 || faces == 3) ? 1 - kase : -1;
     }
 
     /**
@@ -568,7 +585,7 @@ final class JointEditorScreen extends Screen {
      */
     void copyMirrored(Layout lay) {
         int mk = mirrorKase();
-        Layout m = mk < 0 ? null : layout(role, mk, false, -1);
+        Layout m = mk < 0 ? null : layout(role, mk, faces, -1);
         if (m == null || m.runs.size() != lay.runs.size()) return;
         int[] c = {0, 0};
         int done = 0;
@@ -589,13 +606,12 @@ final class JointEditorScreen extends Screen {
         // Drafts like any adjustment, shown on the mirrored case: Save keeps them, Close drops them (the source
         // case's unsaved drafts stay too).
         kase = mk;
-        flipped = false;
         turn = -1;
         runSel = 0;
         drafts.putAll(copies);
         asStored.forEach((k, v) -> PieceCatalogSetup.draftAlignment(pack, k, v));
         status = null;
-        say(Component.translatable("mccitybuilder.align.mirrored", done, lay.runs.size(), caseLabel(new Case(role, mk))).getString());
+        say(Component.translatable("mccitybuilder.align.mirrored", done, lay.runs.size(), caseLabel(new Case(role, mk, faces))).getString());
     }
 
     void say(String text) {
@@ -605,30 +621,65 @@ final class JointEditorScreen extends Screen {
 
     // ---- cases and the joint check ----
 
-    /** @return the joint cases this family has (corner and inner corner in both hands, T, cross, tower, end cap), by role order */
+    /**
+     * @return the joint cases this family has, by role order: corner and inner corner in both hands, T, cross, tower,
+     * end cap, and where the set's straight has a front and a back, the ways the planner also lays them out with the
+     * walls facing otherwise: a corner on the other bend when the set has no piece for that one, a T's branch on the
+     * main wall's inside, a wall's other end, a tower at each joint
+     */
     List<Case> cases() {
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
         List<Case> out = new ArrayList<>();
         if (f == null || PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT).isEmpty()) return out;
+        List<PieceSets.Group> st = PieceCatalogSetup.groups(pack, f, PieceSets.Role.STRAIGHT);
+        // Facing matters only for a straight unlike itself turned round (while it loads: alike, so no rows come and go).
+        PieceSets.Piece sp = st.get(0).pick(st.get(0).levels() ? Math.max(1, lvl >= 0 ? lvl : LineView.level) : 0, 0);
+        boolean sided = PieceCatalogGrids.gridFor(pack, sp.path(), 2) != null && !PieceCatalogJoints.symmetric(pack, sp.path()), wall = fam.startsWith("wall:");
         for (int r = 0; r < ROLES.length; r++) {
             if (PieceCatalogSetup.groups(pack, f, ROLES[r]).isEmpty()) continue;
             switch (ROLES[r]) {
                 case CORNER, INNER -> {
                     out.add(new Case(r, 0));
                     out.add(new Case(r, 1));
+                    // The stand-in on the other bend (an inner corner without its piece takes the corner, and the other way round).
+                    if (sided && wall && !hasRole(ROLES[r] == PieceSets.Role.CORNER ? 1 : 0)) {
+                        out.add(new Case(r, 0, 3));
+                        out.add(new Case(r, 1, 3));
+                    }
                 }
-                case TEE -> out.add(new Case(r, 2));
-                case END -> out.add(new Case(r, 4));
+                case TEE -> {
+                    out.add(new Case(r, 2));
+                    if (sided) out.add(new Case(r, 2, 3));
+                }
+                case END -> {
+                    out.add(new Case(r, 4));
+                    if (sided) out.add(new Case(r, 4, 1));
+                }
+                case TOWER -> {
+                    if (wall) {
+                        out.add(new Case(r, 0));
+                        if (sided) out.add(new Case(r, 0, 3));
+                        out.add(new Case(r, 2));
+                    }
+                    out.add(new Case(r, 3));
+                    if (wall) out.add(new Case(r, 4));
+                }
                 default -> out.add(new Case(r, 3));
             }
         }
         return out;
     }
 
-    /** @return the joint in plain words ("Corner (turning left)", "Tower where walls meet") */
+    /** @return the joint in plain words ("Corner (turning left)", "Tower at a T-junction") */
     String caseLabel(Case c) {
         PieceSets.Role r = ROLES[c.role()];
-        String k = r.name().toLowerCase(java.util.Locale.ROOT) + (r == PieceSets.Role.CORNER || r == PieceSets.Role.INNER ? "." + c.kase() : "");
+        String k = r.name().toLowerCase(java.util.Locale.ROOT), v = c.faces() != 0 ? ".other" : "";
+        k += switch (r) {
+            case CORNER, INNER -> v + "." + c.kase();
+            case TEE, END -> v.isEmpty() || fam == null || !fam.startsWith("road:") ? v : v + ".road";
+            case TOWER -> c.kase() == 0 && c.faces() != 0 ? ".inner" : "." + c.kase();
+            default -> "";
+        };
         return Component.translatable("mccitybuilder.fix.joint." + k).getString();
     }
 
@@ -650,7 +701,7 @@ final class JointEditorScreen extends Screen {
             case TEE -> new int[]{2};
             case CROSS -> new int[]{3};
             case END -> new int[]{4};
-            default -> new int[]{0, 1, 2, 3};
+            default -> new int[]{0, 1, 2, 3, 4};
         };
     }
 
@@ -679,7 +730,7 @@ final class JointEditorScreen extends Screen {
         if (status == null || !status.keySet().equals(new java.util.HashSet<>(cs)) || loading && System.currentTimeMillis() - statusAt > 1000) {
             Map<Case, Verdict> m = new java.util.LinkedHashMap<>();
             for (Case c : cs) {
-                Layout l = layout(c.role(), c.kase(), false, -1);
+                Layout l = layout(c.role(), c.kase(), c.faces(), -1);
                 m.put(c, l == null ? new Verdict(true, List.of()) : new Verdict(false, jointTuning.issues(l)));
             }
             status = m;
@@ -692,7 +743,7 @@ final class JointEditorScreen extends Screen {
     void select(Case c) {
         role = c.role();
         kase = c.kase();
-        flipped = false;
+        faces = c.faces();
         turn = -1;
         runSel = 0;
         dropDrafts();
@@ -711,7 +762,7 @@ final class JointEditorScreen extends Screen {
     void step(int d) {
         List<Case> cs = cases();
         if (cs.isEmpty()) return;
-        int at = cs.indexOf(new Case(role, kase));
+        int at = cs.indexOf(new Case(role, kase, faces));
         select(cs.get(Math.floorMod(at + d, cs.size())));
     }
 
