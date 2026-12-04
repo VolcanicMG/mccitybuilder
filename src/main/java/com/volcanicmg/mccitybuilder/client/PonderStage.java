@@ -117,8 +117,8 @@ final class PonderStage {
                     if (p.level() - p.low() >= 2) boxes.add(new float[]{b[0] + 0.1f, p.low(), b[1] + 0.1f, b[2] + 0.9f, p.level(), b[3] + 0.9f, 0xFFFFB31A, parts.size() - 1});
                 }
                 int[] gp = lay.gaps().get(i);
-                // A step with a preview (ghosts) shows the live layout: its gaps aren't what it teaches.
-                if (gp != null && !lay.lines().get(i).isEmpty() && ghosts == 0) {
+                // A step with a preview (ghosts) or a gate shows something else: its gaps aren't what it teaches.
+                if (gp != null && !lay.lines().get(i).isEmpty() && ghosts == 0 && !lines.get(i).gate()) {
                     int gy = lay.lines().get(i).get(0).level();
                     boxes.add(new float[]{gp[0], gy, gp[1], gp[2] + 1, gy + 1.5f, gp[3] + 1, 0xFFFFB31A, -1});
                 }
