@@ -140,10 +140,12 @@ First public release.
 
 Real screenshots of the Showcase world (Colonial pack; roads and walls rebuilt with the 0.3.3 code; routecheck on the
 rebuilt town: 40 pieces, offline 0, stick 0, uncovered 0, incomplete 0). No painting over; only the planner's own UI.
-The colony border line is hidden with a dev-bridge command where the HUD is cleared.
+The colony border line is hidden with a dev-bridge command where the HUD is cleared. Retaken 2026-12-04 (01, 02, 06) after
+a road was laid straight out of the town hall's gate (Colonial, Instant: a T at -40,8 joining the cross arm, running south
+to z 39; routecheck offline 0, stick 0, uncovered 0, no grass in the deck).
 
-- `cf3-01-hero.jpg`: the town from the planner camera, HUD cleared.
-- `cf3-02-hero-low.jpg`: second hero, low angle over the houses and the cross, no UI.
+- `cf3-01-hero.jpg`: the town from the planner camera, HUD cleared, the town hall's road lined up with its gate.
+- `cf3-02-hero-low.jpg`: second hero, low angle down the town hall's road and its T, no UI.
 - `cf3-03-draw-road.jpg`: drawing a road over bare ground with the live ghost ("24 blocks · 3 pieces").
 - `cf3-04-snap-t.jpg`: drawing a road that ends on a built road, the live ghost showing "16 blocks · 5 pieces" and a "2 pieces" tag (green in-world ghost).
 - `cf3-05-t-and-cross.jpg`: a cross and a T on built roads, joints lined up, grass on both sides.
@@ -155,10 +157,17 @@ The colony border line is hidden with a dev-bridge command where the HUD is clea
 - `cf3-14-citizen-card.png`: citizen hover card for an idle Builder (Health 20/20, Food Full, Happiness Content with its factors, skills 99).
 - `cf3-16-plan-mode.jpg`: plan mode with two planned huts and a planned road, HUD on (plan panel with "2 planned · 0 conflicts").
 - `cf3-17-guide.png`: the 3D guide, "Joints" page.
+- `cf3-18-wall-ghost.jpg`: drawing an Ancient Athens fortress wall with the live ghost ("32 blocks · 4 pieces", "4 pieces" tag).
+- `cf3-19-wall-ring-closing.jpg`: a Colonial palisade ring one click from closing ("L · approx" joint badge, "Joint · end moves", "Chain: 3 segments, 7 pieces").
+- `cf3-20-wall-gate.jpg`: a built palisade ring with a gate in its south wall, the town hall behind, no UI.
+- `cf3-21-joint-towers.png`: Fix joints on a Nordic Spruce corner, the corner and tower variants listed, the tower with both walls attached in the preview.
+- `cf3-22-hut-ghost.jpg`: placing a Composter's Hut, its ghost on the ground and the hut panel (rotation, height, level, build mode, materials).
+- `cf3-23-building-panel.jpg`: a clicked Residence with its panel (Upgrade, Repair, Open hut, Clean, Move, Remove, build mode).
 
 Not taken: the slopes road (no pack gave a clean climb; Shogun's avenue left the deck buried in the hill, fixed since; Caledonia's stairs
 did not fit a gentle slope); route to a door and the single-piece corner (no clean frame); the builder queue (the builder
-stalls on a tool request, so no one works on a site). Findings are kept outside the repo.
+stalls on a tool request, so no one works on a site); hut-to-worker lines (the Showcase workers stand inside their huts,
+so the lines have no length). Findings are kept outside the repo.
 
 ### Older list (0.1 / 0.2 captures)
 
