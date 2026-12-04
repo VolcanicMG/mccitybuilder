@@ -95,7 +95,10 @@ final class PieceCatalogPlace {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int y = g - 1; y >= Math.max(level.getMinBuildHeight(), g - TERRAIN_DEPTH); y--) {
             var s = level.getBlockState(p.set(x, y, z));
-            if (!s.getFluidState().isEmpty() || s.is(net.minecraft.tags.BlockTags.OVERWORLD_CARVER_REPLACEABLES)
+            // Water itself, never a waterlogged fence or slab.
+            if (!s.getFluidState().isEmpty() && !s.blocksMotion() || s.is(net.minecraft.tags.BlockTags.ICE) || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES)
+                    || s.is(net.minecraft.world.level.block.Blocks.DIRT_PATH) || s.is(net.minecraft.world.level.block.Blocks.FARMLAND)
+                    || s.is(net.minecraft.world.level.block.Blocks.CLAY) || s.is(net.minecraft.tags.BlockTags.OVERWORLD_CARVER_REPLACEABLES)
                     || s.is(net.minecraft.tags.BlockTags.NETHER_CARVER_REPLACEABLES) || s.is(net.minecraft.world.level.block.Blocks.END_STONE)) return y + 1;
         }
         return -PieceLayoutHeights.ANY;

@@ -190,12 +190,11 @@ final class CitizenCard {
         return rows;
     }
 
-    /** Cuts the lines to {@code max}, the last one left saying how many more there were. */
+    /** Cuts the lines to {@code max}, the last one left an ellipsis. */
     private static void shorten(List<FormattedCharSequence> lines, int max) {
         if (lines.size() <= max || max < 1) return;
-        int more = lines.size() - max + 1;
         while (lines.size() >= max) lines.remove(lines.size() - 1);
-        lines.add(Component.translatable("mccitybuilder.citizen.more", more).getVisualOrderText());
+        lines.add(Component.literal("…").getVisualOrderText());
     }
 
     /** @return the text in {@code w} px, cut with an ellipsis when it is longer */
@@ -248,9 +247,19 @@ final class CitizenCard {
         if (ct.more() > 0) probLines.add(Component.translatable("mccitybuilder.citizen.more", ct.more()).getVisualOrderText());
         List<FormattedCharSequence> foot = new ArrayList<>();
         for (Component f : ct.footer()) foot.addAll(font.split(f, inner - (ct.wear().isEmpty() ? 0 : 0)));
-        int chipRows = chipRows(font, ct.factors(), inner - 12), skillRows = (ct.skills().size() + 1) / 2;
-        int fixed = 20 + (ct.status() == null ? 0 : 14) + ct.stats().size() * ROW + chipRows * 11 + skillRows * 10 + 2 + (ct.wear().isEmpty() ? 0 : 18);
-        // No taller than the screen: the footer gives way first, then the problems, each ending in "+N more".
+        int base = 20 + (ct.status() == null ? 0 : 14) + ct.stats().size() * ROW + 2 + (ct.wear().isEmpty() ? 0 : 18);
+        // No taller than the screen: the other skills give way, then the happiness factors (one problem and one footer line always fit).
+        List<Chip> factors = new ArrayList<>(ct.factors()), skills = new ArrayList<>(ct.skills());
+        int least = sh - 12 - base - (probLines.isEmpty() ? 0 : 16) - 10;
+        boolean cut = false;
+        while (chipRows(font, factors, inner - 12) * 11 + (skills.size() + 1) / 2 * 10 > least && !(skills.isEmpty() && factors.isEmpty())) {
+            List<Chip> from = skills.isEmpty() ? factors : skills;
+            from.remove(from.size() - 1);
+            cut = true;
+        }
+        if (cut) foot.add(0, Component.literal("…").getVisualOrderText());
+        int fixed = base + chipRows(font, factors, inner - 12) * 11 + (skills.size() + 1) / 2 * 10;
+        // Then the footer, then the problems, each ending in an ellipsis.
         int room = Math.max(0, (sh - 12 - fixed - (probLines.isEmpty() ? 0 : 6)) / 10);
         shorten(foot, Math.max(Math.min(foot.size(), 1), room - probLines.size()));
         shorten(probLines, Math.max(1, room - foot.size()));
@@ -302,13 +311,13 @@ final class CitizenCard {
             g.fill(bx, cy + 2, bx + (int) Math.round(BAR_W * Math.max(0, Math.min(1, st.fill()))), cy + 7, st.color());
             g.drawString(font, fit(font, Component.literal(st.value()), x + w - bx - BAR_W - 4), bx + BAR_W + 4, cy + 1, 0xFFE0E0E0, false);
             cy += ROW;
-            if (++si == 3) cy = chips(g, font, ct.factors(), x + 12, cy, inner - 12);
+            if (++si == 3) cy = chips(g, font, factors, x + 12, cy, inner - 12);
         }
         // Every other skill (Shift), two columns.
-        for (int i = 0; i < ct.skills().size(); i++) {
-            Chip k = ct.skills().get(i);
+        for (int i = 0; i < skills.size(); i++) {
+            Chip k = skills.get(i);
             g.drawString(font, fit(font, Component.literal(k.text()), inner / 2 - 4), x + (i % 2) * (inner / 2), cy, k.color(), false);
-            if (i % 2 == 1 || i == ct.skills().size() - 1) cy += 10;
+            if (i % 2 == 1 || i == skills.size() - 1) cy += 10;
         }
         cy += 2;
         // Footer: held and worn items, then text (holding, armour, a builder's site and needs).

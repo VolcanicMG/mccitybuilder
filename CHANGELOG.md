@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Roads following the ground are never left under the land: a piece stood on its centre's ground, so a ridge under the
+- Roads following the ground are not left under the land: a piece stood on its centre's ground, so a ridge under the
   rest of it stayed as a roof over the deck (Shogun's avenue on a gentle hill). One spot too steep for its pieces no
   longer buries the rest of the road. Joints and one-piece roads too. A tree
   trunk on the way doesn't raise the road.
@@ -10,11 +10,12 @@
 - An instant-built road or wall no longer misses a piece now and then (the next piece could start before the last one freed
   its chunk, and was refused).
 - The citizen card grows with its text: long skill names were cut off ("Adaptabilit"), and it never runs off the bottom
-  of a small window ("+N more" instead).
-- A road isn't lifted over walls, gatehouses, roofs or tree trunks in its way; a run's first piece at a joint clears the
-  land under it too.
+  of a small window (an ellipsis instead).
+- Roads no longer climb over worked walls, roofs and tree trunks their pieces only touch at the edge (one under a piece's
+  centre, or of natural stone, still lifts it); a run's first piece at a joint clears the land under it too.
 - Undo restores the height set while drawing; a height set before the first click goes when the tool is turned off.
-- Taking down a builder-built road under a newer instant one leaves the newer one whole too.
+- Taking down a builder-built road under a newer instant one leaves the newer one whole too, and taking that one down
+  later doesn't bring the old road's blocks back.
 - Shift + wheel (or Ctrl + wheel) while drawing a road or wall raises / lowers it, like a hut's ghost, with its level at
   the cursor; the next road starts on the ground again.
 - Roads: corners move onto their lines, so a chain of turns (and an auto-route) lines up, also with a saved corner

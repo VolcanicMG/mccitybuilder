@@ -235,7 +235,7 @@ final class InstantBuildClear {
         // What still stands over it: the cells newer placements changed (their snapshots say which; a newer record
         // without one, by its box) and the colony's buildings. An older placement under it comes back from this
         // snapshot, which holds its blocks. Newer placements take over what stood before this one.
-        // Without its own snapshot (a builder's piece) its age isn't known: every snapshot over it counts as newer.
+        // Without its own snapshot (a builder's piece) its age isn't known: the snapshots that hold its blocks were taken after it.
         int[] mine = {origin.getX(), origin.getY(), origin.getZ(), far.getX(), far.getY(), far.getZ()};
         List<int[]> live = new ArrayList<>();
         List<String> newer = new ArrayList<>();
@@ -246,7 +246,7 @@ final class InstantBuildClear {
             Snapshots.Snap y = Snapshots.load(level, yk);
             if (y != null && known && y.time() < snap.time()) continue;
             if (y == null && known) live.add(en.getValue());
-            if (y == null) continue;
+            if (y == null || !known && !holds(y, bp, origin)) continue;
             newer.add(yk);
             newerSnaps.add(y);
         }
@@ -266,7 +266,14 @@ final class InstantBuildClear {
             }
             return false;
         };
-        if (!known) return delete(p, r, level, bp, origin, far, report, covered, covered);
+        if (!known) {
+            // The newer ones' "before" in those cells is this piece's block: the ground it would have left instead.
+            int top = groundAround(level, origin, far);
+            Snapshots.Snap refill = newer.isEmpty() ? null : refill(bp, origin, top, surfaceAround(level, origin, far, top), newerSnaps);
+            int m = delete(p, r, level, bp, origin, far, report, covered, covered);
+            if (m >= 0 && refill != null) Snapshots.handOver(level, refill, newer);
+            return m;
+        }
         int n = restore(p, r, level, bp, origin, far, snap, covered, report);
         if (n >= 0) {
             Snapshots.handOver(level, snap, newer, under);
@@ -286,6 +293,49 @@ final class InstantBuildClear {
             return m < 0 ? m : n + m;
         }
         return n;
+    }
+
+    /**
+     * @return whether the snapshot was taken over this blueprint's blocks (its placement is the newer one): most of the
+     * cells they share hold its block. Air and soil say nothing (any ground has them); with nothing to tell by, newer
+     */
+    private static boolean holds(Snapshots.Snap y, Blueprint bp, BlockPos origin) {
+        short[][][] st = bp.getStructure();
+        BlockState[] palette = bp.getPalette();
+        int same = 0, other = 0;
+        for (int dy = 0; dy < bp.getSizeY(); dy++)
+            for (int z = 0; z < bp.getSizeZ(); z++)
+                for (int x = 0; x < bp.getSizeX(); x++) {
+                    BlockState want = palette[st[dy][z][x]];
+                    if (want.isAir() || isPlaceholder(want) || want.is(net.minecraft.tags.BlockTags.DIRT)) continue;
+                    int i = y.at(origin.offset(x, dy, z));
+                    if (i < 0 || y.cells()[i] < 0) continue;
+                    if (y.palette()[y.cells()[i]].getBlock() == want.getBlock()) same++;
+                    else other++;
+                }
+        return same >= other;
+    }
+
+    /** @return a stand-in "before" for a piece without a snapshot: the refill, in the cells where a newer snapshot holds the piece's block */
+    private static Snapshots.Snap refill(Blueprint bp, BlockPos origin, int top, BlockState surface, List<Snapshots.Snap> newer) {
+        short[][][] st = bp.getStructure();
+        BlockState[] palette = bp.getPalette(), fill = {net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), surface};
+        int sx = bp.getSizeX(), sy = bp.getSizeY(), sz = bp.getSizeZ();
+        Snapshots.Snap out = new Snapshots.Snap(origin, sx, sy, sz, fill, new int[sx * sy * sz], Map.of(), 0);
+        java.util.Arrays.fill(out.cells(), -1);
+        for (int dy = 0; dy < sy; dy++)
+            for (int z = 0; z < sz; z++)
+                for (int x = 0; x < sx; x++) {
+                    BlockState want = palette[st[dy][z][x]];
+                    if (want.isAir() || isPlaceholder(want)) continue;
+                    BlockPos w = origin.offset(x, dy, z);
+                    for (Snapshots.Snap y : newer) {
+                        int i = y.at(w);
+                        if (i >= 0 && y.cells()[i] >= 0 && y.palette()[y.cells()[i]].getBlock() == want.getBlock())
+                            out.cells()[out.index(x, dy, z)] = w.getY() < top ? 1 : w.getY() == top ? 2 : 0;
+                    }
+                }
+        return out;
     }
 
     /**
