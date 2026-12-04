@@ -4,8 +4,9 @@
 
 - Fix joints shows each joint the way the planner builds it: an inner corner was laid out like an outer one. Sets
   whose walls have a front and a back also list the other ways a joint gets built (a corner on an inward bend when the
-  set has no inner corner, a T with its branch inside, a wall's other end, a tower at each kind of joint), each tuned
-  on its own; Advanced adds "Flip this wall". Stake walls (palisades) that line up are no longer called a gap or
+  set has no inner corner, a T with its branch inside or facing the other way, a wall's other end, a tower at each kind
+  of joint), each tuned on its own; Advanced adds "Flip this wall". A wall corner is one entry per bend (turning left
+  and right were the same corner, and tuning the right-hand one rarely reached the world). Stake walls (palisades) that line up are no longer called a gap or
   off-centre.
 - Roads following the ground are not left under the land: a piece stood on its centre's ground, so a ridge under the
   rest of it stayed as a roof over the deck (Shogun's avenue on a gentle hill). One spot too steep for its pieces no
