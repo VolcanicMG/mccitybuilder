@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
 - The road / wall guide shows walls on its wall pages (it showed roads when the road tool was used last); Gaps and
   Building show a road. Edit mode and Joints use a wall with tower pieces (the stone wall) when the style has one. "Walls and roads" now shows a
