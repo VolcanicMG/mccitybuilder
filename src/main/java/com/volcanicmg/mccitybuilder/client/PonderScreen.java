@@ -79,12 +79,17 @@ final class PonderScreen extends Screen {
     PonderScreen() {
         super(Component.translatable("mccitybuilder.help.title"));
         String p = PlannerScreen.pack();
-        // The player's style when it has road / wall pieces, else Colonial.
-        pack = PieceCatalog.familyKeys(p, "wall") != null && !PieceCatalog.familyKeys(p, "wall").isEmpty() ? p : "Colonial";
+        // The player's style when it has both road and wall pieces (pages mix them), else Colonial.
+        pack = has(p, "wall") && has(p, "road") ? p : "Colonial";
         topic = Math.min(lastTopic, Ponder.TOPICS.size() - 1);
         PieceView.yaw = 35;
         PieceView.pitch = 32;
         PieceView.zoom = ZOOM;
+    }
+
+    private static boolean has(String pack, String tool) {
+        List<String> k = PieceCatalog.familyKeys(pack, tool);
+        return k != null && !k.isEmpty();
     }
 
     @Override
@@ -249,15 +254,31 @@ final class PonderScreen extends Screen {
     // The route page's hut: MineColonies' residence, else its builder's hut, from the style.
     static final String[] HUTS = {"blockhutcitizen", "blockhutbuilder"};
     boolean hutless;
+    // When the route page first waited on its huts; a hut that never loads (broken blueprint) gives up after a while.
+    long hutWait;
 
-    /** @return the route page's hut, null while it loads or when the style has none of {@link #HUTS} ({@link #hutless}) */
+    /** @return the route page's hut (the style's, else any enabled pack's), null while it loads or when none has one of {@link #HUTS} ({@link #hutless}) */
     Blueprints.Hut hut() {
-        for (String id : HUTS) {
-            var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecolonies", id));
-            if (!Blueprints.missing(pack, b)) return Blueprints.get(pack, b);
-        }
+        List<String> packs = new ArrayList<>(List.of(pack));
+        for (String p : Blueprints.packs()) if (!p.equals(pack)) packs.add(p);
+        for (String p : packs)
+            for (String id : HUTS) {
+                var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecolonies", id));
+                List<Blueprints.Hut> alts = Blueprints.alts(p, b);
+                if (alts == null) return null;
+                if (!alts.isEmpty()) return Blueprints.get(p, b);
+            }
         hutless = true;
         return null;
+    }
+
+    /** @return false while the huts may still load; after 10 s without them the page goes on without huts */
+    boolean hutsLoading() {
+        long now = System.currentTimeMillis();
+        if (hutWait == 0) hutWait = now;
+        if (now - hutWait < 10_000) return false;
+        hutless = true;
+        return true;
     }
 
     // The connect topic's loop (W x H cells) for the current topic's family.

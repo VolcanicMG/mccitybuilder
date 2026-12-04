@@ -139,13 +139,13 @@ final class PonderStage {
     boolean huts(Ponder.Step st, int longest, List<PieceView.Part> parts, List<float[]> boxes) {
         for (String[] h : st.huts) {
             Blueprints.Hut hut = ui.hut();
-            if (hut == null) return ui.hutless;
+            if (hut == null) return ui.hutless || ui.hutsLoading();
             int side = Integer.parseInt(h[2]), ax = Ponder.coord(h[0], longest, ui.loopW, ui.loopH), az = Ponder.coord(h[1], longest, ui.loopW, ui.loopH);
             int turns = -1;
             int[] box = null, fr = null;
             for (int r = 0; r < 4; r++) {
                 int[] bx = Blueprints.bounds(hut.pack(), hut.path(), PieceCatalog.rotation(r));
-                if (bx == null) return false;
+                if (bx == null) return ui.hutsLoading();
                 int[] f = Blueprints.front(hut.pack(), hut.path(), PieceCatalog.rotation(r));
                 if (turns < 0 || f != null && f[0] == side && (fr == null || fr[0] != side)) {
                     turns = r;
@@ -158,7 +158,7 @@ final class PonderStage {
             // The hut block, from the door's outside cell.
             int hx = side == 0 ? ax - box[3] - 1 : side == 2 ? ax - box[0] + 1 : ax - fx, hz = side == 1 ? az - box[5] - 1 : side == 3 ? az - box[2] + 1 : az - fz;
             var bp = PieceCatalog.rotated(hut.pack(), hut.path(), turns);
-            if (bp == null) return false;
+            if (bp == null) return ui.hutsLoading();
             parts.add(new PieceView.Part("ponderhut|" + hut.pack() + "|" + hut.path() + "|" + turns, bp, hx + box[0], box[1], hz + box[2]));
             boxes.add(new float[]{hx + box[0], 0, hz + box[2], hx + box[3] + 1, box[4] + 1, hz + box[5] + 1, 0xFF4DFF4D, parts.size() - 1});
         }
@@ -361,7 +361,8 @@ final class PonderStage {
         g.pose().translate(0, 0, 900);
         g.enableScissor(sx, sy, sx + sw, sy + sh);
         for (float[] l : landed) poof(g, m, s.parts().get((int) l[0]), l[1]);
-        ui.ponderOverlays.overlays(g, m, s, st, el, t, sx, sy, sw, sh);
+        // Until the click (a drag's release) the nodes stay where the last step left them.
+        ui.ponderOverlays.overlays(g, m, s, held && prev != null ? prev.lines() : s.lines(), st, el, t, sx, sy, sw, sh);
         ui.ponderOverlays.keys(g, st, el, sx, sy);
         ui.ponderOverlays.hover(g, m, s, mx, my, sx, sy, sw, sh);
         g.disableScissor();

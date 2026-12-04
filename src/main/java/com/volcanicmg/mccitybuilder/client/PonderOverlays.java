@@ -25,10 +25,10 @@ final class PonderOverlays {
     }
 
     /** Edit nodes, the gliding cursor and its click ripple, callouts with leader lines (stacked, kept on the stage). */
-    void overlays(GuiGraphics g, Matrix4f m, Scene s, Ponder.Step st, long el, float t, int vx, int vy, int vw, int vh) {
+    void overlays(GuiGraphics g, Matrix4f m, Scene s, List<Plan.Line> nodeLines, Ponder.Step st, long el, float t, int vx, int vy, int vw, int vh) {
         if (st.nodes) {
             float a = clamp01(el / 300f);
-            for (Plan.Line l : s.lines()) {
+            for (Plan.Line l : nodeLines) {
                 int[][] pts = {{l.x0(), l.z0()}, {l.x1(), l.z1()}, {(l.x0() + l.x1()) / 2, (l.z0() + l.z1()) / 2}};
                 for (int k = 0; k < 3; k++) {
                     float[] sp = project(m, pts[k][0] + 0.5f, Ponder.ground(s.ground(), pts[k][0], pts[k][1]) + 2, pts[k][1] + 0.5f);
@@ -88,7 +88,9 @@ final class PonderOverlays {
                 int wn = Ponder.ticksDone(st, true, t), pn = Ponder.ticksDone(st, false, t);
                 if (wn + pn > 0) {
                     String lb = Component.translatable("mccitybuilder.line.height.y", 70 + 2 + wn + pn, "+" + (pn > 0 ? pn : wn + 2)).getString();
-                    int lw = ui.font().width(lb), lx = Math.min(px + 10, vx + vw - lw - 10), ly = Math.min(py + 12, vy + vh - 16);
+                    int ly = Math.min(py + 12, vy + vh - 16), lx = Math.max(vx + 4, Math.min(px + 10, vx + vw - ui.font().width(lb) - 16));
+                    lb = ui.fit(lb, lx, ly, vx + vw - 10 - lx, 13);
+                    int lw = ui.font().width(lb);
                     g.fill(lx, ly, lx + lw + 6, ly + 13, 0xC0202020);
                     g.drawString(ui.font(), lb, lx + 3, ly + 3, 0xFFFFC040, false);
                 }
@@ -104,7 +106,9 @@ final class PonderOverlays {
             // The planner's cursor label (what the cursor snaps to), where the real one is drawn: below right of the pointer.
             if (st.label != null && cur.glide() >= 1) {
                 String lb = Component.translatable(st.label).getString();
-                int lw = ui.font().width(lb), lx = Math.min(px + 10, vx + vw - lw - 10), ly = Math.min(py + 12, vy + vh - 16);
+                int ly = Math.min(py + 12, vy + vh - 16), lx = Math.max(vx + 4, Math.min(px + 10, vx + vw - ui.font().width(lb) - 16));
+                lb = ui.fit(lb, lx, ly, vx + vw - 10 - lx, 13);
+                int lw = ui.font().width(lb);
                 g.fill(lx, ly, lx + lw + 6, ly + 13, 0xC0202020);
                 g.drawString(ui.font(), lb, lx + 3, ly + 3, 0xFF80E0FF, false);
             }
