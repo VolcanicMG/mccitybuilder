@@ -8,10 +8,10 @@ Copy-paste source for both project pages. Keep the two in step when features cha
 |---|---|
 | Name | City Builder for MineColonies |
 | Slug | `city-builder-for-minecolonies` (CurseForge) / `mccitybuilder` (Modrinth) |
-| Summary (CurseForge, max 256) | Plan and build your MineColonies town from the sky: an overhead city-builder view to place huts and decorations, draw walls and roads with your style pack's pieces, and run your builders. Beta. |
+| Summary (CurseForge, max 256) | Plan and build your MineColonies town from the sky: an overhead city-builder view to place huts and decorations, draw walls and roads with your style pack's pieces, and run your builders. |
 | Summary (Modrinth, max ~250) | Same as above. |
-| Release type | **Beta** |
-| Version | 0.1.0 |
+| Release type | **Release** |
+| Version | 1.0.0 |
 | Game version / loader | 1.21.1 / NeoForge |
 | Environment (Modrinth) | Client: required · Server: required |
 | License | MIT |
@@ -33,61 +33,61 @@ Press **J** inside your colony and the camera lifts into an overhead, city-build
 draw walls and roads with your style pack's real pieces, and run your builders, all through MineColonies' own build
 and work-order system. Your character stays where you left it.
 
-> **Beta.** Tested in survival, creative and on dedicated servers, but expect rough edges. Bugs and ideas:
-> [issue tracker](https://github.com/VolcanicMG/mccitybuilder/issues).
+Tested in survival, creative and on dedicated servers. Bugs and ideas:
+[issue tracker](https://github.com/VolcanicMG/mccitybuilder/issues).
 
 ## Features
 
-**Overhead camera**: pan, zoom, turn and tilt over your colony. It glides over hills and keeps to your colony.
+**Overhead camera**: pan, zoom, turn and tilt over your colony. It glides over hills and keeps to your colony's borders.
 
-**Place huts and decorations**: pick from your style packs, preview with Structurize's ghost, rotate, mirror and
-nudge. Survival places the hut and sends a build request; creative pastes it instantly at any level.
+**Place huts and decorations**: pick from your style packs (and a hut's alternate designs), preview the real build,
+rotate, mirror and nudge. Choose the level to build to and which builder takes the job. In survival, an "In your
+inventory" tab shows the huts you can place right now.
 
 **Walls and roads**: draw segments with your style pack's wall and road pieces. Corners, T-junctions and crossroads
-join automatically, loops close with one click, and *Fill gaps* closes the cells whole pieces can't reach.
+join automatically, loops close with one click, and *Fill gaps* closes the cells whole pieces can't reach. Open ends
+glow with a badge that tells you how the joint will fit before you click. Give a whole run to one builder, or leave it
+open so several builders work different segments.
 
-**Auto-route**: pick two points and the road tool finds a way round buildings and walls; Accept it, or Try another.
+**Walls face out**: a wall ring turns its good side out by itself, inward bends get inner corners, and a gate is one
+click.
 
-**Join and branch**: a new road can T into the middle of a road you already built, and a built T becomes a cross. In
-Instant mode the pieces are swapped in place; in Builders modes the new T / cross piece is an ordinary builder order that
-builds over the old road, so the road stays walkable.
+**Auto-route**: click a start and an end (a road, a hut's front door, or any point) and the planner lays a road over
+the land, around buildings, walls and water. Accept it, or Try another.
 
-**Routes to doors**: a route can end at a hut's front door; the road reaches the door cell.
+**Hills and slopes**: roads follow the ground without steps you can't climb, and use your style's slope pieces where
+they fit. Shift / Ctrl + wheel raises a segment or a single piece by hand.
 
-**Slopes**: Height "Follow ground (slopes)" swaps your style pack's slope pieces in where the ground climbs, so a road
-goes up a hill in steps the set can cover (for sets that have slope pieces, e.g. Shogun's avenue or Caledonia).
+**Branch into built roads**: a new road can T into the middle of a road you already built, and a built T becomes a
+crossing. With builders, the new piece is an ordinary work order and the road stays walkable.
 
-**Single piece**: pick one piece from the set in a 3D picker and place it flush against what is already there; placed
-pieces can be edited (drag, nudge, raise, turn, mirror, delete).
+**Single pieces**: pick any piece of the set from a 3D picker and place it flush against what's already there. Placed
+pieces can be dragged, nudged, raised, turned, mirrored or deleted.
 
-**Materials check**: totals for the plan and each item's stock split into you, the warehouse and your builders' own inventories.
+**Materials check**: see what your plan needs against your inventory, the warehouse and your builders' own stock.
 
-**Walls face outward**: a wall ring turns its good side out by itself, and a gate is one click.
-
-**Fix joints**: a badge counts joints that don't fit; Set up pieces and the joint editor mend them. The editor has a Simple mode that lists the set's joints with a check mark each, and Reset to default.
-
-**Hand stepping**: Shift / Ctrl + wheel raises the road you are drawing, a segment or one piece, with a live "Y nn (+n)" readout.
-
-**Endpoint markers**: open ends glow, with corner brackets, chevrons and a joint badge ("L / T / + · fits") before you click.
-
-**Guide**: the ? on the road / wall panel opens a 3D step-by-step guide.
+**Works with your style packs**: Set up pieces sorts any pack's road and wall blueprints, even packs that don't follow
+MineColonies' folder names. Fix joints checks every corner, T, crossing and tower and lets you fine-tune them. Tested
+settings ship for several packs.
 
 **Builder queue**: every work order with its builder, stage and progress. Drag to reorder, assign the next builder,
 or cancel.
 
-**Manage buildings**: click any building to upgrade, repair, move (creative) or remove it. In survival, Upgrade opens
-MineColonies' own window with the materials and builder pick.
+**Manage buildings**: click any building to build, upgrade, repair, move (creative), pick up or remove it. In survival,
+Upgrade opens MineColonies' own window with the materials and builder choice, and a hut that hasn't been built yet can
+be picked back up into your inventory.
 
-**See your colony**: citizen markers show what each worker holds and wears. Hover one to see what's stopping them
-working, their status, health, food, happiness factors and job skills. Selecting a hut draws lines to its workers.
+**See your colony**: hut names and worker counts float over each building. Citizen markers show what each worker holds
+and wears; hover one to see what's stopping them working, their status, health, food, happiness and job skills.
+Selecting a hut draws lines to its workers. Buildings and workers stay visible even past your render distance.
 
-**Plan mode**: lay out a whole district first, then build it all at once or piece by piece.
+**Plan mode**: lay out a whole district first, with no hut items needed, then build it all at once or piece by piece.
 
-**Built-in help**: a 3D, step-by-step guide for walls and roads, and a controls panel that only shows the keys for
-what you're doing.
+**Multiplayer**: colony members see each other's placements and plans live, share built walls and roads, and every
+action is checked by the server against MineColonies permissions. Admins get settings for survival access.
 
-**Multiplayer**: colony members share built walls and roads, every action is checked by the server against
-MineColonies permissions, and admins get settings for survival access.
+**Built-in help**: an animated 3D guide (drawing, joints, closing loops, height, gaps, edit mode, building, walls and
+auto-route), and a controls panel that only shows the keys for what you're doing.
 
 ## Creative and survival
 
@@ -115,7 +115,8 @@ In `world/serverconfig/mccitybuilder-server.toml`:
 1. Stand in your colony and press **J**.
 2. Pick a hut on the left, move it, click to place.
 3. **N** for roads, **B** for walls: click to start, click to drop.
-4. The **?** on the road/wall panel opens the guide.
+4. **Route** on the road panel: click a start, then an end.
+5. The **?** on the road/wall panel opens the guide.
 ```
 
 ## First changelog (0.1.0)
