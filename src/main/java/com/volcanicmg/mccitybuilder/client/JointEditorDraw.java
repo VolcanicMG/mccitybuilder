@@ -87,13 +87,14 @@ final class JointEditorDraw {
                         ui.role = Math.floorMod(ui.role + d, ROLES.length);
                         if (ui.hasRole(ui.role)) break;
                     }
-                    int[] ks = kases(ROLES[ui.role]);
+                    int[] ks = ui.kasesFor(ui.role);
                     if (java.util.Arrays.stream(ks).noneMatch(k -> k == ui.kase)) ui.kase = ks[0];
+                    ui.faces = 0;
                     ui.dropDrafts();
                 }));
         iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.case", CASES[ui.kase] + (ui.faces != 0 ? " (" + Integer.bitCount(ui.faces) + " flipped)" : "")).getString(), mx, my, d -> ui.confirm(() -> {
             // The cases this role makes (corners turn left or right; a tower stands at any joint); Flip turns single walls.
-            int[] ks = kases(ROLES[ui.role]);
+            int[] ks = ui.kasesFor(ui.role);
             int at = 0;
             for (int i = 0; i < ks.length; i++) if (ks[i] == ui.kase) at = i;
             ui.kase = ks[Math.floorMod(at + d, ks.length)];

@@ -103,7 +103,7 @@ public final class PieceLayoutAlign {
      * posts) never fill half of one layer, so the search finds no contact even where they continue the joint's line.
      *
      * @return the smaller of the share of the run's end the joint covers and the share of the joint's face within the
-     * run's span the run covers (0 to 1; 0.5 or more: it lines up)
+     * run's span the run covers (0 to 1; 0.5 or more: it lines up); 0 when two or more layers of air lie between them
      */
     public static double lineUp(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift) {
         int si = straight.inset((d + 2) % 4), edge = reach(c, d, jb), ref = d % 2 == 0 ? c[1] : c[0];
@@ -119,7 +119,13 @@ public final class PieceLayoutAlign {
             lo = Math.min(lo, (int) (v & 0xFFFF));
             hi = Math.max(hi, (int) (v & 0xFFFF));
         }
-        for (int i = 0; i < Math.min(jl, Math.max(1, width)); i++)
+        // The air along the run: the joint's empty layers (within the run's span) and the run's before their first blocks.
+        int jFirst = -1, sFirst = -1;
+        for (int i = 0; i < jl && jFirst < 0; i++)
+            for (long v : visible(joint.profile(d, i, ja, false), joint)) if ((v & 0xFFFF) >= lo && (v & 0xFFFF) <= hi) jFirst = i;
+        for (int i = 0; i < sl && sFirst < 0; i++) if (!visible(straight.profile((d + 2) % 4, i, sa, false), straight).isEmpty()) sFirst = i;
+        if (jFirst < 0 || sFirst < 0 || jFirst + sFirst > 1) return 0;
+        for (int i = jFirst; i < Math.min(jl, jFirst + Math.max(1, width)); i++)
             for (long v : visible(joint.profile(d, i, ja, false), joint)) if ((v & 0xFFFF) >= lo && (v & 0xFFFF) <= hi) J.add(v);
         if (J.isEmpty()) return 0;
         int hit = 0;

@@ -372,8 +372,76 @@ final class JointEditorScreen extends Screen {
         return layout(role, kase, faces, turn);
     }
 
-    /** @return a case's joint laid out as the planner would (overrides and drafts applied), or null while pieces load */
+    /**
+     * @return a case's joint laid out as the planner would (overrides and drafts applied), or null while pieces load;
+     * a wall's L in the frame the planner picks for it ({@link #frame})
+     */
     Layout layout(int role, int kase, int faces, int turn) {
+        if (kase < 2 && lFrames(role)) kase = frame(role, faces);
+        return layoutIn(role, kase, faces, turn);
+    }
+
+    /** @return whether the family is a wall set */
+    boolean wall() {
+        return fam != null && fam.startsWith("wall:");
+    }
+
+    /**
+     * @return whether a role's L cases are one joint seen in two frames: walls face by their outside, so an L turning
+     * left and one turning right are the same corner turned (roads have no outside: their hands differ)
+     */
+    boolean lFrames(int role) {
+        PieceSets.Role r = ROLES[role];
+        return wall() && (r == PieceSets.Role.CORNER || r == PieceSets.Role.INNER || r == PieceSets.Role.TOWER);
+    }
+
+    // The frame picked per L case and tuning state ({@link #frame}).
+    private final Map<String, Integer> frames = new HashMap<>();
+
+    /**
+     * The frame a wall's L is laid out in, as the planner picks it (PieceCatalogJoints.joint over PieceLayout.frameRots):
+     * arms west and north (case 0) unless west and south (case 1) meets its runs strictly better, or ties with more
+     * runs flush with the L's outer edge. Its runs' alignments are the ones the world reads.
+     *
+     * @return 0 or 1, the {@link #CASES} index
+     */
+    int frame(int role, int faces) {
+        StringBuilder key = new StringBuilder(pack + "|" + fam + "|" + role + "," + faces + "," + lvl + "," + PieceCatalogSetup.overrides(pack).hashCode());
+        for (var e : new java.util.TreeMap<>(drafts).entrySet()) key.append('|').append(e.getKey()).append(java.util.Arrays.toString(e.getValue()));
+        Integer hit = frames.get(key.toString());
+        if (hit != null) return hit;
+        Layout a = layoutIn(role, 0, faces, -1), b = layoutIn(role, 1, faces, -1);
+        if (a == null || b == null) return 0;
+        double sa = frameScore(a), sb = frameScore(b);
+        int fr = sb > sa + 1e-9 || sb > sa - 1e-9 && flush(b) > flush(a) ? 1 : 0;
+        if (frames.size() > 64) frames.clear();
+        frames.put(key.toString(), fr);
+        return fr;
+    }
+
+    /** @return {@link PieceLayout#frameScore} of a laid-out L: its weakest run's match, then the summed contact */
+    double frameScore(Layout l) {
+        double worst = 1, contact = 0;
+        for (Run r : l.runs) {
+            worst = Math.min(worst, r.fit().match());
+            contact += PieceLayoutJoints.faceScore(new int[]{0, 0}, r.out(), l.jb, l.joint, r.grid(), l.width, l.run);
+        }
+        return PieceLayout.frameScore(worst, contact);
+    }
+
+    /** @return how many of a laid-out L's runs sit flush with its outer edge ({@link PieceLayout#outerFlush}) */
+    int flush(Layout l) {
+        int[] outs = new int[l.runs.size()];
+        List<int[]> boxes = new ArrayList<>();
+        for (int q = 0; q < outs.length; q++) {
+            outs[q] = l.runs.get(q).out();
+            boxes.add(runBoxes(l, l.runs.get(q)).get(0));
+        }
+        return PieceLayout.outerFlush(outs, l.jb, boxes);
+    }
+
+    /** @return a case's joint laid out in exactly its {@link #CASES} frame */
+    Layout layoutIn(int role, int kase, int faces, int turn) {
         if (facing(role, kase)) faces = ~faces;
         PieceSets.Family f = PieceCatalog.familyOf(pack, fam);
         if (f == null) return null;
@@ -455,12 +523,13 @@ final class JointEditorScreen extends Screen {
     }
 
     /**
-     * @return whether a corner case's walls face the other way to be the joint its role is: the planner puts an inner
-     * corner where the walls' outside wraps the bend ({@link PieceLayout#concave}), an outer corner elsewhere
+     * @return whether a wall's L case faces its walls the other way to be the joint its role is: the planner puts an
+     * inner corner where the walls' outside wraps the bend ({@link PieceLayout#concave}), an outer corner (or a tower)
+     * elsewhere; roads have no outside
      */
-    static boolean facing(int role, int kase) {
+    boolean facing(int role, int kase) {
         PieceSets.Role r = ROLES[role];
-        if (r != PieceSets.Role.CORNER && r != PieceSets.Role.INNER || kase > 1) return false;
+        if (!wall() || r != PieceSets.Role.CORNER && r != PieceSets.Role.INNER && r != PieceSets.Role.TOWER || kase > 1) return false;
         int[] o = OUTS[kase];
         boolean concave = PieceLayout.concave(o[0], PieceLayout.outside((o[0] + 2) % 4, false), o[1], PieceLayout.outside(o[1], false));
         return concave != (r == PieceSets.Role.INNER);
@@ -563,7 +632,7 @@ final class JointEditorScreen extends Screen {
         for (int k : kases(ROLES[role]))
             for (int fl = 0; fl < 1 << OUTS[k].length; fl++) {
                 if (k == kase && fl == faces) continue;
-                Layout l = layout(role, k, fl, -1);
+                Layout l = layoutIn(role, k, fl, -1);
                 if (l != null) for (Run r : l.runs) out.add(r.key());
             }
         return out;
@@ -586,7 +655,7 @@ final class JointEditorScreen extends Screen {
 
     /** @return the L corner case on the other hand (the same role), or -1 when this case has no mirror */
     int mirrorKase() {
-        return (ROLES[role] == PieceSets.Role.CORNER || ROLES[role] == PieceSets.Role.INNER) && kase < 2 && (faces == 0 || faces == 3) ? 1 - kase : -1;
+        return !lFrames(role) && (ROLES[role] == PieceSets.Role.CORNER || ROLES[role] == PieceSets.Role.INNER) && kase < 2 && (faces == 0 || faces == 3) ? 1 - kase : -1;
     }
 
     /**
@@ -649,17 +718,16 @@ final class JointEditorScreen extends Screen {
             if (PieceCatalogSetup.groups(pack, f, ROLES[r]).isEmpty()) continue;
             switch (ROLES[r]) {
                 case CORNER, INNER -> {
+                    // A wall's L is one corner per bend (the planner picks its frame); a road's turns left or right.
                     out.add(new Case(r, 0));
-                    out.add(new Case(r, 1));
+                    if (!wall) out.add(new Case(r, 1));
                     // The stand-in on the other bend (an inner corner without its piece takes the corner, and the other way round).
-                    if (sided && wall && !hasRole(ROLES[r] == PieceSets.Role.CORNER ? 1 : 0)) {
-                        out.add(new Case(r, 0, 3));
-                        out.add(new Case(r, 1, 3));
-                    }
+                    if (sided && wall && !hasRole(ROLES[r] == PieceSets.Role.CORNER ? 1 : 0)) out.add(new Case(r, 0, 3));
                 }
                 case TEE -> {
+                    // The main wall (lines 0 and 1) and the branch (line 2) each facing either way.
                     out.add(new Case(r, 2));
-                    if (sided) out.add(new Case(r, 2, 3));
+                    if (sided) for (int fc : new int[]{3, 4, 7}) out.add(new Case(r, 2, fc));
                 }
                 case END -> {
                     out.add(new Case(r, 4));
@@ -670,9 +738,13 @@ final class JointEditorScreen extends Screen {
                         out.add(new Case(r, 0));
                         if (sided) out.add(new Case(r, 0, 3));
                         out.add(new Case(r, 2));
+                        if (sided) out.add(new Case(r, 2, 3));
                     }
                     out.add(new Case(r, 3));
-                    if (wall) out.add(new Case(r, 4));
+                    if (wall) {
+                        out.add(new Case(r, 4));
+                        if (sided) out.add(new Case(r, 4, 1));
+                    }
                 }
                 default -> out.add(new Case(r, 3));
             }
@@ -680,14 +752,15 @@ final class JointEditorScreen extends Screen {
         return out;
     }
 
-    /** @return the joint in plain words ("Corner (turning left)", "Tower at a T-junction") */
+    /** @return the joint in plain words ("Corner", "Corner (turning left)" on a road, "Tower at a T-junction") */
     String caseLabel(Case c) {
         PieceSets.Role r = ROLES[c.role()];
-        String k = r.name().toLowerCase(java.util.Locale.ROOT), v = c.faces() != 0 ? ".other" : "";
+        String k = r.name().toLowerCase(java.util.Locale.ROOT), v = c.faces() != 0 ? ".other" : "", road = wall() ? "" : ".road";
         k += switch (r) {
-            case CORNER, INNER -> v + "." + c.kase();
-            case TEE, END -> v.isEmpty() || fam == null || !fam.startsWith("road:") ? v : v + ".road";
-            case TOWER -> c.kase() == 0 && c.faces() != 0 ? ".inner" : "." + c.kase();
+            case CORNER, INNER -> wall() ? v : v + "." + c.kase();
+            case TEE -> c.faces() == 0 ? "" : "." + c.faces() + road;
+            case END -> v.isEmpty() ? "" : v + road;
+            case TOWER -> c.kase() == 0 && c.faces() != 0 ? ".inner" : "." + c.kase() + v;
             default -> "";
         };
         return Component.translatable("mccitybuilder.fix.joint." + k).getString();
@@ -702,6 +775,12 @@ final class JointEditorScreen extends Screen {
     /** @return the lang key for a road set's wording ("road" for "wall") when the family is a road one */
     String word(String key) {
         return fam != null && fam.startsWith("road:") ? key + ".road" : key;
+    }
+
+    /** @return the {@link #CASES} a role is shown in here: a wall's L in one frame ({@link #lFrames}) */
+    int[] kasesFor(int role) {
+        int[] ks = kases(ROLES[role]);
+        return lFrames(role) ? java.util.Arrays.stream(ks).filter(k -> k != 1).toArray() : ks;
     }
 
     /** @return the {@link #CASES} a joint role is laid out in */
@@ -772,6 +851,8 @@ final class JointEditorScreen extends Screen {
         List<Case> cs = cases();
         if (cs.isEmpty()) return;
         int at = cs.indexOf(new Case(role, kase, faces));
+        // From a layout off the list (Flip this wall): next is the first row, previous the last.
+        if (at < 0) at = d > 0 ? -1 : cs.size();
         select(cs.get(Math.floorMod(at + d, cs.size())));
     }
 

@@ -834,8 +834,17 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   of its own layout; corners lay out as the planner uses them (`facing`: an inner corner where the walls' outside wraps
   the bend). Where the straight differs from itself turned round, the list adds the layouts the planner also builds:
   a corner on the other bend when the set lacks that piece, a T's branch on the main wall's inside, a wall's other end,
-  a tower at a corner / inner corner / T / crossing / end; Advanced's "Flip this wall" reaches any other mix. Each
-  layout has its own alignment keys. Fix opens the editor on that case with the
+  a tower at a corner / inner corner / T (both) / crossing / end (both ends), a T's main wall and branch each either
+  way; Advanced's "Flip this wall" reaches any other mix (a corner by hand on the bend its set has a piece for, walls
+  facing different ways, a crossing). Each layout has its own alignment keys. A wall's L is one case per bend: turning
+  left and right are the same corner turned, and the planner lays an L out in frame A (arms west and north) unless
+  frame B (west and south) meets its runs strictly better (`PieceLayout.frameRots`, `frameScore`, `outerFlush`), so
+  the editor picks the frame the same way (`JointEditorScreen.frame`, cached per tuning state) and tunes the keys the
+  world reads; roads have no outside, so their two hands stay separate cases (with "Copy to"). `lineUp` also refuses
+  two or more layers of air along the run. Known limits: off-centre is waived for a run without contact that lines
+  up, which on a uniform stake face would also pass a run moved to its edge; the planner's arm-shape tie-break passes
+  the laying line's raw flip (`armClosed(..., l.flip())`), so on a contact tie a line drawn out of the joint can pick
+  another turn than the editor shows. Fix opens the editor on that case with the
   first no-fit run selected. The editor's case list (both modes; `JointEditorDraw.caseList`) shows the same verdicts,
   the shown case highlighted, and Advanced adds Prev / Next. A corner opens on its first case (turning left). Both modes
   draw a side panel (`JointEditorDraw.framed`) as tall as its content: header (Advanced / Simple), a body that scrolls
