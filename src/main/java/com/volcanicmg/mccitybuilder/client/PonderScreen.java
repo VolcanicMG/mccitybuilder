@@ -5,6 +5,7 @@ import com.volcanicmg.mccitybuilder.planner.Ponder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -29,10 +30,14 @@ final class PonderScreen extends Screen {
     }
 
     /**
-     * One laid-out step: its pieces as scene parts; boxes {x0, y0, z0, x1, y1, z1, colour, part index or -1} (outlines,
-     * gaps, air); the segments; the ground kind.
+     * One laid-out step: its pieces as scene parts (huts too); boxes {x0, y0, z0, x1, y1, z1, colour, part index or -1}
+     * (outlines, gaps, air); the segments; the ground kind; its tool's longest straight; the spec ends fitting moved
+     * (cell -> {x, z}).
      */
-    record Scene(List<PieceView.Part> parts, List<float[]> boxes, List<Plan.Line> lines, String ground, boolean ok) {
+    record Scene(List<PieceView.Part> parts, List<float[]> boxes, List<Plan.Line> lines, String ground, boolean ok, int longest, Map<Long, int[]> moved) {
+        static Scene loading(String ground) {
+            return new Scene(List.of(), List.of(), List.of(), ground, false, 1, Map.of());
+        }
     }
 
     // The topic last looked at, for the next time the help opens.
@@ -175,21 +180,31 @@ final class PonderScreen extends Screen {
         return keys == null || keys.isEmpty() ? null : cur != null && keys.contains(cur) ? cur : keys.get(0);
     }
 
+    /** @return the tool a step's pieces come from: its own, else its topic's */
+    String tool(Ponder.Step st) {
+        return st.tool != null ? st.tool : topic().tool();
+    }
+
     /** @return the topic's scenes, laid out (null while pieces load) */
     List<Scene> scenes() {
         if (scenes != null) return scenes;
-        String tool = topic().tool() != null ? topic().tool() : LineView.tool != null ? LineView.tool : "wall";
-        String fam = family(tool);
-        if (fam == null) return null;
-        Plan.Line probe = new Plan.Line(tool, 0, 0, 30, 0, pack, fam, LineView.level, LineView.variant, false, false);
-        int[] lens = PieceCatalogPick.runLengths(probe);
-        if (lens.length == 0) return null;
-        int longest = 0;
-        for (int l : lens) longest = Math.max(longest, l);
-        if (!fitLoop(tool, fam, longest)) return null;
+        // Each tool's straight lengths (the topic's and any a step names).
+        Map<String, int[]> lensOf = new HashMap<>();
+        List<String> tools = new ArrayList<>(List.of(topic().tool()));
+        for (Ponder.Step st : topic().steps()) tools.add(tool(st));
+        for (String tool : tools) {
+            if (lensOf.containsKey(tool)) continue;
+            String fam = family(tool);
+            if (fam == null) return null;
+            int[] lens = PieceCatalogPick.runLengths(new Plan.Line(tool, 0, 0, 30, 0, pack, fam, LineView.level, LineView.variant, false, false));
+            if (lens.length == 0) return null;
+            lensOf.put(tool, lens);
+        }
+        if (!fitLoop(topic().tool(), family(topic().tool()), longest(lensOf.get(topic().tool())))) return null;
         List<Scene> out = new ArrayList<>();
         for (Ponder.Step st : topic().steps()) {
-            Scene sc = ponderStage.scene(st, tool, fam, lens, longest);
+            String tool = tool(st);
+            Scene sc = ponderStage.scene(st, tool, family(tool), lensOf.get(tool), longest(lensOf.get(tool)));
             if (!sc.ok()) return null;
             out.add(sc);
         }
@@ -204,6 +219,45 @@ final class PonderScreen extends Screen {
         bounds = new float[]{b[0] - 3, b[1], b[2] - 3, b[3] + 3, b[4], b[5] + 3};
         scenes = out;
         return out;
+    }
+
+    static int longest(int[] lens) {
+        int lg = 1;
+        for (int l : lens) lg = Math.max(lg, l);
+        return lg;
+    }
+
+    /**
+     * @return a cell of step k's scene: a segment end that fitting moved is where it went (in that step's layout, else the
+     * step before's: a drag presses where the last step left an end)
+     */
+    double[] at(int k, String x, String z) {
+        Scene s = scenes.get(k);
+        int cx = Ponder.coord(x, s.longest(), loopW, loopH), cz = Ponder.coord(z, s.longest(), loopW, loopH);
+        for (int j = k; j >= Math.max(0, k - 1); j--) {
+            int[] m = scenes.get(j).moved().get(Plan.cell(cx, cz));
+            if (m != null) return new double[]{m[0], m[1]};
+        }
+        return new double[]{cx, cz};
+    }
+
+    /** @return where the cursor is at fraction t of the current step (null: none) */
+    Ponder.Pos cursor(float t) {
+        return Ponder.cursorAt(topic(), step, t, (k, w) -> at(k, w.x(), w.z()));
+    }
+
+    // The route page's hut: MineColonies' residence, else its builder's hut, from the style.
+    static final String[] HUTS = {"blockhutcitizen", "blockhutbuilder"};
+    boolean hutless;
+
+    /** @return the route page's hut, null while it loads or when the style has none of {@link #HUTS} ({@link #hutless}) */
+    Blueprints.Hut hut() {
+        for (String id : HUTS) {
+            var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecolonies", id));
+            if (!Blueprints.missing(pack, b)) return Blueprints.get(pack, b);
+        }
+        hutless = true;
+        return null;
     }
 
     // The connect topic's loop (W x H cells) for the current topic's family.
@@ -260,7 +314,7 @@ final class PonderScreen extends Screen {
                 for (int[] c : cellsOf(s)) base = Math.max(base == Plan.NO_BASE ? Integer.MIN_VALUE : base, Ponder.ground(ground, c[0], c[1]));
         List<Plan.Line> out = new ArrayList<>();
         for (Ponder.Seg s : segs)
-            out.add(new Plan.Line(tool, s.x0(), s.z0(), s.x1(), s.z1(), pack, fam, LineView.level, LineView.variant, false, false, s.flip(), s.height(), s.dy(),
+            out.add(new Plan.Line(tool, s.x0(), s.z0(), s.x1(), s.z1(), pack, fam, LineView.level, LineView.variant, false, s.gate(), s.flip(), s.height(), s.dy(),
                     s.height() == Plan.CHAIN ? base : Plan.NO_BASE, false, s.fill()));
         return out;
     }

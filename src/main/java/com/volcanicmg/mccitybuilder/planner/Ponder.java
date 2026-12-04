@@ -11,7 +11,8 @@ import java.util.List;
  * <p>
  * Coordinates are cells; a coordinate may use {@code L}, the family's longest straight ({@code 2L-1}, {@code L+3}).
  * A segment spec is {@code "x0 z0 x1 z1"} plus options: {@code ~} its far end moves out until its pieces fit exactly,
- * {@code gap} its far end moves out until some cells stay uncovered (shown without Fill gaps), {@code fill} (Fill gaps), {@code ghost} (the planner's preview: outlines only, not built), {@code flip} (the wall's other side out), a height mode {@code follow|flat|chain|smooth}, {@code dy=N}.
+ * {@code gap} its far end moves out until some cells stay uncovered (shown without Fill gaps), {@code fill} (Fill gaps), {@code ghost} (the planner's preview: outlines only, not built), {@code flip} (the wall's other side out), {@code gate} (a gate in its middle), a height mode {@code follow|flat|chain|smooth}, {@code dy=N}.
+ * Cursor waypoints, marks and callouts on a segment end follow that end when {@code ~} / {@code gap} moved it.
  * {@code W} / {@code H}: the connect topic's loop, fitted so its pieces leave no gap.
  */
 public final class Ponder {
@@ -24,7 +25,8 @@ public final class Ponder {
 
     /**
      * A cursor waypoint: a cell (terms of L / W / H) and what the player does there: {@code m} nothing, {@code c} a click,
-     * {@code p} presses and holds the button down to the end of the step, {@code d} a point the held cursor is dragged to.
+     * {@code p} presses and holds the button down, {@code d} a point the held cursor is dragged to, {@code r} lets go there
+     * (an edit drag: the step's pieces drop then).
      */
     public record Wp(String x, String z, char kind) {
     }
@@ -46,8 +48,12 @@ public final class Ponder {
         public boolean nodes;
         /** The plate: "flat" or "slope" (rising one block every three cells east). */
         public String ground = "flat";
-        /** End markers, LineView's looks: {x, z, kind}, kind {@code end} (the live end), {@code open} (an open end), {@code target} (the connect target). */
+        /** End markers, LineView's looks: {x, z, kind}, kind {@code end} (the live end), {@code open} (an open end), {@code target} (the connect target), {@code sel} (a selected joint). */
         public final List<String[]> marks = new ArrayList<>();
+        /** The tool this step's pieces come from (null: the topic's). */
+        public String tool;
+        /** Huts standing in the scene: {x, z, side}: the cell outside its front door, the side the door faces (0 east, 1 south, 2 west, 3 north). */
+        public final List<String[]> huts = new ArrayList<>();
 
         Step(String caption) {
             this.caption = caption;
@@ -118,9 +124,26 @@ public final class Ponder {
             ground = "slope";
             return this;
         }
+
+        Step tool(String t) {
+            tool = t;
+            return this;
+        }
+
+        Step hut(String x, String z, int side) {
+            huts.add(new String[]{x, z, "" + side});
+            return this;
+        }
+
+        /** The cursor presses on (x0, z0), drags to (x1, z1) and lets go there (an edit move: what it moved drops then). */
+        Step move(String x0, String z0, String x1, String z1) {
+            drag(x0, z0, x1, z1);
+            path.add(new Wp(x1, z1, 'r'));
+            return this;
+        }
     }
 
-    /** A topic: its id (lang {@code mccitybuilder.ponder.<id>.title}), the tool its scenes use (null: the player's) and its steps. */
+    /** A topic: its id (lang {@code mccitybuilder.ponder.<id>.title}), the tool its scenes use (a step may name another) and its steps. */
     public record Topic(String id, String tool, List<Step> steps) {
     }
 
@@ -128,12 +151,12 @@ public final class Ponder {
 
     static {
         String c = "2L", d = "L+2";
-        topic("draw", null,
+        topic("draw", "wall",
                 s("draw", 1).cursor("0", "0", true),
                 s("draw", 2).line("0 0 2L-1 0").cursor("2L-1", "0", true).call("2L-1", "0", 5, "mccitybuilder.ponder.call.snap"),
                 s("draw", 3).line("0 0 2L-1 0", "0 " + d + " 2L+2 " + d).keys("#shift").cursor("0", d, true).cursor("2L+2", d, true),
                 s("draw", 4).line("0 0 2L 0 ~", "2L 0 2L L ~").cursor("0", "0", true).cursor("2L", "0", true).cursor("2L", "L", true).call("2L", "0", 6, "mccitybuilder.ponder.call.corner"));
-        topic("joints", null,
+        topic("joints", "wall",
                 s("joints", 1).line("0 0 2L 0", "2L 0 2L L ~").call(c, "0", 6, "mccitybuilder.ponder.call.corner"),
                 s("joints", 2).line("0 0 2L 0", "2L 0 2L L ~", "2L 0 3L 0 ~").call(c, "0", 6, "mccitybuilder.ponder.call.tee"),
                 s("joints", 3).line("0 0 2L 0", "2L 0 2L L ~", "2L 0 3L 0 ~", "2L 0 2L -L ~ flip").call(c, "0", 6, "mccitybuilder.ponder.call.cross"),
@@ -141,14 +164,14 @@ public final class Ponder {
         // A loop of W x H cells (the screen fits the closed loop to whole pieces; while open, Fill gaps closes what its
         // end caps leave). Once the connect snaps, the planner lays the chain out closed (corners for end caps), as here.
         String c1 = "W 0 0 0 fill", c2 = "0 0 0 H fill";
-        topic("connect", null,
-                s("connect", 1).line(c1, c2).mark("0", "H", "end").mark("W", "0", "open").cursor("0", "H", true)
+        topic("connect", "wall",
+                s("connect", 1).line(c1, c2).mark("0", "H", "end").mark("W", "0", "open").cursor("0", "H", false)
                         .call("0", "H", 4, "mccitybuilder.ponder.call.live_end").call("W", "0", 4, "mccitybuilder.ponder.call.open_end"),
                 s("connect", 2).line(c1, c2, "0 H W H ghost").mark("0", "H", "end").mark("W", "0", "open").cursor("W", "H", false),
                 s("connect", 3).line(c1, c2, "0 H W H ghost", "W H W 0 ghost").colour(2, "cyan").colour(3, "cyan").mark("W", "0", "target")
                         .cursor("W", "0", false).label("mccitybuilder.line.snap.connect").call("W", "H", 5, "mccitybuilder.ponder.call.connect"),
                 s("connect", 4).line(c1, c2, "0 H W H", "W H W 0").cursor("W", "0", true));
-        topic("height", null,
+        topic("height", "wall",
                 s("height", 1).slope().line("0 0 3L 0 follow").keys("H"),
                 s("height", 2).slope().line("0 0 3L 0 flat").keys("H").call("0", "0", 3, "mccitybuilder.ponder.call.air"),
                 s("height", 3).slope().line("0 0 3L 0 smooth").keys("H"),
@@ -157,33 +180,45 @@ public final class Ponder {
                 // The cursor hovers the segment (two notches step all of it up), then one piece (Ctrl: just that piece steps).
                 s("height", 6).slope().line("0 0 3L 0 flat dy=2").keys("#shift", "/", "Ctrl", "+", "#wheel").cursor("L", "0", false).cursor("2L-3", "0", false)
                         .tick(0.34f, true).tick(0.46f, true).tick(0.66f, false));
-        topic("gaps", null,
+        topic("gaps", "wall",
                 s("gaps", 1).line("0 0 2L+4 0 gap", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").call("L", "0", 6, "mccitybuilder.ponder.call.gap"),
                 s("gaps", 2).line("0 0 2L+4 0 gap fill", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").keys("F").call("L", "0", 6, "mccitybuilder.ponder.call.filled"),
                 s("gaps", 3).line("0 0 2L+4 0 gap", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~", "L -4 L 4").colour(3, "red"),
                 s("gaps", 4).line("0 0 2L+4 0 gap fill", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").nodes().keys("X"));
-        topic("edit", null,
-                s("edit", 1).line("0 0 2L 0", "2L 0 2L L ~").nodes().keys("X"),
-                s("edit", 2).line("0 0 2L 0", "2L 0 2L 2L ~").nodes().drag("2L", "L", "2L", "2L"),
-                s("edit", 3).line("0 0 2L 0", "2L 0 2L 2L ~").colour(0, "cyan").colour(1, "cyan").keys("#tab"));
-        topic("building", null,
+        // Edit mode on an L: the cursor drags an end, then a middle handle (cyan strips follow it, the pieces drop on
+        // release), selects a joint and types it, picks the whole wall, removes a segment.
+        String ea = "0 0 2L 0", eb = "2L 0 2L L ~", eb2 = "2L 0 2L 2L ~", ea3 = "0 -4 2L -4", eb3 = "2L -4 2L 2L ~";
+        topic("edit", "wall",
+                s("edit", 1).line(ea, eb).nodes().keys("X").call("0", "0", 2, "mccitybuilder.ponder.call.end_node").call("2L", "0", 2, "mccitybuilder.ponder.call.joint_node")
+                        .call("L", "0", 2, "mccitybuilder.ponder.call.handle"),
+                s("edit", 2).line(ea, eb2).nodes().move("2L", "L", "2L", "2L").call("2L", "2L", 2, "mccitybuilder.ponder.call.end_node"),
+                s("edit", 3).line(ea3, eb3).nodes().move("L", "0", "L", "-4").call("L", "-4", 2, "mccitybuilder.ponder.call.handle"),
+                s("edit", 4).line(ea3, eb3).nodes().mark("2L", "-4", "sel").cursor("2L", "-4", true).label("mccitybuilder.edit.hint_joint"),
+                s("edit", 5).line(ea3, eb3).nodes().mark("2L", "-4", "sel").joint("2L -4", Plan.J_TOWER).keys("C").cursor("2L", "-4", false)
+                        .call("2L", "-4", 4, "mccitybuilder.ponder.call.tower"),
+                s("edit", 6).line(ea3, eb3).nodes().joint("2L -4", Plan.J_TOWER).colour(0, "cyan").colour(1, "cyan").keys("#alt", "+", "#click", "/", "#tab")
+                        .cursor("L", "-4", true).call("2L", "L", 6, "mccitybuilder.ponder.call.whole"),
+                s("edit", 7).line(ea3).nodes().keys("#delete").cursor("2L", "L", true));
+        topic("building", "wall",
                 s("building", 1).line("0 0 2L 0", "2L 0 2L L ~"),
                 s("building", 2).line("0 0 2L 0", "2L 0 2L L ~").colour(0, "grey").colour(1, "grey"),
                 s("building", 3).line("0 0 2L 0", "2L 0 2L L ~").colour(0, "grey").colour(1, "grey").keys("#rmb").call("L", "0", 6, "mccitybuilder.ponder.call.locked"),
                 s("building", 4).line("2L 0 2L L ~").colour(0, "grey").keys("#delete"));
-        topic("roads", "road",
-                s("roads", 1).line("0 0 2L 0", "2L 0 2L L ~"),
-                s("roads", 2).line("0 0 2L 0", "2L 0 2L L ~").keys("G"),
-                s("roads", 3).line("0 0 2L 0", "2L 0 2L L ~").colour(0, "white").keys("R"));
-        // Auto-route: Route on, a start on the road's end, an end off its axes; the found route (cyan ghosts), accepted.
-        String road = "0 0 2L 0", leg1 = "2L 0 3L 0", leg2 = "3L 0 3L 2L ~";
+        // Walls and roads: a road drawn alike, walls facing out of a loop on their own, a gate, R.
+        topic("roads", "wall",
+                s("roads", 1).tool("road").line("0 0 2L 0", "2L 0 2L L ~"),
+                s("roads", 2).line("W 0 0 0", "0 0 0 H", "0 H W H", "W H W 0").call("L", "-3", 1, "mccitybuilder.ponder.call.outside"),
+                s("roads", 3).line("0 0 2L 0 gate fill").keys("G").call("L", "0", 6, "mccitybuilder.ponder.call.gate"),
+                s("roads", 4).line("0 0 2L 0 gate flip fill").colour(0, "white").keys("R").call("L", "0", 6, "mccitybuilder.ponder.call.flipped"));
+        // Auto-route: two huts, Route on, a click on each (the road starts at a door), the found route drawn out along
+        // the way (cyan ghosts), accepted.
+        String r1 = "0 0 2L 0 fill", r2 = "2L 0 2L 2L fill";
         topic("route", "road",
-                s("route", 1).line(road).call("L", "0", 5, "mccitybuilder.ponder.call.route_btn"),
-                s("route", 2).line(road).mark("2L", "0", "end").cursor("2L", "0", true).call("2L", "0", 5, "mccitybuilder.ponder.call.route_start"),
-                s("route", 3).line(road).mark("2L", "0", "end").mark("3L", "2L", "target").cursor("3L", "2L", true)
-                        .call("3L", "2L", 4, "mccitybuilder.ponder.call.route_end"),
-                s("route", 4).line(road, leg1 + " ghost", leg2 + " ghost").colour(1, "cyan").colour(2, "cyan").call("3L", "0", 6, "mccitybuilder.ponder.call.route_found"),
-                s("route", 5).line(road, leg1, leg2).keys("#enter").call("3L", "0", 6, "mccitybuilder.ponder.call.route_accept"));
+                huts(1).call("L", "0", 2, "mccitybuilder.ponder.call.route_btn"),
+                huts(2).mark("0", "0", "end").cursor("-3", "0", true).call("0", "0", 3, "mccitybuilder.ponder.call.route_start"),
+                huts(3).mark("0", "0", "end").mark("2L", "2L", "target").cursor("2L", "2L+3", true).call("2L", "2L", 3, "mccitybuilder.ponder.call.route_end"),
+                huts(4).line(r1 + " ghost", r2 + " ghost").colour(0, "cyan").colour(1, "cyan").cursor("2L", "2L+3", false).call("2L", "0", 4, "mccitybuilder.ponder.call.route_found"),
+                huts(5).line(r1, r2).keys("#enter").call("2L", "0", 4, "mccitybuilder.ponder.call.route_accept"));
     }
 
     /** Pixel icons: 16x16 per topic, 12x12 for the player's buttons; {@link #iconColor} palette, '.' clear. */
@@ -252,10 +287,10 @@ public final class Ponder {
         };
     }
 
-    /** @return a callout's accent colour from what it points at: amber gaps / air, cyan connect, grey built, else green */
+    /** @return a callout's accent colour from what it points at: amber gaps / air / edit nodes, cyan connect / selection / preview, grey built, else green */
     public static int calloutColor(String text) {
-        if (text.endsWith(".gap") || text.endsWith(".air") || text.endsWith(".filled")) return 0xFFFFB31A;
-        if (text.endsWith(".connect") || text.endsWith(".open_end")) return 0xFF40E6FF;
+        if (text.endsWith(".gap") || text.endsWith(".air") || text.endsWith(".filled") || text.endsWith("_node") || text.endsWith(".handle")) return 0xFFFFB31A;
+        if (text.endsWith(".connect") || text.endsWith(".open_end") || text.endsWith(".whole") || text.endsWith(".route_found")) return 0xFF40E6FF;
         if (text.endsWith(".locked")) return 0xFF8C8C8C;
         return 0xFF4DFF4D;
     }
@@ -265,6 +300,11 @@ public final class Ponder {
 
     private static Step s(String topic, int n) {
         return new Step("mccitybuilder.ponder." + topic + "." + n);
+    }
+
+    /** A route step: hut A's door faces east onto (0, 0), hut B's north onto (2L, 2L). */
+    private static Step huts(int n) {
+        return s("route", n).hut("0", "0", 0).hut("2L", "2L", 3);
     }
 
     private static void topic(String id, String tool, Step... steps) {
@@ -307,9 +347,9 @@ public final class Ponder {
         return (0.5f + 0.1f * (n - 1)) * (i + 1) / n;
     }
 
-    /** @return when the step's last click lands, as a fraction of the step; -1 when its cursor clicks nowhere */
+    /** @return when the step's last click (or a drag's release) lands, as a fraction of the step; -1 when its cursor clicks nowhere */
     public static float clickAt(Step st) {
-        for (int i = st.path.size() - 1; i >= 0; i--) if (st.path.get(i).kind() == 'c') return clickTime(i, st.path.size());
+        for (int i = st.path.size() - 1; i >= 0; i--) if (st.path.get(i).kind() == 'c' || st.path.get(i).kind() == 'r') return clickTime(i, st.path.size());
         return -1;
     }
 
@@ -323,14 +363,19 @@ public final class Ponder {
      * @return null when this step has no cursor
      */
     public static Pos cursorAt(Topic tp, int step, float t, int longest, int cw, int ch) {
+        return cursorAt(tp, step, t, (k, w) -> cell(w, longest, cw, ch));
+    }
+
+    /** {@link #cursorAt}, a waypoint of step k at the cell {@code cellAt} gives (the scene's: a fitted end moved) */
+    public static Pos cursorAt(Topic tp, int step, float t, java.util.function.BiFunction<Integer, Wp, double[]> cellAt) {
         List<Wp> path = tp.steps().get(step).path;
         if (path.isEmpty()) return null;
         double[] from = null;
         for (int k = step - 1; k >= 0 && from == null; k--) {
             List<Wp> pp = tp.steps().get(k).path;
-            if (!pp.isEmpty()) from = cell(pp.get(pp.size() - 1), longest, cw, ch);
+            if (!pp.isEmpty()) from = cellAt.apply(k, pp.get(pp.size() - 1));
         }
-        double[] first = cell(path.get(0), longest, cw, ch);
+        double[] first = cellAt.apply(step, path.get(0));
         if (from == null) from = new double[]{first[0] + 5, first[1] + 5};
         int n = path.size();
         double[] at = from;
@@ -339,7 +384,7 @@ public final class Ponder {
         boolean holding = false;
         for (int i = 0; i < n; i++) {
             Wp w = path.get(i);
-            double[] to = cell(w, longest, cw, ch);
+            double[] to = cellAt.apply(step, w);
             float c = clickTime(i, n), arrive = c - 0.05f, begin = i == 0 ? 0 : clickTime(i - 1, n) + 0.06f;
             boolean last = i == n - 1;
             if (t < arrive) {
@@ -350,11 +395,15 @@ public final class Ponder {
             }
             at = to;
             ripple = -1;
-            holding = w.kind() == 'p' || w.kind() == 'd';
+            holding = w.kind() == 'p' || w.kind() == 'd' || w.kind() == 'r';
             if (w.kind() == 'c') {
                 down = t >= c && t < c + 0.2f;
                 if (t >= c && t < c + 0.4f) ripple = (t - c) / 0.4f;
             } else if (w.kind() == 'p' || w.kind() == 'd') down = t >= c;
+            else if (w.kind() == 'r') {
+                holding = false;
+                down = t < c;
+            }
             // Waiting at this waypoint for its click (or the next leg): stay.
             if (t < (last ? 2 : clickTime(i, n) + 0.06f)) break;
         }
@@ -381,9 +430,14 @@ public final class Ponder {
     }
 
     /** A segment spec read: ends in cells, its options. */
-    public record Seg(int x0, int z0, int x1, int z1, boolean fit, boolean fill, int height, int dy, boolean gap, boolean ghost, boolean flip) {
+    public record Seg(int x0, int z0, int x1, int z1, boolean fit, boolean fill, int height, int dy, boolean gap, boolean ghost, boolean flip, boolean gate) {
         public Seg(int x0, int z0, int x1, int z1, boolean fit, boolean fill, int height, int dy, boolean gap) {
-            this(x0, z0, x1, z1, fit, fill, height, dy, gap, false, false);
+            this(x0, z0, x1, z1, fit, fill, height, dy, gap, false, false, false);
+        }
+
+        /** @return this with its ends at (x0, z0) and (x1, z1) */
+        public Seg at(int x0, int z0, int x1, int z1) {
+            return new Seg(x0, z0, x1, z1, fit, fill, height, dy, gap, ghost, flip, gate);
         }
     }
 
@@ -395,7 +449,7 @@ public final class Ponder {
     /** {@link #seg} with the loop's W / H ({@link #coord(String, int, int, int)}) */
     public static Seg seg(String spec, int longest, int w, int h) {
         String[] t = spec.trim().split(" +");
-        boolean fit = false, fill = false, gap = false, ghost = false, flip = false;
+        boolean fit = false, fill = false, gap = false, ghost = false, flip = false, gate = false;
         int height = Plan.FOLLOW, dy = 0;
         for (int i = 4; i < t.length; i++)
             switch (t[i]) {
@@ -404,6 +458,7 @@ public final class Ponder {
                 case "gap" -> gap = true;
                 case "ghost" -> ghost = true;
                 case "flip" -> flip = true;
+                case "gate" -> gate = true;
                 case "follow" -> height = Plan.FOLLOW;
                 case "flat" -> height = Plan.FLAT;
                 case "chain" -> height = Plan.CHAIN;
@@ -413,7 +468,7 @@ public final class Ponder {
                     dy = Integer.parseInt(t[i].substring(3));
                 }
             }
-        return new Seg(coord(t[0], longest, w, h), coord(t[1], longest, w, h), coord(t[2], longest, w, h), coord(t[3], longest, w, h), fit, fill, height, dy, gap, ghost, flip);
+        return new Seg(coord(t[0], longest, w, h), coord(t[1], longest, w, h), coord(t[2], longest, w, h), coord(t[3], longest, w, h), fit, fill, height, dy, gap, ghost, flip, gate);
     }
 
     /** @return the plate's ground level at a cell: 0, or one block up every three cells east on a slope */

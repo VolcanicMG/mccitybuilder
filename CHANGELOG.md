@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The road / wall guide shows walls (it showed roads when the road tool was used last). "Walls and roads" now shows a
+  road drawn alike, walls facing out of a loop, a gate (G) and R. Auto-route runs between two real huts, door to door.
+  Edit mode is a walkthrough: the cursor drags an end and a middle handle (the cyan strip follows, the pieces move on
+  release), selects a joint and makes it a tower, picks the whole wall, removes a segment.
+
 - Fix joints shows each joint the way the planner builds it: an inner corner was laid out like an outer one. Sets
   whose walls have a front and a back also list the other ways a joint gets built (a corner on an inward bend when the
   set has no inner corner, a T with its branch inside or facing the other way, a wall's other end, a tower at each kind

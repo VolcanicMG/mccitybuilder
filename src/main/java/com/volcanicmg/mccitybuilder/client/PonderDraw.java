@@ -48,8 +48,8 @@ final class PonderDraw {
     }
 
     static Ponder.Seg moveEnd(Ponder.Seg s, int x, int z, int dx, int dz) {
-        if (s.x1() == x && s.z1() == z) return new Ponder.Seg(s.x0(), s.z0(), x + dx, z + dz, s.fit(), s.fill(), s.height(), s.dy(), s.gap(), s.ghost(), s.flip());
-        if (s.x0() == x && s.z0() == z) return new Ponder.Seg(x + dx, z + dz, s.x1(), s.z1(), s.fit(), s.fill(), s.height(), s.dy(), s.gap(), s.ghost(), s.flip());
+        if (s.x1() == x && s.z1() == z) return s.at(s.x0(), s.z0(), x + dx, z + dz);
+        if (s.x0() == x && s.z0() == z) return s.at(x + dx, z + dz, s.x1(), s.z1());
         return s;
     }
 

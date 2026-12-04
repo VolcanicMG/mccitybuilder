@@ -26,7 +26,6 @@ final class PonderOverlays {
 
     /** Edit nodes, the gliding cursor and its click ripple, callouts with leader lines (stacked, kept on the stage). */
     void overlays(GuiGraphics g, Matrix4f m, Scene s, Ponder.Step st, long el, float t, int vx, int vy, int vw, int vh) {
-        int longest = longest();
         if (st.nodes) {
             float a = clamp01(el / 300f);
             for (Plan.Line l : s.lines()) {
@@ -39,7 +38,8 @@ final class PonderOverlays {
         }
         List<int[]> placed = new ArrayList<>();
         for (Ponder.Callout c : st.callouts) {
-            int cx = Ponder.coord(c.x(), longest, ui.loopW, ui.loopH), cz = Ponder.coord(c.z(), longest, ui.loopW, ui.loopH);
+            double[] cc = ui.at(ui.step, c.x(), c.z());
+            int cx = (int) cc[0], cz = (int) cc[1];
             float[] an = project(m, cx + 0.5f, Ponder.ground(s.ground(), cx, cz) + c.y(), cz + 0.5f);
             // A gap callout points at the gap's own box (where the layout left it).
             if (c.text().endsWith(".gap"))
@@ -77,7 +77,7 @@ final class PonderOverlays {
                 ly += 10;
             }
         }
-        Ponder.Pos cur = Ponder.cursorAt(ui.topic(), ui.step, t, longest, ui.loopW, ui.loopH);
+        Ponder.Pos cur = ui.cursor(t);
         if (cur != null) {
             int cx = (int) Math.floor(cur.x()), cz = (int) Math.floor(cur.z());
             // The pointer's tip on the cell's ground, in the world (so a moving camera carries it, never a jump).
@@ -260,14 +260,5 @@ final class PonderOverlays {
             }
             default -> ui.onClose();
         }
-    }
-
-    int longest() {
-        String tool = ui.topic().tool() != null ? ui.topic().tool() : LineView.tool != null ? LineView.tool : "wall";
-        String fam = ui.family(tool);
-        if (fam == null) return 5;
-        int lg = 0;
-        for (int l : PieceCatalogPick.runLengths(new Plan.Line(tool, 0, 0, 30, 0, ui.pack, fam, LineView.level, LineView.variant, false, false))) lg = Math.max(lg, l);
-        return Math.max(1, lg);
     }
 }

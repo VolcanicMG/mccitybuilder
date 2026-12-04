@@ -1198,6 +1198,15 @@ cells past its last piece.
   kept in cells and projected every frame, so a moving camera carries it), with a ripple and the pointer's pressed look at a click. The
   click time of a step (`Ponder.clickAt`) gates when its new pieces drop. `Step.label` is the planner's cursor label shown once the cursor
   has arrived (the loop page's "connect: L"). SelfCheck checks continuity, smoothness and the loop page's final click.
+- Tools: a topic names its tool (the shared pages show walls), a step may name another (`Step.tool`: the Walls and roads page's road);
+  each step's coordinates use its own tool's longest straight. Waypoints, marks and callouts on a segment end follow that end when `~` /
+  `gap` moved it (`Scene.moved`, `PonderScreen.at`: the step's own layout, else the step before's, so a drag presses the node it left).
+- Edit drags (`Step.move`: `p`, `d`, then `r` lets go) preview like `LineRender.renderEdit`: a flat cyan strip along every segment of the
+  step before, the pressed node (or the middle handle's segment, both ends) moved by the cursor's whole cells; the step's pieces drop at
+  the release (`clickAt`), the old ones sink then.
+- Huts (`Step.hut`, the route page): the style's residence (else builder's hut) from `Blueprints`, turned so its front door
+  (`Blueprints.front`) faces the road, the cell outside the door on the given cell; they stand from the first step and the camera frames
+  the whole stage while they are in it.
 - Text that does not fit ends in "..." with the whole text as a tooltip (`fit` in `PonderScreen`, `PlannerScreen`): the planner's panels use
   `PlannerScreen.fit(text, x, y, w)`, which adds the hover box.
 - Dev bridge: `ponder <topic> <step> [t]` opens the guide at a topic index and step (1-based), held at fraction t of the step (omitted: playing);

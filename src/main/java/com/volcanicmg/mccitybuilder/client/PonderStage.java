@@ -37,6 +37,7 @@ final class PonderStage {
     Scene scene(Ponder.Step st, String tool, String fam, int[] lens, int longest) {
         List<Ponder.Seg> segs = new ArrayList<>();
         for (String spec : st.lines) segs.add(Ponder.seg(spec, longest, ui.loopW, ui.loopH));
+        List<Ponder.Seg> spec = List.copyOf(segs);
         Map<Long, Integer> types = new HashMap<>();
         for (var en : st.joints.entrySet()) {
             String[] c = en.getKey().split(" ");
@@ -50,7 +51,7 @@ final class PonderStage {
                 Ponder.Seg s = segs.get(i);
                 for (int k = 0; s.gap() && k < 2 * longest; k++) {
                     List<Ponder.Seg> plain = new ArrayList<>(segs);
-                    plain.set(i, new Ponder.Seg(s.x0(), s.z0(), s.x1(), s.z1(), s.fit(), false, s.height(), s.dy(), true, s.ghost(), s.flip()));
+                    plain.set(i, new Ponder.Seg(s.x0(), s.z0(), s.x1(), s.z1(), s.fit(), false, s.height(), s.dy(), true, s.ghost(), s.flip(), s.gate()));
                     if (PieceCatalog.layout(ui.lines(plain, tool, fam, ground), types).shortened().get(i) >= 1) break;
                     int dx = Integer.signum(s.x1() - s.x0()), dz = Integer.signum(s.z1() - s.z0());
                     for (int q = 0; q < segs.size(); q++) segs.set(q, moveEnd(segs.get(q), s.x1(), s.z1(), dx, dz));
@@ -78,6 +79,13 @@ final class PonderStage {
             }
             List<PieceView.Part> parts = new ArrayList<>();
             List<float[]> boxes = new ArrayList<>();
+            if (!huts(st, longest, parts, boxes)) return Scene.loading(ground);
+            Map<Long, int[]> moved = new HashMap<>();
+            for (int i = 0; i < segs.size(); i++) {
+                Ponder.Seg a = spec.get(i), b = segs.get(i);
+                if (a.x0() != b.x0() || a.z0() != b.z0()) moved.put(Plan.cell(a.x0(), a.z0()), new int[]{b.x0(), b.z0()});
+                if (a.x1() != b.x1() || a.z1() != b.z1()) moved.put(Plan.cell(a.x1(), a.z1()), new int[]{b.x1(), b.z1()});
+            }
             // Ghost segments (the planner's preview): only their outlines, appearing in order along them.
             int ghosts = 0, gk = 0;
             for (int i = 0; i < lines.size(); i++) if (segs.get(i).ghost()) ghosts += lay.lines().get(i).size();
@@ -90,7 +98,7 @@ final class PonderStage {
                     ps.sort(java.util.Comparator.comparingInt(p -> Math.abs((p.box()[0] + p.box()[2]) / 2 - a[0]) + Math.abs((p.box()[1] + p.box()[3]) / 2 - a[1])));
                     for (PieceCatalog.Placed p : ps) {
                         var bp = PieceCatalog.rotated(ui.pack, p.path(), p.turns());
-                        if (bp == null) return new Scene(List.of(), List.of(), List.of(), ground, false);
+                        if (bp == null) return Scene.loading(ground);
                         int[] b = p.box(), sb = solid("ponder|" + ui.pack + "|" + p.path() + "|" + com.volcanicmg.mccitybuilder.planner.PieceLayout.normOrient(p.turns()), bp);
                         boxes.add(new float[]{b[0] + sb[0], Math.max(p.y0() + sb[1], p.level()), b[1] + sb[2], b[0] + sb[3] + 1, p.y0() + sb[4] + 1, b[1] + sb[5] + 1, col, -2,
                                 ++gk / (float) ghosts});
@@ -99,7 +107,7 @@ final class PonderStage {
                 }
                 for (PieceCatalog.Placed p : lay.lines().get(i)) {
                     var bp = PieceCatalog.rotated(ui.pack, p.path(), p.turns());
-                    if (bp == null) return new Scene(List.of(), List.of(), List.of(), ground, false);
+                    if (bp == null) return Scene.loading(ground);
                     parts.add(new PieceView.Part("ponder|" + ui.pack + "|" + p.path() + "|" + com.volcanicmg.mccitybuilder.planner.PieceLayout.normOrient(p.turns()), bp, p.box()[0], p.y0(), p.box()[1]));
                     int[] b = p.box();
                     // The outline round the blocks the piece really has, from the ground up (its buried rows are under the plate).
@@ -115,10 +123,51 @@ final class PonderStage {
                     boxes.add(new float[]{gp[0], gy, gp[1], gp[2] + 1, gy + 1.5f, gp[3] + 1, 0xFFFFB31A, -1});
                 }
             }
-            return new Scene(parts, boxes, lines, ground, lay.complete());
+            return new Scene(parts, boxes, lines, ground, lay.complete(), longest, moved);
         } finally {
             PieceCatalogPlace.groundOverride = null;
         }
+    }
+
+    /**
+     * Stands the step's huts ({@link Ponder.Step#huts}), each turned so its front door faces the way asked (the box's
+     * middle on that side when no turn has such a door) with the cell outside the door on the given cell, its hut block
+     * on the ground.
+     *
+     * @return false while a hut's blueprint loads
+     */
+    boolean huts(Ponder.Step st, int longest, List<PieceView.Part> parts, List<float[]> boxes) {
+        for (String[] h : st.huts) {
+            Blueprints.Hut hut = ui.hut();
+            if (hut == null) return ui.hutless;
+            int side = Integer.parseInt(h[2]), ax = Ponder.coord(h[0], longest, ui.loopW, ui.loopH), az = Ponder.coord(h[1], longest, ui.loopW, ui.loopH);
+            int turns = -1;
+            int[] box = null, fr = null;
+            for (int r = 0; r < 4; r++) {
+                int[] bx = Blueprints.bounds(hut.pack(), hut.path(), PieceCatalog.rotation(r));
+                if (bx == null) return false;
+                int[] f = Blueprints.front(hut.pack(), hut.path(), PieceCatalog.rotation(r));
+                if (turns < 0 || f != null && f[0] == side && (fr == null || fr[0] != side)) {
+                    turns = r;
+                    box = bx;
+                    fr = f;
+                }
+            }
+            boolean door = fr != null && fr[0] == side;
+            int fx = door ? fr[1] : (box[0] + box[3]) / 2, fz = door ? fr[2] : (box[2] + box[5]) / 2;
+            // The hut block, from the door's outside cell.
+            int hx = side == 0 ? ax - box[3] - 1 : side == 2 ? ax - box[0] + 1 : ax - fx, hz = side == 1 ? az - box[5] - 1 : side == 3 ? az - box[2] + 1 : az - fz;
+            var bp = PieceCatalog.rotated(hut.pack(), hut.path(), turns);
+            if (bp == null) return false;
+            parts.add(new PieceView.Part("ponderhut|" + hut.pack() + "|" + hut.path() + "|" + turns, bp, hx + box[0], box[1], hz + box[2]));
+            boxes.add(new float[]{hx + box[0], 0, hz + box[2], hx + box[3] + 1, box[4] + 1, hz + box[5] + 1, 0xFF4DFF4D, parts.size() - 1});
+        }
+        return true;
+    }
+
+    /** @return true for a hut standing in the scene (never dropped in or sunk) */
+    static boolean hut(PieceView.Part q) {
+        return q.key().startsWith("ponderhut|");
     }
 
     void draw(GuiGraphics g, int mx, int my) {
@@ -213,10 +262,15 @@ final class PonderStage {
         Scene s = sc.get(ui.step), prev = ui.step > 0 ? sc.get(ui.step - 1) : null;
         Set<String> before = new HashSet<>(), now = new HashSet<>();
         if (prev != null) for (PieceView.Part q : prev.parts()) before.add(id(q));
-        for (PieceView.Part q : s.parts()) now.add(id(q));
-        // The plate under this step (holes where its pieces stand), baked once; before a click step's click, only
-        // under the pieces already standing (no trench where the new ones will drop).
-        float clickAt = st.nodes ? -1 : Ponder.clickAt(st);
+        // Huts stand from the first step.
+        for (PieceView.Part q : s.parts()) {
+            now.add(id(q));
+            if (hut(q)) before.add(id(q));
+        }
+        // The plate under this step (holes where its pieces stand), baked once; before a click step's click (an edit
+        // drag's release), only under the pieces already standing (no trench where the new ones will drop).
+        float clickAt = Ponder.clickAt(st);
+        boolean drags = st.path.stream().anyMatch(w -> w.kind() == 'r');
         long wait = clickAt >= 0 ? (long) (clickAt * Ponder.STEP_MS) : 0;
         boolean held = clickAt >= 0 && el < wait;
         // The pieces going: sunk at the click when some of the step's pieces stay (an end cap stays until its corner drops), at once when the whole scene is replaced.
@@ -226,7 +280,8 @@ final class PonderStage {
             for (PieceView.Part q : prev.parts()) if (!now.contains(id(q))) leaving.add(q);
             survives = leaving.size() < prev.parts().size();
         }
-        long gone = survives ? el - wait : el;
+        // A drag moves them at its release, even when every piece changes.
+        long gone = survives || drags ? el - wait : el;
         // They stand in holes of the plate until they have sunk (else they would be buried in grass, showing as dashes).
         boolean sinking = !leaving.isEmpty() && gone < 450;
         List<PieceView.Part> standing = new ArrayList<>();
@@ -244,26 +299,30 @@ final class PonderStage {
         // A click step: until the click its new pieces are the planner's outline, growing behind the cursor; then they drop.
         int fresh0 = 0;
         for (PieceView.Part q : s.parts()) if (!before.contains(id(q))) fresh0++;
-        Ponder.Pos cur = Ponder.cursorAt(ui.topic(), ui.step, t, ui.ponderOverlays.longest(), ui.loopW, ui.loopH);
+        Ponder.Pos cur = ui.cursor(t);
         float glide = cur == null ? easeInOut(t * 2.2f) : cur.glide();
         // The piece a Ctrl tick steps: the one under the cursor's last waypoint.
         int pieceIdx = -1;
         if (!st.ticks.isEmpty() && !st.path.isEmpty()) {
             var lw = st.path.get(st.path.size() - 1);
-            int pcx = Ponder.coord(lw.x(), ui.ponderOverlays.longest(), ui.loopW, ui.loopH), pcz = Ponder.coord(lw.z(), ui.ponderOverlays.longest(), ui.loopW, ui.loopH);
+            double[] pc = ui.at(ui.step, lw.x(), lw.z());
+            int pcx = (int) pc[0], pcz = (int) pc[1];
             for (int i = 0; i < s.parts().size(); i++) {
                 var q = s.parts().get(i);
                 if (pcx >= q.x() && pcx < q.x() + q.bp().getSizeX() && pcz >= q.z() && pcz < q.z() + q.bp().getSizeZ()) pieceIdx = i;
             }
         }
         int k = 0;
+        boolean previewed = prev != null && prev.boxes().stream().anyMatch(b -> (int) b[7] == -2 && (int) b[6] == colour("cyan"));
         List<float[]> landed = new ArrayList<>();
         for (int i = 0; i < s.parts().size(); i++) {
             PieceView.Part q = s.parts().get(i);
             boolean fresh = !before.contains(id(q));
             long at = el - wait - k * STAGGER_MS;
             float u = fresh ? clamp01(at / (float) DROP_MS) : 1;
-            if (fresh && at <= 0) ghost[i] = glide >= (k + 1) / (float) fresh0 - 0.02f ? 1 : 0;
+            // (A drag shows the planner's strips instead.)
+            // After a step that showed the preview (a snap's cyan L), all of it stays cyan until the click (2).
+            if (fresh && at <= 0 && !drags) ghost[i] = previewed ? 2 : glide >= (k + 1) / (float) fresh0 - 0.02f ? 1 : 0;
             if (fresh) k++;
             land[i] = u;
             if (fresh && at <= 0) continue;
@@ -295,7 +354,8 @@ final class PonderStage {
             gr[i] = grows.get(i);
         }
         float pulse = 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 260.0);
-        Matrix4f m = PieceView.renderScene(g, parts, ui.cam, (pose, buf) -> boxes(pose, buf, s, st, pb, land, ghost, glide, el, pulse), lf, gr, sx + 1, sy + 1, sw - 2, sh - 2);
+        List<int[]> strips = prev != null && cur != null && cur.down() && drags ? strips(prev, st, cur) : List.of();
+        Matrix4f m = PieceView.renderScene(g, parts, ui.cam, (pose, buf) -> boxes(pose, buf, s, st, pb, land, ghost, glide, el, wait, pulse, strips), lf, gr, sx + 1, sy + 1, sw - 2, sh - 2);
         // Overlays in front of the scene (it was drawn deep in z).
         g.pose().pushPose();
         g.pose().translate(0, 0, 900);
@@ -308,10 +368,43 @@ final class PonderStage {
         g.pose().popPose();
     }
 
+    /**
+     * An edit drag as the planner previews it: every segment of the plan before the drag as {x0, z0, x1, z1}, what the
+     * press holds moved by the cursor's whole cells since. The press holds the end (node) under it, else the segment
+     * whose middle handle it is (both its ends, and so the joints on them).
+     */
+    List<int[]> strips(Scene prev, Ponder.Step st, Ponder.Pos cur) {
+        Ponder.Wp pw = st.path.stream().filter(w -> w.kind() == 'p').findFirst().orElseThrow();
+        double[] pc = ui.at(ui.step, pw.x(), pw.z());
+        int px = (int) pc[0], pz = (int) pc[1], dx = (int) Math.round(cur.x() - pc[0]), dz = (int) Math.round(cur.z() - pc[1]);
+        List<int[]> held = new ArrayList<>();
+        for (Plan.Line l : prev.lines()) for (int[] e : l.ends()) if (e[0] == px && e[1] == pz) held.add(e);
+        if (held.isEmpty())
+            for (Plan.Line l : prev.lines()) if ((l.x0() + l.x1()) / 2 == px && (l.z0() + l.z1()) / 2 == pz) held.addAll(List.of(l.ends()));
+        List<int[]> out = new ArrayList<>();
+        for (Plan.Line l : prev.lines()) {
+            int[] r = {l.x0(), l.z0(), l.x1(), l.z1()};
+            for (int[] e : held) {
+                if (e[0] == l.x0() && e[1] == l.z0()) {
+                    r[0] = l.x0() + dx;
+                    r[1] = l.z0() + dz;
+                }
+                if (e[0] == l.x1() && e[1] == l.z1()) {
+                    r[2] = l.x1() + dx;
+                    r[3] = l.z1() + dz;
+                }
+            }
+            out.add(r);
+        }
+        return out;
+    }
+
     /** @return the box the camera frames for a step: its new pieces (or all of them) with some plate around */
     float[] focus(Scene s, Set<String> before) {
         float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         boolean any = false;
+        // Huts and the way between them: the whole stage.
+        if (s.parts().stream().anyMatch(PonderStage::hut)) return ui.bounds.clone();
         for (boolean fresh : new boolean[]{true, false}) {
             for (float[] bx : s.boxes()) {
                 int pi = (int) bx[7];
@@ -366,9 +459,12 @@ final class PonderStage {
         return new int[]{x0, y0, z0, x1, y0 + sy, z1};
     }
 
-    /** The plate's soft shadow, then the boxes that teach something: gap and air (amber), red, cyan, white, grey (fading in as their piece lands, pulsing). */
+    /**
+     * The plate's soft shadow, then the boxes that teach something: gap and air (amber), red, cyan, white, grey (fading in
+     * as their piece lands, or from the step's click: a selection; pulsing); an edit drag's strips.
+     */
     void boxes(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buf, Scene s, Ponder.Step st, int[] pb, float[] land, float[] ghost, float glide,
-                       long el, float pulse) {
+                       long el, long wait, float pulse, List<int[]> strips) {
         VertexConsumer q = buf.getBuffer(RenderType.gui());
         Matrix4f m = pose.last().pose();
         for (int r = 3; r >= 1; r--) {
@@ -385,14 +481,21 @@ final class PonderStage {
             q.addVertex(m, pb[0] - e, yy, pb[2] - e).setColor(c);
         }
         VertexConsumer l = buf.getBuffer(RenderType.lines());
-        // End markers as the line tool draws them: the live end green, an open end faint cyan, the connect target cyan.
-        int longest = ui.ponderOverlays.longest();
+        // End markers as the line tool draws them: the live end green, an open end faint cyan, the connect target cyan;
+        // a selected joint as edit mode draws it (white, tall).
         for (String[] mk : st.marks) {
-            int x = Ponder.coord(mk[0], longest, ui.loopW, ui.loopH), z = Ponder.coord(mk[1], longest, ui.loopW, ui.loopH), y = Ponder.ground(s.ground(), x, z);
-            float a = clamp01(el / 300f) * (mk[2].equals("open") ? 0.5f : 1f);
-            float[] rgb = mk[2].equals("end") ? new float[]{0.3f, 1f, 0.3f} : new float[]{0.3f, 0.9f, 1f};
-            double e = mk[2].equals("target") ? 0.1 + 0.06 * pulse : 0.1;
-            LevelRenderer.renderLineBox(pose, l, x + e, y, z + e, x + 1 - e, y + 1.2, z + 1 - e, rgb[0], rgb[1], rgb[2], a);
+            double[] c = ui.at(ui.step, mk[0], mk[1]);
+            int x = (int) c[0], z = (int) c[1], y = Ponder.ground(s.ground(), x, z);
+            boolean sel = mk[2].equals("sel");
+            float a = clamp01((sel ? el - wait : el) / 300f) * (mk[2].equals("open") ? 0.5f : 1f);
+            float[] rgb = mk[2].equals("end") ? new float[]{0.3f, 1f, 0.3f} : sel ? new float[]{1f, 1f, 1f} : new float[]{0.3f, 0.9f, 1f};
+            double e = mk[2].equals("target") ? 0.1 + 0.06 * pulse : sel ? -0.2 : 0.1;
+            LevelRenderer.renderLineBox(pose, l, x + e, y, z + e, x + 1 - e, y + (sel ? 2.5 : 1.2), z + 1 - e, rgb[0], rgb[1], rgb[2], a);
+        }
+        // An edit drag: the plan as it would be, a flat cyan strip along each segment (LineRender's drag preview).
+        for (int[] r : strips) {
+            int y = Ponder.ground(s.ground(), r[0], r[1]) + 1;
+            LevelRenderer.renderLineBox(pose, l, Math.min(r[0], r[2]), y, Math.min(r[1], r[3]), Math.max(r[0], r[2]) + 1, y + 0.3, Math.max(r[1], r[3]) + 1, 0.3f, 0.9f, 1f, 1f);
         }
         for (float[] b : s.boxes()) {
             int c = (int) b[6], pi = (int) b[7];
@@ -404,12 +507,13 @@ final class PonderStage {
                 continue;
             }
             if (pi >= 0 && pi < ghost.length && ghost[pi] > 0) {
+                int gc = ghost[pi] == 2 ? colour("cyan") : c;
                 LevelRenderer.renderLineBox(pose, l, b[0] + 0.05, b[1] + 0.02, b[2] + 0.05, b[3] - 0.05, b[4] - 0.02, b[5] - 0.05,
-                        (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, pulse);
+                        (gc >> 16 & 255) / 255f, (gc >> 8 & 255) / 255f, (gc & 255) / 255f, pulse);
                 continue;
             }
             if (pi >= 0 && pi < land.length && land[pi] <= 0) continue;
-            float a = clamp01((el - 250) / 300f);
+            float a = clamp01((el - wait - 250) / 300f);
             if (pi >= 0 && pi < land.length) a = Math.min(a, clamp01((land[pi] - 0.6f) / 0.4f));
             // Only outlines that teach something: plain green pieces (and the plate) have none.
             if (c == 0xFF4DFF4D) continue;
