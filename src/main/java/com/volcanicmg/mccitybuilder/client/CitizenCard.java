@@ -266,7 +266,8 @@ final class CitizenCard {
         int h = fixed + (probLines.isEmpty() ? 0 : probLines.size() * 10 + 6) + foot.size() * 10;
         int x = mx + 12, y = my - 12;
         if (x + w > sw - 4) x = mx - 12 - w;
-        if (y + h > sh - 4) y = Math.max(4, my - h - 4);
+        if (y + h > sh - 4) y = my - h - 4;
+        y = Math.max(4, y);
         if (x < 4) x = 4;
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);

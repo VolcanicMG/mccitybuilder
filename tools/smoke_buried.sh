@@ -58,10 +58,12 @@ B clearlines "" >/dev/null; B clearlines "" >/dev/null
 # builder's pieces have none.
 echo "== Removing a road under a newer joint"
 SNAPS=$(ls -d "${G:-$HOME/mcdev/testing-claude}/saves/New World/data/mccitybuilder/snapshots" 2>/dev/null)
-# Last, the T's snapshots gone instead: a builder's T over an older instant road goes completely.
-nat() { grep -E "minecraft:|:" <<< "$1" | grep -vE "minecraft:(grass_block|dirt|air|short_grass|stone)" | grep -c ":"; }
+# Last, the other order: a piece without a snapshot pasted across an older instant road goes completely.
+# One "y row col block" per cell of a blocks answer that isn't natural ground or air.
+worked() { awk '/^origin=/ { next } /^. [a-z_0-9]+:/ { id[substr($0, 1, 1)] = $2; next } /^y=/ { y = $0; row = 0; next }
+  { row++; for (i = 1; i <= length($0); i++) { b = id[substr($0, i, 1)]; if (b != "" && b !~ /^minecraft:(grass_block|dirt|short_grass)$/) print y, row, i, b } }' <<< "$1" | sort; }
 for nosnap in 0 1 2; do
-tag=""; [ $nosnap = 1 ] && tag=" (no snapshot)"; [ $nosnap = 2 ] && tag=" (the T without one)"
+tag=""; [ $nosnap = 1 ] && tag=" (no snapshot)"; [ $nosnap = 2 ] && tag=" (older road)"
 sl_hill -3530 -4616 -4586 64 1 0 40 0
 ans=$(B pack Colonial); sleep 4; B tool off >/dev/null; B tool road >/dev/null; sleep 6
 B slopes "family road:infrastructure/roads" >/dev/null; sleep 2; B clearlines "" >/dev/null; B clearlines "" >/dev/null
@@ -78,6 +80,22 @@ snap0=$(find "$SNAPS" -type f 2>/dev/null | sort)
 B drawline "road $xa,$z $xb,$z" >/dev/null; sleep 4; B fillgaps >/dev/null; sleep 2; sl_build; sleep 12
 snapA=$(comm -13 <(echo "$snap0") <(find "$SNAPS" -type f 2>/dev/null | sort))
 [ "$(B lineinfo | grep -c " $xa,$z>$xb,$z built=true")" = 1 ] || step "under a joint: the first road builds" fail "$(B lineinfo)"
+if [ $nosnap = 2 ]; then
+  ln=$(B lineinfo | grep " $xa,$z>$xb,$z built=true" | cut -d' ' -f1)
+  read -r pp ax ay az pr pb <<< "$(B pieces "$ln" | awk 'NF > 4' | head -1)"
+  box="$((ax - 12)) 60 $((az - 12)) $((ax + 12)) 74 $((az + 12))"; rot2=$(((pr % 4 + 1) % 4))
+  B cmd "gamerule randomTickSpeed 0" >/dev/null; sleep 1
+  w0=$(worked "$(B blocks "$box")"); s1=$(find "$SNAPS" -type f | sort)
+  B deco "3 Colonial $pp $ax $ay $az $rot2" >/dev/null; sleep 8
+  w1=$(worked "$(B blocks "$box")"); f2=$(comm -13 <(echo "$s1") <(find "$SNAPS" -type f | sort))
+  while read -r f; do [ -n "$f" ] && rm -f "$f"; done <<< "$f2"
+  B deco "7 Colonial $pp $ax $ay $az $rot2" >/dev/null; sleep 8
+  w2=$(worked "$(B blocks "$box")"); own=$(comm -13 <(echo "$w0") <(echo "$w1")); left=$(comm -12 <(echo "$own") <(echo "$w2") | grep -c .)
+  echo "NOTE  under a joint$tag: $pp $ax $ay $az $pr; $(grep -c . <<< "$w0") cells -> $(grep -c . <<< "$w1") -> $(grep -c . <<< "$w2"), $(grep -c . <<< "$own") its own"
+  [ -n "$f2" ] && [ "$(grep -c . <<< "$own")" -gt 10 ] && [ "$left" = 0 ] && step "under a joint$tag: a piece without a snapshot across it goes completely" ok || step "under a joint$tag: a piece without a snapshot across it goes completely" fail "$left left: $(comm -12 <(echo "$own") <(echo "$w2") | head -5 | tr '\n' ' ')"
+  B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B cmd "gamerule randomTickSpeed 3" >/dev/null; B clearlines "" >/dev/null; B clearlines "" >/dev/null
+  continue
+fi
 r=$(B drawline "road $xa,$((z - 10)) $xa,$((z + 10))"); sleep 4; B fillgaps >/dev/null; sleep 2; li=$(B lineinfo | grep "built=false"); sl_build; sleep 15
 if [ $nosnap = 1 ]; then
   [ -n "$snapA" ] || step "under a joint$tag: the old road's snapshots found" fail "in $SNAPS"
@@ -90,27 +108,15 @@ box="${tx0:-$((xa - 4))} 62 ${tz0:-$((z - 4))} ${tx1:-$xa} 72 ${tz1:-$((z + 4))}
 [ -n "$tb" ] || step "under a joint$tag: the T's box" fail "no junction piece at $xa,$z"
 # (Grass spreading on its own would read as a change.)
 B cmd "gamerule randomTickSpeed 0" >/dev/null; sleep 1
-if [ $nosnap = 2 ]; then
-  f2=$(comm -13 <(echo "$snap0"; echo "$snapA") <(find "$SNAPS" -type f 2>/dev/null | sort)); f2=$(grep -vxF "$snapA" <<< "$f2")
-  while read -r f; do [ -n "$f" ] && rm -f "$f"; done <<< "$f2"
-fi
 tee0=$(B blocks "$box"); ov=$(B overlaps | head -1)
-if [ $nosnap = 2 ]; then
-  B removeline "$xa $((z - 10)) $xa $z take" >/dev/null; B removeline "$xa $z $xa $((z + 10)) take" >/dev/null; sleep 12
-  tee1=$(B blocks "$box")
-  echo "NOTE  under a joint$tag: blocks $(nat "$tee0") -> $(nat "$tee1")"
-  same=$(comm -12 <(sort <<< "$tee0") <(sort <<< "$tee1") | grep -vE "minecraft:(grass_block|dirt|air|short_grass|stone)" | grep -c ":")
-  [ -n "$f2" ] && [ "$(nat "$tee0")" -gt 20 ] && [ "$same" = 0 ] && step "under a joint$tag: a builder's T over an older instant road goes completely" ok || step "under a joint$tag: a builder's T over an older instant road goes completely" fail "$same left: $(comm -12 <(sort <<< "$tee0") <(sort <<< "$tee1") | grep -vE 'minecraft:(grass_block|dirt|air|short_grass|stone)' | head -5 | tr '\n' ' ')"
-  B removeline "$xa $z $xb $z take" >/dev/null; sleep 8; B cmd "gamerule randomTickSpeed 3" >/dev/null; B clearlines "" >/dev/null; B clearlines "" >/dev/null
-  continue
-fi
 B removeline "$xa $z $xb $z take" >/dev/null; sleep 12
 tee1=$(B blocks "$box"); left=$(B lineinfo | grep -c " $xa,$z>$xb,$z built=true")
 echo "NOTE  under a joint$tag: $r; $li; box $box; overlaps $ov; still there $left"
 [ -n "$li" ] && [ "$left" = 0 ] && [ "$(wc -l <<< "$tee0")" -gt 20 ] && [ "$tee0" = "$tee1" ] && step "under a joint$tag: removing the older road leaves the T whole" ok || step "under a joint$tag: removing the older road leaves the T whole" fail "$r $(head -12 <<< "$tee0" | grep minecraft; diff <(echo "$tee0") <(echo "$tee1") | head -20 | tr '\n' ' ')"
 B removeline "$xa $((z - 10)) $xa $z take" >/dev/null; B removeline "$xa $z $xa $((z + 10)) take" >/dev/null; sleep 10
 tee2=$(B blocks "$box")
-[ "$(nat "$tee2")" = 0 ] && step "under a joint$tag: then the T removed, nothing of either road is left" ok || step "under a joint$tag: then the T removed, nothing of either road is left" fail "$(nat "$tee2") left: $(grep ":" <<< "$tee2" | grep -vE 'minecraft:(grass_block|dirt|air|short_grass|stone)' | head -5 | tr '\n' ' ')"
+n2=$(worked "$tee2" | grep -c .)
+[ -n "$tee2" ] && [ "$n2" = 0 ] && step "under a joint$tag: then the T removed, nothing of either road is left" ok || step "under a joint$tag: then the T removed, nothing of either road is left" fail "$n2 left: $(worked "$tee2" | head -5 | tr '\n' ' ')"
 B cmd "gamerule randomTickSpeed 3" >/dev/null; B clearlines "" >/dev/null
 done
 sl_hill -3530 -4616 -4586 64 19 2 30 2

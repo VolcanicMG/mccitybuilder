@@ -316,7 +316,10 @@ final class InstantBuildClear {
         return same >= other;
     }
 
-    /** @return a stand-in "before" for a piece without a snapshot: the refill, in the cells where a newer snapshot holds the piece's block */
+    /**
+     * @return a stand-in "before" for a piece without a snapshot: the refill, in the cells where the oldest newer snapshot
+     * (the one {@link Snapshots#handOver} gives it to) holds the piece's block; soil stays soil
+     */
     private static Snapshots.Snap refill(Blueprint bp, BlockPos origin, int top, BlockState surface, List<Snapshots.Snap> newer) {
         short[][][] st = bp.getStructure();
         BlockState[] palette = bp.getPalette(), fill = {net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), surface};
@@ -327,13 +330,15 @@ final class InstantBuildClear {
             for (int z = 0; z < sz; z++)
                 for (int x = 0; x < sx; x++) {
                     BlockState want = palette[st[dy][z][x]];
-                    if (want.isAir() || isPlaceholder(want)) continue;
+                    if (want.isAir() || isPlaceholder(want) || want.is(net.minecraft.tags.BlockTags.DIRT)) continue;
                     BlockPos w = origin.offset(x, dy, z);
+                    Snapshots.Snap old = null;
                     for (Snapshots.Snap y : newer) {
                         int i = y.at(w);
-                        if (i >= 0 && y.cells()[i] >= 0 && y.palette()[y.cells()[i]].getBlock() == want.getBlock())
-                            out.cells()[out.index(x, dy, z)] = w.getY() < top ? 1 : w.getY() == top ? 2 : 0;
+                        if (i >= 0 && y.cells()[i] >= 0 && (old == null || y.time() < old.time())) old = y;
                     }
+                    if (old != null && old.palette()[old.cells()[old.at(w)]].getBlock() == want.getBlock())
+                        out.cells()[out.index(x, dy, z)] = w.getY() < top ? 1 : w.getY() == top ? 2 : 0;
                 }
         return out;
     }

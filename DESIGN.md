@@ -287,7 +287,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   records added since) or a building's corners, a hut or an item-holding entity's support; liquids drained first;
   storage now holding items hands them to the player (or drops them at the player) first; break events per removed
   block and a place event per chunk, all or nothing; placed bottom up; the file is deleted afterwards. Older
-  placements (no file) keep match-and-refill. Survival is unchanged (a REMOVE order drops the file). Over 262,144
+  placements (no file) and builders' pieces keep match-and-refill: a snapshot over them that holds mostly their blocks
+  (`InstantBuildClear.holds`; air and soil don't count) is newer, its cells stay, and it takes the refill over as its
+  "before", so nothing comes back when it goes; any other is older and doesn't keep their blocks standing. Survival is unchanged (a REMOVE order drops the file). Over 262,144
   cells, or with the folder over 512 MB, no snapshot is taken (logged).
 - DECO_MOVE: the DECO paste at the target, then the container copy and the matching delete of the old (from +
   fromRot). DECO_REMOVE_ORDER: MineColonies' `WorkOrderDecoration` with REMOVE (the builder removes whatever stands
@@ -686,7 +688,9 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   blocks replace the hill; substitution leaves it on the deck; a one-layer piece: 0). The bounds are taken from where
   plain Follow ground puts the piece (its own centre ground + dy), except that land elsewhere under it never stays over its deck (`PieceLayoutHeights.bounds`: the
   lowest level is the highest of its own ground and `land`, less its cut; `land` is the highest slice across the run by the
-  slice's middle height, so a ridge counts and a trunk doesn't): the ridge raises the piece, even past its raise (uneven ground below a rigid
+  slice's middle height of natural ground (`PieceCatalogPlace.terrain`: worked blocks on it don't count), so a ridge counts and
+  a wall or trunk doesn't; the piece's own centre ground is the plain surface, so a road still goes onto a platform). The end
+  tiles a joint levels take the same bound before the joint does; a built joint's level wins): the ridge raises the piece, even past its raise (uneven ground below a rigid
   piece isn't held against it). Joints and one-piece runs take the same bound. Deep blueprints (Caledonia: 8 layers of dirt below, air above) split the climb either way (a
   3-block terrace under 19-long tiles is 2 up / 2 down, not 4 either way); thin ones (Shogun / Byzantine straights,
   12 x 1 x 4) only rise 1 per piece. Out of reach of every piece's cover too, the segment is flagged (below) and the
@@ -1185,7 +1189,7 @@ cells past its last piece.
 
 - Shift / Ctrl + wheel while drawing (Shift alone before the first click with nothing hovered) changes `LineView.dy`
   (`LineWheel.draftStep`), for the segment being drawn and the chain's next ones (one going straight on takes it:
-  `LineView.onward`); `endChain` sets it back to 0.
+  `LineView.onward`); `endChain` and the tool going off set it back to 0, the undo snapshots hold it.
 - Shift + wheel on a hovered planned segment (road / wall tool on, not drawing, not editing) changes its `dy` (the PgUp / PgDn offset);
   Ctrl + wheel changes `PlanView.pieceDy` for the hovered piece (key: `Plan.pieceKey` = tool + the piece's box corner, not the segment's own key, which changes on a split / join, so steps survive a branch start, a T, drawing across and their Undo; `prunePieceDy` drops keys whose corner lies inside no same-tool segment any more). A hut ghost keeps Shift + wheel,
   the camera zoom keeps the plain wheel.
