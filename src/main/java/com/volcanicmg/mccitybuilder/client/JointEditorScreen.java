@@ -353,6 +353,16 @@ final class JointEditorScreen extends Screen {
     record Layout(String jointPath, int turn, Blueprint jointBp, PieceLayout.Grid joint, int[] jb, int width, int run, List<Run> runs, String jkey, int jrot, boolean tower) {
     }
 
+    /**
+     * @return whether a run meets its joint: it touches with a fair match, or the search found no contact but it lines
+     * up with the joint all the same ({@link PieceLayoutAlign#lineUp}: stakes and posts with air between them)
+     */
+    static boolean meets(Layout lay, Run r) {
+        PieceLayout.Fit f = r.fit();
+        if (f.depth() >= 0) return f.match() >= 0.3;
+        return PieceLayoutAlign.lineUp(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, f.shift()) >= 0.5;
+    }
+
     List<int[]> runBoxes(Layout lay, Run r) {
         return PieceLayout.boxes(new int[]{0, 0}, r.out(), r.fit().off(), List.of(lay.run, lay.run), lay.width, r.fit().shift());
     }
@@ -750,8 +760,7 @@ final class JointEditorScreen extends Screen {
         Layout l = layout();
         if (l == null) return;
         for (int i = 0; i < l.runs.size(); i++) {
-            PieceLayout.Fit f = l.runs.get(i).fit();
-            if (f.depth() < 0 || f.match() < 0.3) {
+            if (!meets(l, l.runs.get(i))) {
                 runSel = i;
                 break;
             }

@@ -137,10 +137,19 @@ if [[ "$LIVE_PROBE" == *J* ]]; then
   jshot Shogun wall:walls/palisades "T-junction, branch" pal-tee-inside
   jshot Shogun wall:walls/palisades "End cap, other" pal-end-other
   jshot Shogun wall:walls/palisades "Tower at an inner" pal-tower-inner
-  pr "J Shogun palisades issues: $(B inv "issues|wall:walls/palisades|1" | tr '\n' ';')"
+  pr "J Shogun palisades issues: $(B inv "issues|wall:walls/palisades|1|n" | tr '\n' ';')"
   jshot "Medieval Oak" wall:walls "Corner on an inner bend (turning left)" oak-corner-inward
   jshot "Medieval Oak" wall:walls "T-junction, branch" oak-tee-inside
-  pr "J Medieval Oak issues: $(B inv "issues|wall:walls|1" | tr '\n' ';')"
+  pr "J Medieval Oak issues: $(B inv "issues|wall:walls|1|n" | tr '\n' ';')"
   jshot Colonial road:infrastructure/roads "End cap" colonial-road-end
+fi
+if [[ "$LIVE_PROBE" == *K* ]]; then
+  # K: close-ups of a joint case from several angles: KPACK, KFAM, KCASE (label), shots kview-<n>.
+  B pack "${KPACK:-Shogun}" >/dev/null; for i in $(seq 60); do [ "$(B inv info)" != loading ] && break; sleep 1; done
+  B close >/dev/null; sleep 1
+  for i in $(seq 40); do a=$(B inv "open|${KFAM:-wall:walls/palisades}|1|${KCASE:-Corner (turning left)}"); [ "$a" = ok ] && break; sleep 1; done
+  sleep 5; pr "K $a"; [ -n "${KDUMP:-}" ] && { B inv "issues|${KFAM:-wall:walls/palisades}|1|n" | sed 's/^/PROBE K /'; B close >/dev/null; exit 0; }
+  n=0; for v in "30 25 2.2" "120 25 2.2" "210 25 2.2" "300 25 2.2" "0 89 2"; do n=$((n + 1)); B view "$v" >/dev/null; sleep 2; B screenshot "kview-$n" >/dev/null; sleep 1; done
+  B view free >/dev/null; B close >/dev/null
 fi
 echo "PROBE done"

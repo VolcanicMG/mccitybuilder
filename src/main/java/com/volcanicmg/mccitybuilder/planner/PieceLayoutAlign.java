@@ -98,6 +98,36 @@ public final class PieceLayoutAlign {
     }
 
     /**
+     * How well a run the contact search missed still lines up with the joint, seen along the run: the joint's near
+     * layers and the run's first ones (each as deep as the run is wide) laid over each other. Sparse pieces (stakes,
+     * posts) never fill half of one layer, so the search finds no contact even where they continue the joint's line.
+     *
+     * @return the smaller of the share of the run's end the joint covers and the share of the joint's face within the
+     * run's span the run covers (0 to 1; 0.5 or more: it lines up)
+     */
+    public static double lineUp(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift) {
+        int si = straight.inset((d + 2) % 4), edge = reach(c, d, jb), ref = d % 2 == 0 ? c[1] : c[0];
+        int[] sbox0 = boxes(c, d, edge, List.of(run), width, 0).get(0);
+        int ja = (d % 2 == 0 ? jb[1] : jb[0]) - ref, sa = (d % 2 == 0 ? sbox0[1] : sbox0[0]) - ref;
+        int jl = d % 2 == 0 ? joint.sx() : joint.sz(), sl = d % 2 == 0 ? straight.sx() : straight.sz();
+        Set<Long> S = new java.util.HashSet<>(), J = new java.util.HashSet<>();
+        for (int i = si; i < Math.min(sl, si + Math.max(1, width)); i++)
+            for (long v : visible(straight.profile((d + 2) % 4, i, sa, false), straight)) S.add(v + shift);
+        if (S.isEmpty()) return 0;
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (long v : S) {
+            lo = Math.min(lo, (int) (v & 0xFFFF));
+            hi = Math.max(hi, (int) (v & 0xFFFF));
+        }
+        for (int i = 0; i < Math.min(jl, Math.max(1, width)); i++)
+            for (long v : visible(joint.profile(d, i, ja, false), joint)) if ((v & 0xFFFF) >= lo && (v & 0xFFFF) <= hi) J.add(v);
+        if (J.isEmpty()) return 0;
+        int hit = 0;
+        for (long v : S) if (J.contains(v)) hit++;
+        return Math.min((double) hit / S.size(), (double) hit / J.size());
+    }
+
+    /**
      * Whether a run placed by hand ({@link #fitAt}) leaves a through-opening between itself and the joint piece: a whole
      * slice across the run's axis with no block at all, between where the joint ends and the run begins. For a wall
      * that is air from the base to the top across its whole thickness (a hole you could see or walk through); for a

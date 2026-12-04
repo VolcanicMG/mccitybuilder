@@ -162,13 +162,29 @@ final class JointTuning {
         return false;
     }
 
-    /** @return each case of a family with its issues ("label: [overlap, opening]"), one per line (the dev bridge) */
-    static String issuesDump(String pack, String fam, int lvl) {
+    /**
+     * @param runs also each run's numbers: "{out shift/depth match centre-offset}"
+     * @return each case of a family with its issues ("label: [overlap, opening]"), one per line (the dev bridge)
+     */
+    static String issuesDump(String pack, String fam, int lvl, boolean runs) {
         JointEditorScreen e = new JointEditorScreen(pack, fam, PieceSets.Role.CORNER, -1);
         e.lvl = lvl;
         StringBuilder sb = new StringBuilder();
         Map<Case, Verdict> vs = e.verdicts(e.cases());
-        for (var en : vs.entrySet()) sb.append(e.caseLabel(en.getKey())).append(": ").append(en.getValue().loading() ? "loading" : en.getValue().issues()).append('\n');
+        for (var en : vs.entrySet()) {
+            sb.append(e.caseLabel(en.getKey())).append(": ").append(en.getValue().loading() ? "loading" : en.getValue().issues());
+            Layout l = runs ? e.layout(en.getKey().role(), en.getKey().kase(), en.getKey().faces(), -1) : null;
+            if (l != null)
+                for (Run r : l.runs()) {
+                    int[] b = e.runBoxes(l, r).get(0);
+                    int lat = r.out() % 2 == 0 ? 1 : 0;
+                    sb.append(String.format(" {%d %d/%d %.2f %d line %.2f%s box %s jb %s}", r.out(), r.fit().shift(), r.fit().depth(), r.fit().match(), b[lat] + b[lat + 2] - l.jb()[lat] - l.jb()[lat + 2],
+                            PieceLayoutAlign.lineUp(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), r.fit().shift()),
+                            PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), r.fit().shift(), r.fit().depth(), false) ? " OPEN" : "",
+                            java.util.Arrays.toString(b), java.util.Arrays.toString(l.jb())));
+                }
+            sb.append('\n');
+        }
         return sb.toString();
     }
 
@@ -241,10 +257,12 @@ final class JointTuning {
             PieceLayout.Fit f = r.fit();
             overlap |= PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth());
             opening |= PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth(), road);
-            nofit |= f.depth() < 0 || f.match() < 0.3;
+            nofit |= !ui.meets(l, r);
             int[] b = ui.runBoxes(l, r).get(0);
             int lat = r.out() % 2 == 0 ? 1 : 0;
-            off |= Math.abs(b[lat] + b[lat + 2] - l.jb()[lat] - l.jb()[lat + 2]) > 2;
+            // A run continuing the joint's face (a piece whose arms sit off its middle by design) isn't off-centre.
+            boolean continues = f.depth() >= 0 ? f.match() >= 0.9 : ui.meets(l, r);
+            off |= !continues && Math.abs(b[lat] + b[lat + 2] - l.jb()[lat] - l.jb()[lat + 2]) > 2;
             // One road running through (opposite arms, the same straight) must sit on one line.
             for (Run o : l.runs())
                 if (o.out() == (r.out() + 2) % 4 && r.out() < o.out() && java.util.Arrays.equals(r.grid().ids(), o.grid().ids()))

@@ -259,7 +259,8 @@ final class JointEditorDraw {
             Run r = lay.runs().get(i);
             PieceLayout.Fit f = r.fit();
             boolean bad = r.bad() || PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), lay.jb(), lay.joint(), r.grid(), lay.width(), lay.run(), f.shift(), f.depth());
-            st[i] = com.volcanicmg.mccitybuilder.planner.JointHelp.armState(bad, f.depth(), f.match());
+            // A run that lines up without contact (stakes) counts as touching.
+            st[i] = com.volcanicmg.mccitybuilder.planner.JointHelp.armState(bad, JointEditorScreen.meets(lay, r) ? 0 : -1, 1);
         }
         return st;
     }

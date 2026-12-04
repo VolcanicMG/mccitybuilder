@@ -823,10 +823,19 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   Save skips drafts that would break blocks and says how many (`PieceSets.saveable`); Reset returns a run to auto.
 - Joint check and editor helpers (`JointEditorScreen.openCheck(pack, family)`; package-private, called by the set-up
   screen's "Check joints" and by the editor's own button): lays out every joint case the family has (corner and inner
-  corner in both hands, T, cross, tower, end cap) against its main straight with `layout(role, case, flipped, turn)`
+  corner in both hands, T, cross, tower, end cap) against its main straight with `layout(role, case, faces, turn)`
   (the same code as the editor, so saved and drafted alignments count) and lists each as OK or with its problems:
-  overlap (`PieceLayoutAlign.destructiveAt` on the laid-out fit), no fit (no contact or a Jaccard match under 0.3),
-  off-centre (a run's lateral centre more than a cell from the joint box's). Fix opens the editor on that case with the
+  overlap (`PieceLayoutAlign.destructiveAt` on the laid-out fit), no fit (`JointEditorScreen.meets`: no contact or a
+  Jaccard match under 0.3, unless a run without contact still lines up, `PieceLayoutAlign.lineUp` >= 0.5: the joint's
+  and the run's near layers, each as deep as the run is wide, cover each other both ways; stakes and posts never fill
+  half a layer), off-centre (a run's lateral centre more than a cell from the joint box's, unless it continues the
+  joint's face: match >= 0.9 or lined up, a piece whose arms sit off its middle by design). Walls face: a wall's
+  straight is placed by the side it faces out (`PieceLayout.outside`), so each case carries `faces`, a per-wall flip
+  of its own layout; corners lay out as the planner uses them (`facing`: an inner corner where the walls' outside wraps
+  the bend). Where the straight differs from itself turned round, the list adds the layouts the planner also builds:
+  a corner on the other bend when the set lacks that piece, a T's branch on the main wall's inside, a wall's other end,
+  a tower at a corner / inner corner / T / crossing / end; Advanced's "Flip this wall" reaches any other mix. Each
+  layout has its own alignment keys. Fix opens the editor on that case with the
   first no-fit run selected. The editor's case list (both modes; `JointEditorDraw.caseList`) shows the same verdicts,
   the shown case highlighted, and Advanced adds Prev / Next. A corner opens on its first case (turning left). Both modes
   draw a side panel (`JointEditorDraw.framed`) as tall as its content: header (Advanced / Simple), a body that scrolls
