@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- The road / wall guide shows walls (it showed roads when the road tool was used last). "Walls and roads" now shows a
+- The road / wall guide shows walls on its wall pages (it showed roads when the road tool was used last); Gaps and
+  Building show a road. Edit mode and Joints use a wall with tower pieces (the stone wall) when the style has one. "Walls and roads" now shows a
   road drawn alike, walls facing out of a loop, a gate (G) and R. Auto-route runs between two real huts, door to door.
   Edit mode is a walkthrough: the cursor drags an end and a middle handle (the cyan strip follows, the pieces move on
   release), selects a joint and makes it a tower, picks the whole wall, removes a segment.

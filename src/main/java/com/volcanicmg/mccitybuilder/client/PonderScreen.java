@@ -1,5 +1,6 @@
 package com.volcanicmg.mccitybuilder.client;
 
+import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.planner.Ponder;
 import java.util.ArrayList;
@@ -182,7 +183,17 @@ final class PonderScreen extends Screen {
     String family(String tool) {
         List<String> keys = PieceCatalog.familyKeys(pack, tool);
         String cur = tool.equals("wall") ? LineView.wallFamily : LineView.roadFamily;
-        return keys == null || keys.isEmpty() ? null : cur != null && keys.contains(cur) ? cur : keys.get(0);
+        if (keys == null || keys.isEmpty()) return null;
+        String pick = cur != null && keys.contains(cur) ? cur : keys.get(0);
+        // A page that types a tower takes a wall family with tower pieces (the stone wall), so the tower shows.
+        if (tool.equals("wall") && topic().steps().stream().anyMatch(s -> s.joints.containsValue(Plan.J_TOWER)) && !towers(pick))
+            for (String k : keys) if (towers(k)) return k;
+        return pick;
+    }
+
+    private boolean towers(String key) {
+        PieceSets.Family f = PieceCatalog.familyOf(pack, key);
+        return f != null && !PieceCatalogSetup.groups(pack, f, PieceSets.Role.TOWER).isEmpty();
     }
 
     /** @return the tool a step's pieces come from: its own, else its topic's */

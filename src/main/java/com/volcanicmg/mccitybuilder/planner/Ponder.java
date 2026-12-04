@@ -180,7 +180,7 @@ public final class Ponder {
                 // The cursor hovers the segment (two notches step all of it up), then one piece (Ctrl: just that piece steps).
                 s("height", 6).slope().line("0 0 3L 0 flat dy=2").keys("#shift", "/", "Ctrl", "+", "#wheel").cursor("L", "0", false).cursor("2L-3", "0", false)
                         .tick(0.34f, true).tick(0.46f, true).tick(0.66f, false));
-        topic("gaps", "wall",
+        topic("gaps", "road",
                 s("gaps", 1).line("0 0 2L+4 0 gap", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").call("L", "0", 6, "mccitybuilder.ponder.call.gap"),
                 s("gaps", 2).line("0 0 2L+4 0 gap fill", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~").keys("F").call("L", "0", 6, "mccitybuilder.ponder.call.filled"),
                 s("gaps", 3).line("0 0 2L+4 0 gap", "0 0 0 L ~ flip", "2L+4 0 2L+4 L ~", "L -4 L 4").colour(3, "red"),
@@ -199,7 +199,7 @@ public final class Ponder {
                 s("edit", 6).line(ea3, eb3).nodes().joint("2L -4", Plan.J_TOWER).colour(0, "cyan").colour(1, "cyan").keys("#alt", "+", "#click", "/", "#tab")
                         .cursor("L", "-4", true).call("2L", "L", 6, "mccitybuilder.ponder.call.whole"),
                 s("edit", 7).line(ea3).nodes().keys("#delete").cursor("2L", "L", true));
-        topic("building", "wall",
+        topic("building", "road",
                 s("building", 1).line("0 0 2L 0", "2L 0 2L L ~"),
                 s("building", 2).line("0 0 2L 0", "2L 0 2L L ~").colour(0, "grey").colour(1, "grey"),
                 s("building", 3).line("0 0 2L 0", "2L 0 2L L ~").colour(0, "grey").colour(1, "grey").keys("#rmb").call("L", "0", 6, "mccitybuilder.ponder.call.locked"),

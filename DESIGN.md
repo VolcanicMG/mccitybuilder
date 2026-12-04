@@ -1198,7 +1198,8 @@ cells past its last piece.
   kept in cells and projected every frame, so a moving camera carries it), with a ripple and the pointer's pressed look at a click. The
   click time of a step (`Ponder.clickAt`) gates when its new pieces drop. `Step.label` is the planner's cursor label shown once the cursor
   has arrived (the loop page's "connect: L"). SelfCheck checks continuity, smoothness and the loop page's final click.
-- Tools: a topic names its tool (the shared pages show walls), a step may name another (`Step.tool`: the Walls and roads page's road);
+- Tools: a topic names its tool (most pages walls, Gaps / Building / Auto-route roads; a page that types a tower takes a wall family with
+  tower pieces when the style has one), a step may name another (`Step.tool`: the Walls and roads page's road);
   each step's coordinates use its own tool's longest straight. Waypoints, marks and callouts on a segment end follow that end when `~` /
   `gap` moved it (`Scene.moved`, `PonderScreen.at`: the step's own layout, else the step before's, so a drag presses the node it left).
 - Edit drags (`Step.move`: `p`, `d`, then `r` lets go) preview like `LineRender.renderEdit`: a flat cyan strip along every segment of the
