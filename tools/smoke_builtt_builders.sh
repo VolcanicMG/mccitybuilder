@@ -57,6 +57,11 @@ else
     gy=$(B ground "$cx $cz"); [[ "$gy" =~ ^-?[0-9]+$ ]] || gy=$py
     B camera "$cx $cz $((gy + 38)) 0 75" >/dev/null; sleep 1
     a="$((cx - 18)),$cz"; b="$((cx + 18)),$cz"
+    # The land as it is, kept deep underground (vanilla clone; above it the planner would take the copy for the ground):
+    # taking down what builders built leaves the land they cut away (their pieces have no snapshot, only match-and-refill),
+    # so the second part gets it back to build on the same land. The test world is a fresh copy per launch.
+    land="$((cx - 24)) $((gy - 6)) $((cz - 22)) $((cx + 24)) $((gy + 8)) $((cz + 16))"; set -- $land; deep=$((-50 - $2))
+    B cmd "clone $land $1 $(($2 + deep)) $3" >/dev/null; landPre=$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 6)) $((gy + 8)))
     B drawline "road $a $b" >/dev/null; sleep 1.5
     if ! bb_build || ! bb_wait road "$a" "$b"; then step "builder T: the straight road is ordered" fail "$(B lineinfo | tail -3)"
     else
@@ -129,6 +134,11 @@ else
       for seg in "$cx $((cz - 20)) $cx $cz" "$cx $((cz + 14)) $cx $cz" "$((cx - 18)) $cz $cx $cz" "$cx $cz $((cx + 18)) $cz" "$((cx - 18)) $cz $((cx + 18)) $cz"; do
         B removeline "$seg take" >/dev/null; sleep 4
       done
+      # The land back as it was before the first part (the builders' cuts stay after their pieces are taken down).
+      set -- $land; sleep 4
+      B cmd "clone $1 $(($2 + deep)) $3 $4 $(($5 + deep)) $6 $1 $2 $3" >/dev/null; sleep 1
+      landNow=$(bb_tops $((cx - 18)) $((cx + 18)) "$cz" $((gy - 6)) $((gy + 8)))
+      [ "$landNow" = "$landPre" ] && step "builder T: the land put back for the second part" ok || step "builder T: the land put back for the second part" fail "[$landNow] vs [$landPre]"
       # A T into a road placed but not built yet (its orders still open). Started orders: refused, nothing changes.
       # Unstarted: their orders go, the replacement is ordered in their place, and building everything gives the T.
       B materials "mode ${BB_MODE:-BUILDERS}" >/dev/null; sleep 1
@@ -165,6 +175,8 @@ else
       for seg in "$cx $((cz + 14)) $cx $cz" "$((cx - 18)) $cz $cx $cz" "$cx $cz $((cx + 18)) $cz" "$((cx - 18)) $cz $((cx + 18)) $cz"; do
         B removeline "$seg take" >/dev/null; sleep 4
       done
+      # The land as found, and its copy gone.
+      set -- $land; B cmd "clone $1 $(($2 + deep)) $3 $4 $(($5 + deep)) $6 $1 $2 $3" >/dev/null; B cmd "fill $1 $(($2 + deep)) $3 $4 $(($5 + deep)) $6 stone" >/dev/null
     fi
   fi
   B materials "mode INSTANT" >/dev/null

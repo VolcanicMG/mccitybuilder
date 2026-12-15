@@ -290,7 +290,10 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   placements (no file) and builders' pieces keep match-and-refill: a snapshot over them that holds mostly their blocks
   (`InstantBuildClear.holds`; air and soil don't count) is newer, its cells stay, and it takes the refill over as its
   "before", so nothing comes back when it goes; any other is older and doesn't keep their blocks standing. Survival is unchanged (a REMOVE order drops the file). Over 262,144
-  cells, or with the folder over 512 MB, no snapshot is taken (logged).
+  cells, or with the folder over 512 MB, no snapshot is taken (logged). Consequence (measured on a hill, smoke_builtt_builders): taking down a road builders
+  built (orders) leaves the land they cut away above its deck and refills only to the deck's foot, so the land is lower
+  than before (67 -> 65 there); an Instant road taken down restores it exactly. The builder-T smoke puts the land back with a
+  vanilla clone (kept underground: above the site the planner would take the copy for the ground) before its second part.
 - DECO_MOVE: the DECO paste at the target, then the container copy and the matching delete of the old (from +
   fromRot). DECO_REMOVE_ORDER: MineColonies' `WorkOrderDecoration` with REMOVE (the builder removes whatever stands
   at the blueprint's solid positions), MANAGE_HUTS, owned chunks, one order per location, the 64 open-order cap.
