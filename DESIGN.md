@@ -678,7 +678,12 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   joint pieces of every segment of a Build first, then all runs, so creative pastes end with the run on top; builders
   take orders in any order (the confirmation says so). Dev bridge: `jointnudge <run> <dShift> <dDepth> <dDy>` (open
   editor; answers each run's shift / depth / dy and bad / chosen), `jointsave`, then `modal discard` (Save with overlap)
-  or `modal keep` (Save the others).
+  or `modal keep` (Save the others). In the world: `tools/smoke_jointdy.sh` (sourced by smoke.sh; Colonial roads) saves dy +2 /
+  -1 and a shift, draws the L (end pieces at joint level +2 / -1, flat and on a filled slope), builds it and reads every block
+  back (`pieceinfo <line>`, `piececheck <line> <index> [x0 z0 x1 z1]`: a piece's blueprint against the world), then a saved
+  overlap builds with the run's blocks in the joint's cells. Note: saving a nudge stores the joint's turn, so a road corner
+  turned off its contact pick then moves as a fixed-turn corner (`cornerMove`, centred on its lines) instead of keeping its
+  runs to its outer edge (`roadMove`): compare positions against the joint box, not the auto layout.
 - Heights (`PieceLayoutHeights.levels`, per segment, saved): follow the ground (each piece at its centre's ground, as
   before), flat (every piece at the highest ground under any of its pieces), flat chain (the chain's shared level:
   `chainBase`, the highest ground of its segments so far; a higher segment lifts the earlier ones), smooth (raised so

@@ -643,6 +643,42 @@ public final class DevBridge {
                             .append(' ').append(PieceCatalog.rotation(p.turns()).ordinal()).append(" box=").append(java.util.Arrays.toString(p.box()).replace(" ", "")).append('\n');
                 return sb.toString();
             });
+            // <line>: per piece of that segment "<index> <role> level=<ground level> y0=<blueprint bottom> box=x0,z0,x1,z1 <path>" (joint pieces' role CORNER / TEE / ...).
+            case "/pieceinfo" -> client(() -> {
+                StringBuilder sb = new StringBuilder();
+                var ps = PlanView.linePieces.get(Integer.parseInt(a[0]));
+                for (int i = 0; i < ps.size(); i++) {
+                    var p = ps.get(i);
+                    sb.append(i).append(' ').append(p.role()).append(" level=").append(p.level()).append(" y0=").append(p.y0()).append(" box=")
+                            .append(p.box()[0]).append(',').append(p.box()[1]).append(',').append(p.box()[2]).append(',').append(p.box()[3]).append(' ').append(p.path().replace(' ', '_')).append('\n');
+                }
+                return sb.toString();
+            });
+            // <line> <index> [x0 z0 x1 z1]: the piece's blueprint against the world (the server's), only its real blocks (no air, no
+            // substitution), optionally only those within the box: "cells=<n> match=<blocks the world has the same>".
+            case "/piececheck" -> client(() -> {
+                var p = PlanView.linePieces.get(Integer.parseInt(a[0])).get(Integer.parseInt(a[1]));
+                var bp = PieceCatalog.rotated(PlanView.lines.get(Integer.parseInt(a[0])).pack(), p.path(), p.turns());
+                if (bp == null) return "loading";
+                int[] f = a.length >= 6 ? new int[]{Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5])} : null;
+                var server = Minecraft.getInstance().getSingleplayerServer();
+                if (server == null) return "no server";
+                return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    var level = server.getLevel(Minecraft.getInstance().player.level().dimension());
+                    int n = 0, m = 0;
+                    for (int y = 0; y < bp.getSizeY(); y++)
+                        for (int z = 0; z < bp.getSizeZ(); z++)
+                            for (int x = 0; x < bp.getSizeX(); x++) {
+                                BlockState st = bp.getBlockState(new BlockPos(x, y, z));
+                                if (st.isAir() || st.getBlock() == com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get()) continue;
+                                int wx = p.box()[0] + x, wz = p.box()[1] + z;
+                                if (f != null && (wx < f[0] || wx > f[2] || wz < f[1] || wz > f[3])) continue;
+                                n++;
+                                if (level.getBlockState(new BlockPos(wx, p.y0() + y, wz)).getBlock() == st.getBlock()) m++;
+                            }
+                    return "cells=" + n + " match=" + m;
+                }, server).get(20, java.util.concurrent.TimeUnit.SECONDS);
+            });
             // x0 z0 x1 z1: removes that planned (unbuilt) segment from the plan; answers the segment count.
             case "/removeline" -> client(() -> {
                 int[] v = {Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3])};
