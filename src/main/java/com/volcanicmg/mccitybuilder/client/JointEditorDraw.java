@@ -108,8 +108,8 @@ final class JointEditorDraw {
         iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.turn", ui.turn < 0 ? "auto (" + (lay == null ? "-" : turnLabel(lay.turn())) + ")" : turnLabel(ui.turn)).getString(), mx, my,
                 d -> ui.confirm(() -> {
                     int i = Math.floorMod((ui.turn < 0 ? -1 : PieceLayout.ordinal(ui.turn)) + 1 + d, 9) - 1;
-                    ui.turn = i < 0 ? -1 : PieceLayout.fromOrdinal(i);
                     ui.dropDrafts();
+                    ui.turn = i < 0 ? -1 : PieceLayout.fromOrdinal(i);
                 }));
         if (lay == null) return wrapped(g, tr("mccitybuilder.align.missing"), ix, iy + 2, iw, 0xFFA02020) + 4;
         iy = ui.caption(g, ix, iy + 2, iw, tr("mccitybuilder.align.sec.align"), mx, my);

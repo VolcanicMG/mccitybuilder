@@ -190,14 +190,16 @@ final class JointEditorScreen extends Screen {
 
     /** Turn joint piece (R): a quarter turn on from what shows (a mirror stays). */
     void turnJoint(Layout lay) {
-        turn = PieceLayout.orient(turn < 0 ? lay.turn : turn, 1);
+        int t = PieceLayout.orient(turn < 0 ? lay.turn : turn, 1);
         dropDrafts();
+        turn = t;
     }
 
     /** Mirror joint piece (M): the piece as shown, mirrored (or back). */
     void mirrorJoint(Layout lay) {
-        turn = (turn < 0 ? lay.turn : turn) ^ PieceLayout.MIRROR;
+        int t = (turn < 0 ? lay.turn : turn) ^ PieceLayout.MIRROR;
         dropDrafts();
+        turn = t;
     }
 
     /** @return a joint orientation for the turn picker: "2", or "2, mirrored" */
@@ -286,9 +288,7 @@ final class JointEditorScreen extends Screen {
         iy = picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.pack", pack).getString(), mx, my, d -> confirm(() -> {
             pack = packs.get(Math.floorMod(packs.indexOf(pack) + d, packs.size()));
             fam = null;
-            status = null;
-            drafts.clear();
-            PieceCatalogSetup.clearDrafts();
+            dropDrafts();
         }));
         List<String> fams = new ArrayList<>();
         boolean keysLoading = false;
@@ -305,9 +305,7 @@ final class JointEditorScreen extends Screen {
         }
         iy = picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.family", fam == null ? "-" : folderName(fam)).getString(), mx, my, d -> confirm(() -> {
             if (!fams.isEmpty()) fam = fams.get(Math.floorMod(fams.indexOf(fam) + d, fams.size()));
-            status = null;
-            drafts.clear();
-            PieceCatalogSetup.clearDrafts();
+            dropDrafts();
         }));
         return iy;
     }
@@ -404,6 +402,15 @@ final class JointEditorScreen extends Screen {
 
     // The frame the drafts were made in (a wall's L), -1 = none yet; it holds while there are drafts.
     int pinnedFrame = -1;
+    // The turn is only the one the first draft pinned (not chosen by the player): released with the last draft.
+    boolean turnPinned;
+
+    /** Releases what the first draft pinned (the drafts are gone): the auto turn and frame again. */
+    void unpin() {
+        if (turnPinned) turn = -1;
+        turnPinned = false;
+        pinnedFrame = -1;
+    }
     // The frame picked per L case and tuning state ({@link #frame}).
     private final Map<String, Integer> frames = new HashMap<>();
 
@@ -574,7 +581,10 @@ final class JointEditorScreen extends Screen {
         // vanish. The first draft pins both as shown (Save then keeps the turn, as Auto-fix does).
         if (drafts.isEmpty() && lFrames(role) && kase < 2) pinnedFrame = frame(role, faces);
         Layout shown = layout();
-        if (turn < 0 && shown != null) turn = shown.turn;
+        if (turn < 0 && shown != null) {
+            turn = shown.turn;
+            turnPinned = true;
+        }
         drafts.put(r.key(), new int[]{n[0], n[1], n.length > 2 ? n[2] : 0});
         status = null;
         Layout lay = layout();
@@ -597,6 +607,7 @@ final class JointEditorScreen extends Screen {
     void dropDrafts() {
         status = null;
         drafts.clear();
+        unpin();
         PieceCatalogSetup.clearDrafts();
     }
 
@@ -622,13 +633,13 @@ final class JointEditorScreen extends Screen {
         for (Run r : lay.runs) if (r.bad() && !overlap) bad.add(r.key());
         Map<String, int[]> ok = PieceSets.saveable(drafts, bad);
         for (Run r : lay.runs) if (ok.containsKey(r.key())) PieceCatalogSetup.setAlignment(pack, r.key(), stored(lay, r, ok.get(r.key()), r.bad()));
-        // A turn chosen here (Auto-fix, Turn joint piece) is the joint's setting: the planner keeps it, and the other
-        // turns' alignments go. Auto leaves a saved turn alone (Auto-align / Reset remove it).
-        if (turn >= 0) {
+        // A turn chosen here (Auto-fix, Turn joint piece), or pinned by drafts saved now, is the joint's setting: the
+        // planner keeps it, and the other turns' alignments go. Auto leaves a saved turn alone (Auto-align / Reset remove it).
+        if (turn >= 0 && (!turnPinned || !ok.isEmpty())) {
             List<String> others = new ArrayList<>();
             for (Run r : lay.runs)
                 for (int t : PieceLayout.ORIENTS) if (t != turn) others.add(PieceLayoutAlign.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
-            PieceCatalogSetup.clearAlignments(pack, com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(others, usedByOtherCases()));
+            PieceCatalogSetup.clearAlignments(pack, com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(others, usedByOtherCases(lay.jointPath())));
             PieceCatalogSetup.setOverride(pack, lay.jkey(), PieceLayoutAlign.jointValue(turn, lay.jrot()));
         }
         int skipped = drafts.size() - ok.size();
@@ -650,6 +661,7 @@ final class JointEditorScreen extends Screen {
     void reset(Run r) {
         status = null;
         drafts.remove(r.key());
+        if (drafts.isEmpty()) unpin();
         PieceCatalogSetup.draftAlignment(pack, r.key(), null);
         PieceCatalogSetup.setAlignment(pack, r.key(), null);
     }
@@ -662,8 +674,8 @@ final class JointEditorScreen extends Screen {
         List<String> runKeys = new ArrayList<>();
         for (Run r : lay.runs) for (int t : PieceLayout.ORIENTS) runKeys.add(PieceLayoutAlign.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
         List<String> keys = new ArrayList<>(List.of(lay.jkey()));
-        keys.addAll(com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(runKeys, usedByOtherCases()));
-        drafts.keySet().removeAll(keys);
+        keys.addAll(com.volcanicmg.mccitybuilder.planner.JointHelp.clearable(runKeys, usedByOtherCases(lay.jointPath())));
+        dropDrafts();
         PieceCatalogSetup.clearAlignments(pack, keys);
         status = null;
         turn = -1;
@@ -671,15 +683,21 @@ final class JointEditorScreen extends Screen {
         say(Component.translatable(builtIn ? "mccitybuilder.align.autodone.builtin" : "mccitybuilder.align.autodone").getString());
     }
 
-    /** @return the alignment keys the joint piece's other cases (the role's other cases, its walls facing any way) use at their turns now */
-    java.util.Set<String> usedByOtherCases() {
+    /**
+     * @return the alignment keys the joint piece's other cases use at their turns now: every role laid out with the same
+     * piece (a corner and an inner corner may share one), each case, its walls facing any way
+     */
+    java.util.Set<String> usedByOtherCases(String jointPath) {
         java.util.Set<String> out = new java.util.HashSet<>();
-        for (int k : kases(ROLES[role]))
-            for (int fl = 0; fl < 1 << OUTS[k].length; fl++) {
-                if (k == kase && fl == faces) continue;
-                Layout l = layoutIn(role, k, fl, -1);
-                if (l != null) for (Run r : l.runs) out.add(r.key());
-            }
+        for (int ro = 0; ro < ROLES.length; ro++) {
+            if (!hasRole(ro)) continue;
+            for (int k : kases(ROLES[ro]))
+                for (int fl = 0; fl < 1 << OUTS[k].length; fl++) {
+                    if (ro == role && k == kase && fl == faces) continue;
+                    Layout l = layoutIn(ro, k, fl, -1);
+                    if (l != null && l.jointPath().equals(jointPath)) for (Run r : l.runs) out.add(r.key());
+                }
+        }
         return out;
     }
 
@@ -730,8 +748,11 @@ final class JointEditorScreen extends Screen {
         }
         // Drafts like any adjustment, shown on the mirrored case: Save keeps them, Close drops them (the source
         // case's unsaved drafts stay too).
+        // The copies are keyed for the turn shown on the mirrored case: pinned, as a draft does (they lower its score).
         kase = mk;
-        turn = -1;
+        turn = m.turn;
+        turnPinned = true;
+        pinnedFrame = -1;
         runSel = 0;
         drafts.putAll(copies);
         asStored.forEach((k, v) -> PieceCatalogSetup.draftAlignment(pack, k, v));

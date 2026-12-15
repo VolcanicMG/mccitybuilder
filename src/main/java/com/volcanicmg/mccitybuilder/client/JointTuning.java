@@ -232,6 +232,7 @@ final class JointTuning {
         }
         if (bestFits == null) return false;
         ui.turn = bestTurn;
+        ui.turnPinned = false;
         Layout l = ui.layout();
         for (int a = 0; a < l.runs().size(); a++) ui.setDraft(l.runs().get(a), new int[]{bestFits.get(a).shift(), bestFits.get(a).depth()});
         return true;

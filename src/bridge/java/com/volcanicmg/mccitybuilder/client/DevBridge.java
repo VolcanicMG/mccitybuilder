@@ -439,13 +439,18 @@ public final class DevBridge {
                 }
                 return "no such case";
             });
-            // [<run> <shift> <depth> <dy>]: selects run <run> of the open joint editor and nudges it by the deltas (as its buttons / keys),
+            // [<run> <shift> <depth> <dy> | reset <run>]: selects run <run> of the open joint editor and nudges it by the deltas (as its buttons / keys)
+            // or presses Reset on it,
             // then answers every run: "out shift/depth dy=<dy> bad (unsaved overlap) chosen (saved overlap) *(overridden)".
             case "/jointnudge" -> client(() -> {
                 if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
                 var lay = s.layout();
                 if (lay == null) return "loading";
-                if (a.length >= 4) {
+                if (a.length == 2 && a[0].equals("reset")) {
+                    s.reset(lay.runs().get(Math.min(Integer.parseInt(a[1]), lay.runs().size() - 1)));
+                    lay = s.layout();
+                    if (lay == null) return "loading";
+                } else if (a.length >= 4) {
                     s.runSel = Math.min(Integer.parseInt(a[0]), lay.runs().size() - 1);
                     s.adjust(lay.runs().get(s.runSel), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
                     lay = s.layout();
@@ -454,7 +459,7 @@ public final class DevBridge {
                 for (var r : lay.runs())
                     sb.append(r.out()).append(' ').append(r.fit().shift()).append('/').append(r.fit().depth()).append(" dy=").append(r.fit().dy())
                             .append(r.bad() ? " bad" : "").append(r.chosen() ? " chosen" : "").append(r.overridden() ? " *" : "").append("; ");
-                return sb.toString();
+                return sb.append("turn=").append(s.turn).append(s.turnPinned ? " pinned" : "").toString();
             });
             // The joint editor's Save button (Save closes the editor when everything saved).
             case "/jointsave" -> client(() -> {
