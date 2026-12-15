@@ -1,6 +1,6 @@
 # City Builder for MineColonies design (mod id `mccitybuilder`, formerly ColonyPlanner)
 
-An overhead, RTS-style planner for MineColonies (NeoForge 1.21.1, MineColonies 1.1.1403, Structurize 1.0.832).
+An overhead, RTS-style planner for MineColonies (NeoForge 1.21.1, MineColonies 1.1.1368+, Structurize 1.0.832+; internals below were read from 1.1.1403).
 It reuses MineColonies' and Structurize's own placement and work-order machinery; it adds no server logic.
 
 ## Phase 0 spike: findings (javap on the pack jars)

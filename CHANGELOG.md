@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Works with MineColonies 1.1.1368 and newer (was 1.1.1403+), for packs that stay on an older MineColonies, such as
+  those using Pathfinding Edition for MineColonies. Structurize 1.0.832+ as before.
+
 ## 1.0.0
 
 - The road / wall guide shows walls on its wall pages (it showed roads when the road tool was used last); Gaps and
