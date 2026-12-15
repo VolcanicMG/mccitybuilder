@@ -1,4 +1,4 @@
-# Turns issue-form answers (Area, Game mode, Where are you playing?) into labels. Only answers in the fixed lists
+# Turns issue-form answers (Area, Game mode, Mod loader, Where are you playing?) into labels. Only answers in the fixed lists
 # below map to labels; the issue text is read from an env var, never inlined into the script.
 name: Issue labels
 
@@ -45,6 +45,7 @@ jobs:
             "Compatibility=area: compatibility" \
             "Performance=area: performance"
           pick "Game mode" "Survival=mode: survival" "Creative=mode: creative" "Both=mode: survival" "Both=mode: creative"
+          pick "Mod loader" "NeoForge=loader: neoforge"
           pick "Where are you playing?" "Singleplayer=env: singleplayer" "Dedicated server=env: server" "LAN=env: lan"
           if [ ${#labels[@]} -eq 0 ]; then echo "No form answers to label."; exit 0; fi
           joined=$(IFS=,; echo "${labels[*]}")

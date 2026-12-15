@@ -31,4 +31,4 @@ body:
     id: version
     attributes:
       label: City Builder version
-      placeholder: "0.1.0"
+      placeholder: "1.0.0"
