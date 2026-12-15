@@ -522,7 +522,9 @@ final class JointEditorScreen extends Screen {
             if (fixTurn && dr == null && PieceLayoutAlign.alignAt(jg, sg, o) == null)
                 fit = PieceLayoutJoints.outerFit(c, o, outs[1 - q], jb, jg, sg, width, run, Math.max(3, width), fit);
             boolean bad = dr != null && PieceLayoutAlign.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1], dr[2]);
-            runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalogSetup.overrides(pack).containsKey(key), dr == null && fit.overlap()));
+            // Chosen only when saved so: an unsaved overlap drafted elsewhere (another case sharing the key) still reads as one that breaks blocks.
+            runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalogSetup.overrides(pack).containsKey(key),
+                    dr == null && fit.overlap() && PieceLayoutAlign.overlap(PieceLayoutAlign.parseAlign(PieceCatalogSetup.overrides(pack).getOrDefault(key, "")))));
         }
         PieceLayoutAlign.JointKey jk = PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym);
         return new Layout(jp.path(), t, jbp, jg, jb, width, run, runs, jk.key(), jk.rot(), ROLES[role] == PieceSets.Role.TOWER);
@@ -591,8 +593,8 @@ final class JointEditorScreen extends Screen {
 
     /**
      * Save: every adjusted run. Runs that would clear or replace the joint's blocks are an active choice: a question says
-     * so, and "Save with overlap" keeps them as deliberate overlaps; Cancel leaves them unsaved drafts (the rest is saved,
-     * the note says how many weren't).
+     * so, and "Save with overlap" keeps them as deliberate overlaps; "Save the others" leaves them unsaved drafts (the
+     * rest is saved, the note says how many weren't); Esc closes the question and saves nothing.
      */
     void save(Layout lay) {
         long n = lay.runs.stream().filter(Run::bad).count();

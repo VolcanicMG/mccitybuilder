@@ -2717,6 +2717,13 @@ public final class SelfCheck {
         java.util.List<Object[]> pairs = java.util.List.<Object[]>of(new Object[]{j, r});
         check(PieceLayoutJoints.chosenPair(pairs, j, r) && PieceLayoutJoints.chosenPair(pairs, r, j) && !PieceLayoutJoints.chosenPair(pairs, j, other)
                 && !PieceLayoutJoints.chosenPair(pairs, other, r) && !PieceLayoutJoints.chosenPair(pairs, new String("x"), new String("x")), "only the recorded joint / run pair is exempt from the clash");
+        // A segment between two joints has one shift: end 1's overlap saved at shift 1 while end 0 set shift 0 is not the one
+        // confirmed (nor one a gap moved, nor at another level); only the exact place is exempt.
+        int[] b = {20, 0};
+        int[] at0 = PieceLayout.boxes(b, 2, 2, List.of(5), 3, 0).get(0), at1 = PieceLayout.boxes(b, 2, 2, List.of(5), 3, 1).get(0), gap = PieceLayout.boxes(b, 2, 3, List.of(5), 3, 1).get(0);
+        check(PieceLayoutJoints.chosenHolds(b, 2, 2, 1, 3, at1, 66, 64, 2) && !PieceLayoutJoints.chosenHolds(b, 2, 2, 1, 3, at0, 66, 64, 2)
+                && !PieceLayoutJoints.chosenHolds(b, 2, 2, 1, 3, gap, 66, 64, 2) && !PieceLayoutJoints.chosenHolds(b, 2, 2, 1, 3, at1, 65, 64, 2),
+                "a chosen overlap holds only at its own shift, contact and level (two-joint segment, the other end's shift)");
     }
 
     /** Player joint alignments: file round trip, used exactly as set, destructive ones refused, reset back to auto. */

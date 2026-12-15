@@ -329,7 +329,7 @@ final class PieceCatalog {
     private static Layout layout(List<Plan.Line> lines, Map<Long, Integer> jointTypes, java.util.Set<Integer> noReach) {
         // Run ends reaching into a joint to close a gap: {line, end, index of that piece in the line's pieces}.
         List<int[]> reaches = new ArrayList<>();
-        // Run ends laid over their joint by the player's choice: {line, end, dy}.
+        // Run ends laid over their joint by the player's choice: {line, end, dy, off, shift} (where that fit puts the end piece).
         List<int[]> chosenEnds = new ArrayList<>();
         jointNotes.clear();
         jointMatch.clear();
@@ -484,7 +484,7 @@ final class PieceCatalog {
                             PieceLayout.Fit ft = PieceLayout.fit(c, d, jb, jg, sg, width, primary.run(), Math.max(3, width));
                             noteFit(Plan.cell(c[0], c[1]), ft);
                             endDy[end] = ft.dy();
-                            if (ft.overlap()) chosenEnds.add(new int[]{i, end, ft.dy()});
+                            if (ft.overlap()) chosenEnds.add(new int[]{i, end, ft.dy(), ft.off(), ft.shift()});
                             off[end] = ft.off();
                             if (end == 0 || !aligned) {
                                 shift = ft.shift();
@@ -571,7 +571,7 @@ final class PieceCatalog {
                                 width, primary.run(), rot);
                         noteFit(Plan.cell(c[0], c[1]), ft);
                         endDy[end] = ft.dy();
-                        if (ft.overlap()) chosenEnds.add(new int[]{i, end, ft.dy()});
+                        if (ft.overlap()) chosenEnds.add(new int[]{i, end, ft.dy(), ft.off(), ft.shift()});
                         off[end] = ft.off();
                         if (end == 0 || !aligned) {
                             shift = ft.shift();
@@ -908,7 +908,8 @@ final class PieceCatalog {
                     }
             if (bad && noReach.add(r[0] * 2 + r[1])) return layout(lines, jointTypes, noReach);
         }
-        // The chosen overlaps as finally placed, only where the run end stands where it was chosen (else it would break other blocks).
+        // The chosen overlaps as finally placed, only where the run end stands exactly where it was chosen: the segment's one
+        // shift may come from its other end, a gap may move it, a level may differ (else it would break blocks nobody confirmed).
         List<Placed[]> chosen = new ArrayList<>();
         for (int[] ce : chosenEnds) {
             Plan.Line l = lines.get(ce[0]);
@@ -918,7 +919,9 @@ final class PieceCatalog {
             List<Integer> run = lineRun.get(ce[0]);
             if (j == null || run == null || run.isEmpty()) continue;
             Placed p = out.get(ce[0]).get(run.get(ce[1] == 0 ? 0 : run.size() - 1));
-            if (p.level() == j.level() + ce[2]) chosen.add(new Placed[]{j, p});
+            int[] c = ce[1] == 0 ? new int[]{l.x0(), l.z0()} : new int[]{l.x1(), l.z1()};
+            int dir = PieceLayout.dir(new int[]{l.x0(), l.z0()}, new int[]{l.x1(), l.z1()}), d = ce[1] == 0 ? dir : (dir + 2) % 4, w = p.box()[d % 2 == 0 ? 3 : 2] - p.box()[d % 2 == 0 ? 1 : 0] + 1;
+            if (PieceLayoutJoints.chosenHolds(c, d, ce[3], ce[4], w, p.box(), p.level(), j.level(), ce[2])) chosen.add(new Placed[]{j, p});
         }
         List<Swap> replaced = replaceBuilt(lines, out, at, jointAt, frozenLines, upgraded, lineComplete);
         complete &= !lineComplete.contains(false);

@@ -673,12 +673,12 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
 - Deliberate overlap (1.1.0): a player alignment marked `o` (the editor's "Save with overlap") is honoured by
   `PieceLayoutAlign.fitWith` even when destructive (its `Fit.overlap`); a built-in never is (`PieceSets.alignLookup` drops
   a built-in's `,o`, `tools/merge_builtins.py` skips them). The layout records each exact {joint piece, run end piece}
-  pair (`Layout.chosen`, only while the run end stands at joint level + dy); PlanView's and LineView's clash checks skip
+  pair (`Layout.chosen`, only while the run end stands exactly where its fit put it, box and joint level + dy, `PieceLayoutJoints.chosenHolds`: the segment's one shift may come from its other end); PlanView's and LineView's clash checks skip
   that pair only (`PieceLayoutJoints.chosenPair`, by identity), everything else still clashes. `PlanCommit` sends the
   joint pieces of every segment of a Build first, then all runs, so creative pastes end with the run on top; builders
   take orders in any order (the confirmation says so). Dev bridge: `jointnudge <run> <dShift> <dDepth> <dDy>` (open
   editor; answers each run's shift / depth / dy and bad / chosen), `jointsave`, then `modal discard` (Save with overlap)
-  or `modal keep` (Cancel).
+  or `modal keep` (Save the others).
 - Heights (`PieceLayoutHeights.levels`, per segment, saved): follow the ground (each piece at its centre's ground, as
   before), flat (every piece at the highest ground under any of its pieces), flat chain (the chain's shared level:
   `chainBase`, the highest ground of its segments so far; a higher segment lifts the earlier ones), smooth (raised so
@@ -824,8 +824,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   it). Per run: sideways shift, contact depth and up / down (dy, -8..8: the end piece over the joint's level; fitAt /
   lineUp match the cross-sections that much higher, destructiveAt / openingAt place it there; the 3D view raises it),
   the visible cross-section match, red when destructive (drafted into the world as an overlap; Save asks "Save with
-  overlap / Cancel": yes stores it with `o` and it then draws orange, `Run.chosen`, the check lists `chosenoverlap`, MINOR
-  and out of the bridge's strict count; Cancel keeps it a draft). Saved per pack in `mccitybuilder/piecesets/<pack>.txt` as `align|<joint path>|<joint turn - d>|<straight
+  overlap / Save the others" (Esc: nothing saved): yes stores it with `o` and it then draws orange, `Run.chosen`, the check lists `chosenoverlap`, MINOR
+  and out of the bridge's strict count, only once saved (`Run.chosen` reads the saved value: an unsaved overlap drafted into the world still reads `overlap`); "Save the others" keeps it a draft). Saved per pack in `mccitybuilder/piecesets/<pack>.txt` as `align|<joint path>|<joint turn - d>|<straight
   path>|<straight turn - d>` -> `shift,depth[,dy][,o]` (plain `shift,depth` when dy is 0 and no overlap, so older versions read it; keyed relative to the run's direction, so it holds for every
   orientation of the shape; the family and role are implied by the joint piece). The stored shift is the run box's
   right-hand edge (looking along the run) less the joint box's (`PieceLayoutAlign.worldShift` / `alignShift`): a world
@@ -836,7 +836,7 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   destructive override is ignored unless marked `o` (a deliberate overlap, above). Adjustments show in the planned walls at once: unsaved drafts live in a separate
   in-memory overlay read before the saved overrides and never written to the file (`PieceSets.alignLookup`); it is
   cleared whenever the editor screen goes (`removed()`: Esc, death, another screen), when the planner exits or hides.
-  Save asks before keeping drafts that would break blocks; on Cancel it skips them and says how many (`PieceSets.saveable`); Reset returns a run to auto.
+  Save asks before keeping drafts that would break blocks; on "Save the others" it skips them and says how many (`PieceSets.saveable`); Reset returns a run to auto.
 - Joint check and editor helpers (`JointEditorScreen.openCheck(pack, family)`; package-private, called by the set-up
   screen's "Check joints" and by the editor's own button): lays out every joint case the family has (corner and inner
   corner in both hands, T, cross, tower, end cap) against its main straight with `layout(role, case, faces, turn)`

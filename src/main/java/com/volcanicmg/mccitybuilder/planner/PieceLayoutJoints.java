@@ -282,6 +282,18 @@ public final class PieceLayoutJoints {
         return false;
     }
 
+    /**
+     * @param off   @param shift where the chosen fit put the run's end piece ({@link Fit#off}, {@link Fit#shift}), {@code width} its width
+     * @param box   @param level where the layout finally placed it
+     * @return whether a run end chosen to overlap its joint stands exactly there, at the joint's level + {@code dy}: only
+     * then is its overlap the one the player confirmed
+     */
+    public static boolean chosenHolds(int[] c, int d, int off, int shift, int width, int[] box, int level, int jointLevel, int dy) {
+        int[] e = boxes(c, d, off, List.of(1), width, shift).get(0);
+        int lat = d % 2 == 0 ? 1 : 0, near = d == 0 ? 0 : d == 1 ? 1 : d == 2 ? 2 : 3;
+        return e[near] == box[near] && e[lat] == box[lat] && e[lat + 2] == box[lat + 2] && level == jointLevel + dy;
+    }
+
     /** @return {cells from the joint cell to the run's first cell, lateral shift} ({@link #fit}) */
     public static int[] attach(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int maxShift) {
         Fit f = fit(c, d, jb, joint, straight, width, run, maxShift);

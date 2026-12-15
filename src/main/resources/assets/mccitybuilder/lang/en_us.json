@@ -808,7 +808,7 @@
   "mccitybuilder.align.overlapask": "%s wall(s) overlap the joint: their blocks replace the joint's where they meet. With builders either piece may be built first.",
   "mccitybuilder.align.overlapask.road": "%s road(s) overlap the joint: their blocks replace the joint's where they meet. With builders either piece may be built first.",
   "mccitybuilder.align.overlapyes": "Save with overlap",
-  "mccitybuilder.align.overlapno": "Cancel",
+  "mccitybuilder.align.overlapno": "Save the others",
   "mccitybuilder.align.match": "Match: %s (1 = continuous)",
   "mccitybuilder.align.destructive": "Overlap breaks the joint's blocks: Save asks before keeping it",
   "mccitybuilder.align.custom": "Your alignment (* on the tab)",

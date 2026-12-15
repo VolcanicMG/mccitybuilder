@@ -256,8 +256,9 @@ final class JointTuning {
         for (Run r : l.runs()) {
             PieceLayout.Fit f = r.fit();
             boolean hurts = PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth(), f.dy());
-            overlap |= hurts && !f.overlap();
-            chosen |= hurts && f.overlap();
+            // Only a saved overlap is the player's choice (Run.chosen); an unsaved one still breaks blocks.
+            overlap |= hurts && !r.chosen();
+            chosen |= hurts && r.chosen();
             opening |= PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth(), f.dy(), road);
             nofit |= !ui.meets(l, r);
             int[] b = ui.runBoxes(l, r).get(0);
