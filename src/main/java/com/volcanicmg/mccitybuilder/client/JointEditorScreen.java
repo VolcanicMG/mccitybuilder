@@ -383,7 +383,8 @@ final class JointEditorScreen extends Screen {
      * a wall's L in the frame the planner picks for it ({@link #frame})
      */
     Layout layout(int role, int kase, int faces, int turn) {
-        if (kase < 2 && lFrames(role)) kase = frame(role, faces);
+        // While the shown case has drafts, its frame stays the one they were made in (see setDraft).
+        if (kase < 2 && lFrames(role)) kase = pinnedFrame >= 0 && !drafts.isEmpty() && role == this.role && faces == this.faces ? pinnedFrame : frame(role, faces);
         return layoutIn(role, kase, faces, turn);
     }
 
@@ -401,6 +402,8 @@ final class JointEditorScreen extends Screen {
         return wall() && (r == PieceSets.Role.CORNER || r == PieceSets.Role.INNER || r == PieceSets.Role.TOWER);
     }
 
+    // The frame the drafts were made in (a wall's L), -1 = none yet; it holds while there are drafts.
+    int pinnedFrame = -1;
     // The frame picked per L case and tuning state ({@link #frame}).
     private final Map<String, Integer> frames = new HashMap<>();
 
@@ -566,6 +569,12 @@ final class JointEditorScreen extends Screen {
      * overlap (so the player sees it; Save asks before keeping it).
      */
     void setDraft(Run r, int[] n) {
+        // The joint's auto turn and a wall L's frame are scored with the drafts applied: a nudge that lowers the match (a
+        // raised end piece always does) would pick another turn / frame whose runs have other keys, and the draft would
+        // vanish. The first draft pins both as shown (Save then keeps the turn, as Auto-fix does).
+        if (drafts.isEmpty() && lFrames(role) && kase < 2) pinnedFrame = frame(role, faces);
+        Layout shown = layout();
+        if (turn < 0 && shown != null) turn = shown.turn;
         drafts.put(r.key(), new int[]{n[0], n[1], n.length > 2 ? n[2] : 0});
         status = null;
         Layout lay = layout();

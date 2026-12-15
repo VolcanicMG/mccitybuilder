@@ -869,7 +869,10 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   saved alignments of the case's runs and its `joint|` setting (a built-in one still applies; the note says so). Try
   next best steps the selected run through `PieceLayoutJoints.ranked` (the automatic pick, then every safe {shift, contact
   layer} by match, depth, |shift|; an unsaved draft, dy 0, as Auto-fix and the deep fix). Arrow keys nudge shift (left / right) and depth (up shallower /
-  down deeper), PgUp / PgDn dy, R turns the joint piece. Copy to mirrored case (L-left <-> L-right of a corner / inner corner) saves
+  down deeper), PgUp / PgDn dy, R turns the joint piece. The first draft pins the shown turn (and a wall L's frame,
+  `pinnedFrame`, while drafts last): both are scored with the drafts applied, so a nudge lowering the match (a raised
+  end piece always does) flipped to another turn / frame whose runs have other keys and the draft vanished; Save then
+  keeps that turn, as Auto-fix does. Copy to mirrored case (L-left <-> L-right of a corner / inner corner) saves
   each run's alignment with its gaps to the joint box swapped to the other side (a reflection swaps left and right),
   depth and dy carried over, skipping a copy that would break blocks.
 - Built-in joint settings (`src/main/resources/mccitybuilder/alignments/<pack name>.txt`, `PieceSets.builtIn`, the
