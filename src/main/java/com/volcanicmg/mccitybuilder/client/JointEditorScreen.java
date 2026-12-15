@@ -26,10 +26,11 @@ import static com.volcanicmg.mccitybuilder.client.JointEditorDraw.*;
  * auto. Adjustments show in the planned walls at once; Close drops what wasn't saved. A case list (with the joint
  * check's verdicts) steps through the family's joints; Auto-align drops the saved settings and reruns the search,
  * Try next best steps through the search's ranked candidates, the arrow keys nudge the run (left / right sideways, up /
- * down depth), R turns the joint piece, Copy to mirrored case carries an L corner's settings to the other hand. The
+ * down depth), PgUp / PgDn move its end piece up / down, R turns the joint piece, Copy to mirrored case carries an L
+ * corner's settings to the other hand. An overlap that breaks blocks is saved only after the player confirms it. The
  * same screen in check mode ({@link #openCheck}) lists every joint case of a family with its verdict and a Fix button.
  * By default the editor is the plain fixing mode ({@link JointEditorDraw#drawSimple}): the case list, a big 3D close-up,
- * the selected wall highlighted, Auto-fix, Left / Right / Closer / Further and Turn buttons, and whether each wall
+ * the selected wall highlighted, Auto-fix, Left / Right / Closer / Further / Up / Down and Turn buttons, and whether each wall
  * touches; the numbers, case and turn pickers and the rest sit behind Advanced.
  */
 final class JointEditorScreen extends Screen {
@@ -50,7 +51,7 @@ final class JointEditorScreen extends Screen {
     String hoverTip;
     // Per wall (bit q = line q), facing the other way from the case's own layout.
     int faces;
-    // Unsaved adjustments: override key -> {shift, depth}.
+    // Unsaved adjustments: override key -> {shift, depth, dy}.
     final Map<String, int[]> drafts = new HashMap<>();
     record Hit(int x, int y, int w, int h, Runnable run) {
     }
@@ -88,8 +89,11 @@ final class JointEditorScreen extends Screen {
         }
     }
 
-    /** One laid-out run: direction, straight (path, turns, grid), fit, destructive, override key. */
-    record Run(int out, String path, int turns, PieceLayout.Grid grid, PieceLayout.Fit fit, boolean bad, String key, boolean overridden) {
+    /**
+     * One laid-out run: direction, straight (path, turns, grid), fit, destructive (an unsaved draft), override key, and
+     * {@code chosen}: a saved overlap the player confirmed ({@link PieceLayout.Fit#overlap}).
+     */
+    record Run(int out, String path, int turns, PieceLayout.Grid grid, PieceLayout.Fit fit, boolean bad, String key, boolean overridden, boolean chosen) {
     }
 
     /**
@@ -308,8 +312,8 @@ final class JointEditorScreen extends Screen {
         return iy;
     }
 
-    /** The top-down map: columns by their top block's map colour, the joint's box (yellow), runs (green, cyan selected, red destructive). */
-    void map(GuiGraphics g, Layout lay, int x, int y, int w, int h) {
+    /** The top-down map: columns by their top block's map colour, the joint's box (yellow), runs (green, cyan selected, red destructive, orange a deliberate overlap: hover says so). */
+    void map(GuiGraphics g, Layout lay, int x, int y, int w, int h, int mx, int my) {
         VanillaUi.slot(g, x, y, w, h);
         // Long runs reach past the map: clipped to it.
         g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
@@ -321,9 +325,11 @@ final class JointEditorScreen extends Screen {
             Run rn = lay.runs.get(i);
             int fi = i;
             int[] b = runBoxes(lay, rn).get(0);
-            box(g, b, ox, oz, cell, rn.bad() ? 0xFFFF4040 : i == runSel ? 0xFF40E0FF : 0xFF40E040);
-            hits.add(new Hit(Math.max(x, ox + b[0] * cell), Math.max(y, oz + b[1] * cell), Math.min(x + w, ox + (b[2] + 1) * cell) - Math.max(x, ox + b[0] * cell),
-                    Math.min(y + h, oz + (b[3] + 1) * cell) - Math.max(y, oz + b[1] * cell), () -> runSel = fi));
+            box(g, b, ox, oz, cell, rn.bad() ? 0xFFFF4040 : rn.chosen() ? JointEditorDraw.MAP_CHOSEN : i == runSel ? 0xFF40E0FF : 0xFF40E040);
+            Hit hit = new Hit(Math.max(x, ox + b[0] * cell), Math.max(y, oz + b[1] * cell), Math.min(x + w, ox + (b[2] + 1) * cell) - Math.max(x, ox + b[0] * cell),
+                    Math.min(y + h, oz + (b[3] + 1) * cell) - Math.max(y, oz + b[1] * cell), () -> runSel = fi);
+            hits.add(hit);
+            if (rn.chosen() && in(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) hoverTip = Component.translatable(word("mccitybuilder.fix.arm.chosen.tip")).getString();
         }
         g.disableScissor();
     }
@@ -360,7 +366,7 @@ final class JointEditorScreen extends Screen {
     static boolean meets(Layout lay, Run r) {
         PieceLayout.Fit f = r.fit();
         if (f.depth() >= 0) return f.match() >= 0.3;
-        return PieceLayoutAlign.lineUp(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, f.shift()) >= 0.5;
+        return PieceLayoutAlign.lineUp(new int[]{0, 0}, r.out(), lay.jb, lay.joint, r.grid(), lay.width, lay.run, f.shift(), f.dy()) >= 0.5;
     }
 
     List<int[]> runBoxes(Layout lay, Run r) {
@@ -509,14 +515,14 @@ final class JointEditorScreen extends Screen {
             if (sg == null) return null;
             String key = PieceLayoutAlign.alignKey(jp.path(), t, sp.path(), stt, o);
             int[] dr = drafts.get(key);
-            PieceLayout.Fit fit = dr != null ? PieceLayoutAlign.fitAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]) : PieceLayoutAlign.fitWith(c, o, jb, jg, sg, width, run, Math.max(3, width),
+            PieceLayout.Fit fit = dr != null ? PieceLayoutAlign.fitAt(c, o, jb, jg, sg, width, run, dr[0], dr[1], dr[2]) : PieceLayoutAlign.fitWith(c, o, jb, jg, sg, width, run, Math.max(3, width),
                     // As the planner places it: a legacy world shift converted on this joint.
                     PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jg, sg, o), c, o, jb, width), fix == null ? null : fix.runs()[q]);
             // A corner turned off its contact pick keeps its runs to its outer edge, as the planner's roadRun.
             if (fixTurn && dr == null && PieceLayoutAlign.alignAt(jg, sg, o) == null)
                 fit = PieceLayoutJoints.outerFit(c, o, outs[1 - q], jb, jg, sg, width, run, Math.max(3, width), fit);
-            boolean bad = dr != null && PieceLayoutAlign.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1]);
-            runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalogSetup.overrides(pack).containsKey(key)));
+            boolean bad = dr != null && PieceLayoutAlign.destructiveAt(c, o, jb, jg, sg, width, run, dr[0], dr[1], dr[2]);
+            runs.add(new Run(o, sp.path(), stt, sg, fit, bad, key, dr != null || PieceCatalogSetup.overrides(pack).containsKey(key), dr == null && fit.overlap()));
         }
         PieceLayoutAlign.JointKey jk = PieceLayoutAlign.jointKey(jp.path(), outs, sps, sts, sym);
         return new Layout(jp.path(), t, jbp, jg, jb, width, run, runs, jk.key(), jk.rot(), ROLES[role] == PieceSets.Role.TOWER);
@@ -541,24 +547,36 @@ final class JointEditorScreen extends Screen {
         return PieceLayout.straightTurns(sp.nativeDir(), dir, flipped);
     }
 
-    /** Shift / depth of the selected run, starting from what it has now; non-destructive drafts show in the world too. */
+    /** Shift / depth of the selected run, starting from what it has now; drafts show in the world too. */
     void adjust(Run r, int dShift, int dDepth) {
-        int[] cur = drafts.getOrDefault(r.key(), new int[]{r.fit().shift(), r.fit().depth()});
-        setDraft(r, new int[]{Math.max(-16, Math.min(16, cur[0] + dShift)), Math.max(-1, Math.min(32, cur[1] + dDepth))});
+        adjust(r, dShift, dDepth, 0);
     }
 
-    /** Draft {world shift, depth} for a run; a non-destructive one shows in the world too. */
+    /** {@link #adjust} with its end piece moved {@code dDy} blocks up (down when negative) from the joint's level. */
+    void adjust(Run r, int dShift, int dDepth, int dDy) {
+        int[] cur = drafts.getOrDefault(r.key(), new int[]{r.fit().shift(), r.fit().depth(), r.fit().dy()});
+        int m = PieceLayoutAlign.DY_MAX;
+        setDraft(r, new int[]{Math.max(-16, Math.min(16, cur[0] + dShift)), Math.max(-1, Math.min(32, cur[1] + dDepth)), Math.max(-m, Math.min(m, cur[2] + dDy))});
+    }
+
+    /**
+     * Draft {world shift, depth[, dy]} for a run (no dy: 0); it shows in the world too, one that breaks blocks as an
+     * overlap (so the player sees it; Save asks before keeping it).
+     */
     void setDraft(Run r, int[] n) {
-        drafts.put(r.key(), n);
+        drafts.put(r.key(), new int[]{n[0], n[1], n.length > 2 ? n[2] : 0});
         status = null;
         Layout lay = layout();
         boolean bad = lay != null && lay.runs.stream().anyMatch(x -> x.key().equals(r.key()) && x.bad());
-        PieceCatalogSetup.draftAlignment(pack, r.key(), bad || lay == null ? null : stored(lay, r, n));
+        PieceCatalogSetup.draftAlignment(pack, r.key(), lay == null ? null : stored(lay, r, drafts.get(r.key()), bad));
     }
 
-    /** @return a run's {world shift, depth} as stored (the shift relative to the joint box, {@link PieceLayout#alignShift}) */
-    static int[] stored(Layout lay, Run r, int[] n) {
-        return new int[]{PieceLayoutAlign.alignShift(new int[]{0, 0}, r.out(), lay.jb, lay.width, n[0]), n[1]};
+    /**
+     * @param overlap stored as a deliberate overlap ({@link PieceLayoutAlign#OVERLAP})
+     * @return a run's {world shift, depth, dy} as stored ({@link PieceLayoutAlign#parseAlign}; the shift relative to the joint box, {@link PieceLayout#alignShift})
+     */
+    static int[] stored(Layout lay, Run r, int[] n, boolean overlap) {
+        return new int[]{PieceLayoutAlign.alignShift(new int[]{0, 0}, r.out(), lay.jb, lay.width, n[0]), n[1], n.length > 2 ? n[2] : 0, overlap ? PieceLayoutAlign.OVERLAP : 0};
     }
 
     /**
@@ -571,12 +589,28 @@ final class JointEditorScreen extends Screen {
         PieceCatalogSetup.clearDrafts();
     }
 
-    /** Save: every adjusted run except those that would clear or replace blocks (they stay unsaved drafts, and the note says how many). */
+    /**
+     * Save: every adjusted run. Runs that would clear or replace the joint's blocks are an active choice: a question says
+     * so, and "Save with overlap" keeps them as deliberate overlaps; Cancel leaves them unsaved drafts (the rest is saved,
+     * the note says how many weren't).
+     */
     void save(Layout lay) {
+        long n = lay.runs.stream().filter(Run::bad).count();
+        if (n == 0) {
+            saveNow(lay, false);
+            return;
+        }
+        modal.ask(Component.translatable(word("mccitybuilder.align.overlapask"), n).getString(), List.of(
+                new Modal.Choice(Component.translatable("mccitybuilder.align.overlapyes").getString(), () -> saveNow(lay, true)),
+                new Modal.Choice(Component.translatable("mccitybuilder.align.overlapno").getString(), () -> saveNow(lay, false))));
+    }
+
+    /** @param overlap the runs that break blocks are saved as deliberate overlaps (else they stay drafts) */
+    void saveNow(Layout lay, boolean overlap) {
         java.util.Set<String> bad = new java.util.HashSet<>();
-        for (Run r : lay.runs) if (r.bad()) bad.add(r.key());
+        for (Run r : lay.runs) if (r.bad() && !overlap) bad.add(r.key());
         Map<String, int[]> ok = PieceSets.saveable(drafts, bad);
-        for (Run r : lay.runs) if (ok.containsKey(r.key())) PieceCatalogSetup.setAlignment(pack, r.key(), stored(lay, r, ok.get(r.key())));
+        for (Run r : lay.runs) if (ok.containsKey(r.key())) PieceCatalogSetup.setAlignment(pack, r.key(), stored(lay, r, ok.get(r.key()), r.bad()));
         // A turn chosen here (Auto-fix, Turn joint piece) is the joint's setting: the planner keeps it, and the other
         // turns' alignments go. Auto leaves a saved turn alone (Auto-align / Reset remove it).
         if (turn >= 0) {
@@ -677,9 +711,10 @@ final class JointEditorScreen extends Screen {
             PieceLayout.Fit f0 = PieceLayoutAlign.fitAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, 0, depth);
             int[] b0 = PieceLayout.boxes(c, b.out(), f0.off(), List.of(m.run), m.width, 0).get(0);
             int shift = m.jb[lat] + (a.out() % 2 == 0 ? gHi : gLo) - b0[lat];
-            if (Math.abs(shift) > 16 || PieceLayoutAlign.destructiveAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, shift, depth)) continue;
-            copies.put(b.key(), new int[]{shift, depth});
-            asStored.put(b.key(), stored(m, b, new int[]{shift, depth}));
+            int dy = a.fit().dy();
+            if (Math.abs(shift) > 16 || PieceLayoutAlign.destructiveAt(c, b.out(), m.jb, m.joint, b.grid(), m.width, m.run, shift, depth, dy)) continue;
+            copies.put(b.key(), new int[]{shift, depth, dy});
+            asStored.put(b.key(), stored(m, b, new int[]{shift, depth, dy}, false));
             done++;
         }
         // Drafts like any adjustment, shown on the mirrored case: Save keeps them, Close drops them (the source
@@ -870,6 +905,10 @@ final class JointEditorScreen extends Screen {
                 }
                 if (key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN) {
                     adjust(sel, 0, key == InputConstants.KEY_UP ? 1 : -1);
+                    return true;
+                }
+                if (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN) {
+                    adjust(sel, 0, 0, key == InputConstants.KEY_PAGEUP ? 1 : -1);
                     return true;
                 }
                 if (key == InputConstants.KEY_R) {

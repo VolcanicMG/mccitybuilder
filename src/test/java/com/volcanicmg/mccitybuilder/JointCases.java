@@ -440,7 +440,7 @@ final class JointCases {
                     PieceLayoutAlign.alignKey(jp.path(), best, st.path(), PieceLayout.straightTurns(st.nativeDir(), dc[q], flip), oc[q]));
             int[] al = av == null ? null : PieceLayoutAlign.parseAlign(av);
             // A moving corner takes the best alignment anywhere within twice the usual reach, so the run's search after the move (centred on its line) finds the same one.
-            PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, move ? 2 * Math.max(3, width) : Math.max(3, width), al != null && al.length > 2 ? null : al,
+            PieceLayout.Fit fc = PieceLayoutAlign.fitWith(c, oc[q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, move ? 2 * Math.max(3, width) : Math.max(3, width), PieceLayoutAlign.legacy(al) ? null : al,
                     fix == null ? null : fix.runs()[q]);
             if (moveTurned) fc = PieceLayoutJoints.outerFit(c, oc[q], oc[1 - q], jbc, tc, straight(sg, st.nativeDir(), dc[q], flip), width, run, Math.max(3, width), fc);
             fw[q] = PieceLayout.fitBack(c, oc[q], fc, width, run, rot);

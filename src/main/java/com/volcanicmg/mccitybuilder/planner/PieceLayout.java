@@ -260,7 +260,7 @@ public final class PieceLayout {
         if (Math.floorMod(r, 4) == 0) return f;
         int d = Math.floorMod(dC + r, 4), lat = d % 2 == 0 ? 1 : 0;
         int[] bw = rotBox(c, boxes(c, dC, f.off(), List.of(run), width, f.shift()).get(0), r);
-        return new Fit(f.off(), bw[lat] - c[lat] + (width - 1) / 2, f.match(), f.depth());
+        return new Fit(f.off(), bw[lat] - c[lat] + (width - 1) / 2, f.match(), f.depth(), f.dy(), f.overlap());
     }
 
     /** @return the box of a joint piece (sx by sz after turning) centred on cell {@code c} */
@@ -489,8 +489,13 @@ public final class PieceLayout {
      * @param match how well the run's visible end face continues the joint layer it meets (Jaccard over the cells
      *              above ground, 1 = the same cross-section: no air gap, no sideways step); @param depth that layer
      *              (from the joint's face inward; -1 when the run stops at the box with nothing to meet)
+     * @param dy    the run's end piece's height over the joint's level (the player's alignment; 0 otherwise)
+     * @param overlap the run breaks the joint's blocks and the player chose that ({@link PieceLayoutAlign#OVERLAP})
      */
-    public record Fit(int off, int shift, double match, int depth) {
+    public record Fit(int off, int shift, double match, int depth, int dy, boolean overlap) {
+        public Fit(int off, int shift, double match, int depth) {
+            this(off, shift, match, depth, 0, false);
+        }
     }
 
     /**
@@ -528,7 +533,7 @@ public final class PieceLayout {
         // A player-set alignment wins over the search (it is looked up every time, so a change shows at once). A legacy
         // world shift only means something in the world's geometry: the caller converts it ({@link #relAlign}).
         int[] o = align.get(joint, straight, d);
-        return fitWith(c, d, jb, joint, straight, width, run, maxShift, o != null && o.length > 2 ? null : o, builtIn);
+        return fitWith(c, d, jb, joint, straight, width, run, maxShift, PieceLayoutAlign.legacy(o) ? null : o, builtIn);
     }
 
     // ---- single pieces ----

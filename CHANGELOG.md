@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Fix joints: each wall or road meeting a joint can now also be moved up or down (Up / Down buttons, PgUp / PgDn; the
+  numbers view has an "Up / down" row). Only the piece touching the joint moves, measured from the joint's height.
+- Fix joints lets you overlap a wall or road with the joint piece on purpose. Saving asks first ("Save with overlap"
+  or Cancel), since its blocks then replace the joint's where they meet; with builders either piece may be built first.
+  A saved overlap shows orange (not red) and the joint check lists it as a deliberate overlap, not a problem.
+- Instant builds place every joint piece of a build before the walls and roads, so a chosen overlap always ends up on top.
+
 ## 1.0.1
 
 - Works with MineColonies 1.1.1368 and newer (was 1.1.1403+), for packs that stay on an older MineColonies, such as

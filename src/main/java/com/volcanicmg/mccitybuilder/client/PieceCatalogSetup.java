@@ -1,6 +1,7 @@
 package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.CityBuilder;
+import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
@@ -173,13 +174,15 @@ final class PieceCatalogSetup {
     /**
      * Sets (or with null, resets to auto) a player alignment, saves it with the pack's overrides, and lays the plan out
      * again so it shows at once.
+     *
+     * @param shiftDepth {shift, depth} or {shift, depth, dy, flags} ({@link PieceLayoutAlign#parseAlign}), or null
      */
     static void setAlignment(String pack, String key, int[] shiftDepth) {
         Map<String, String> m = overrides(pack);
         Map<String, String> dr = drafts.get(pack);
         if (dr != null) dr.remove(key);
         if (shiftDepth == null) m.remove(key);
-        else m.put(key, shiftDepth[0] + "," + shiftDepth[1]);
+        else m.put(key, value(shiftDepth));
         saveOverrides(pack);
         PieceLayoutJoints.clearCache();
         PlanLines.linesChanged();
@@ -205,7 +208,12 @@ final class PieceCatalogSetup {
         PlanLines.linesChanged();
     }
 
-    // Unsaved alignments while the editor adjusts them (pack -> key -> "shift,depth"): read before the saved ones,
+    /** @return an alignment's stored value; plain "shift,depth" without dy or overlap, so older versions still read it */
+    static String value(int[] a) {
+        return PieceLayoutAlign.alignValue(a[0], a[1], PieceLayoutAlign.dy(a), PieceLayoutAlign.overlap(a));
+    }
+
+    // Unsaved alignments while the editor adjusts them (pack -> key -> "shift,depth[,dy][,o]"): read before the saved ones,
     // never written to the file.
     static final Map<String, Map<String, String>> drafts = new HashMap<>();
 
@@ -213,7 +221,7 @@ final class PieceCatalogSetup {
     static void draftAlignment(String pack, String key, int[] shiftDepth) {
         Map<String, String> m = drafts.computeIfAbsent(pack, k -> new HashMap<>());
         if (shiftDepth == null) m.remove(key);
-        else m.put(key, shiftDepth[0] + "," + shiftDepth[1]);
+        else m.put(key, value(shiftDepth));
         PieceLayoutJoints.clearCache();
         PlanLines.linesChanged();
     }

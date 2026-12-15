@@ -179,8 +179,8 @@ final class JointTuning {
                     int[] b = e.runBoxes(l, r).get(0);
                     int lat = r.out() % 2 == 0 ? 1 : 0;
                     sb.append(String.format(" {%d %d/%d %.2f %d line %.2f%s box %s jb %s}", r.out(), r.fit().shift(), r.fit().depth(), r.fit().match(), b[lat] + b[lat + 2] - l.jb()[lat] - l.jb()[lat + 2],
-                            PieceLayoutAlign.lineUp(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), r.fit().shift()),
-                            PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), r.fit().shift(), r.fit().depth(), false) ? " OPEN" : "",
+                            PieceLayoutAlign.lineUp(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), r.fit().shift(), r.fit().dy()),
+                            PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), r.fit().shift(), r.fit().depth(), r.fit().dy(), false) ? " OPEN" : "",
                             java.util.Arrays.toString(b), java.util.Arrays.toString(l.jb())));
                 }
             sb.append('\n');
@@ -250,13 +250,15 @@ final class JointTuning {
         return PieceCatalog.failed(ui.pack, sp.path()) || PieceCatalog.failed(ui.pack, jp.path());
     }
 
-    /** @return the problems a laid-out case has: overlap (a run would clear or replace joint blocks), nofit (no contact or a poor match), offcentre (a run more than a cell off the joint's centre), througharms (a road's two opposite arms sit on different lines) */
+    /** @return the problems a laid-out case has: overlap (a run would clear or replace joint blocks; chosenoverlap when the player saved it so), nofit (no contact or a poor match), offcentre (a run more than a cell off the joint's centre), througharms (a road's two opposite arms sit on different lines) */
     List<String> issues(Layout l) {
-        boolean overlap = false, nofit = false, off = false, opening = false, through = false, road = ui.fam != null && ui.fam.startsWith("road:");
+        boolean overlap = false, chosen = false, nofit = false, off = false, opening = false, through = false, road = ui.fam != null && ui.fam.startsWith("road:");
         for (Run r : l.runs()) {
             PieceLayout.Fit f = r.fit();
-            overlap |= PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth());
-            opening |= PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth(), road);
+            boolean hurts = PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth(), f.dy());
+            overlap |= hurts && !f.overlap();
+            chosen |= hurts && f.overlap();
+            opening |= PieceLayoutAlign.openingAt(new int[]{0, 0}, r.out(), l.jb(), l.joint(), r.grid(), l.width(), l.run(), f.shift(), f.depth(), f.dy(), road);
             nofit |= !ui.meets(l, r);
             int[] b = ui.runBoxes(l, r).get(0);
             int lat = r.out() % 2 == 0 ? 1 : 0;
@@ -270,12 +272,23 @@ final class JointTuning {
         }
         List<String> out = new ArrayList<>();
         if (overlap) out.add("overlap");
+        // The player's choice (Save with overlap): minor, so the count and the ratchet don't move for it.
+        if (chosen) out.add("chosenoverlap");
         // A tower's narrow slit beside a wall end (its parapet ring is air at wall height) reads as the stakes' own rhythm: minor.
         if (opening) out.add(l.tower() ? "towergap" : "opening");
         if (nofit) out.add("nofit");
         if (off) out.add("offcentre");
         if (through) out.add("througharms");
         return out;
+    }
+
+    /** @return how many of a family's cases have no problem but an overlap the player saved on purpose (the dev bridge's strict count leaves them out) */
+    static int chosenOnly(String pack, String fam, int lvl) {
+        JointEditorScreen s = new JointEditorScreen(pack, fam, PieceSets.Role.CORNER, -1);
+        s.lvl = lvl;
+        int n = 0;
+        for (Verdict v : s.verdicts(s.cases()).values()) if (!v.loading() && v.issues().equals(List.of("chosenoverlap"))) n++;
+        return n;
     }
 
     /** @return how many of a family's cases the previous definition called real (a gap or an overlap: "overlap" or "nofit"), for comparing (the dev bridge) */

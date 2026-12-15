@@ -816,11 +816,16 @@ public final class PieceSets {
         return m;
     }
 
-    /** @return an alignment's value: the unsaved draft if there is one, else the player's saved override, else the built-in one, else null */
+    /**
+     * @return an alignment's value: the unsaved draft if there is one, else the player's saved override, else the built-in one
+     * (never a deliberate overlap: its ",o" is dropped, so it breaks no blocks), else null
+     */
     public static String alignLookup(Map<String, String> drafts, Map<String, String> saved, Map<String, String> builtIn, String key) {
         String v = drafts.get(key);
         if (v == null) v = saved.get(key);
-        return v != null ? v : builtIn.get(key);
+        if (v != null) return v;
+        String b = builtIn.get(key);
+        return b != null && b.endsWith(",o") ? b.substring(0, b.length() - 2) : b;
     }
 
     /**

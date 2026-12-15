@@ -251,9 +251,9 @@ public final class DevBridge {
                 String[] p = body.split("\\|");
                 if (PieceCatalog.families(pk) == null) return "loading";
                 if (p[0].equals("count")) {
-                    // The strict count (real + minor problems) first: the ratchet keeps tuning from regressing on either; then the split.
+                    // The strict count (real + minor problems; a deliberate overlap alone isn't one) first: the ratchet keeps tuning from regressing on either; then the split.
                     var r = JointTuning.reference(pk, p[1], Integer.parseInt(p[2]));
-                    return (r.bad() + r.minor()) + "/" + r.total() + (r.done() ? "" : "+" + r.pending()) + " real=" + r.bad() + " minor=" + r.minor() + " oldreal=" + JointTuning.legacyReal(pk, p[1], Integer.parseInt(p[2])) + " " + r.failing() + r.minorNames();
+                    return (r.bad() + r.minor() - JointTuning.chosenOnly(pk, p[1], Integer.parseInt(p[2]))) + "/" + r.total() + (r.done() ? "" : "+" + r.pending()) + " real=" + r.bad() + " minor=" + r.minor() + " oldreal=" + JointTuning.legacyReal(pk, p[1], Integer.parseInt(p[2])) + " " + r.failing() + r.minorNames();
                 }
                 if (p[0].equals("issues")) return JointTuning.issuesDump(pk, p[1], Integer.parseInt(p[2]), p.length > 3);
                 if (p[0].equals("open")) return JointTuning.openOn(pk, p[1], Integer.parseInt(p[2]), p[3]) ? "ok" : "no such case";
@@ -438,6 +438,23 @@ public final class DevBridge {
                     return lay == null ? "loading" : lay.jointPath().replace(' ', '_') + " " + PieceCatalog.rotation(lay.turn()).ordinal();
                 }
                 return "no such case";
+            });
+            // [<run> <shift> <depth> <dy>]: selects run <run> of the open joint editor and nudges it by the deltas (as its buttons / keys),
+            // then answers every run: "out shift/depth dy=<dy> bad (unsaved overlap) chosen (saved overlap) *(overridden)".
+            case "/jointnudge" -> client(() -> {
+                if (!(Minecraft.getInstance().screen instanceof JointEditorScreen s)) return "not the joint editor";
+                var lay = s.layout();
+                if (lay == null) return "loading";
+                if (a.length >= 4) {
+                    s.runSel = Math.min(Integer.parseInt(a[0]), lay.runs().size() - 1);
+                    s.adjust(lay.runs().get(s.runSel), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                    lay = s.layout();
+                }
+                StringBuilder sb = new StringBuilder();
+                for (var r : lay.runs())
+                    sb.append(r.out()).append(' ').append(r.fit().shift()).append('/').append(r.fit().depth()).append(" dy=").append(r.fit().dy())
+                            .append(r.bad() ? " bad" : "").append(r.chosen() ? " chosen" : "").append(r.overridden() ? " *" : "").append("; ");
+                return sb.toString();
             });
             // The joint editor's Save button (Save closes the editor when everything saved).
             case "/jointsave" -> client(() -> {

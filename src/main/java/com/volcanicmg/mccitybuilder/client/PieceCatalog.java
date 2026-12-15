@@ -249,9 +249,15 @@ final class PieceCatalog {
     /**
      * @param steep    per line, the piece too steep to walk to (a lip or a step over 1 block), {x0, z0, x1, z1, level}, or null
      * @param replaced per line, the built pieces its new joint replaces and their replacement ({@link #replaceBuilt})
+     * @param chosen   {joint piece, run end piece} pairs the player laid over each other on purpose (a saved overlap, {@link PieceLayout.Fit#overlap}): no clash
      */
     record Layout(List<List<Placed>> lines, List<Integer> shortened, List<int[]> gaps, List<Integer> need, List<Boolean> lineComplete,
-                  List<int[]> heights, List<int[]> offs, List<int[]> steep, boolean complete, List<Swap> replaced) {
+                  List<int[]> heights, List<int[]> offs, List<int[]> steep, boolean complete, List<Swap> replaced, List<Placed[]> chosen) {
+    }
+
+    /** @return whether two pieces are one of {@code pairs} ({@link Layout#chosen}), either way round */
+    static boolean chosen(List<Placed[]> pairs, Placed a, Placed b) {
+        return PieceLayoutJoints.chosenPair(pairs, a, b);
     }
 
     /**
@@ -323,6 +329,8 @@ final class PieceCatalog {
     private static Layout layout(List<Plan.Line> lines, Map<Long, Integer> jointTypes, java.util.Set<Integer> noReach) {
         // Run ends reaching into a joint to close a gap: {line, end, index of that piece in the line's pieces}.
         List<int[]> reaches = new ArrayList<>();
+        // Run ends laid over their joint by the player's choice: {line, end, dy}.
+        List<int[]> chosenEnds = new ArrayList<>();
         jointNotes.clear();
         jointMatch.clear();
         jointGapAir.clear();
@@ -404,7 +412,7 @@ final class PieceCatalog {
                     }
                 for (int[] e : l.ends()) {
                     int n = PieceLayoutHeights.nearest(rb, e);
-                    if (n >= 0) jointNext.computeIfAbsent(key(e[0], e[1]), x -> new ArrayList<>()).add(new int[]{i, idx.get(n), 0, PieceLayoutHeights.BUILT});
+                    if (n >= 0) jointNext.computeIfAbsent(key(e[0], e[1]), x -> new ArrayList<>()).add(new int[]{i, idx.get(n), 0, PieceLayoutHeights.BUILT, 0});
                 }
                 lineComplete.add(true);
                 heights.add(new int[]{Integer.MIN_VALUE, Integer.MIN_VALUE});
@@ -435,6 +443,8 @@ final class PieceCatalog {
             boolean[] free = new boolean[2];
             boolean aligned = false, ok = true;
             int shift = 0;
+            // Per end, the end piece's height over its joint (the player's alignment).
+            int[] endDy = new int[2];
             // End caps: {piece, quarter turns, the run's shift relative to a cap on the line}, placed once the shift is known.
             Object[][] caps = new Object[2][];
             for (int end = 0; end < 2; end++) {
@@ -473,6 +483,8 @@ final class PieceCatalog {
                         if (jg != null && sg != null) {
                             PieceLayout.Fit ft = PieceLayout.fit(c, d, jb, jg, sg, width, primary.run(), Math.max(3, width));
                             noteFit(Plan.cell(c[0], c[1]), ft);
+                            endDy[end] = ft.dy();
+                            if (ft.overlap()) chosenEnds.add(new int[]{i, end, ft.dy()});
                             off[end] = ft.off();
                             if (end == 0 || !aligned) {
                                 shift = ft.shift();
@@ -558,6 +570,8 @@ final class PieceCatalog {
                                 PieceLayoutAlign.relAlign(PieceLayoutAlign.alignAt(jg, sg, d), c, d, jb, width), jointFixes.getOrDefault(Plan.cell(c[0], c[1]), Map.of()).get(d))),
                                 width, primary.run(), rot);
                         noteFit(Plan.cell(c[0], c[1]), ft);
+                        endDy[end] = ft.dy();
+                        if (ft.overlap()) chosenEnds.add(new int[]{i, end, ft.dy()});
                         off[end] = ft.off();
                         if (end == 0 || !aligned) {
                             shift = ft.shift();
@@ -828,12 +842,12 @@ final class PieceCatalog {
             for (int h : hi) segMax = Math.max(segMax, h);
             boolean flat = l.height() == Plan.FLAT || l.height() == Plan.CHAIN;
             heights.add(new int[]{flat && lvOwn.length > 0 ? lvOwn[0] : Integer.MIN_VALUE, segMax});
-            // The run's first piece at each joint: {line, index in placed, follows the joint's level}.
+            // The run's first piece at each joint: {line, index in placed, follows the joint's level, kind, its height over the joint}.
             if (lv.length > 0)
                 for (int end = 0; end < 2; end++) {
                     long k = end == 0 ? key(a[0], a[1]) : key(b[0], b[1]);
                     if (joints.containsKey(k)) jointNext.computeIfAbsent(k, x -> new ArrayList<>()).add(new int[]{i, run.get(end == 0 ? 0 : run.size() - 1), flat || l.built() ? 0 : 1,
-                            flat || l.built() ? PieceLayoutHeights.FLAT : PieceLayoutHeights.FOLLOWS});
+                            flat || l.built() ? PieceLayoutHeights.FLAT : PieceLayoutHeights.FOLLOWS, endDy[end]});
                 }
             lineComplete.add(ok);
             complete &= ok;
@@ -843,17 +857,18 @@ final class PieceCatalog {
         // A built joint keeps its level (the world has its blocks); the new runs' first pieces take it, up or down.
         for (long k : fixed) {
             int level = joints.get(k).level();
-            for (int[] n : jointNext.getOrDefault(k, List.of())) if (n[2] == 1) setTo(out, lines, lineRun, lineLv, n, level);
+            for (int[] n : jointNext.getOrDefault(k, List.of())) if (n[2] == 1) setTo(out, lines, lineRun, lineLv, n, level + n[4]);
         }
         for (var en : jointAt.entrySet()) {
             int[] where = en.getValue();
             List<Placed> ps = out.get(where[0]);
             Placed j = ps.get(where[1]);
             List<int[]> next = jointNext.getOrDefault(en.getKey(), List.of());
-            int[] nb = new int[next.size()], kinds = new int[next.size()];
+            int[] nb = new int[next.size()], kinds = new int[next.size()], dys = new int[next.size()];
             boolean anyBuilt = false;
             for (int q = 0; q < nb.length; q++) {
                 nb[q] = out.get(next.get(q)[0]).get(next.get(q)[1]).level();
+                dys[q] = next.get(q)[4];
                 kinds[q] = next.get(q)[3];
                 anyBuilt |= kinds[q] == PieceLayoutHeights.BUILT;
             }
@@ -862,11 +877,11 @@ final class PieceCatalog {
             Plan.Line jl = lines.get(where[0]);
             int[] jc = "road".equals(jl.tool()) && jl.height() == Plan.FOLLOW && !jl.built() ? PieceCatalogClimb.cover(jl.pack(), j) : null;
             int jown = jc == null ? j.level() : Math.max(j.level(), PieceLayoutHeights.bounds(j.level(), land(j.box(), -1), jc)[0]);
-            int level = PieceLayoutHeights.jointLevel(jown, nb, kinds);
+            int level = PieceLayoutHeights.jointLevel(jown, nb, kinds, dys);
             ps.set(where[1], relevel(lines.get(where[0]).pack(), j, level));
             for (int[] n : next)
-                if (n[2] == 1 && anyBuilt) setTo(out, lines, lineRun, lineLv, n, level);
-                else if (n[2] == 1) raiseTo(out, lines, lineRun, lineLv, n, level);
+                if (n[2] == 1 && anyBuilt) setTo(out, lines, lineRun, lineLv, n, level + n[4]);
+                else if (n[2] == 1) raiseTo(out, lines, lineRun, lineLv, n, level + n[4]);
         }
         Map<Integer, Integer> steepAt = climb(out, lines, lineRun, climbs, at, joints);
         // Too steep to walk: the piece where the step stays, {x0, z0, x1, z1, level} (an amber box and the hint there).
@@ -892,6 +907,18 @@ final class PieceCatalog {
                         break;
                     }
             if (bad && noReach.add(r[0] * 2 + r[1])) return layout(lines, jointTypes, noReach);
+        }
+        // The chosen overlaps as finally placed, only where the run end stands where it was chosen (else it would break other blocks).
+        List<Placed[]> chosen = new ArrayList<>();
+        for (int[] ce : chosenEnds) {
+            Plan.Line l = lines.get(ce[0]);
+            long k = ce[1] == 0 ? key(l.x0(), l.z0()) : key(l.x1(), l.z1());
+            int[] where = jointAt.get(k);
+            Placed j = where != null ? out.get(where[0]).get(where[1]) : joints.get(k);
+            List<Integer> run = lineRun.get(ce[0]);
+            if (j == null || run == null || run.isEmpty()) continue;
+            Placed p = out.get(ce[0]).get(run.get(ce[1] == 0 ? 0 : run.size() - 1));
+            if (p.level() == j.level() + ce[2]) chosen.add(new Placed[]{j, p});
         }
         List<Swap> replaced = replaceBuilt(lines, out, at, jointAt, frozenLines, upgraded, lineComplete);
         complete &= !lineComplete.contains(false);
@@ -919,7 +946,7 @@ final class PieceCatalog {
             if (bare < shortened.get(i)) shortened.set(i, bare);
             if (bare == 0) gaps.set(i, null);
         }
-        return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete, replaced);
+        return new Layout(out, shortened, gaps, need, lineComplete, heights, offs, steep, complete, replaced, chosen);
     }
 
     /**

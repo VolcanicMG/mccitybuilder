@@ -670,10 +670,23 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   / cross / tower in every turn against its main straight both ways round: no destructive overlap; it prints which
   families meet the body exactly and which keep a gap. Planned and live pieces that would clear or replace each
   other's blocks (crossing segments, a road through a wall) are drawn red (`PieceCatalog.clash`, all pairs).
+- Deliberate overlap (1.1.0): a player alignment marked `o` (the editor's "Save with overlap") is honoured by
+  `PieceLayoutAlign.fitWith` even when destructive (its `Fit.overlap`); a built-in never is (`PieceSets.alignLookup` drops
+  a built-in's `,o`, `tools/merge_builtins.py` skips them). The layout records each exact {joint piece, run end piece}
+  pair (`Layout.chosen`, only while the run end stands at joint level + dy); PlanView's and LineView's clash checks skip
+  that pair only (`PieceLayoutJoints.chosenPair`, by identity), everything else still clashes. `PlanCommit` sends the
+  joint pieces of every segment of a Build first, then all runs, so creative pastes end with the run on top; builders
+  take orders in any order (the confirmation says so). Dev bridge: `jointnudge <run> <dShift> <dDepth> <dDy>` (open
+  editor; answers each run's shift / depth / dy and bad / chosen), `jointsave`, then `modal discard` (Save with overlap)
+  or `modal keep` (Cancel).
 - Heights (`PieceLayoutHeights.levels`, per segment, saved): follow the ground (each piece at its centre's ground, as
   before), flat (every piece at the highest ground under any of its pieces), flat chain (the chain's shared level:
   `chainBase`, the highest ground of its segments so far; a higher segment lifts the earlier ones), smooth (raised so
-  neighbours differ by at most 1, never below their ground); plus `dy` blocks (PgUp / PgDn). One Y at every seam: a
+  neighbours differ by at most 1, never below their ground); plus `dy` blocks (PgUp / PgDn). A player alignment's own dy
+  (the joint editor's Up / Down) lifts only the run's end piece at that joint: `jointNext` carries it,
+  `jointLevel(own, nb, kinds, dy)` takes each end at its level - dy (so joint and run don't keep lifting each other) and
+  the end is raised / set to the joint's level + dy; a flat run doesn't move, so dy holds only where it sets the level;
+  on roads `clampClimb` pins that end tile, so |dy| >= 2 may leave a step (the player's choice). One Y at every seam: a
   joint piece stands as high as its own ground or the first piece of any run meeting it (`jointLevel`), and those
   first pieces (follow / smooth runs) rise to it; a cap or gate and the pieces next to it take their highest level
   (`shareSeams`); runs step only further from a joint (Ethan's sloped L: the horizontal run sat a block above the
@@ -808,19 +821,22 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   role (corner, inner corner, T, cross, tower, end cap), case (L-left / L-right / T / cross / end, flipped), the
   joint's turn (auto or fixed); a 3D view of the joint and its runs (`PieceView.renderScene`, each piece baked once)
   and a top-down map (joint box yellow, runs green, the selected one cyan, destructive red; click a run to select
-  it). Per run: sideways shift and contact depth, the visible cross-section match, red when destructive (refused on
-  Save). Saved per pack in `mccitybuilder/piecesets/<pack>.txt` as `align|<joint path>|<joint turn - d>|<straight
-  path>|<straight turn - d>` -> `shift,depth` (keyed relative to the run's direction, so it holds for every
+  it). Per run: sideways shift, contact depth and up / down (dy, -8..8: the end piece over the joint's level; fitAt /
+  lineUp match the cross-sections that much higher, destructiveAt / openingAt place it there; the 3D view raises it),
+  the visible cross-section match, red when destructive (drafted into the world as an overlap; Save asks "Save with
+  overlap / Cancel": yes stores it with `o` and it then draws orange, `Run.chosen`, the check lists `chosenoverlap`, MINOR
+  and out of the bridge's strict count; Cancel keeps it a draft). Saved per pack in `mccitybuilder/piecesets/<pack>.txt` as `align|<joint path>|<joint turn - d>|<straight
+  path>|<straight turn - d>` -> `shift,depth[,dy][,o]` (plain `shift,depth` when dy is 0 and no overlap, so older versions read it; keyed relative to the run's direction, so it holds for every
   orientation of the shape; the family and role are implied by the joint piece). The stored shift is the run box's
   right-hand edge (looking along the run) less the joint box's (`PieceLayoutAlign.worldShift` / `alignShift`): a world
   shift would land differently once the shape turns, as the boxes' centring isn't symmetric. Files are written with a
   `#v2` first line; a file without it (`PieceSets.loadOverrides`) holds world shifts, so its alignments are marked
   `shift,depth,w` and `fit` uses them as world shifts (exactly what the player saw) until the editor re-saves them. `PieceLayout.fit` asks the
   override source (`setAlign`, the client's per-pack overrides by grid identity) before the memo and the search; a
-  destructive override is ignored. Adjustments show in the planned walls at once: unsaved drafts live in a separate
+  destructive override is ignored unless marked `o` (a deliberate overlap, above). Adjustments show in the planned walls at once: unsaved drafts live in a separate
   in-memory overlay read before the saved overrides and never written to the file (`PieceSets.alignLookup`); it is
   cleared whenever the editor screen goes (`removed()`: Esc, death, another screen), when the planner exits or hides.
-  Save skips drafts that would break blocks and says how many (`PieceSets.saveable`); Reset returns a run to auto.
+  Save asks before keeping drafts that would break blocks; on Cancel it skips them and says how many (`PieceSets.saveable`); Reset returns a run to auto.
 - Joint check and editor helpers (`JointEditorScreen.openCheck(pack, family)`; package-private, called by the set-up
   screen's "Check joints" and by the editor's own button): lays out every joint case the family has (corner and inner
   corner in both hands, T, cross, tower, end cap) against its main straight with `layout(role, case, faces, turn)`
@@ -852,10 +868,10 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   at the bottom. Auto-align removes the
   saved alignments of the case's runs and its `joint|` setting (a built-in one still applies; the note says so). Try
   next best steps the selected run through `PieceLayoutJoints.ranked` (the automatic pick, then every safe {shift, contact
-  layer} by match, depth, |shift|; an unsaved draft). Arrow keys nudge shift (left / right) and depth (up shallower /
-  down deeper), R turns the joint piece. Copy to mirrored case (L-left <-> L-right of a corner / inner corner) saves
+  layer} by match, depth, |shift|; an unsaved draft, dy 0, as Auto-fix and the deep fix). Arrow keys nudge shift (left / right) and depth (up shallower /
+  down deeper), PgUp / PgDn dy, R turns the joint piece. Copy to mirrored case (L-left <-> L-right of a corner / inner corner) saves
   each run's alignment with its gaps to the joint box swapped to the other side (a reflection swaps left and right),
-  depth carried over, skipping a copy that would break blocks.
+  depth and dy carried over, skipping a copy that would break blocks.
 - Built-in joint settings (`src/main/resources/mccitybuilder/alignments/<pack name>.txt`, `PieceSets.builtIn`, the
   overrides file format; the pack name as the game knows it, `[^A-Za-z0-9._-]` -> `_`): hand-checked fixes for
   joints the search lays out badly. One line per configuration, `joint|<joint path>|<out:straight path:straight

@@ -28,15 +28,23 @@ public final class PieceLayoutAlign {
      * so it lands where the player saw it in whatever frame the joint is laid out
      */
     public static int[] relAlign(int[] o, int[] c, int d, int[] jb, int width) {
-        return o == null || o.length < 3 ? o : new int[]{alignShift(c, d, jb, width, o[0]), o[1]};
+        return !legacy(o) ? o : new int[]{alignShift(c, d, jb, width, o[0]), o[1]};
     }
 
-    /** {@link #fit} with the player's alignment given ({shift, depth} against the joint box, or null) instead of looked up. */
+    /**
+     * {@link #fit} with the player's alignment given ({@link #parseAlign}'s array against the joint box, or null) instead
+     * of looked up. A destructive one is skipped, unless it is the player's and marked {@link #OVERLAP} (chosen in the
+     * editor): that one is kept, its fit marked {@link Fit#overlap}. A built-in never breaks blocks.
+     */
     public static Fit fitWith(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int maxShift, int[] player, int[] builtIn) {
-        for (int[] o : new int[][]{player, builtIn}) {
+        for (int k = 0; k < 2; k++) {
+            int[] o = k == 0 ? player : builtIn;
             if (o == null) continue;
-            int os = worldShift(c, d, jb, width, o[0]);
-            if (!destructiveAt(c, d, jb, joint, straight, width, run, os, o[1])) return fitAt(c, d, jb, joint, straight, width, run, os, o[1]);
+            int os = worldShift(c, d, jb, width, o[0]), dy = dy(o);
+            boolean hurts = destructiveAt(c, d, jb, joint, straight, width, run, os, o[1], dy);
+            if (hurts && (k == 1 || !overlap(o))) continue;
+            Fit f = fitAt(c, d, jb, joint, straight, width, run, os, o[1], dy);
+            return hurts ? new Fit(f.off(), f.shift(), f.match(), f.depth(), f.dy(), true) : f;
         }
         // The result depends only on the pieces and the joint box relative to the joint cell, never on where it is.
         FitKey k = new FitKey(joint, straight, d, width, run, maxShift, jb[0] - c[0], jb[1] - c[1], jb[2] - c[0], jb[3] - c[1]);
@@ -66,7 +74,7 @@ public final class PieceLayoutAlign {
 
     /** Player-set alignments (the joint alignment editor): for a joint and a straight as placed and the run's direction. */
     public interface AlignSource {
-        /** @return {shift ({@link #worldShift}), depth}, {world shift, depth, 1} for a legacy one ({@link #parseAlign}), or null */
+        /** @return {@link #parseAlign}'s array (the shift a {@link #worldShift}), or null */
         int[] get(Grid joint, Grid straight, int d);
     }
 
@@ -83,18 +91,24 @@ public final class PieceLayoutAlign {
      * run's cells meet a block).
      */
     public static Fit fitAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth) {
+        return fitAt(c, d, jb, joint, straight, width, run, shift, depth, 0);
+    }
+
+    /** {@link #fitAt} with the run's end piece {@code dy} blocks over the joint's level (its cross-section matched that much higher). */
+    public static Fit fitAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth, int dy) {
         int si = straight.inset((d + 2) % 4), edge = reach(c, d, jb), ref = d % 2 == 0 ? c[1] : c[0];
-        if (depth < 0) return new Fit(edge, shift, 0, -1);
+        if (depth < 0) return new Fit(edge, shift, 0, -1, dy, false);
         int[] sbox0 = boxes(c, d, edge, List.of(run), width, 0).get(0);
         int ja = (d % 2 == 0 ? jb[1] : jb[0]) - ref, sa = (d % 2 == 0 ? sbox0[1] : sbox0[0]) - ref;
         Set<Long> S = visible(straight.profile((d + 2) % 4, si, sa, false), straight);
         int layers = d % 2 == 0 ? joint.sx() : joint.sz();
         Set<Long> J = depth < layers ? visible(joint.profile(d, depth, ja, false), joint) : Set.of();
-        int hit = 0;
-        for (long v : S) if (J.contains(v + shift)) hit++;
+        // A profile cell's y is its bits from 16 up ({@link PieceLayout#profile}).
+        int sh = shift + dy * 65536, hit = 0;
+        for (long v : S) if (J.contains(v + sh)) hit++;
         // Under half the run's cells meeting a block isn't a joint (as in the search).
-        double m = hit * 2 < S.size() ? 0 : jaccard(J, S, shift);
-        return new Fit(edge - depth - si, shift, m, depth);
+        double m = hit * 2 < S.size() ? 0 : jaccard(J, S, sh);
+        return new Fit(edge - depth - si, shift, m, depth, dy, false);
     }
 
     /**
@@ -106,13 +120,18 @@ public final class PieceLayoutAlign {
      * run's span the run covers (0 to 1; 0.5 or more: it lines up); 0 when two or more layers of air lie between them
      */
     public static double lineUp(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift) {
+        return lineUp(c, d, jb, joint, straight, width, run, shift, 0);
+    }
+
+    /** {@link #lineUp} with the run's end piece {@code dy} blocks over the joint's level. */
+    public static double lineUp(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int dy) {
         int si = straight.inset((d + 2) % 4), edge = reach(c, d, jb), ref = d % 2 == 0 ? c[1] : c[0];
         int[] sbox0 = boxes(c, d, edge, List.of(run), width, 0).get(0);
         int ja = (d % 2 == 0 ? jb[1] : jb[0]) - ref, sa = (d % 2 == 0 ? sbox0[1] : sbox0[0]) - ref;
         int jl = d % 2 == 0 ? joint.sx() : joint.sz(), sl = d % 2 == 0 ? straight.sx() : straight.sz();
         Set<Long> S = new java.util.HashSet<>(), J = new java.util.HashSet<>();
         for (int i = si; i < Math.min(sl, si + Math.max(1, width)); i++)
-            for (long v : visible(straight.profile((d + 2) % 4, i, sa, false), straight)) S.add(v + shift);
+            for (long v : visible(straight.profile((d + 2) % 4, i, sa, false), straight)) S.add(v + shift + dy * 65536L);
         if (S.isEmpty()) return 0;
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (long v : S) {
@@ -141,9 +160,14 @@ public final class PieceLayoutAlign {
      * leaves blocks in every slice, so it is no opening.
      */
     public static boolean openingAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth, boolean road) {
-        Fit f = fitAt(c, d, jb, joint, straight, width, run, shift, depth);
+        return openingAt(c, d, jb, joint, straight, width, run, shift, depth, 0, road);
+    }
+
+    /** {@link #openingAt} with the run's end piece {@code dy} blocks over the joint's level. */
+    public static boolean openingAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth, int dy, boolean road) {
+        Fit f = fitAt(c, d, jb, joint, straight, width, run, shift, depth, dy);
         int[] bx = boxes(c, d, f.off(), List.of(run), width, shift).get(0);
-        return opening(joint, jb[0], jb[1], straight, bx[0], bx[1], d, road);
+        return opening(joint, jb[0], jb[1], straight, bx[0], bx[1], d, road, dy);
     }
 
     /**
@@ -153,9 +177,14 @@ public final class PieceLayoutAlign {
      * @return whether at least one whole slice across the axis lies between the joint's last block toward the run and the run's first, empty
      */
     public static boolean opening(Grid joint, int jx, int jz, Grid straight, int sx, int sz, int d, boolean road) {
+        return opening(joint, jx, jz, straight, sx, sz, d, road, 0);
+    }
+
+    /** {@link #opening} with the straight {@code dy} blocks over the joint's level. */
+    public static boolean opening(Grid joint, int jx, int jz, Grid straight, int sx, int sz, int d, boolean road, int dy) {
         boolean alongX = d % 2 == 0, plus = d == 0 || d == 1;
         int lift = road ? surfaceLift(straight) : 0;
-        int[] j = bandExtent(joint, alongX ? jx : jz, alongX, road, lift), s = bandExtent(straight, alongX ? sx : sz, alongX, road, lift);
+        int[] j = bandExtent(joint, alongX ? jx : jz, alongX, road, lift, 0), s = bandExtent(straight, alongX ? sx : sz, alongX, road, lift, dy);
         if (j == null || s == null) return false;
         return plus ? s[0] - j[1] > 1 : j[0] - s[1] > 1;
     }
@@ -179,11 +208,14 @@ public final class PieceLayoutAlign {
         return surface > 1 ? surface + 1 : 0;
     }
 
-    /** @return {min, max} along the axis of the blocks in the counted band (world y from the ground: all above it, or the road surface's, {@code lift} higher), or null for none */
-    static int[] bandExtent(Grid g, int origin, boolean alongX, boolean road, int lift) {
+    /**
+     * @param dy the piece's height over the band's ground
+     * @return {min, max} along the axis of the blocks in the counted band (world y from the ground: all above it, or the road surface's, {@code lift} higher), or null for none
+     */
+    static int[] bandExtent(Grid g, int origin, boolean alongX, boolean road, int lift, int dy) {
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int y = 0; y < g.sy(); y++) {
-            int wy = y - g.ground();
+            int wy = y - g.ground() + dy;
             if (road ? wy < -2 + lift || wy > 1 + lift : wy < 0) continue;
             for (int z = 0; z < g.sz(); z++)
                 for (int x = 0; x < g.sx(); x++)
@@ -198,9 +230,14 @@ public final class PieceLayoutAlign {
 
     /** @return true when a run placed by hand ({@link #fitAt}) would clear or replace a block of the joint in either build order */
     public static boolean destructiveAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth) {
-        Fit f = fitAt(c, d, jb, joint, straight, width, run, shift, depth);
+        return destructiveAt(c, d, jb, joint, straight, width, run, shift, depth, 0);
+    }
+
+    /** {@link #destructiveAt} with the run's end piece {@code dy} blocks over the joint's level. */
+    public static boolean destructiveAt(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run, int shift, int depth, int dy) {
+        Fit f = fitAt(c, d, jb, joint, straight, width, run, shift, depth, dy);
         int[] bx = boxes(c, d, f.off(), List.of(run), width, shift).get(0);
-        return destructive(joint, jb[0], -joint.ground(), jb[1], straight, bx[0], -straight.ground(), bx[1]);
+        return destructive(joint, jb[0], -joint.ground(), jb[1], straight, bx[0], -straight.ground() + dy, bx[1]);
     }
 
     /**
@@ -299,9 +336,17 @@ public final class PieceLayoutAlign {
         return t | (m ? MIRROR : 0);
     }
 
+    /** An alignment's flag ({@link #parseAlign}): the player saved it knowing it breaks the joint's blocks. */
+    public static final int OVERLAP = 1;
+    /** How far the editor moves a run's end piece up or down from the joint's level. */
+    public static final int DY_MAX = 8;
+
     /**
-     * @return {shift, depth} from an override value "shift,depth", {shift, depth, 1} from "shift,depth,w" (a world shift
-     * saved before shifts were stored relative to the joint box, {@link PieceSets#loadOverrides}), or null when damaged
+     * Values: "shift,depth" (what every version reads), "shift,depth[,dy][,o]" (the end piece {@code dy} blocks over
+     * the joint's level; o = a deliberate overlap), "shift,depth,w" (a world shift saved before shifts were stored
+     * relative to the joint box, {@link PieceSets#loadOverrides}).
+     *
+     * @return {shift, depth}, {shift, depth, dy, flags ({@link #OVERLAP})}, {shift, depth, 1} for "w" ({@link #legacy}), or null when damaged
      */
     public static int[] parseAlign(String v) {
         try {
@@ -309,9 +354,36 @@ public final class PieceLayoutAlign {
             int s = Integer.parseInt(f[0].trim()), dp = Integer.parseInt(f[1].trim());
             if (Math.abs(s) > 16 || dp < -1 || dp > 32) return null;
             if (f.length == 3 && f[2].trim().equals("w")) return new int[]{s, dp, 1};
-            return f.length == 2 ? new int[]{s, dp} : null;
+            if (f.length == 2) return new int[]{s, dp};
+            int i = 2, dy = 0, flags = 0;
+            if (!f[i].trim().equals("o")) dy = Integer.parseInt(f[i++].trim());
+            if (i < f.length && f[i].trim().equals("o")) {
+                flags |= OVERLAP;
+                i++;
+            }
+            return i != f.length || Math.abs(dy) > DY_MAX ? null : new int[]{s, dp, dy, flags};
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** @return an alignment's value ({@link #parseAlign}'s inverse): plain "shift,depth" when it has no dy and no overlap, so older versions read it */
+    public static String alignValue(int shift, int depth, int dy, boolean overlap) {
+        return shift + "," + depth + (dy != 0 ? "," + dy : "") + (overlap ? ",o" : "");
+    }
+
+    /** @return whether a {@link #parseAlign} result is a legacy world shift */
+    public static boolean legacy(int[] o) {
+        return o != null && o.length == 3;
+    }
+
+    /** @return a {@link #parseAlign} result's end-piece height over the joint (0 when it has none) */
+    public static int dy(int[] o) {
+        return o != null && o.length > 3 ? o[2] : 0;
+    }
+
+    /** @return whether a {@link #parseAlign} result is a deliberate overlap */
+    public static boolean overlap(int[] o) {
+        return o != null && o.length > 3 && (o[3] & OVERLAP) != 0;
     }
 }

@@ -72,6 +72,8 @@ final class LineView {
     static int[] liveGap;
     // The live segment's piece too steep to walk to ({@link PieceCatalog.Layout#steep}), or null.
     static int[] liveSteep;
+    // The live layout's deliberate overlaps ({@link PieceCatalog.Layout#chosen}).
+    static List<PieceCatalog.Placed[]> liveChosen = List.of();
     static int liveShort, liveLen, liveNeed = Integer.MAX_VALUE;
     // A live piece would clear or replace a planned one (crossing without a joint).
     static boolean liveClash;
@@ -456,6 +458,7 @@ final class LineView {
             liveShort = lay.shortened().get(last);
             liveGap = lay.gaps().get(last);
             liveSteep = lay.steep().get(last);
+            liveChosen = lay.chosen();
             liveNeed = lay.need().get(last);
             liveOffs = lay.offs().get(last);
             liveY = lay.heights().get(last)[0];
@@ -484,7 +487,7 @@ final class LineView {
             }
             for (PieceCatalog.Placed q : live) {
                 // A joint on a built segment's plain end replaces that end by design: not a clash.
-                if (q == p || PieceCatalogPlace.endExempt(p, liveOwner.get(p), q, liveOwner.get(q)) || !PieceCatalogPlace.clash(pk, p, pk, q)) continue;
+                if (q == p || PieceCatalogPlace.endExempt(p, liveOwner.get(p), q, liveOwner.get(q)) || PieceCatalog.chosen(liveChosen, p, q) || !PieceCatalogPlace.clash(pk, p, pk, q)) continue;
                 red = true;
                 hitBuilt |= built(liveOwner.get(p)) || built(liveOwner.get(q));
             }

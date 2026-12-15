@@ -79,6 +79,16 @@ public final class PieceLayoutHeights {
     }
 
     /**
+     * {@link #jointLevel(int, int[], int[])} with each neighbour's chosen height over the joint (the player's alignment,
+     * {@link PieceLayoutAlign#dy}): it asks for the joint that much under it, so joint and run don't keep lifting each other.
+     */
+    public static int jointLevel(int own, int[] neighbours, int[] kinds, int[] dy) {
+        int[] nb = neighbours.clone();
+        for (int q = 0; q < nb.length; q++) nb[q] -= dy[q];
+        return jointLevel(own, nb, kinds);
+    }
+
+    /**
      * @return the levels with piece {@code idx} set to {@code level} (up or down) and the rest following outward, each
      * within one block of the piece before it and otherwise as it was: a smoothed run meeting a built joint
      */

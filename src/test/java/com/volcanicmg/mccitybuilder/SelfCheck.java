@@ -2667,6 +2667,58 @@ public final class SelfCheck {
         check(open.isEmpty(), "colonial L1 walls " + lens + ": runs left open " + open);
     }
 
+    /** Alignment values with an end-piece height (dy) and a deliberate overlap (o): parsed, honoured only from the player, dy in the fit and the levels. */
+    private static void overlapAndDy() {
+        int o = PieceLayoutAlign.OVERLAP;
+        String[][] trips = {{"1,2", "[1, 2]"}, {"1,2,3", "[1, 2, 3, 0]"}, {"1,2,o", "[1, 2, 0, " + o + "]"}, {"-1,0,-3,o", "[-1, 0, -3, " + o + "]"}, {"1,2,w", "[1, 2, 1]"}};
+        boolean trip = true;
+        for (String[] t : trips) {
+            int[] a = PieceLayoutAlign.parseAlign(t[0]);
+            trip &= a != null && java.util.Arrays.toString(a).equals(t[1]);
+            if (a != null && !PieceLayoutAlign.legacy(a)) trip &= PieceLayoutAlign.alignValue(a[0], a[1], PieceLayoutAlign.dy(a), PieceLayoutAlign.overlap(a)).equals(t[0]);
+        }
+        check(trip && PieceLayoutAlign.legacy(PieceLayoutAlign.parseAlign("1,2,w")) && !PieceLayoutAlign.legacy(PieceLayoutAlign.parseAlign("1,2,0"))
+                && PieceLayoutAlign.parseAlign("1,2,9") == null && PieceLayoutAlign.parseAlign("1,2,o,3") == null && PieceLayoutAlign.parseAlign("1,2,x") == null
+                && PieceLayoutAlign.parseAlign("1,2,1,o,o") == null && PieceLayoutAlign.alignValue(1, 2, 0, false).equals("1,2"), "alignment values with dy / overlap round trip (plain s,d without them)");
+        check("1,2".equals(PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of(), java.util.Map.of("k", "1,2,o"), "k"))
+                && "1,2,o".equals(PieceSets.alignLookup(java.util.Map.of(), java.util.Map.of("k", "1,2,o"), java.util.Map.of(), "k")), "a built-in alignment never carries an overlap; the player's does");
+        // A 5x5 joint two blocks high (id 1), a straight whose top layer is another block (id 2): one layer into the joint at its height, its top replaces the joint's.
+        int[] jids = new int[5 * 2 * 5], sids = new int[9 * 2 * 3];
+        java.util.Arrays.fill(jids, 1);
+        for (int y = 0; y < 2; y++) for (int i = 0; i < 27; i++) sids[y * 27 + i] = y == 0 ? 1 : 2;
+        PieceLayout.Grid jt = new PieceLayout.Grid(5, 2, 5, jids, 0), st = new PieceLayout.Grid(9, 2, 3, sids, 0);
+        int[] c = {0, 0}, jb = PieceLayout.centred(c, 5, 5);
+        int hurt = Integer.MIN_VALUE;
+        double m0 = 0, m1 = 0;
+        for (int sh = -2; sh <= 2; sh++) {
+            if (hurt == Integer.MIN_VALUE && PieceLayoutAlign.destructiveAt(c, 0, jb, jt, st, 3, 9, sh, 1) && !PieceLayoutAlign.destructiveAt(c, 0, jb, jt, st, 3, 9, sh, 1, 1)) hurt = sh;
+            m0 = Math.max(m0, PieceLayoutAlign.fitAt(c, 0, jb, jt, st, 3, 9, sh, 1).match());
+            m1 = Math.max(m1, PieceLayoutAlign.fitAt(c, 0, jb, jt, st, 3, 9, sh, 1, 1).match());
+        }
+        check(hurt != Integer.MIN_VALUE && m0 > m1 + 1e-9 && PieceLayoutAlign.fitAt(c, 0, jb, jt, st, 3, 9, 0, 1, 1).dy() == 1,
+                "dy moves the run's end piece: destructive at the joint's level, not a block up; the cross-sections match less (" + m0 + " vs " + m1 + ")");
+        if (hurt != Integer.MIN_VALUE) {
+            int rel = PieceLayoutAlign.alignShift(c, 0, jb, 3, hurt);
+            var mine = PieceLayoutAlign.fitWith(c, 0, jb, jt, st, 3, 9, 3, new int[]{rel, 1, 0, o}, null);
+            var plain = PieceLayoutAlign.fitWith(c, 0, jb, jt, st, 3, 9, 3, new int[]{rel, 1}, null);
+            var shipped = PieceLayoutAlign.fitWith(c, 0, jb, jt, st, 3, 9, 3, null, new int[]{rel, 1, 0, o});
+            var up = PieceLayoutAlign.fitWith(c, 0, jb, jt, st, 3, 9, 3, new int[]{rel, 1, 1, 0}, null);
+            check(mine.overlap() && mine.shift() == hurt && mine.depth() == 1 && !plain.overlap() && !(plain.shift() == hurt && plain.depth() == 1)
+                    && !shipped.overlap() && !(shipped.shift() == hurt && shipped.depth() == 1), "a player's overlap marked o is kept; unmarked or built-in it is refused");
+            check(!up.overlap() && up.shift() == hurt && up.depth() == 1 && up.dy() == 1, "a raised end piece that breaks nothing is used as set: " + up);
+        }
+        // Levels: a run end chosen 2 over the joint sets the joint 2 under it, and once raised it doesn't lift it again.
+        int[] kinds = {PieceLayoutHeights.FOLLOWS, PieceLayoutHeights.FOLLOWS};
+        int jl = PieceLayoutHeights.jointLevel(64, new int[]{70, 66}, kinds, new int[]{2, 0});
+        check(jl == 68 && PieceLayoutHeights.jointLevel(64, new int[]{jl + 2, jl}, kinds, new int[]{2, 0}) == jl
+                && PieceLayoutHeights.jointLevel(64, new int[]{60, 66}, kinds, new int[]{-3, 0}) == 66, "joint level with a run end's dy: " + jl);
+        // The clash exemption is for the exact pair recorded, by identity.
+        Object j = new Object(), r = new Object(), other = new Object();
+        java.util.List<Object[]> pairs = java.util.List.<Object[]>of(new Object[]{j, r});
+        check(PieceLayoutJoints.chosenPair(pairs, j, r) && PieceLayoutJoints.chosenPair(pairs, r, j) && !PieceLayoutJoints.chosenPair(pairs, j, other)
+                && !PieceLayoutJoints.chosenPair(pairs, other, r) && !PieceLayoutJoints.chosenPair(pairs, new String("x"), new String("x")), "only the recorded joint / run pair is exempt from the clash");
+    }
+
     /** Player joint alignments: file round trip, used exactly as set, destructive ones refused, reset back to auto. */
     private static void alignments() throws Exception {
         var m = new java.util.LinkedHashMap<String, String>();
@@ -2731,6 +2783,7 @@ public final class SelfCheck {
             boolean autoFirst = PieceLayoutAlign.destructiveAt(c0, 0, jb0, jt, st, 3, 9, au.shift(), au.depth()) || !rk.isEmpty() && rk.get(0).equals(au);
             check(autoFirst && sorted && safeAll && distinct, "ranked candidates: auto first when safe, all safe, distinct, best first (" + rk.size() + ")");
         }
+        overlapAndDy();
         if (!new java.io.File(PackPieces.JAR).isFile()) return;
         PieceLayout.Grid tw = PackPieces.grid("medievaloak/walls/tower/tower5.blueprint"), sg0 = PackPieces.grid("medievaloak/walls/segment/segment5.blueprint");
         int d = 0;

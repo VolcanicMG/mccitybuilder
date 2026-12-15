@@ -105,6 +105,8 @@ final class PlanCommit {
         entries = keep;
         selected = -1;
         // Roads and walls, in drawing order: real pieces through the server part (creative: placed; survival: work orders).
+        // Every segment's joint pieces go first, then the runs (a run the player laid over a joint on purpose ends up on top).
+        List<Object[]> runsLater = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             Plan.Line l = lines.get(i);
             if (selectedOnly && i != selectedLine || l.built()) continue;
@@ -126,9 +128,9 @@ final class PlanCommit {
             }
             // The segment stays in the plan until the server has accepted all its batches (see onBatchResult).
             // Joint pieces go first (the layout's overlap rule counts on it in creative), then the runs.
-            List<PieceCatalog.Placed> ordered = new ArrayList<>();
+            List<PieceCatalog.Placed> ordered = new ArrayList<>(), runs = new ArrayList<>();
             for (PieceCatalog.Placed p : ps) if (p.joint()) ordered.add(p);
-            for (PieceCatalog.Placed p : ps) if (!p.joint()) ordered.add(p);
+            for (PieceCatalog.Placed p : ps) if (!p.joint()) runs.add(p);
             int n = 0;
             if (swaps) {
                 // Pasted first, then the old pieces taken down (the server keeps the cells the new ones cover).
@@ -150,24 +152,15 @@ final class PlanCommit {
                 java.util.Set<PieceCatalog.Placed> fresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 fresh.addAll(sw.fresh());
                 ordered.removeIf(fresh::contains);
+                runs.removeIf(fresh::contains);
             }
-            List<InstantBuild.Piece> batch = new ArrayList<>();
-            List<PieceCatalog.Placed> sent = new ArrayList<>();
-            for (PieceCatalog.Placed p : ordered) {
-                batch.add(new InstantBuild.Piece(p.path(), p.anchor(), PieceCatalog.rotation(p.turns()).ordinal()));
-                sent.add(p);
-                if (batch.size() == InstantBuild.MAX_BATCH) {
-                    queueBatch(l, batch, sent);
-                    n++;
-                    batch = new ArrayList<>();
-                    sent = new ArrayList<>();
-                }
-            }
-            if (!batch.isEmpty()) {
-                queueBatch(l, batch, sent);
-                n++;
-            }
-            sending.put(l, n);
+            n += queuePieces(l, ordered);
+            runsLater.add(new Object[]{l, runs, n});
+        }
+        for (Object[] r : runsLater) {
+            Plan.Line l = (Plan.Line) r[0];
+            @SuppressWarnings("unchecked") List<PieceCatalog.Placed> runs = (List<PieceCatalog.Placed>) r[1];
+            sending.put(l, (Integer) r[2] + queuePieces(l, runs));
             segments++;
         }
         selectedLine = -1;
@@ -183,6 +176,19 @@ final class PlanCommit {
         // Chat too: the toast is short, the reasons must not be missed.
         if (mc.player != null) mc.player.displayClientMessage(msg, false);
         return msg;
+    }
+
+    /** Queues a segment's pieces in batches of at most {@link InstantBuild#MAX_BATCH}. @return how many batches */
+    private static int queuePieces(Plan.Line l, List<PieceCatalog.Placed> ps) {
+        int n = 0;
+        for (int from = 0; from < ps.size(); from += InstantBuild.MAX_BATCH) {
+            List<PieceCatalog.Placed> sent = new ArrayList<>(ps.subList(from, Math.min(ps.size(), from + InstantBuild.MAX_BATCH)));
+            List<InstantBuild.Piece> batch = new ArrayList<>();
+            for (PieceCatalog.Placed p : sent) batch.add(new InstantBuild.Piece(p.path(), p.anchor(), PieceCatalog.rotation(p.turns()).ordinal()));
+            queueBatch(l, batch, sent);
+            n++;
+        }
+        return n;
     }
 
     // Build progress: requests sent so far out of those queued by the last Build.

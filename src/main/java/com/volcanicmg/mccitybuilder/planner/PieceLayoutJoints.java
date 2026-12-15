@@ -202,7 +202,7 @@ public final class PieceLayoutJoints {
             case 1 -> b[1] - c[1];
             default -> c[1] - b[3];
         };
-        return new Fit(off, b[lat] - c[lat] + (width - 1) / 2, f.match(), f.depth());
+        return new Fit(off, b[lat] - c[lat] + (width - 1) / 2, f.match(), f.depth(), f.dy(), f.overlap());
     }
 
     /**
@@ -245,13 +245,14 @@ public final class PieceLayoutJoints {
      * @param other the other arm's direction out of the joint
      */
     public static Fit outerFit(int[] c, int d, int other, int[] jb, Grid joint, Grid straight, int width, int run, int maxShift, Fit f) {
-        if (f.depth() < 0) return f;
+        // The player's overlap stays as chosen.
+        if (f.depth() < 0 || f.overlap()) return f;
         boolean high = other == 2 || other == 3;
         int lat = d % 2 == 0 ? 1 : 0;
         Fit best = null;
         for (int s = -maxShift; s <= maxShift; s++) {
-            if (destructiveAt(c, d, jb, joint, straight, width, run, s, f.depth())) continue;
-            Fit g = fitAt(c, d, jb, joint, straight, width, run, s, f.depth());
+            if (destructiveAt(c, d, jb, joint, straight, width, run, s, f.depth(), f.dy())) continue;
+            Fit g = fitAt(c, d, jb, joint, straight, width, run, s, f.depth(), f.dy());
             if (g.match() < f.match() - 1e-9) continue;
             int[] b = boxes(c, d, g.off(), List.of(run), width, s).get(0);
             if ((high ? b[lat + 2] == jb[lat + 2] : b[lat] == jb[lat]) && (best == null || Math.abs(s - f.shift()) < Math.abs(best.shift() - f.shift()))) best = g;
@@ -273,6 +274,12 @@ public final class PieceLayoutJoints {
         double sum = 0;
         for (long v : p) sum += v & 0xFFFF;
         return sum / p.size();
+    }
+
+    /** @return whether {@code a} and {@code b} (by identity, either way round) are one of the pairs laid over each other on purpose */
+    public static <T> boolean chosenPair(java.util.List<T[]> pairs, T a, T b) {
+        for (T[] p : pairs) if (p[0] == a && p[1] == b || p[0] == b && p[1] == a) return true;
+        return false;
     }
 
     /** @return {cells from the joint cell to the run's first cell, lateral shift} ({@link #fit}) */

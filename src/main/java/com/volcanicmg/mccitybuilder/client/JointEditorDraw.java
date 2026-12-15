@@ -69,10 +69,13 @@ final class JointEditorDraw {
         for (Run r : lay.runs()) {
             Blueprint bp = PieceCatalog.rotated(ui.pack, r.path(), r.turns());
             if (bp == null) continue;
-            for (int[] b : ui.runBoxes(lay, r)) parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, b[0], -r.grid().ground(), b[1]));
+            // The end piece stands dy over the joint's level, the next one on the ground.
+            List<int[]> bs = ui.runBoxes(lay, r);
+            for (int[] b : bs)
+                parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, b[0], -r.grid().ground() + (b == bs.get(0) ? r.fit().dy() : 0), b[1]));
         }
         PieceView.renderScene(g, parts, vx + 1, py + 1, vw - 2, vh - 2);
-        ui.map(g, lay, vx, py + vh + 6, vw, mh);
+        ui.map(g, lay, vx, py + vh + 6, vw, mh, mx, my);
     }
 
     /** The advanced panel's body: CASE (style, set, the case list, joint, case, turn), ALIGNMENT (the run and its numbers), ALL JOINTS. @return the y below it */
@@ -116,7 +119,7 @@ final class JointEditorDraw {
             Run run = lay.runs().get(r);
             int fr = r;
             ui.button(g, ix + r * (tw + 2), iy, r == n - 1 ? iw - r * (tw + 2) : tw, 16, tr("mccitybuilder.fix.dir." + run.out()) + (run.overridden() ? "*" : ""),
-                    r == ui.runSel, false, run.bad() ? 0xFFFF6060 : 0, mx, my, () -> ui.runSel = fr);
+                    r == ui.runSel, false, run.bad() ? 0xFFFF6060 : run.chosen() ? TAB_CHOSEN : 0, mx, my, () -> ui.runSel = fr);
         }
         iy += 20;
         // The selected wall facing the other way (the planner flips walls to suit a joint): its own alignments.
@@ -127,11 +130,12 @@ final class JointEditorDraw {
         iy += 22;
         iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.shift", sel.fit().shift()).getString(), mx, my, d -> ui.adjust(sel, d, 0));
         iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.depth", sel.fit().depth()).getString(), mx, my, d -> ui.adjust(sel, 0, d));
+        iy = ui.picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.dy", sel.fit().dy()).getString(), mx, my, d -> ui.adjust(sel, 0, 0, d));
         String match = Component.translatable("mccitybuilder.align.match", String.format("%.2f", sel.fit().match())).getString();
         g.drawString(ui.font(), ui.fit(match, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, VanillaUi.LABEL, false);
         iy += 11;
-        String how = tr(sel.bad() ? "mccitybuilder.align.destructive" : sel.overridden() ? "mccitybuilder.align.custom" : "mccitybuilder.align.auto");
-        iy = wrapped(g, how, ix, iy, iw, sel.bad() ? 0xFFC02020 : 0xFF505050) + 3;
+        String how = tr(sel.bad() ? "mccitybuilder.align.destructive" : sel.chosen() ? "mccitybuilder.align.chosen" : sel.overridden() ? "mccitybuilder.align.custom" : "mccitybuilder.align.auto");
+        iy = wrapped(g, how, ix, iy, iw, sel.bad() ? 0xFFC02020 : sel.chosen() ? TEXT_CHOSEN : 0xFF505050) + 3;
         int hw = (iw - 2) / 2;
         ui.button(g, ix, iy, hw, 20, tr("mccitybuilder.align.autoalign"), false, false, 0, mx, my, () -> ui.autoAlign(lay));
         ui.button(g, ix + hw + 2, iy, iw - hw - 2, 20, tr("mccitybuilder.align.nextbest"), false, false, 0, mx, my, () -> ui.nextBest(lay, sel));
@@ -259,9 +263,9 @@ final class JointEditorDraw {
         for (int i = 0; i < st.length; i++) {
             Run r = lay.runs().get(i);
             PieceLayout.Fit f = r.fit();
-            boolean bad = r.bad() || PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), lay.jb(), lay.joint(), r.grid(), lay.width(), lay.run(), f.shift(), f.depth());
-            // A run that lines up without contact (stakes) counts as touching.
-            st[i] = com.volcanicmg.mccitybuilder.planner.JointHelp.armState(bad, JointEditorScreen.meets(lay, r) ? 0 : -1, 1);
+            boolean bad = r.bad() || !r.chosen() && PieceLayoutAlign.destructiveAt(new int[]{0, 0}, r.out(), lay.jb(), lay.joint(), r.grid(), lay.width(), lay.run(), f.shift(), f.depth(), f.dy());
+            // A run that lines up without contact (stakes) counts as touching; a deliberate overlap is worth a look (amber).
+            st[i] = r.chosen() ? com.volcanicmg.mccitybuilder.planner.JointHelp.GAP : com.volcanicmg.mccitybuilder.planner.JointHelp.armState(bad, JointEditorScreen.meets(lay, r) ? 0 : -1, 1);
         }
         return st;
     }
@@ -269,6 +273,8 @@ final class JointEditorDraw {
     static final int[] STATE_COLOUR = {0xFF40C040, 0xFFE0A020, 0xFFFF4040};
     // The same states as a tab's label (bright, over a grey button) and as text on the panel (dark).
     static final int[] TAB_STATE = {0xFF7CFF7C, 0xFFFFCC40, 0xFFFF6060}, TEXT_STATE = {0xFF1F7A1F, 0xFFA05A00, 0xFFC02020};
+    // A deliberate overlap (orange): on the map, a tab's label, text on the panel.
+    static final int MAP_CHOSEN = 0xFFFF9020, TAB_CHOSEN = 0xFFFFA850, TEXT_CHOSEN = 0xFFB04800;
 
     /**
      * The plain fixing mode: the family's joint cases (click one), whether this one's walls touch, Auto-fix, the wall to
@@ -300,7 +306,7 @@ final class JointEditorDraw {
         VanillaUi.slot(g, vx, py, vw, vh);
         scene(g, lay, vx + 1, py + 1, vw - 2, vh - 2);
         int ms = Math.max(60, Math.min(130, Math.min(vw, vh) / 3));
-        ui.map(g, lay, vx + 4, py + vh - ms - 4, ms, ms);
+        ui.map(g, lay, vx + 4, py + vh - ms - 4, ms, ms, mx, my);
         String keys = Component.translatable(ui.word("mccitybuilder.fix.keys")).getString();
         int kw = vw - ms - 16;
         g.drawString(ui.font(), ui.fit(keys, kw, in(mx, my, vx + ms + 10, py + vh - 13, kw, 10)), vx + ms + 10, py + vh - 12, 0xFFB0B0B0, true);
@@ -317,8 +323,11 @@ final class JointEditorDraw {
         g.pose().pushPose();
         g.pose().translate(ix, iy, 0);
         g.pose().scale(1.5f, 1.5f, 1);
-        String state = tr("mccitybuilder.fix.state." + js);
-        g.drawString(ui.font(), ui.fit(state, (int) (iw / 1.5f), in(mx, my, ix, iy, iw, 13)), 0, 0, STATE_COLOUR[js], true);
+        // Amber only from deliberate overlaps: says so.
+        boolean onlyChosen = js == com.volcanicmg.mccitybuilder.planner.JointHelp.GAP;
+        for (int i = 0; i < st.length; i++) onlyChosen &= st[i] != com.volcanicmg.mccitybuilder.planner.JointHelp.GAP || lay.runs().get(i).chosen();
+        String state = tr(onlyChosen ? "mccitybuilder.fix.state.chosen" : "mccitybuilder.fix.state." + js);
+        g.drawString(ui.font(), ui.fit(state, (int) (iw / 1.5f), in(mx, my, ix, iy, iw, 13)), 0, 0, onlyChosen ? MAP_CHOSEN : STATE_COLOUR[js], true);
         g.pose().popPose();
         iy += 16;
         ui.button(g, ix, iy, iw, 20, tr("mccitybuilder.fix.auto"), false, false, 0, mx, my, () -> ui.autoFix(lay));
@@ -328,15 +337,16 @@ final class JointEditorDraw {
         int n = lay.runs().size(), tw = (iw - 2 * (n - 1)) / n;
         for (int r = 0; r < n; r++) {
             int bx = ix + r * (tw + 2), bw = r == n - 1 ? iw - r * (tw + 2) : tw, fr = r;
-            ui.button(g, bx, iy, bw, 16, tr("mccitybuilder.fix.dir." + lay.runs().get(r).out()), r == ui.runSel, false, r == ui.runSel ? 0 : TAB_STATE[st[r]], mx, my,
+            ui.button(g, bx, iy, bw, 16, tr("mccitybuilder.fix.dir." + lay.runs().get(r).out()), r == ui.runSel, false, r == ui.runSel ? 0 : lay.runs().get(r).chosen() ? TAB_CHOSEN : TAB_STATE[st[r]], mx, my,
                     () -> ui.runSel = fr);
             if (in(mx, my, bx, iy, bw, 16) && ui.hoverTip == null) ui.hoverTip = tr(ui.word("mccitybuilder.fix.wall"));
         }
         iy += 19;
         Run sel = lay.runs().get(ui.runSel);
         String arm = Component.translatable(ui.word("mccitybuilder.fix.arm"), Component.translatable("mccitybuilder.fix.dir." + sel.out()),
-                Component.translatable("mccitybuilder.fix.arm." + st[ui.runSel])).getString();
-        g.drawString(ui.font(), ui.fit(arm, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, TEXT_STATE[st[ui.runSel]], false);
+                Component.translatable(sel.chosen() ? "mccitybuilder.fix.arm.chosen" : "mccitybuilder.fix.arm." + st[ui.runSel])).getString();
+        g.drawString(ui.font(), ui.fit(arm, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, sel.chosen() ? TEXT_CHOSEN : TEXT_STATE[st[ui.runSel]], false);
+        if (sel.chosen() && in(mx, my, ix, iy, iw, 10)) ui.hoverTip = tr(ui.word("mccitybuilder.fix.arm.chosen.tip"));
         iy += 12;
         int right = com.volcanicmg.mccitybuilder.planner.JointHelp.rightShift(sel.out());
         ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.left"), false, false, 0, mx, my, () -> ui.adjust(sel, -right, 0));
@@ -344,6 +354,11 @@ final class JointEditorDraw {
         iy += 22;
         ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.closer"), false, false, 0, mx, my, () -> ui.adjust(sel, 0, 1));
         ui.button(g, ix + half + 2, iy, iw - half - 2, 20, tr("mccitybuilder.fix.further"), false, false, 0, mx, my, () -> ui.adjust(sel, 0, -1));
+        iy += 22;
+        // The end piece up / down from the joint's level (shown on the button while moved).
+        String up = tr("mccitybuilder.fix.up"), down = tr("mccitybuilder.fix.down");
+        ui.button(g, ix, iy, half, 20, sel.fit().dy() > 0 ? up + " (+" + sel.fit().dy() + ")" : up, false, false, 0, mx, my, () -> ui.adjust(sel, 0, 0, 1));
+        ui.button(g, ix + half + 2, iy, iw - half - 2, 20, sel.fit().dy() < 0 ? down + " (" + sel.fit().dy() + ")" : down, false, false, 0, mx, my, () -> ui.adjust(sel, 0, 0, -1));
         iy += 22;
         ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.turn"), false, false, 0, mx, my, () -> ui.confirm(() -> ui.turnJoint(lay)));
         if (in(mx, my, ix, iy, half, 20)) ui.hoverTip = tr("mccitybuilder.fix.turn.tip");
@@ -367,12 +382,13 @@ final class JointEditorDraw {
             Run r = lay.runs().get(i);
             Blueprint bp = PieceCatalog.rotated(ui.pack, r.path(), r.turns());
             int[] b0 = ui.runBoxes(lay, r).get(0);
-            float[] box = {b0[0], -r.grid().ground(), b0[1], b0[2] + 1, -r.grid().ground() + r.grid().sy(), b0[3] + 1};
+            int y0 = -r.grid().ground() + r.fit().dy();
+            float[] box = {b0[0], y0, b0[1], b0[2] + 1, y0 + r.grid().sy(), b0[3] + 1};
             centres.add(box);
             if (i == ui.runSel) sel = box;
             if (bp == null) continue;
             // One straight per wall: a close-up of the joint.
-            parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, b0[0], -r.grid().ground(), b0[1]));
+            parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, b0[0], y0, b0[1]));
         }
         float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
         for (PieceView.Part p : parts) {

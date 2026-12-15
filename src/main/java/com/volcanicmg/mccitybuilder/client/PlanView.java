@@ -74,6 +74,8 @@ final class PlanView {
     static List<Boolean> lineComplete = new ArrayList<>();
     // Per segment, the built pieces its new joint replaces (PieceCatalog.Layout#replaced).
     static List<PieceCatalog.Swap> lineReplaced = new ArrayList<>();
+    /** The joint / run end pairs the player overlapped on purpose ({@link PieceCatalog.Layout#chosen}): no clash. */
+    static List<PieceCatalog.Placed[]> lineChosen = new ArrayList<>();
     static List<int[]> lineHeights = new ArrayList<>();
     static List<List<Boolean>> pieceBad = new ArrayList<>();
     /** Other players' built pieces ({@link Planner#otherPieces}) as they stand, and their packs: fixed, planned pieces mustn't clash. */
@@ -300,6 +302,7 @@ final class PlanView {
         lineSteep = lay.steep();
         lineComplete = lay.lineComplete();
         lineReplaced = lay.replaced();
+        lineChosen = lay.chosen();
         lineHeights = lay.heights();
         lineOffs = lay.offs();
         lineNeed = lay.need();
@@ -323,6 +326,7 @@ final class PlanView {
                     if (lines.get(i).built() && lines.get(j).built()) continue;
                     for (int m = j == i ? k + 1 : 0; m < linePieces.get(j).size(); m++)
                         if (!PieceCatalogPlace.endExempt(linePieces.get(i).get(k), lines.get(i), linePieces.get(j).get(m), lines.get(j))
+                                && !PieceCatalog.chosen(lineChosen, linePieces.get(i).get(k), linePieces.get(j).get(m))
                                 && PieceCatalogPlace.clash(lines.get(i).pack(), linePieces.get(i).get(k), lines.get(j).pack(), linePieces.get(j).get(m))) {
                             pieceBad.get(i).set(k, true);
                             pieceBad.get(j).set(m, true);
