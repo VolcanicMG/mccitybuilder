@@ -635,7 +635,8 @@ final class JointEditorScreen extends Screen {
         for (Run r : lay.runs) if (ok.containsKey(r.key())) PieceCatalogSetup.setAlignment(pack, r.key(), stored(lay, r, ok.get(r.key()), r.bad()));
         // A turn chosen here (Auto-fix, Turn joint piece), or pinned by drafts saved now, is the joint's setting: the
         // planner keeps it, and the other turns' alignments go. Auto leaves a saved turn alone (Auto-align / Reset remove it).
-        if (turn >= 0 && (!turnPinned || !ok.isEmpty())) {
+        // Only this case's own saved runs count (drafts left on the case Copy to mirrored came from don't).
+        if (turn >= 0 && (!turnPinned || lay.runs.stream().anyMatch(r -> ok.containsKey(r.key())))) {
             List<String> others = new ArrayList<>();
             for (Run r : lay.runs)
                 for (int t : PieceLayout.ORIENTS) if (t != turn) others.add(PieceLayoutAlign.alignKey(lay.jointPath(), t, r.path(), r.turns(), r.out()));
