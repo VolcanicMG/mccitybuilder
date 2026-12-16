@@ -67,8 +67,9 @@ pieces can be dragged, nudged, raised, turned, mirrored or deleted.
 **Materials check**: see what your plan needs against your inventory, the warehouse and your builders' own stock.
 
 **Works with your style packs**: Set up pieces sorts any pack's road and wall blueprints, even packs that don't follow
-MineColonies' folder names. Fix joints checks every corner, T, crossing and tower and lets you fine-tune them. Tested
-settings ship for several packs.
+MineColonies' folder names. Fix joints checks every corner, T, crossing and tower and lets you fine-tune them: move
+each meeting wall or road sideways, closer, up or down, or overlap it with the joint on purpose. Tested settings ship
+for several packs.
 
 **Builder queue**: every work order with its builder, stage and progress. Drag to reorder, assign the next builder,
 or cancel.
@@ -99,7 +100,7 @@ auto-route), and a controls panel that only shows the keys for what you're doing
 ## Requirements
 
 - Minecraft 1.21.1, NeoForge 21.1.262+
-- MineColonies 1.1.1403+ and Structurize 1.0.832+
+- MineColonies 1.1.1368+ and Structurize 1.0.832+
 - Install on **both client and server**.
 
 ## Server settings
