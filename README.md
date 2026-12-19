@@ -58,10 +58,11 @@ Press **J** again to come back down.
 
 The controls panel (bottom right) always lists the keys for what you're doing right now.
 
-**UI size** (the "UI" button beside the controls guide's "?", bottom right): each click makes the planner's UI one GUI scale smaller, so a large
-GUI scale leaves more of the map in view; after 1 it goes back to your game's scale. While you draw a road or wall, or
-carry a hut to its spot, the side panels hide; they come back when the chain ends or the hut is dropped
-(`hidePanelsWhilePlacing` turns this off).
+**More map on a large GUI scale.** The builder queue's header (top right) has **UI size** (each click makes City
+Builder's menus one GUI scale smaller, shown as a percentage; after the smallest they go back to full size) and
+**Hide** (the side panels go; the gold **Show Menu** button in the top right brings them back). While you draw a road or
+wall, or carry a hut to its spot, the side panels hide on their own and come back when the chain ends or the hut is
+dropped; Show Menu brings them back sooner (`hidePanelsWhilePlacing` turns the automatic hiding off).
 
 ## Creative and survival
 

@@ -272,7 +272,7 @@ final class PlannerInput {
             Planner.exit(null);
             return true;
         }
-        if (searchFocused || !search.isEmpty() && key == GLFW.GLFW_KEY_ESCAPE) {
+        if ((searchFocused || !search.isEmpty() && key == GLFW.GLFW_KEY_ESCAPE) && !PlannerScreen.panelsHidden()) {
             // The search field first: Esc clears it, Backspace edits; nothing else while it has the keyboard.
             if (key == GLFW.GLFW_KEY_ESCAPE) {
                 search = "";

@@ -4,12 +4,12 @@
 
 - Works with MineColonies 1.1.1285 and newer (was 1.1.1368+), the older version Pathfinding Edition for MineColonies
   recommends. Structurize 1.0.832+ as before.
-- UI size button beside the controls guide's "?" (bottom right): each click makes City Builder's UI one GUI scale smaller (more map on a
-  large GUI scale); after 1 it goes back to your game's scale. It applies to the planner, Fix joints, piece sets and
-  the guide, and is remembered.
-- The side panels hide while you draw a road or wall (until right-click, Esc or Done) and while a hut or decoration
-  follows the cursor (they come back once it is dropped, with its level and design pickers). On by default; "Hide
-  panels while placing" in the mod's config turns it off.
+- More map on a large GUI scale: the builder queue's header has **UI size** (each click makes City Builder's menus one
+  GUI scale smaller, shown as a percentage; after the smallest they go back to full size; also in Fix joints, piece
+  sets and the guide; remembered) and **Hide** (the menu goes; the gold **Show Menu** button brings it back).
+- The menu hides on its own while you draw a road or wall (until right-click or Esc) and while a hut or
+  decoration follows the cursor (it comes back once the hut is dropped, with its level and design pickers); Show Menu
+  brings it back sooner. On by default; "Hide panels while placing" in the mod's config turns it off.
 - Every setting in the mod's config screen (Mods → City Builder → Config) has a readable name; some showed their raw key.
 
 ## 1.1.0

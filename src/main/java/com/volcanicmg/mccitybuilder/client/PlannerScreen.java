@@ -200,13 +200,23 @@ final class PlannerScreen extends Screen {
         UiScale.restore();
     }
 
+    // The menu (side panels) hidden by its Hide button (this session), and shown again by Show Menu during one placing.
+    static boolean menuHidden, shownWhilePlacing;
+    // Whether the side panels are hidden this frame (set first thing in renderImpl).
+    private static boolean hiddenNow;
+
     /**
-     * @return whether the side panels hide ({@link Config#HIDE_PANELS_WHILE_PLACING}): while a road / wall chain is
-     * drawn, and while a hut or decoration ghost follows the cursor (once dropped they show: its level / design pickers)
+     * @return whether placing hides the side panels ({@link Config#HIDE_PANELS_WHILE_PLACING}): while a road / wall
+     * chain is drawn, and while a hut or decoration ghost follows the cursor (once dropped they show: its level / design pickers)
      */
-    static boolean panelsHidden() {
+    static boolean placingHides() {
         return Config.HIDE_PANELS_WHILE_PLACING.get() && (LineView.start != null && LineView.active() && !RouteView.on && !LineEdit.edit
                 || placingInPalette() && !PlannerPlacing.adjusting());
+    }
+
+    /** @return whether the side panels are hidden this frame (the Hide button, or placing; Show Menu brings them back) */
+    static boolean panelsHidden() {
+        return hiddenNow;
     }
 
     @Override
@@ -296,7 +306,15 @@ final class PlannerScreen extends Screen {
         overlayPicker(g, mouseX, mouseY);
         // Drawing a road / wall or carrying a hut: only the map, the toolbar, the guide and the cursor labels (the line panel still
         // runs to reset its per-frame boxes, then stops).
-        boolean hide = panelsHidden();
+        boolean placing = placingHides();
+        if (!placing) shownWhilePlacing = false;
+        boolean hide = hiddenNow = menuHidden || placing && !shownWhilePlacing;
+        if (hide) {
+            // What the input handlers read from the skipped panels: nothing (no clicks, drags or wheel on hidden rows).
+            queuePanel.shownOrders = List.of();
+            palettePanel.paletteRect = new int[4];
+            showMenuButton(g, mouseX, mouseY);
+        }
         if (!hide) {
             palettePanel.palette(g, mouseX, mouseY);
             queuePanel.queue(g, colony, mouseX, mouseY);
@@ -575,30 +593,55 @@ final class PlannerScreen extends Screen {
     }
 
     /**
-     * The UI size button ("UI n"), right edge at {@code right}: one GUI scale smaller per click, after 1 the game's
-     * again; nothing smaller to go to at scale 1. It sits by the controls guide's "?" (always on screen).
+     * The menu's header buttons, right edge at {@code right}: UI size (one GUI scale smaller per click, after the
+     * smallest the game's again; off at scale 1) and Hide (the side panels go, Show Menu brings them back).
      *
-     * @return its left edge
+     * @return their left edge
      */
-    int uiSizeButton(GuiGraphics g, int right, int y, int h, int mx, int my) {
+    int menuButtons(GuiGraphics g, int right, int y, int h, int mx, int my) {
+        String hl = Component.translatable("mccitybuilder.menu.hide").getString();
+        int hw = font.width(hl) + 10, hx = right - hw;
+        VanillaUi.button(g, hx, y, hw, h, false, false, mx >= hx && mx < hx + hw && my >= y && my < y + h);
+        VanillaUi.buttonLabel(g, font, hl, hx, y, hw, h, VanillaUi.INK);
+        anchor("menu_hide", hx, y, hw, h);
+        hits.add(new Hit(hx, y, hw, h, () -> {
+            click();
+            menuHidden = true;
+        }, Component.translatable("mccitybuilder.menu.hide.tip")));
         int game = UiScale.game(), cur = UiScale.current();
-        String l = Component.translatable("mccitybuilder.ui_size", cur).getString();
-        int w = uiSizeW(), x = right - w;
+        String l = Component.translatable("mccitybuilder.ui_size", Math.round(100f * cur / game)).getString();
+        int w = font.width(l) + 10, x = hx - 2 - w;
         boolean off = game <= 1;
-        VanillaUi.button(g, x, y, w, h, cur < game, off, mx >= x && mx < x + w && my >= y && my < y + h);
+        VanillaUi.button(g, x, y, w, h, false, off, mx >= x && mx < x + w && my >= y && my < y + h);
         VanillaUi.buttonLabel(g, font, l, x, y, w, h, off ? VanillaUi.INK_DISABLED : VanillaUi.INK);
         anchor("ui_size", x, y, w, h);
         hits.add(new Hit(x, y, w, h, () -> {
             if (off) return;
             click();
             UiScale.step(this);
-        }, off ? Component.translatable("mccitybuilder.ui_size.min") : Component.translatable("mccitybuilder.ui_size.tip", cur, game)));
+        }, Component.translatable(off ? "mccitybuilder.ui_size.min" : "mccitybuilder.ui_size.tip")));
         return x;
     }
 
-    /** @return the UI size button's width (the panels beside the guide's "?" keep clear of it) */
-    int uiSizeW() {
-        return font.width(Component.translatable("mccitybuilder.ui_size", UiScale.current()).getString()) + 10;
+    /** Show Menu (top right while the side panels are hidden): gold and gently pulsing, unlike the grey buttons, so it is found. */
+    void showMenuButton(GuiGraphics g, int mx, int my) {
+        String l = Component.translatable("mccitybuilder.menu.show").getString();
+        int w = font.width(l) + 16, h = 20, x = width - 4 - w, y = 4;
+        boolean over = mx >= x && mx < x + w && my >= y && my < y + h;
+        int glow = (int) (110 + 100 * Math.sin(System.currentTimeMillis() / 320.0));
+        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, glow << 24 | 0xFFD54F);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
+        g.fill(x, y, x + w, y + h, over ? 0xFFF2B33D : 0xFFD9952B);
+        g.fill(x, y, x + w, y + 1, 0xFFFFE29A);
+        g.fill(x, y + h - 1, x + w, y + h, 0xFF8C5A12);
+        g.drawString(font, l, x + (w - font.width(l)) / 2, y + 6, 0xFFFFFFFF, true);
+        panels.add(new int[]{x, y, w, h});
+        anchor("menu_show", x, y, w, h);
+        hits.add(new Hit(x, y, w, h, () -> {
+            click();
+            menuHidden = false;
+            shownWhilePlacing = true;
+        }, Component.translatable("mccitybuilder.menu.show.tip")));
     }
 
     /** A toolbar toggle: icon at the left, label centred in the rest (no label: the icon centred). */

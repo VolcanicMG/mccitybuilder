@@ -1400,9 +1400,12 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
   the game's scale back (`Window.calculateScale(options.guiScale, enforceUnicode)`). `Minecraft.setScreen` calls the
   old screen's `removed()` before the new one's `init`, so moving between our screens keeps ours. Mouse, tooltips and
   screen edges all read the window, so nothing else scales by hand.
-- `panelsHidden()`: palette, queue, selection, line and plan panels skip while a chain is drawn (`LineView.start`, not
-  Route or Edit) or a hut / decoration ghost is in FOLLOW (ADJUST shows them: its level / design pickers). The line
-  panel still runs its per-frame resets, then returns. Toolbar, guide, coach tips and cursor labels stay.
+- Hidden this frame (`panelsHidden()`, decided first in `renderImpl`) = `menuHidden` (the queue header's Hide, this
+  session) or `placingHides()` (a chain is drawn: `LineView.start`, not Route or Edit; or a hut / decoration ghost in
+  FOLLOW; ADJUST shows them for its level / design pickers) unless Show Menu was pressed during this placing
+  (`shownWhilePlacing`, cleared when placing ends). Palette, queue, selection, line and plan panels skip; the line panel
+  still runs its per-frame resets, then returns. Toolbar, guide, coach tips and cursor labels stay; Show Menu (gold,
+  pulsing) takes the queue's top-right corner.
 
 ### Polish details
 

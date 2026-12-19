@@ -66,7 +66,9 @@ final class QueuePanel {
         queueBottom = y + h;
         ui.panels.add(new int[]{x, y, QUEUE_W, h});
         VanillaUi.panel(g, x, y, QUEUE_W, h);
-        g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.queue", sorted.size()).getString(), x + PAD + 1, y + PAD - 1, QUEUE_W - 2 * PAD - 2), x + PAD + 1, y + PAD, VanillaUi.LABEL, false);
+        // UI size and Hide at the header's right; the title takes the room left of them.
+        int bl = ui.menuButtons(g, x + QUEUE_W - PAD + 2, y + 4, 14, mx, my);
+        g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.queue", sorted.size()).getString(), x + PAD + 1, y + PAD - 1, bl - 4 - (x + PAD + 1)), x + PAD + 1, y + PAD, VanillaUi.LABEL, false);
         queueTop = y + PAD + 12;
         if (sorted.isEmpty()) {
             g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.queue_empty").getString(), x + PAD + 1, queueTop + 5, QUEUE_W - 2 * PAD - 2), x + PAD + 1, queueTop + 6, 0xFF606060, false);

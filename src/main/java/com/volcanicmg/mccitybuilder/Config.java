@@ -55,7 +55,7 @@ public final class Config {
                 .defineEnum("creativeBuildMode", BuildMode.INSTANT);
         PLANNER_GUI_SCALE = c.comment("City Builder's screens' own GUI scale (the planner's UI size button sets it): 0 uses the game's; never larger than the game's.")
                 .defineInRange("plannerGuiScale", 0, 0, 16);
-        HIDE_PANELS_WHILE_PLACING = c.comment("The side panels hide so the map shows while a road or wall is being drawn (first click until right-click / Esc / Done) and while a hut or decoration follows the cursor (they come back once it is dropped); the toolbar and controls guide stay.")
+        HIDE_PANELS_WHILE_PLACING = c.comment("The side panels hide so the map shows while a road or wall is being drawn (first click until right-click / Esc) and while a hut or decoration follows the cursor (they come back once it is dropped); the toolbar and controls guide stay, and Show Menu brings them back sooner.")
                 .define("hidePanelsWhilePlacing", true);
         CLIENT_SPEC = c.build();
         ModConfigSpec.Builder s = new ModConfigSpec.Builder();
