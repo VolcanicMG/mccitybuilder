@@ -381,6 +381,38 @@ final class InstantBuildPaste {
         return true;
     }
 
+    // MineColonies before the blueprint argument (1.1.1285...): onUpgradeComplete(int); null on newer ones.
+    private static final java.lang.invoke.MethodHandle UPGRADE_OLD = oldUpgrade();
+
+    private static java.lang.invoke.MethodHandle oldUpgrade() {
+        try {
+            IBuilding.class.getMethod("onUpgradeComplete", Blueprint.class, int.class);
+            return null;
+        } catch (NoSuchMethodException e) {
+            try {
+                return java.lang.invoke.MethodHandles.publicLookup().findVirtual(IBuilding.class, "onUpgradeComplete",
+                        java.lang.invoke.MethodType.methodType(void.class, int.class));
+            } catch (ReflectiveOperationException x) {
+                throw new IllegalStateException("CityBuilder: this MineColonies has no IBuilding.onUpgradeComplete", x);
+            }
+        }
+    }
+
+    /** {@code onUpgradeComplete} on any supported MineColonies (the direct call only links where it exists). */
+    private static void upgradeComplete(IBuilding b, Blueprint bp, int level) {
+        if (UPGRADE_OLD == null) {
+            b.onUpgradeComplete(bp, level);
+            return;
+        }
+        try {
+            UPGRADE_OLD.invoke(b, level);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new RuntimeException(t);
+        }
+    }
+
     /**
      * After the paste, what a builder's finished work order does: the blueprint's schematic data goes to the hut's
      * block entity ({@code readSchematicDataFromNBT} → {@code upgradeBuildingLevelToSchematicData}: corners, level,
@@ -403,7 +435,7 @@ final class InstantBuildPaste {
         }
         // No schematic data on the hut (custom packs): the builder's own fallback.
         if (r.mode() != REPAIR && b.getBuildingLevel() < r.level()) {
-            b.onUpgradeComplete(bp, r.level());
+            upgradeComplete(b, bp, r.level());
             b.setBuildingLevel(r.level());
         }
         for (int y = 0; y < bp.getSizeY(); y++)

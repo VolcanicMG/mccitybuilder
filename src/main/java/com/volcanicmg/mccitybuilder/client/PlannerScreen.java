@@ -191,6 +191,25 @@ final class PlannerScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        UiScale.apply(this);
+    }
+
+    @Override
+    public void removed() {
+        UiScale.restore();
+    }
+
+    /**
+     * @return whether the side panels hide ({@link Config#HIDE_PANELS_WHILE_PLACING}): while a road / wall chain is
+     * drawn, and while a hut or decoration ghost follows the cursor (once dropped they show: its level / design pickers)
+     */
+    static boolean panelsHidden() {
+        return Config.HIDE_PANELS_WHILE_PLACING.get() && (LineView.start != null && LineView.active() && !RouteView.on && !LineEdit.edit
+                || placingInPalette() && !PlannerPlacing.adjusting());
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
@@ -275,16 +294,23 @@ final class PlannerScreen extends Screen {
         markerOverlay.overlayMarkers(g);
         guideCoach.citizenRangeHint(g);
         overlayPicker(g, mouseX, mouseY);
-        palettePanel.palette(g, mouseX, mouseY);
-        queuePanel.queue(g, colony, mouseX, mouseY);
-        selectionPanel.selection(g, mouseX, mouseY);
+        // Drawing a road / wall or carrying a hut: only the map, the toolbar, the guide and the cursor labels (the line panel still
+        // runs to reset its per-frame boxes, then stops).
+        boolean hide = panelsHidden();
+        if (!hide) {
+            palettePanel.palette(g, mouseX, mouseY);
+            queuePanel.queue(g, colony, mouseX, mouseY);
+            selectionPanel.selection(g, mouseX, mouseY);
+        }
         // The line panel first: it sits lowest and the plan panel stacks above it (never under it, where its
         // hit boxes would take the line panel's clicks).
         linePanel.linePanel(g, mouseX, mouseY);
-        g.pose().pushPose();
-        g.pose().translate(0, 0, 200);
-        planPanel(g, mouseX, mouseY);
-        g.pose().popPose();
+        if (!hide) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 200);
+            planPanel(g, mouseX, mouseY);
+            g.pose().popPose();
+        }
         cursorLabels.lineLabels(g, mouseX, mouseY);
         // After the length readout: the cursor labels stack clear of it.
         guideCoach.singleHints(g, mouseX, mouseY);
@@ -546,6 +572,33 @@ final class PlannerScreen extends Screen {
             toolbarButton(g, mx, my, px + pw + gap + i * (tw + gap), y, tw, bh, "toolbar_" + t, icons[i], compact ? "" : Component.translatable("mccitybuilder.line.tool." + t).getString(),
                     t.equals(LineView.tool), () -> useTool(t), Component.translatable("mccitybuilder.line.tool." + t + ".tip"));
         }
+    }
+
+    /**
+     * The UI size button ("UI n"), right edge at {@code right}: one GUI scale smaller per click, after 1 the game's
+     * again; nothing smaller to go to at scale 1. It sits by the controls guide's "?" (always on screen).
+     *
+     * @return its left edge
+     */
+    int uiSizeButton(GuiGraphics g, int right, int y, int h, int mx, int my) {
+        int game = UiScale.game(), cur = UiScale.current();
+        String l = Component.translatable("mccitybuilder.ui_size", cur).getString();
+        int w = uiSizeW(), x = right - w;
+        boolean off = game <= 1;
+        VanillaUi.button(g, x, y, w, h, cur < game, off, mx >= x && mx < x + w && my >= y && my < y + h);
+        VanillaUi.buttonLabel(g, font, l, x, y, w, h, off ? VanillaUi.INK_DISABLED : VanillaUi.INK);
+        anchor("ui_size", x, y, w, h);
+        hits.add(new Hit(x, y, w, h, () -> {
+            if (off) return;
+            click();
+            UiScale.step(this);
+        }, off ? Component.translatable("mccitybuilder.ui_size.min") : Component.translatable("mccitybuilder.ui_size.tip", cur, game)));
+        return x;
+    }
+
+    /** @return the UI size button's width (the panels beside the guide's "?" keep clear of it) */
+    int uiSizeW() {
+        return font.width(Component.translatable("mccitybuilder.ui_size", UiScale.current()).getString()) + 10;
     }
 
     /** A toolbar toggle: icon at the left, label centred in the rest (no label: the icon centred). */

@@ -100,7 +100,7 @@ auto-route), and a controls panel that only shows the keys for what you're doing
 ## Requirements
 
 - Minecraft 1.21.1, NeoForge 21.1.262+
-- MineColonies 1.1.1368+ and Structurize 1.0.832+
+- MineColonies 1.1.1285+ and Structurize 1.0.832+
 - Install on **both client and server**.
 
 ## Server settings

@@ -1,6 +1,6 @@
 # City Builder for MineColonies design (mod id `mccitybuilder`, formerly ColonyPlanner)
 
-An overhead, RTS-style planner for MineColonies (NeoForge 1.21.1, MineColonies 1.1.1368+, Structurize 1.0.832+; internals below were read from 1.1.1403).
+An overhead, RTS-style planner for MineColonies (NeoForge 1.21.1, MineColonies 1.1.1285+, Structurize 1.0.832+; internals below were read from 1.1.1403).
 It reuses MineColonies' and Structurize's own placement and work-order machinery; it adds no server logic.
 
 ## Phase 0 spike: findings (javap on the pack jars)
@@ -210,7 +210,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   `PlaceStructureOperation` with a `CreativeStructureHandler` (fancy) subclass whose `onCompletion` finishes.
 - Finish = `AbstractWorkOrder.onCompleted`: the blueprint's `blueprintDataProvider` tile data goes to the hut's block
   entity (`readSchematicDataFromNBT` -> `onUpgradeSchematicTo` -> `upgradeBuildingLevelToSchematicData`: corners,
-  level, `onUpgradeComplete`); if the hut has no such data, the builder's fallback `onUpgradeComplete` +
+  level, `onUpgradeComplete`); if the hut has no such data, the builder's fallback `onUpgradeComplete` (1.1.1285 has
+  `(int)`, 1.1.1368+ `(Blueprint, int)`: `InstantBuildPaste.upgradeComplete` picks by reflection) +
   `setBuildingLevel`. Then every block in the footprint goes through `IBuilding.registerBlockPosition` (racks, beds,
   module blocks), as the builder's `BuildingStructureHandler.triggerSuccess` does.
 - Place first puts the hut block and calls `onBlockPlacedByBuildTool` (registers the building at level 0), then the
@@ -1391,6 +1392,17 @@ ADJUST (ghost fixed; arrow keys move it 1 / Shift 5 blocks along the camera's do
 whole blocks; Shift+scroll, PgUp/PgDn or ▲▼ change the height offset; G snaps to ground; R/M rotate/mirror) →
 Enter / ✓ places; Esc or right-click goes back to FOLLOW, and again ends placing. A floating action bar of vanilla
 buttons is projected under the anchor (`CameraMath.project`, the inverse of the picking ray).
+
+### UI size and hidden panels (`client/UiScale`, `PlannerScreen.panelsHidden`)
+
+- City Builder's screens run the window at their own GUI scale (`plannerGuiScale`, 0 = the game's, never above it):
+  `init()` (opening and every resize go through it) calls `Window.setGuiScale` and sizes the screen; `removed()` puts
+  the game's scale back (`Window.calculateScale(options.guiScale, enforceUnicode)`). `Minecraft.setScreen` calls the
+  old screen's `removed()` before the new one's `init`, so moving between our screens keeps ours. Mouse, tooltips and
+  screen edges all read the window, so nothing else scales by hand.
+- `panelsHidden()`: palette, queue, selection, line and plan panels skip while a chain is drawn (`LineView.start`, not
+  Route or Edit) or a hut / decoration ghost is in FOLLOW (ADJUST shows them: its level / design pickers). The line
+  panel still runs its per-frame resets, then returns. Toolbar, guide, coach tips and cursor labels stay.
 
 ### Polish details
 

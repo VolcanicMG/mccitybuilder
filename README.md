@@ -25,7 +25,7 @@ NeoForge 1.21.1 · MineColonies addon · **Beta** · MIT
 ## Requirements
 
 - Minecraft **1.21.1**, NeoForge **21.1.262+**
-- **MineColonies 1.1.1368+** and **Structurize 1.0.832+** (with their own dependencies)
+- **MineColonies 1.1.1285+** and **Structurize 1.0.832+** (with their own dependencies)
 - Install City Builder on **both client and server**. A server without it still lets you plan and send build
   requests, but creative instant tools and wall/road sharing need it there. With **MineColonies 1.1.1420+** it is
   needed there for any building action from the overhead view too (MineColonies ignores building actions from more
@@ -58,6 +58,11 @@ Press **J** again to come back down.
 
 The controls panel (bottom right) always lists the keys for what you're doing right now.
 
+**UI size** (the "UI" button beside the controls guide's "?", bottom right): each click makes the planner's UI one GUI scale smaller, so a large
+GUI scale leaves more of the map in view; after 1 it goes back to your game's scale. While you draw a road or wall, or
+carry a hut to its spot, the side panels hide; they come back when the chain ends or the hut is dropped
+(`hidePanelsWhilePlacing` turns this off).
+
 ## Creative and survival
 
 - **Survival** goes through MineColonies like playing by hand: you need the hut item, builders do the work, and
@@ -78,7 +83,7 @@ The controls panel (bottom right) always lists the keys for what you're doing ri
 | `plannerRemoteInventories` | `false` | Lets survival players open hut and citizen windows (and their inventories) from the overhead view. |
 | `strictInventoryReach` | `false` | Closes any hut, rack, grave or citizen inventory a survival player opens from beyond reach, including MineColonies' own remote windows. |
 
-Camera speed, edge panning, terrain following and the overlays are in the client config (`mccitybuilder-client.toml`).
+Camera speed, edge panning, terrain following, the overlays, the UI size and panel hiding are in the client config (`mccitybuilder-client.toml`).
 
 ## Beta
 

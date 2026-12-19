@@ -178,6 +178,10 @@ final class LinePanel {
         bigDrawnPrev = bigDrawn;
         bigDrawn = null;
         lineBlock = bigBlock = null;
+        if (PlannerScreen.panelsHidden()) {
+            ui.linePanelBox = null;
+            return;
+        }
         // The Single piece tool lives with the road / wall tool (and not while a segment is selected or edited).
         if (singleOpen && (!LineView.active() || LineEdit.edit || PlanLines.selectedLine() != null)) closeSingle();
         if (!LineView.active() && PlanLines.selectedLine() == null) {

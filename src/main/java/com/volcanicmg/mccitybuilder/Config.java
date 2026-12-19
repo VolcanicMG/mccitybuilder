@@ -22,6 +22,8 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue SHOW_STAFFING;
     public static final ModConfigSpec.BooleanValue SHOW_UNLOADED_BUILDINGS;
     public static final ModConfigSpec.EnumValue<BuildMode> BUILD_MODE;
+    public static final ModConfigSpec.IntValue PLANNER_GUI_SCALE;
+    public static final ModConfigSpec.BooleanValue HIDE_PANELS_WHILE_PLACING;
     public static final ModConfigSpec SERVER_SPEC;
     public static final ModConfigSpec.BooleanValue PLANNER_REMOTE_INVENTORIES;
     public static final ModConfigSpec.BooleanValue STRICT_INVENTORY_REACH;
@@ -51,6 +53,10 @@ public final class Config {
                 .define("showUnloadedBuildings", true);
         BUILD_MODE = c.comment("Creative only: what City Builder's build actions do. INSTANT pastes at once; BUILDERS_FREE makes builder work orders whose material requests the server fills for free (needs City Builder on the server, else like BUILDERS); BUILDERS makes the survival work orders, materials from the colony.")
                 .defineEnum("creativeBuildMode", BuildMode.INSTANT);
+        PLANNER_GUI_SCALE = c.comment("City Builder's screens' own GUI scale (the planner's UI size button sets it): 0 uses the game's; never larger than the game's.")
+                .defineInRange("plannerGuiScale", 0, 0, 16);
+        HIDE_PANELS_WHILE_PLACING = c.comment("The side panels hide so the map shows while a road or wall is being drawn (first click until right-click / Esc / Done) and while a hut or decoration follows the cursor (they come back once it is dropped); the toolbar and controls guide stay.")
+                .define("hidePanelsWhilePlacing", true);
         CLIENT_SPEC = c.build();
         ModConfigSpec.Builder s = new ModConfigSpec.Builder();
         PLANNER_REMOTE_INVENTORIES = s.comment("Survival players may open huts' and citizens' windows (and so their inventories) from City Builder's planner, however far away. Off: the planner's Open, O key, queue rows and citizen markers don't open them in survival (creative always may). Only City Builder's own UI: MineColonies' windows are untouched (see strictInventoryReach).")

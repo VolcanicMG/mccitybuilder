@@ -757,7 +757,13 @@ final class PieceSetScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        UiScale.apply(this);
+    }
+
+    @Override
     public void removed() {
+        UiScale.restore();
         if (previewKey != null) PieceView.forget(previewKey);
         previewKey = null;
         // Turning this view must not leave every piece card and decoration tile at its angle.

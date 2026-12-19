@@ -104,7 +104,13 @@ final class PonderScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        UiScale.apply(this);
+    }
+
+    @Override
     public void removed() {
+        UiScale.restore();
         PieceView.yaw = cardView[0];
         PieceView.pitch = cardView[1];
         PieceView.zoom = cardView[2];

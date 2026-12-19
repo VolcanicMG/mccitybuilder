@@ -329,6 +329,11 @@ public final class DevBridge {
             // setup|joint: the Set up pieces screen / the joint editor for the pack's first road (else wall) family, as the role panel's buttons open them.
             case "/open" -> client(() -> {
                 Minecraft mc = Minecraft.getInstance();
+                if (a.length > 0 && a[0].equals("config")) {
+                    mc.setScreen(new net.neoforged.neoforge.client.gui.ConfigurationScreen(
+                            net.neoforged.fml.ModList.get().getModContainerById("mccitybuilder").orElseThrow(), mc.screen));
+                    return "ok";
+                }
                 String pk = PlannerScreen.pack(), fam = null;
                 // open setup|joint [road|wall]: the first family of that tool, else the first road (else wall) family.
                 for (String t : a.length > 1 ? new String[]{a[1]} : new String[]{"road", "wall"}) {

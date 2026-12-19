@@ -212,9 +212,9 @@ final class GuideCoach {
         ui.hits.add(keys.length, new Hit(x, y, w, h, BLOCK, null));
     }
 
-    /** @return the width the controls guide takes at the right edge (just its "?" button while closed) */
+    /** @return the width the controls guide takes at the right edge (just its "?" and UI size buttons while closed) */
     int guideRoom() {
-        return guideFits() ? Hints.WIDTH : 20;
+        return guideFits() ? Hints.WIDTH : 20 + 2 + ui.uiSizeW();
     }
 
     /** @return true when the guide is on and there is room for it beside the palette and the line panel (else just "?") */
@@ -243,7 +243,6 @@ final class GuideCoach {
         if (open) {
             ui.panels.add(new int[]{x, y, w, h});
             VanillaUi.panel(g, x, y, w, h);
-            g.drawString(ui.font(), Component.translatable("mccitybuilder.hint.title"), x + Hints.PAD + 1, y + Hints.PAD + 2, VanillaUi.LABEL, false);
             // All / Less, left of the "?" button.
             String al = Component.translatable(all ? "mccitybuilder.hint.less" : "mccitybuilder.hint.all").getString();
             int aw = ui.font().width(al) + 10, ax = x + w - 4 - 18 - 2 - aw, ay = y + 4;
@@ -262,7 +261,11 @@ final class GuideCoach {
                 VanillaUi.button(g, hx, ay, hw, 18, false, false, overH);
                 g.drawString(ui.font(), hl, hx + 5, ay + 5, VanillaUi.INK, false);
                 ui.hits.add(new Hit(hx, ay, hw, 18, () -> ui.minecraft().setScreen(new PonderScreen()), Component.translatable("mccitybuilder.help.button")));
+                ax = hx;
             }
+            // UI size left of them; the title takes the room that is left.
+            int ux = ui.uiSizeButton(g, ax - 2, ay, 18, mx, my), tx = x + Hints.PAD + 1;
+            g.drawString(ui.font(), ui.fit(Component.translatable("mccitybuilder.hint.title").getString(), tx, y + Hints.PAD + 1, ux - 4 - tx), tx, y + Hints.PAD + 2, VanillaUi.LABEL, false);
             int cx = x + Hints.PAD, cy = y + Hints.PAD + 20;
             for (Hints.Item it : laid.items()) {
                 if (it.cap()) ui.keyCap(g, cx + it.x(), cy + it.y(), it.w(), it.text());
@@ -271,7 +274,10 @@ final class GuideCoach {
                     g.fill(cx, cy + it.y() + 9, cx + it.w(), cy + it.y() + 10, VanillaUi.SLOT);
                 } else g.drawString(ui.font(), it.text(), cx + it.x(), cy + it.y(), 0xFF555555, false);
             }
-        } else ui.panels.add(new int[]{bx, by, bs, bs});
+        } else {
+            int ux = ui.uiSizeButton(g, bx - 2, by, bs, mx, my);
+            ui.panels.add(new int[]{ux, by, bx + bs - ux, bs});
+        }
         boolean over = mx >= bx && mx < bx + bs && my >= by && my < by + bs;
         VanillaUi.button(g, bx, by, bs, bs, false, false, over);
         g.drawString(ui.font(), "?", bx + (bs - ui.font().width("?")) / 2 + 1, by + (bs - 8) / 2, VanillaUi.INK, false);

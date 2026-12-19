@@ -166,7 +166,13 @@ final class JointEditorScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        UiScale.apply(this);
+    }
+
+    @Override
     public void removed() {
+        UiScale.restore();
         // However the screen goes (Esc, the planner ending, death, another screen), unsaved drafts don't stay.
         PieceCatalogSetup.clearDrafts();
         // Turning this view must not leave every piece card and decoration tile at its angle.
