@@ -593,33 +593,20 @@ final class PlannerScreen extends Screen {
     }
 
     /**
-     * The menu's header buttons, right edge at {@code right}: UI size (one GUI scale smaller per click, after the
-     * smallest the game's again; off at scale 1) and Hide (the side panels go, Show Menu brings them back).
+     * The menu's Hide button, right edge at {@code right}: the side panels go, Show Menu brings them back.
      *
-     * @return their left edge
+     * @return its left edge
      */
-    int menuButtons(GuiGraphics g, int right, int y, int h, int mx, int my) {
-        String hl = Component.translatable("mccitybuilder.menu.hide").getString();
-        int hw = font.width(hl) + 10, hx = right - hw;
-        VanillaUi.button(g, hx, y, hw, h, false, false, mx >= hx && mx < hx + hw && my >= y && my < y + h);
-        VanillaUi.buttonLabel(g, font, hl, hx, y, hw, h, VanillaUi.INK);
-        anchor("menu_hide", hx, y, hw, h);
-        hits.add(new Hit(hx, y, hw, h, () -> {
+    int hideButton(GuiGraphics g, int right, int y, int h, int mx, int my) {
+        String l = Component.translatable("mccitybuilder.menu.hide").getString();
+        int w = font.width(l) + 10, x = right - w;
+        VanillaUi.button(g, x, y, w, h, false, false, mx >= x && mx < x + w && my >= y && my < y + h);
+        VanillaUi.buttonLabel(g, font, l, x, y, w, h, VanillaUi.INK);
+        anchor("menu_hide", x, y, w, h);
+        hits.add(new Hit(x, y, w, h, () -> {
             click();
             menuHidden = true;
         }, Component.translatable("mccitybuilder.menu.hide.tip")));
-        int game = UiScale.game(), cur = UiScale.current();
-        String l = Component.translatable("mccitybuilder.ui_size", Math.round(100f * cur / game)).getString();
-        int w = font.width(l) + 10, x = hx - 2 - w;
-        boolean off = game <= 1;
-        VanillaUi.button(g, x, y, w, h, false, off, mx >= x && mx < x + w && my >= y && my < y + h);
-        VanillaUi.buttonLabel(g, font, l, x, y, w, h, off ? VanillaUi.INK_DISABLED : VanillaUi.INK);
-        anchor("ui_size", x, y, w, h);
-        hits.add(new Hit(x, y, w, h, () -> {
-            if (off) return;
-            click();
-            UiScale.step(this);
-        }, Component.translatable(off ? "mccitybuilder.ui_size.min" : "mccitybuilder.ui_size.tip")));
         return x;
     }
 

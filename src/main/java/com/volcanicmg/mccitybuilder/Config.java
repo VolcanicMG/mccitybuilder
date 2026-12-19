@@ -53,8 +53,8 @@ public final class Config {
                 .define("showUnloadedBuildings", true);
         BUILD_MODE = c.comment("Creative only: what City Builder's build actions do. INSTANT pastes at once; BUILDERS_FREE makes builder work orders whose material requests the server fills for free (needs City Builder on the server, else like BUILDERS); BUILDERS makes the survival work orders, materials from the colony.")
                 .defineEnum("creativeBuildMode", BuildMode.INSTANT);
-        PLANNER_GUI_SCALE = c.comment("City Builder's screens' own GUI scale (the planner's UI size button sets it): 0 uses the game's; never larger than the game's.")
-                .defineInRange("plannerGuiScale", 0, 0, 16);
+        PLANNER_GUI_SCALE = c.comment("GUI scale for City Builder's screens (planner, Fix joints, piece sets, guide), so a large game GUI scale can leave more map in view: its own scale, independent of the game's (as large as the window allows, like the game's own setting); 0 = the same as the game's. Takes effect the next time one of them opens.")
+                .defineInRange("plannerGuiScale", 0, 0, 8);
         HIDE_PANELS_WHILE_PLACING = c.comment("The side panels hide so the map shows while a road or wall is being drawn (first click until right-click / Esc) and while a hut or decoration follows the cursor (they come back once it is dropped); the toolbar and controls guide stay, and Show Menu brings them back sooner.")
                 .define("hidePanelsWhilePlacing", true);
         CLIENT_SPEC = c.build();

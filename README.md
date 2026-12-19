@@ -58,9 +58,10 @@ Press **J** again to come back down.
 
 The controls panel (bottom right) always lists the keys for what you're doing right now.
 
-**More map on a large GUI scale.** The builder queue's header (top right) has **UI size** (each click makes City
-Builder's menus one GUI scale smaller, shown as a percentage; after the smallest they go back to full size) and
-**Hide** (the side panels go; the gold **Show Menu** button in the top right brings them back). While you draw a road or
+**More map on a large GUI scale.** **Hide** in the builder queue's header (top right) clears the side panels away;
+the gold **Show Menu** button in the same corner brings them back. **City Builder GUI scale** in the mod's config (Mods →
+City Builder → Config → Client Settings) gives City Builder's screens their own GUI scale, independent of the game's
+(0 = the same as the game's). While you draw a road or
 wall, or carry a hut to its spot, the side panels hide on their own and come back when the chain ends or the hut is
 dropped; Show Menu brings them back sooner (`hidePanelsWhilePlacing` turns the automatic hiding off).
 
@@ -84,7 +85,7 @@ dropped; Show Menu brings them back sooner (`hidePanelsWhilePlacing` turns the a
 | `plannerRemoteInventories` | `false` | Lets survival players open hut and citizen windows (and their inventories) from the overhead view. |
 | `strictInventoryReach` | `false` | Closes any hut, rack, grave or citizen inventory a survival player opens from beyond reach, including MineColonies' own remote windows. |
 
-Camera speed, edge panning, terrain following, the overlays, the UI size and panel hiding are in the client config (`mccitybuilder-client.toml`).
+Camera speed, edge panning, terrain following, the overlays, the menu GUI scale and panel hiding are in the client config (`mccitybuilder-client.toml`).
 
 ## Beta
 

@@ -1395,9 +1395,11 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
 
 ### UI size and hidden panels (`client/UiScale`, `PlannerScreen.panelsHidden`)
 
-- City Builder's screens run the window at their own GUI scale (`plannerGuiScale`, 0 = the game's, never above it):
+- City Builder's screens run the window at their own GUI scale (`plannerGuiScale`, 0 = the game's; otherwise
+  `calculateScale(plannerGuiScale)`, i.e. capped only by what the window fits, like the game's own option):
   `init()` (opening and every resize go through it) calls `Window.setGuiScale` and sizes the screen; `removed()` puts
-  the game's scale back (`Window.calculateScale(options.guiScale, enforceUnicode)`). `Minecraft.setScreen` calls the
+  the game's scale back (`Window.calculateScale(options.guiScale, enforceUnicode)`). Set in the config screen only
+  (no in-planner button: Ethan 2026-12-19); it applies at the next `init`. `Minecraft.setScreen` calls the
   old screen's `removed()` before the new one's `init`, so moving between our screens keeps ours. Mouse, tooltips and
   screen edges all read the window, so nothing else scales by hand.
 - Hidden this frame (`panelsHidden()`, decided first in `renderImpl`) = `menuHidden` (the queue header's Hide, this

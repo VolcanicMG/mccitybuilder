@@ -18,10 +18,11 @@ final class UiScale {
         return mc.getWindow().calculateScale(mc.options.guiScale().get(), mc.isEnforceUnicode());
     }
 
-    /** @return the scale City Builder's screens use: the chosen one, never above the game's */
+    /** @return the scale City Builder's screens use: their own setting (larger or smaller than the game's, as far as the window allows), else the game's */
     static int current() {
-        int s = Config.PLANNER_GUI_SCALE.get(), g = game();
-        return s <= 0 ? g : Math.min(s, g);
+        int s = Config.PLANNER_GUI_SCALE.get();
+        Minecraft mc = Minecraft.getInstance();
+        return s <= 0 ? game() : mc.getWindow().calculateScale(s, mc.isEnforceUnicode());
     }
 
     /** Puts the window at our scale and sizes the screen to it: call first in {@code init()} (opening and every resize go through it). */
@@ -35,14 +36,5 @@ final class UiScale {
     /** The game's own scale back: call in {@code removed()} (a screen of ours that opens next sets ours again in its init). */
     static void restore() {
         Minecraft.getInstance().getWindow().setGuiScale(game());
-    }
-
-    /** One step smaller; from 1, back to the game's. The open screen is laid out again at once. */
-    static void step(Screen s) {
-        int c = current();
-        Config.PLANNER_GUI_SCALE.set(c > 1 ? c - 1 : 0);
-        Config.PLANNER_GUI_SCALE.save();
-        Minecraft mc = Minecraft.getInstance();
-        s.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
     }
 }
