@@ -4,8 +4,8 @@
 
 - Fixed the game freezing in singleplayer when a hut, road or wall preview appears while the world's server is busy (big
   colonies, heavy modpacks), with "Loading the blueprint…" still on screen. Previews no longer wait for the server.
-  Ground a blueprint leaves to the terrain shows as dirt in the preview, as it does in multiplayer; what gets built is
-  unchanged.
+- Previews show the ground a blueprint leaves to the terrain as the land it stands on (grass, sand, stone...), now in
+  multiplayer too, where it was always dirt.
 
 ## 1.2.0
 

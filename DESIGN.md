@@ -1414,7 +1414,10 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
 In singleplayer `BlueprintBlockAccess.anyLevel()` is the server's level, and `BlockUtils.getWorldgenBlock` looks up the
 chunk and biomes there for every solid placeholder (and every neighbour the ambient occlusion reads): the render thread
 waits for the server thread each time. At ~420 ms ticks one hospital froze the client for over 90 s (issue #3). With the
-planner open the mixin answers the client's level: no lookup, dirt for the ground, as in multiplayer.
+planner open the mixin answers the client's level, and `client/PreviewGround` picks the ground from the client's chunks:
+the natural block at the placeholder, or the nearest under it (covered grass is dirt, anything not natural too), in
+multiplayer as well. Structurize bakes a preview once per blueprint and turn, so a ghost carried into another biome keeps
+the ground it was first drawn on until it goes unused for 45 s.
 
 ### Polish details
 
