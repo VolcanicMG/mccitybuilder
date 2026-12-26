@@ -6,6 +6,9 @@
   "mixins": [
     "BuildingMessageRangeMixin"
   ],
+  "client": [
+    "PreviewLevelMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }

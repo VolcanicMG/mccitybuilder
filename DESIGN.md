@@ -1409,6 +1409,13 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
   still runs its per-frame resets, then returns. Toolbar, guide, coach tips and cursor labels stay; Show Menu (gold,
   pulsing) takes the queue's top-right corner.
 
+### Previews never ask the server (`mixin/PreviewLevelMixin`)
+
+In singleplayer `BlueprintBlockAccess.anyLevel()` is the server's level, and `BlockUtils.getWorldgenBlock` looks up the
+chunk and biomes there for every solid placeholder (and every neighbour the ambient occlusion reads): the render thread
+waits for the server thread each time. At ~420 ms ticks one hospital froze the client for over 90 s (issue #3). With the
+planner open the mixin answers the client's level: no lookup, dirt for the ground, as in multiplayer.
+
 ### Polish details
 
 - Materials: MineColonies' build window computes them with Structurize's `StructurePlacer` and

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- Fixed the game freezing in singleplayer when a hut, road or wall preview appears while the world's server is busy (big
+  colonies, heavy modpacks), with "Loading the blueprint…" still on screen. Previews no longer wait for the server.
+  Ground a blueprint leaves to the terrain shows as dirt in the preview, as it does in multiplayer; what gets built is
+  unchanged.
+
 ## 1.2.0
 
 - Works with MineColonies 1.1.1285 and newer (was 1.1.1368+), the older version Pathfinding Edition for MineColonies

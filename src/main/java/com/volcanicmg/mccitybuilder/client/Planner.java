@@ -77,7 +77,7 @@ public final class Planner {
     Planner() {
     }
 
-    static boolean active() {
+    public static boolean active() {
         return active;
     }
 
