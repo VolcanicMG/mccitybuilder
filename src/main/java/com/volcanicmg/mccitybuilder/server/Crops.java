@@ -57,7 +57,7 @@ public final class Crops {
      */
     public static Blueprint crop(Blueprint src, int[] w) {
         int sx = src.getSizeX(), sy = src.getSizeY(), sz = src.getSizeZ(), size = w[0] == 0 ? sx : sz;
-        if (w[1] < 0 || w[2] < 1 || w[2] >= size || w[1] > size - w[2]) return null;
+        if (w[0] != 0 && w[0] != 1 || w[1] < 0 || w[2] < 1 || w[2] >= size || w[1] > size - w[2]) return null;
         int nsx = w[0] == 0 ? w[2] : sx, nsz = w[0] == 1 ? w[2] : sz, dx = w[0] == 0 ? w[1] : 0, dz = w[0] == 1 ? w[1] : 0;
         List<BlockState> palette = new ArrayList<>(Arrays.asList(src.getPalette()));
         short air = -1;
@@ -226,7 +226,7 @@ public final class Crops {
         });
     }
 
-    /** @return a blueprint's open sides ({@link com.volcanicmg.mccitybuilder.planner.PieceSets#openSides}; only air / substitution / block matter) */
+    /** @return a blueprint's open sides ({@link com.volcanicmg.mccitybuilder.planner.PieceSets#shape}; only air / substitution / block matter) */
     private static int shape(Blueprint bp, boolean road) {
         int sx = bp.getSizeX(), sy = bp.getSizeY(), sz = bp.getSizeZ();
         int[] ids = new int[sx * sy * sz];
@@ -238,7 +238,7 @@ public final class Crops {
                             : st.getBlock() == com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get() ? 0 : 1;
                 }
         var g = new com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid(sx, sy, sz, ids, 0);
-        return com.volcanicmg.mccitybuilder.planner.PieceSets.openSides(com.volcanicmg.mccitybuilder.planner.PieceSets.body(g, road), sx, sz);
+        return com.volcanicmg.mccitybuilder.planner.PieceSets.shape(g, road);
     }
 
     /** @return the first 8 hex digits of the bytes' SHA-256 */

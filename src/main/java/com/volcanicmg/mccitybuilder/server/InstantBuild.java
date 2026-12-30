@@ -567,10 +567,9 @@ public final class InstantBuild {
                 else if (r.crop == null) started = start(p, level, colonyId, r, pack, path, rot, bp, now, null);
                 else {
                     // A cropped straight: from here on a piece of the crop pack like any other (records, snapshots, orders).
-                    // Only a straight, along the side it runs on (its longer one), shorter than it.
+                    // Only a straight, shorter than it. Along either side: the player may have turned the set, which isn't known here.
                     @SuppressWarnings("unchecked") java.util.Set<String> ss = (java.util.Set<String>) res[1];
-                    boolean runAxis = r.crop[0] == (bp.getSizeX() >= bp.getSizeZ() ? 0 : 1);
-                    Blueprint c = ss.contains(path) && runAxis ? Crops.crop(bp, r.crop) : null;
+                    Blueprint c = ss.contains(path) ? Crops.crop(bp, r.crop) : null;
                     if (c == null) reject(p, r, "bad crop window for " + pack + " " + path);
                     else {
                         java.nio.file.Path src = StructurePacks.getStructurePack(pack).getPath().resolve(path);

@@ -335,6 +335,11 @@ public final class DevBridge {
                     return "ok";
                 }
                 String pk = PlannerScreen.pack(), fam = null;
+                // open setup folder:<path>: the set-up screen on a folder that is no set yet.
+                if (a[0].equals("setup") && a.length > 1 && a[1].startsWith("folder:")) {
+                    mc.setScreen(new PieceSetScreen(pk, a[1].substring(7), null));
+                    return "ok";
+                }
                 // open setup|joint [road|wall]: the first family of that tool, else the first road (else wall) family.
                 for (String t : a.length > 1 ? new String[]{a[1]} : new String[]{"road", "wall"}) {
                     var k = PieceCatalog.familyKeys(pk, t);

@@ -3316,6 +3316,53 @@ public final class SelfCheck {
         System.out.println("CityBuilder self-check: built-in settings, " + files + " files, " + keys + " keys, " + checked + " piece paths checked against fixtures; " + rows + " tuned-joint ratchet rows");
     }
 
+    /** @return an x-run box sx long, sz wide, 6 high: floor (optional), side walls, a 2-high way through, roof (optional) */
+    private static com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid bore(int sx, int sz, boolean floor, boolean roof) {
+        int[] ids = new int[sx * 6 * sz];
+        for (int y = 0; y < 6; y++)
+            for (int z = 0; z < sz; z++)
+                for (int x = 0; x < sx; x++)
+                    ids[(y * sz + z) * sx + x] = y == 0 ? floor ? 1 : 0 : y == 5 && roof || z == 0 || z == sz - 1 ? 1 : com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid.AIR;
+        return new com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid(sx, 6, sz, ids, 0);
+    }
+
+    /**
+     * Which way a set's straights run (issue #4): Byzantine's avenue tunnel (12x14 and 6x14, both along x) is read from
+     * its way through, not its longer side; the arch under a bridge (no floor) and an open road aren't tunnels; the player's
+     * direction beats everything and turns end pieces of the road's width along.
+     */
+    private static void runDirections() {
+        int tx = PieceSets.TUNNEL_X, tz = PieceSets.TUNNEL_Z, both = tx | tz;
+        var t = bore(12, 14, true, true);
+        check((PieceSets.shape(t, true) & both) == tx && (PieceSets.shape(t.turned(1), true) & both) == tz, "a tunnel runs along its way through");
+        check((Math.max(0, PieceSets.shape(bore(12, 14, false, true), true)) & both) == 0 && (Math.max(0, PieceSets.shape(bore(12, 14, true, false), true)) & both) == 0
+                && (Math.max(0, PieceSets.shape(t, false)) & both) == 0, "a bridge's arch, an open road and a wall are no tunnels");
+        String f = "infrastructure/tunnel/avenue/", fam = "road:infrastructure/tunnel/avenue";
+        List<PieceSets.Piece> ps = List.of(new PieceSets.Piece(f + "straight.blueprint", "straight", 0, 12, 7, 14), new PieceSets.Piece(f + "short.blueprint", "short", 0, 6, 7, 14),
+                new PieceSets.Piece(f + "end.blueprint", "end", 0, 4, 7, 14));
+        Map<String, String> road = Map.of("tool|infrastructure/tunnel/avenue", "road"), toZ = new java.util.HashMap<>(road), toX = new java.util.HashMap<>(road);
+        toZ.put(fam + PieceSets.RUN, "z");
+        toX.put(fam + PieceSets.RUN, "x");
+        Map<String, Integer> shapes = Map.of(f + "straight.blueprint", 10 | tx, f + "short.blueprint", 10 | tx);
+        java.util.function.BiFunction<Map<String, Integer>, Map<String, String>, String> dirs = (sh, ov) -> {
+            StringBuilder sb = new StringBuilder();
+            var fm = PieceSets.classify(ps, sh, ov).get(fam);
+            for (var r : List.of(PieceSets.Role.STRAIGHT, PieceSets.Role.END)) for (var g : fm.of(r)) for (var p : g.pieces()) sb.append(p.run()).append('x').append(p.across()).append(' ');
+            return sb.toString();
+        };
+        check(dirs.apply(shapes, road).equals("6x14 12x14 4x14 ") || dirs.apply(shapes, road).equals("12x14 6x14 4x14 "), "tunnel straights and end run along x: " + dirs.apply(shapes, road));
+        check(dirs.apply(Map.of(), road).contains("14x12") && dirs.apply(Map.of(), toX).equals(dirs.apply(shapes, road)), "without the shape: the longer side, unless the player turns it");
+        check(dirs.apply(shapes, toZ).contains("14x12") && dirs.apply(shapes, toZ).contains("14x6"), "the player's direction beats detection: " + dirs.apply(shapes, toZ));
+        check(PieceSets.readOverrides(PieceSets.writeOverrides(toX)).equals(toX), "the direction survives the piece set file");
+        // Only square straights: the sizes say nothing, the way through and the player still decide.
+        List<PieceSets.Piece> sq = List.of(new PieceSets.Piece(f + "straight.blueprint", "straight", 0, 7, 7, 7));
+        java.util.function.BiFunction<Integer, Map<String, String>, Integer> dir = (sh, ov) -> PieceSets.classify(sq, Map.of(f + "straight.blueprint", sh), ov).get(fam).straights().get(0).first().nativeDir();
+        check(dir.apply(10 | tz, road) == 1 && dir.apply(10 | tx, road) == 0 && dir.apply(10 | tx, toZ) == 1 && dir.apply(10, toZ) == 1, "square straights turn too");
+        // One straight that is no tunnel: the set keeps the size rules.
+        check(dirs.apply(Map.of(f + "straight.blueprint", 10 | tx, f + "short.blueprint", 10), road).equals(dirs.apply(Map.of(), road)), "a mixed set isn't turned");
+        check(PieceSets.shapeRole(10 | tx) == PieceSets.Role.STRAIGHT && PieceSets.shapeRole(tx) == null && "SN".equals(PieceSets.sidesName(10 | tx)), "the mark never changes a role");
+    }
+
     /** Piece sets of packs outside MineColonies' folder / name conventions: folders, keywords, shapes; bundled packs unchanged. */
     private static void pieceSetDetection() {
         // Folders: synonyms under infrastructure/, wall words anywhere; non-pieces out; MineColonies' folders as before.
@@ -3467,6 +3514,7 @@ public final class SelfCheck {
         check(forum != null && forum.straights().size() == 1 && forum.straights().get(0).pieces().size() == 2 && forum.of(PieceSets.Role.CORNER).size() == 1
                 && forum.roles().values().stream().flatMap(List::stream).noneMatch(g -> g.base().equals("lamp")), "role / variant / excluded overrides: " + forum);
         check(PieceSets.classify(set).isEmpty(), "an unknown folder is no set without its override");
+        runDirections();
         // Completeness: the slots a tool's set has, and which a family lacks.
         check(PieceSets.missing("road", r -> r == PieceSets.Role.STRAIGHT || r == PieceSets.Role.CORNER)
                 .equals(List.of(PieceSets.Role.TEE, PieceSets.Role.CROSS, PieceSets.Role.END))
@@ -4018,6 +4066,7 @@ public final class SelfCheck {
         List<int[]> tp = Route.find(routeGrid(), trimmed, () -> false).points();
         check(tp.size() == 2 && tp.get(1)[0] < far[0], "route kept start: the leftover is trimmed off the far end (" + tp.get(1)[0] + ")");
         routeHutToStreet();
+        routeNoCorner();
     }
 
     /**
@@ -4058,6 +4107,41 @@ public final class SelfCheck {
         int man = Math.abs(end[0] - door[0]) + Math.abs(end[1] - door[1]);
         check(r2.fail() == null && r2.length() <= 2 * man && !routeTouches(r2, g2, Route.BLOCKED, 2),
                 "route hut->street: a nearby street is reached directly (" + r2.fail() + ", " + r2.length() + " blocks for " + man + ")");
+    }
+
+    /**
+     * Sets without a corner piece (Sword and Kingdom's 7-lane road: one 33-long, 7-wide straight): the earlier segment fills
+     * the corner square, so one between two corners is its pieces plus one cell. Ends too close for the pieces looped
+     * back over the route's own start; a route never meets itself.
+     */
+    private static void routeNoCorner() {
+        int found = 0;
+        for (int[] c : new int[][]{{7, 33, 3}, {3, 4, 1}, {4, 6, 2}, {5, 15, 2}})
+            for (int[] by : new int[][]{{36, 28}, {28, 36}, {20, 9}, {60, 40}, {13, 50}, {36, 0}}) {
+                int m = 40, w = by[0] + 2 * m + 1, h = by[1] + 2 * m + 1;
+                int[] gr = new int[w * h], s = {m, m}, t = {m + by[0], m + by[1]};
+                java.util.Arrays.fill(gr, 64);
+                Route.Params p = new Route.Params(s, t, c[2], new int[]{c[1]}, 0, 0, 0, 256, Route.TURN, Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE,
+                        List.of(), Route.AVOID, java.util.Set.of(), java.util.Set.of(), true, true);
+                Route.Result r = Route.find(new Route.Grid(0, 0, w, h, gr, new byte[w * h]), p, () -> false);
+                if (r.fail() != null) continue;
+                found++;
+                List<int[]> pts = r.points();
+                String what = "route without a corner piece (" + c[0] + " wide, " + c[1] + " long, " + by[0] + "x" + by[1] + "): ";
+                for (int k = 0; k + 1 < pts.size(); k++) {
+                    int cells = com.volcanicmg.mccitybuilder.planner.LineSnap.length(pts.get(k), pts.get(k + 1)) + 1;
+                    int run = cells - (k == 0 ? 0 : c[2] + 1) - (k + 2 == pts.size() ? 0 : -c[2]);
+                    check(run > 0 && run % c[1] == 0, what + "segment " + k + " tiles exactly (" + run + ")");
+                    for (int j = 0; j + 1 < k; j++) {
+                        int[] a = pts.get(j), b = pts.get(j + 1), e = pts.get(k), f = pts.get(k + 1);
+                        int dx = Math.max(Math.min(a[0], b[0]) - Math.max(e[0], f[0]), Math.min(e[0], f[0]) - Math.max(a[0], b[0]));
+                        int dz = Math.max(Math.min(a[1], b[1]) - Math.max(e[1], f[1]), Math.min(e[1], f[1]) - Math.max(a[1], b[1]));
+                        check(j + 2 == k && Math.signum(b[0] - a[0]) == Math.signum(f[0] - e[0]) && Math.signum(b[1] - a[1]) == Math.signum(f[1] - e[1]) || Math.max(dx, dz) > 2 * c[2],
+                                what + "segments " + j + " and " + k + " stay apart (" + dx + ", " + dz + ")");
+                    }
+                }
+            }
+        check(found >= 12, "routes without a corner piece are found (" + found + ")");
     }
 
     private static Route.Grid routeGrid() {

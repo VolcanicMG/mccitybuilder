@@ -24,26 +24,19 @@ final class PieceCatalogGrids {
     private PieceCatalogGrids() {
     }
 
-    // "pack|path|road": a piece's body seen from above (PieceSets.body).
-    static final Map<String, boolean[]> bodies = new HashMap<>();
+    // "pack|path|road": a piece's shape (the set-up screen asks for every piece each frame).
+    static final Map<String, Integer> shapes = new HashMap<>();
 
-    /** @return the piece's body seen from above as a road (walkable surface) or wall (mass), or null while it loads */
-    static boolean[] body(String pack, String path, boolean road) {
+    /** @return the piece's shape ({@link PieceSets#shape}), or null while it loads */
+    static Integer shape(String pack, String path, boolean road) {
         String k = pack + "|" + path + "|" + road;
-        boolean[] b = bodies.get(k);
-        if (b != null) return b;
+        Integer s = shapes.get(k);
+        if (s != null) return s;
         Blueprint bp = rotated(pack, path, 0);
         if (bp == null) return null;
-        b = PieceSets.body(new PieceLayout.Grid(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids(bp), 0), road);
-        bodies.put(k, b);
-        return b;
-    }
-
-    /** @return the piece's open sides ({@link PieceSets#openSides}), or null while it loads */
-    static Integer shape(String pack, String path, boolean road) {
-        boolean[] b = body(pack, path, road);
-        Blueprint bp = rotated(pack, path, 0);
-        return b == null ? null : PieceSets.openSides(b, bp.getSizeX(), bp.getSizeZ());
+        s = PieceSets.shape(new PieceLayout.Grid(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids(bp), 0), road);
+        shapes.put(k, s);
+        return s;
     }
 
     private static boolean solid(BlockState st) {

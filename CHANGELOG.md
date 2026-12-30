@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2
+
+- Tunnels set up as a road are laid the right way round: the planner now reads a tunnel piece's direction from its way
+  through. It took the longer side before, which put pieces wider than they are long (Byzantine's avenue tunnels)
+  sideways. Bridges and open roads keep their direction.
+- Set up pieces has a **Turn direction** button for sets the planner still lays the wrong way. It turns the whole set;
+  click again to go back to automatic. Planned roads and walls follow after you save; built ones stay as they are.
+- Fill gaps pieces are built for roads and walls that run across their pieces' longer side; the server refused them before.
+- Auto-route no longer loops back over its own start, and routes with roads that have no corner piece (Sword and Kingdom's
+  5- and 7-lane roads) are the right length for their pieces. They left whole stretches empty before.
+- Set up pieces fits small windows and large GUI scales: its Save button was squeezed away there, and some lines were cut off.
+  Text that doesn't fit now ends in "…" and shows in full when you hover it.
+
 ## 1.2.1
 
 - Fixed the game freezing in singleplayer when a hut, road or wall preview appears while the world's server is busy (big

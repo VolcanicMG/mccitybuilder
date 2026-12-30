@@ -300,6 +300,53 @@ public final class PieceSets {
     /** {@link #openSides} of a body that enters one side and leaves the opposite one, moved sideways or not: an S-jog. */
     public static final int THROUGH = 16;
 
+    /** Added to a road's {@link #openSides} in {@link #shape} when it is a tunnel along x / z (the lower bits stay the sides). */
+    public static final int TUNNEL_X = 32, TUNNEL_Z = 64;
+
+    /** @return a piece's shape for {@link #classify}: its {@link #openSides} (0 for unclear on a tunnel), a tunnel road's way through added */
+    public static int shape(PieceLayout.Grid g, boolean road) {
+        int s = openSides(body(g, road), g.sx(), g.sz()), t = road ? tunnel(g) : 0;
+        return t == 0 ? s : Math.max(0, s) | t;
+    }
+
+    /** @return a {@link #shape} without its tunnel mark: the {@link #openSides} every role reading goes by */
+    private static int sides(int shape) {
+        return shape < 0 ? shape : shape & TUNNEL_X - 1;
+    }
+
+    /**
+     * A tunnel's footprint says nothing about its run (Byzantine's avenue tunnel is 12 long and 14 wide), and from above
+     * it is all roof; the way through does.
+     *
+     * @return {@link #TUNNEL_X} / {@link #TUNNEL_Z} when a passage two blocks high, floored and roofed, crosses the piece
+     * from face to face along that axis only, else 0 (no roof, a turn, a crossing, the arch under a bridge: no floor)
+     */
+    static int tunnel(PieceLayout.Grid g) {
+        boolean x = passage(g, true), z = passage(g, false);
+        return x == z ? 0 : x ? TUNNEL_X : TUNNEL_Z;
+    }
+
+    private static boolean passage(PieceLayout.Grid g, boolean alongX) {
+        int run = alongX ? g.sx() : g.sz(), wide = alongX ? g.sz() : g.sx();
+        for (int y = 1; y + 2 < g.sy(); y++)
+            for (int w = 0; w < wide; w++) {
+                int clear = 0, roofed = 0, floored = 0;
+                for (; clear < run; clear++) {
+                    int px = alongX ? clear : w, pz = alongX ? w : clear;
+                    if (g.id(px, y, pz) != PieceLayout.Grid.AIR || g.id(px, y + 1, pz) != PieceLayout.Grid.AIR) break;
+                    if (g.id(px, y - 1, pz) > 0) floored++;
+                    for (int up = y + 2; up < g.sy(); up++)
+                        if (g.id(px, up, pz) > 0) {
+                            roofed++;
+                            break;
+                        }
+                }
+                // Three quarters of it: a lamp or an arch over an open road is no tunnel.
+                if (clear == run && Math.min(roofed, floored) * 4 >= run * 3) return true;
+            }
+        return false;
+    }
+
     /**
      * An S-jog (Shogun's and Nile's bend, bend_short and curve: the far run meets it 3 off as a corner): the body
      * crosses two opposite sides of the box with bands about as wide as each other (within 1), each narrower than that
@@ -352,6 +399,7 @@ public final class PieceSets {
 
     /** @return the role open sides make: 2 opposite = straight, 2 adjacent = corner, 3 = T, 4 = cross, 1 = end; null when unclear */
     public static Role shapeRole(int sides) {
+        sides = sides(sides);
         if (sides <= 0) return null;
         if (sides == THROUGH) return Role.OTHER;
         return switch (Integer.bitCount(sides)) {
@@ -364,6 +412,7 @@ public final class PieceSets {
 
     /** @return open sides as text, "E S" or "?" (logs and the piece scan) */
     public static String sidesName(int sides) {
+        sides = sides(sides);
         if (sides < 0) return "?";
         if (sides == THROUGH) return "jog";
         StringBuilder sb = new StringBuilder();
@@ -384,14 +433,14 @@ public final class PieceSets {
         Role named = role(base);
         Role shaped = sides == null ? null : shapeRole(sides);
         // A "corner" that runs through and out the opposite side moves the run sideways: no corner (Other tab).
-        if (sides != null && sides == THROUGH && (named == Role.CORNER || named == Role.INNER)) return Role.OTHER;
+        if (sides != null && sides(sides) == THROUGH && (named == Role.CORNER || named == Role.INNER)) return Role.OTHER;
         return shaped != null && named == Role.OTHER && unreadable(base) ? shaped : named;
     }
 
     /** @return the shape's role when it differs from the name's (a hint for the set-up screen and the log), else null */
     public static Role shapeHint(String base, Integer sides) {
         // A jog reading only says something when the name doesn't (a straight stair or a gate can read as one).
-        if (sides != null && sides == THROUGH && !unreadable(base)) return null;
+        if (sides != null && sides(sides) == THROUGH && !unreadable(base)) return null;
         Role shaped = sides == null ? null : shapeRole(sides), used = decide(base, sides);
         return shaped != null && shaped != used && used != Role.GATE && used != Role.TOWER && used != Role.SLOPE && !notInSet(base) ? shaped : null;
     }
@@ -434,10 +483,11 @@ public final class PieceSets {
     }
 
     /**
-     * @param shapes    {@link #openSides} per piece path (missing: unknown); a group's role is {@link #decide}d from its
+     * @param shapes    {@link #shape} per piece path (missing: unknown); a group's role is {@link #decide}d from its
      *                  first piece's
      * @param overrides the set-up keys of the pack's overrides ({@link #toolOf}, {@link #PIECE}): folders / blueprints
-     *                  turned road, wall or none; blueprints given a role, made a variant of another group, or excluded
+     *                  turned road, wall or none; blueprints given a role, made a variant of another group, or excluded;
+     *                  a family's run direction ({@link #RUN})
      * @return families keyed "tool:key", in path order
      */
     public static Map<String, Family> classify(List<Piece> pieces, Map<String, Integer> shapes, Map<String, String> overrides) {
@@ -531,6 +581,10 @@ public final class PieceSets {
             List<Group> sts = roles.get(Role.STRAIGHT);
             Piece longest = null;
             if (sts != null) for (Group g : sts) for (Piece p : g.pieces()) if (p.sx() != p.sz() && (longest == null || Math.max(p.sx(), p.sz()) > Math.max(longest.sx(), longest.sz()))) longest = p;
+            // One direction for the whole set, whatever the sizes say: the player's, else a tunnel's way through.
+            String picked = overrides.get(en.getKey() + RUN);
+            Integer one = "x".equals(picked) ? Integer.valueOf(0) : "z".equals(picked) ? Integer.valueOf(1) : sts != null && tool.equals("road") ? tunnelAxis(sts, shapes) : null;
+            if (longest == null && one != null && sts != null) longest = sts.get(0).first();
             if (longest != null) {
                 int w = sharedWidth(sts);
                 // Only when a square corner / T / cross piece is at least that wide (the joint spans the road).
@@ -542,8 +596,9 @@ public final class PieceSets {
                 // wall on a 7-deep berm, laid crosswise before).
                 Integer sa = w > 0 || !tool.equals("wall") ? null : shapeAxis(sts, shapes);
                 if (sa != null) ax = sa;
+                if (one != null) ax = one;
                 int wide = ax == 0 ? longest.sz() : longest.sx();
-                Map<String, Integer> clusterAxis = tool.equals("road") ? widthClusters(sts) : Map.of();
+                Map<String, Integer> clusterAxis = one == null && tool.equals("road") ? widthClusters(sts) : Map.of();
                 for (Role r : List.of(Role.STRAIGHT, Role.GATE, Role.END)) {
                     if (!roles.containsKey(r)) continue;
                     List<Group> fixed = new ArrayList<>();
@@ -643,6 +698,18 @@ public final class PieceSets {
         return ax;
     }
 
+    /** @return the axis every straight's way through runs along (0 x, 1 z; {@link #tunnel}), or null when one is no tunnel or they differ */
+    static Integer tunnelAxis(List<Group> straights, Map<String, Integer> shapes) {
+        Integer ax = null;
+        for (Group g : straights)
+            for (Piece p : g.pieces()) {
+                int s = Math.max(0, shapes.getOrDefault(p.path(), 0)), a = (s & TUNNEL_X) != 0 ? 0 : (s & TUNNEL_Z) != 0 ? 1 : -1;
+                if (a < 0 || ax != null && ax != a) return null;
+                ax = a;
+            }
+        return ax;
+    }
+
     /** @return true when a corner, T or cross piece of the family is a square at least w wide (original cobble walls: a 10x10 corner on 9-wide walls) */
     static boolean jointWide(Map<Role, List<Group>> roles, int w) {
         for (Role r : List.of(Role.CORNER, Role.TEE, Role.CROSS))
@@ -706,6 +773,9 @@ public final class PieceSets {
 
     /** Override key prefixes: "tool|folder or blueprint path" to road / wall / none; "piece|blueprint path" to a role, a variant or excluded. */
     public static final String TOOL = "tool|", PIECE = "piece|", VARIANT = "variant:", EXCLUDED = "excluded", NONE = "none";
+
+    /** Override key suffix after a family's key ("road:infrastructure/tunnel/avenue|RUN"): "x" or "z", the blueprint axis its straights run along. */
+    public static final String RUN = "|RUN";
 
     /**
      * @return a blueprint's tool with the set-up overrides: the blueprint's own "tool|" key, else its nearest folder's

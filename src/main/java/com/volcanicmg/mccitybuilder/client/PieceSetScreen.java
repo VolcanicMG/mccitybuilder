@@ -259,6 +259,7 @@ final class PieceSetScreen extends Screen {
     private Map<String, PieceSets.Family> lastFams = Map.of();
     private String lastTool, dumpText = "";
     private final Map<String, int[]> anchors = new java.util.HashMap<>();
+    private int mouseX, mouseY;
     // A rich tooltip this frame: coloured title, grey explanation, white hint.
     private String richTitle, richBody, richHint;
     // The list order held while the mouse is over it ("#caption" / "p:path"), last frame's order, and a row to scroll into view.
@@ -303,7 +304,7 @@ final class PieceSetScreen extends Screen {
             g.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, 0xFF245C2A);
         }
         int is = icon == null ? 0 : PanelIcons.size(icon), gap = is > 0 ? 4 : 0, room = w - 8 - is - gap;
-        String t = font.width(label) <= room ? label : font.plainSubstrByWidth(label, Math.max(0, room - font.width("…"))) + "…";
+        String t = cut(label, room);
         int cx = x + (w - is - gap - font.width(t)) / 2;
         if (is > 0) {
             PanelIcons.draw(g, icon, cx, y + (h - is) / 2, 1, off);
@@ -312,11 +313,24 @@ final class PieceSetScreen extends Screen {
         g.drawString(font, t, cx, y + (h - 8) / 2, off ? VanillaUi.INK_DISABLED : 0xFFFFFFFF, !off);
     }
 
+    /** @return the text, ended with "…" when it is wider than {@code w} */
+    private String cut(String s, int w) {
+        return font.width(s) <= w ? s : font.plainSubstrByWidth(s, Math.max(0, w - font.width("…"))) + "…";
+    }
+
+    /** One line of text kept inside {@code w}; when cut, the whole text shows on hover. */
+    private void line(GuiGraphics g, String s, int x, int y, int w, int colour, boolean shadow) {
+        String t = cut(s, w);
+        g.drawString(font, t, x, y, colour, shadow);
+        if (!t.equals(s) && in(mouseX, mouseY, x, y - 1, w, 10)) tip = s;
+    }
+
     /** A section caption (small grey capitals) with a rule to its right. @return the y below it */
     private int caption(GuiGraphics g, int x, int y, int w, String text) {
         String t = text.toUpperCase(Locale.ROOT);
-        g.drawString(font, font.plainSubstrByWidth(t, w), x + 1, y, 0xFF6A6A6A, false);
-        g.fill(x + font.width(t) + 5, y + 4, x + w, y + 5, 0xFF8B8B8B);
+        line(g, t, x + 1, y, w - 1, 0xFF6A6A6A, false);
+        int rule = x + font.width(t) + 5;
+        if (rule < x + w) g.fill(rule, y + 4, x + w, y + 5, 0xFF8B8B8B);
         return y + 12;
     }
 
@@ -331,6 +345,8 @@ final class PieceSetScreen extends Screen {
         rightHits.clear();
         anchors.clear();
         tip = null;
+        mouseX = mx;
+        mouseY = my;
         richTitle = null;
         shownPath = null;
         shownRole = null;
@@ -343,7 +359,8 @@ final class PieceSetScreen extends Screen {
         PanelIcons.draw(g, "pieces", lx + pad, top + pad - 3, 1, false);
         String ttl = title.getString();
         g.drawString(font, ttl, lx + pad + 20, top + pad + 1, VanillaUi.LABEL, false);
-        g.drawString(font, font.plainSubstrByWidth(folder, lw - 2 * pad - 24 - font.width(ttl)), lx + pad + 24 + font.width(ttl), top + pad + 1, 0xFF707070, false);
+        int fx = lx + pad + 24 + font.width(ttl), fw = lw - 2 * pad - 24 - font.width(ttl);
+        line(g, folder, fx, top + pad + 1, fw, 0xFF707070, false);
         List<Blueprints.Hut> huts = huts();
         if (huts == null) {
             g.drawString(font, Component.translatable("mccitybuilder.invalid.loading"), lx + pad, top + pad + 20, 0xFF606060, false);
@@ -361,13 +378,19 @@ final class PieceSetScreen extends Screen {
         lastFams = fams;
         lastTool = tool;
         int iy = top + pad + 17;
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.sets.sub").getString(), lw - 2 * pad), lx + pad + 1, iy, 0xFF555555, false);
-        iy += 12;
+        for (var line : font.split(Component.translatable("mccitybuilder.sets.sub"), lw - 2 * pad)) {
+            g.drawString(font, line, lx + pad + 1, iy, 0xFF555555, false);
+            iy += 10;
+        }
+        iy += 2;
         // Not a set yet: the tool choice up front; else behind More.
         if (tool == null || more) {
             if (tool == null) {
-                g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.sets.not_set").getString(), lw - 2 * pad), lx + pad, iy, 0xFF804000, false);
-                iy += 11;
+                for (var line : font.split(Component.translatable("mccitybuilder.sets.not_set"), lw - 2 * pad)) {
+                    g.drawString(font, line, lx + pad, iy, 0xFF804000, false);
+                    iy += 10;
+                }
+                iy++;
             }
             int bw = (lw - 2 * pad - 4) / 3;
             String[] tools = {"road", "wall", null};
@@ -482,8 +505,8 @@ final class PieceSetScreen extends Screen {
             else PanelIcons.draw(g, PanelIcons.forRole(tool, PieceSets.Role.valueOf(cur)), lx + pad + 3, ry + 3, 1, false);
             String name = r.base() + (r.huts().size() > 1 ? " ×" + r.huts().size() : "") + subLabel(first.path());
             int nx = lx + pad + 25, nw = px - nx - 3;
-            g.drawString(font, font.plainSubstrByWidth(name, nw), nx, ry + 3, notUsed ? 0xFF606060 : VanillaUi.LABEL, false);
-            g.drawString(font, font.plainSubstrByWidth(size(first), nw), nx, ry + 13, 0xFF707070, false);
+            line(g, name, nx, ry + 3, nw, notUsed ? 0xFF606060 : VanillaUi.LABEL, false);
+            line(g, size(first), nx, ry + 13, nw, 0xFF707070, false);
             hits.add(new Hit(lx + pad, ry, px - lx - pad, 24, () -> {
                 pickedPath = first.path();
                 frozenKeys = null;
@@ -505,7 +528,7 @@ final class PieceSetScreen extends Screen {
                 int vx = px + 16;
                 boolean overV = in(mx, my, vx, by, 50, 16);
                 VanillaUi.button(g, vx, by, 50, 16, false, false, overV);
-                VanillaUi.buttonLabel(g, font, font.plainSubstrByWidth(shortLabel(label(cur)), 46), vx, by, 50, 16, 0xFFFFFFFF);
+                VanillaUi.buttonLabel(g, font, cut(shortLabel(label(cur)), 46), vx, by, 50, 16, 0xFFFFFFFF);
                 hits.add(new Hit(vx, by, 50, 16, () -> {
                     PlannerScreen.click();
                     pickedPath = first.path();
@@ -516,11 +539,12 @@ final class PieceSetScreen extends Screen {
                     PieceSets.Role hint = PieceSets.shapeHint(r.base(), shapeOf(first.path(), tool));
                     tip = hint == null ? Component.translatable("mccitybuilder.sets.badge.tip").getString()
                             : Component.translatable("mccitybuilder.sets.shape_hint", label(hint.name())).getString();
+                    if (font.width(shortLabel(label(cur))) > 46) tip = label(cur) + "\n" + tip;
                 }
             }
             ry += ih;
         }
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable("mccitybuilder.sets.row_hint").getString(), lw - 2 * pad), lx + pad + 1, top + h - pad - 8, 0xFF555555, false);
+        line(g, Component.translatable("mccitybuilder.sets.row_hint").getString(), lx + pad + 1, top + h - pad - 8, lw - 2 * pad - 1, 0xFF555555, false);
         // A scroll thumb at the list's right edge when it doesn't all fit.
         if (items.size() > shownItems) {
             int tx = lx + lw - pad - 3, th = Math.max(8, avail * shownItems / items.size()), ty = listTop + (avail - th) * scroll / Math.max(1, maxScroll);
@@ -605,6 +629,7 @@ final class PieceSetScreen extends Screen {
         }
         iy = caption(g, ix, iy, iw, Component.translatable("mccitybuilder.sets.slots_cap").getString());
         PieceSets.Family fam = famKey == null ? null : fams.get(famKey);
+        run = "-";
         StringBuilder tiles = new StringBuilder();
         if (tool == null || fam == null) {
             for (var line : font.split(Component.translatable(tool == null ? "mccitybuilder.sets.pick_tool" : "mccitybuilder.sets.no_pieces"), iw)) {
@@ -625,9 +650,9 @@ final class PieceSetScreen extends Screen {
                 VanillaUi.slot(g, tx + 2, ty + 2, 20, 20);
                 PanelIcons.draw(g, PanelIcons.forRole(fam.tool(), r), tx + 4, ty + 4, 1, !ok);
                 PanelIcons.draw(g, ok ? "okb" : "warnb", tx + 16, ty, 1, false);
-                g.drawString(font, font.plainSubstrByWidth(label(r.name()), tw - 30), tx + 26, ty + 4, 0xFFFFFFFF, true);
+                g.drawString(font, cut(label(r.name()), tw - 30), tx + 26, ty + 4, 0xFFFFFFFF, true);
                 String piece = ok ? gs.get(0).base() + (gs.size() > 1 ? " +" + (gs.size() - 1) : "") : Component.translatable("mccitybuilder.sets.not_set_short").getString();
-                g.drawString(font, font.plainSubstrByWidth(piece, tw - 30), tx + 26, ty + 13, ok ? 0xFFD0D0D0 : 0xFFFFC040, false);
+                g.drawString(font, cut(piece, tw - 30), tx + 26, ty + 13, ok ? 0xFFD0D0D0 : 0xFFFFC040, false);
                 anchor("tile_" + r.name(), tx, ty, tw, 24);
                 tiles.append(tiles.length() > 0 ? "," : "").append(r.name()).append(':').append(ok ? "ok" : "missing");
                 if (over) {
@@ -646,17 +671,23 @@ final class PieceSetScreen extends Screen {
                 }
             }
             iy += (roles.size() + 1) / 2 * 26;
+            // Named by its biggest straight that isn't square (a square one reads the same both ways).
+            var main = fam.straights().stream().flatMap(gr -> gr.pieces().stream()).max(java.util.Comparator.comparingInt(p -> p.sx() == p.sz() ? 0 : p.sx() * p.sz()));
+            if (main.isPresent()) iy = runButton(g, ix, iy, iw, famKey, main.get(), mx, my);
         }
-        dumpText = "tool=" + tool + " tiles=" + tiles + " rows=" + rowDump();
+        dumpText = "tool=" + tool + " run=" + run + " tiles=" + tiles + " rows=" + rowDump();
         // Bottom: More, Cancel and Save; the 3D view of the hovered / picked piece fills the space between.
-        int by = y + h - pad - 20, mw = 54, cw2 = 60;
+        // Too narrow for three in a row: Save gets its own row above More and Cancel.
+        boolean narrow = iw < 190;
+        int by = y + h - pad - 20, mw = narrow ? (iw - 2) / 2 : 54, cw2 = narrow ? iw - 2 - mw : 60;
+        int sx = narrow ? ix : ix + mw + cw2 + 4, sy = narrow ? by - 22 : by, sw = narrow ? iw : iw - mw - cw2 - 4;
         iy = caption(g, ix, iy + 2, iw, Component.translatable("mccitybuilder.sets.preview").getString());
-        preview(g, ix, iy, iw, by - 4 - iy, mx, my);
-        boolean overS = in(mx, my, ix + mw + cw2 + 4, by, iw - mw - cw2 - 4, 20);
+        preview(g, ix, iy, iw, sy - 4 - iy, mx, my);
+        boolean overS = in(mx, my, sx, sy, sw, 20);
         // Always the one way out that keeps what is shown (nothing changed: detection's set stands, nothing written).
-        btn(g, ix + mw + cw2 + 4, by, iw - mw - cw2 - 4, 20, "okb", Component.translatable(changes.isEmpty() ? "mccitybuilder.sets.done" : "mccitybuilder.sets.save").getString(), true, overS, false);
-        anchor("save", ix + mw + cw2 + 4, by, iw - mw - cw2 - 4, 20);
-        hits.add(new Hit(ix + mw + cw2 + 4, by, iw - mw - cw2 - 4, 20, () -> {
+        btn(g, sx, sy, sw, 20, "okb", Component.translatable(changes.isEmpty() ? "mccitybuilder.sets.done" : "mccitybuilder.sets.save").getString(), true, overS, false);
+        anchor("save", sx, sy, sw, 20);
+        hits.add(new Hit(sx, sy, sw, 20, () -> {
             PlannerScreen.click();
             int losing = changes.isEmpty() ? 0 : linesLosing();
             if (losing == 0) {
@@ -679,6 +710,35 @@ final class PieceSetScreen extends Screen {
         btn(g, ix + mw + 2, by, cw2, 20, null, Component.translatable("mccitybuilder.sets.cancel").getString(), false, overC, false);
         anchor("cancel", ix + mw + 2, by, cw2, 20);
         hits.add(new Hit(ix + mw + 2, by, cw2, 20, this::onClose));
+    }
+
+    // The shown set's run direction this frame: "x" / "z", with "!" when the player picked it (the dump).
+    private String run = "-";
+
+    /** "Turn direction": which way the set's straights are laid, and a click to lay them the other way (again: back to detection). */
+    private int runButton(GuiGraphics g, int x, int y, int w, String famKey, PieceSets.Piece straight, int mx, int my) {
+        String key = famKey + PieceSets.RUN;
+        boolean picked = lastSetup.containsKey(key);
+        run = (straight.nativeDir() == 0 ? "x" : "z") + (picked ? "!" : "");
+        boolean over = in(mx, my, x, y, w, 16);
+        String text = Component.translatable("mccitybuilder.sets.run", straight.run(), straight.across()).getString();
+        btn(g, x, y, w, 16, null, text, picked, over, false);
+        anchor("run", x, y, w, 16);
+        hits.add(new Hit(x, y, w, 16, () -> {
+            PlannerScreen.click();
+            saved = false;
+            String to = picked ? null : straight.nativeDir() == 0 ? "z" : "x";
+            // Back to what is saved: no change left to save.
+            if (java.util.Objects.equals(to, PieceCatalogSetup.overrides(pack).get(key))) changes.remove(key);
+            else changes.put(key, to);
+        }));
+        if (over) {
+            richTitle = text;
+            richColour = 0xFFFFFFFF;
+            richBody = Component.translatable("mccitybuilder.sets.run.tip").getString();
+            richHint = Component.translatable(picked ? "mccitybuilder.sets.run.back" : "mccitybuilder.sets.run.turn").getString();
+        }
+        return y + 20;
     }
 
     /** @return each row's role now, "index:ROLE" in path order (the dump) */
@@ -729,9 +789,9 @@ final class PieceSetScreen extends Screen {
         Blueprints.Hut sh = null;
         for (Row r : lastRows) if (r.huts().get(0).path().equals(shownPath)) sh = r.huts().get(0);
         String right = (sh == null ? "" : size(sh)) + (shownRole == null ? "" : " \u00b7 " + shownRole);
-        int rw = font.width(right);
-        g.drawString(font, font.plainSubstrByWidth(name, w - rw - 8), x + 1, y, VanillaUi.LABEL, false);
-        g.drawString(font, right, x + w - 1 - rw, y, 0xFF707070, false);
+        int rw = Math.min(font.width(right), w * 2 / 3);
+        line(g, name, x + 1, y, w - rw - 8, VanillaUi.LABEL, false);
+        line(g, right, x + w - 1 - rw, y, rw, 0xFF707070, false);
         int vy = y + 11, vh = h - 11;
         VanillaUi.slot(g, x, vy, w, vh);
         view = new int[]{x, vy, w, vh};
@@ -788,7 +848,8 @@ final class PieceSetScreen extends Screen {
         VanillaUi.slot(g, x + 18, y, w - 36, 16);
         g.drawString(font, "<", x + 5, y + 4, 0xFFFFFFFF, true);
         g.drawString(font, ">", x + w - 10, y + 4, 0xFFFFFFFF, true);
-        String l = font.plainSubstrByWidth(label, w - 42);
+        String l = cut(label, w - 42);
+        if (!l.equals(label) && in(mx, my, x + 18, y, w - 36, 16)) tip = label;
         g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
         hits.add(new Hit(x, y, 16, 16, () -> step.accept(-1)));
         hits.add(new Hit(x + w - 16, y, 16, 16, () -> step.accept(1)));

@@ -84,7 +84,7 @@ final class PieceCatalog {
         overrides.clear();
         setups.clear();
         toolPieces.clear();
-        bodies.clear();
+        shapes.clear();
     }
 
     /** @return a fresh copy of the blueprint turned {@code turns} quarter turns, or null while it loads */

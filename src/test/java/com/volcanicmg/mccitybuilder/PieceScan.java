@@ -92,7 +92,7 @@ final class PieceScan {
         for (var en : pack.entrySet()) {
             PieceLayout.Grid g = en.getValue();
             boolean road = "road".equals(PieceSets.tool(en.getKey()));
-            out.add("P\t" + en.getKey() + "\t" + g.sx() + "\t" + g.sy() + "\t" + g.sz() + "\t" + PieceSets.openSides(PieceSets.body(g, road), g.sx(), g.sz()));
+            out.add("P\t" + en.getKey() + "\t" + g.sx() + "\t" + g.sy() + "\t" + g.sz() + "\t" + PieceSets.shape(g, road));
         }
         out.addAll(classifyFixture(out));
         return out;
@@ -144,7 +144,7 @@ final class PieceScan {
                 ps.add(new PieceSets.Piece(en.getKey(), sn[0], Integer.parseInt(sn[1]), g.sx(), g.sy(), g.sz()));
                 boolean road = "road".equals(PieceSets.tool(en.getKey()));
                 boolean[] body = PieceSets.body(g, road);
-                shapes.put(en.getKey(), PieceSets.openSides(body, g.sx(), g.sz()));
+                shapes.put(en.getKey(), PieceSets.shape(g, road));
                 if (!show.isEmpty() && en.getKey().matches(show)) {
                     System.out.println("  " + en.getKey() + " " + g.sx() + "x" + g.sz() + " sides " + PieceSets.openSides(body, g.sx(), g.sz()));
                     for (int z = 0; z < g.sz(); z++) {

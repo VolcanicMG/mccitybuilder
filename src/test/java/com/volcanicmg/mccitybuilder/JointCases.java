@@ -90,7 +90,7 @@ final class JointCases {
         Map<String, Integer> shapes = new java.util.HashMap<>();
         for (PieceSets.Piece p : packs().get(pack)) {
             PieceLayout.Grid g = PackPieces.grid(pack + "/" + p.path());
-            shapes.put(p.path(), PieceSets.openSides(PieceSets.body(g, "road".equals(PieceSets.tool(p.path()))), g.sx(), g.sz()));
+            shapes.put(p.path(), PieceSets.shape(g, "road".equals(PieceSets.tool(p.path()))));
         }
         return PieceSets.classify(packs().get(pack), shapes);
     }

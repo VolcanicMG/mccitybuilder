@@ -1305,7 +1305,9 @@ cells past its last piece.
   tiles exactly (`LineSnap.exact` with the corner's `expectedReach` both ends); the first / last tile exactly too when
   the end joins a road (its offset: the corner's, or the T's on a body), else (a free end) any droppable length and the
   route's end moves in by what its pieces leave over (like Done trimming a chain), so no amber gap is left; an
-  uncovered tail at a joined end costs `GAP` per cell. Cost per block 1, per turn `routeTurnCost` (12), per block of
+  uncovered tail at a joined end costs `GAP` per cell. A set without a corner piece (`corner` 0) has butt corners: the
+  earlier segment runs through the corner square (`cornerEnd`, negative), the next starts past it (`cornerStart`), so
+  a segment between two is its pieces plus one cell. A route never runs into itself (`Route.ahead`). Cost per block 1, per turn `routeTurnCost` (12), per block of
   height step 1.5 and 12 more per block beyond 1 (steep grades are gone round, a gentle rise is climbed), routes shown
   before 3 per cell (Try another; the same route again reads "no other route"). Obstacles and water are widened by
   the road's half width; ROAD cells are free only near the two ends (a route never runs along another road), and the
@@ -1408,6 +1410,15 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
   (`shownWhilePlacing`, cleared when placing ends). Palette, queue, selection, line and plan panels skip; the line panel
   still runs its per-frame resets, then returns. Toolbar, guide, coach tips and cursor labels stay; Show Menu (gold,
   pulsing) takes the queue's top-right corner.
+
+### Which way a set's straights run (`PieceSets.classify`, `tunnel`, `RUN`)
+
+In order: the player's `<family>|RUN` line in the piece set file (`x` or `z`, the "Turn direction" button), a tunnel's way
+through, then the size rules (shared width, else the longest straight's longer side; walls also by their open sides; roads
+by width clusters). `PieceSets.shape` adds `TUNNEL_X` / `TUNNEL_Z` to a road's open sides when a passage two blocks high,
+floored and roofed for three quarters of it, crosses the piece along one axis only: the arch under a bridge has no floor,
+turns and crossings go through both ways or neither. It counts only when every straight of the set agrees, and role readings
+mask it out. Issue #4: Byzantine's avenue tunnel is 12 (and 6) long and 14 wide.
 
 ### Previews never ask the server (`mixin/PreviewLevelMixin`)
 

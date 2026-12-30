@@ -309,6 +309,9 @@ final class RouteView {
         int corner = PieceCatalogPick.expectedReach(probe, LineJointMenu.jointDefault), cap = PieceCatalogPick.reachOf(probe, PieceSets.Role.END);
         int offFrom = armsFrom.isEmpty() ? cap : PieceCatalogPick.expectedReach(probe, armsFrom.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
         int offTo = armsTo.isEmpty() ? cap : PieceCatalogPick.expectedReach(probe, armsTo.size() >= 2 ? Plan.J_TEE : LineJointMenu.jointDefault);
+        // No piece for the joint: the road already there runs through its square, the route starts past it.
+        if (!armsFrom.isEmpty() && offFrom == 0) offFrom = st.across() / 2 + 1;
+        if (!armsTo.isEmpty() && offTo == 0) offTo = st.across() / 2 + 1;
         return new Route.Params(from, to, st.across() / 2, lens, offFrom, offTo, corner, Config.ROUTE_MAX_LENGTH.get(), Config.ROUTE_TURN_COST.get(),
                 Route.SLOPE, Route.STEEP, false, 0, Route.BRIDGE, List.of(), Route.AVOID, armsFrom, banEnd, armsFrom.isEmpty(), armsTo.isEmpty(),
                 pulledFrom, pulledTo);

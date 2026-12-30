@@ -12,8 +12,8 @@ import java.util.function.BooleanSupplier;
  * start's joint / cap and a corner, the last one is long enough to drop ({@link LineSnap#canDrop}), its uncovered cells
  * costing extra. Cost: length, a penalty per turn, slope (height steps along the run, steeper than one block much
  * more), water (blocked, or a bridge cell when bridges are allowed: straight across, never a corner on water), cells of
- * earlier routes (Try another). Obstacles and water are widened by the road's half width. A* over (cell, axis the last
- * segment ran along), moves = whole segments. Pure, so it runs off the client thread on a snapshot and SelfCheck drives it.
+ * earlier routes (Try another). Obstacles and water are widened by the road's half width; a route never runs into itself.
+ * A* over (cell, axis the last segment ran along), moves = whole segments. Pure, so it runs off the client thread on a snapshot and SelfCheck drives it.
  */
 public final class Route {
     /** {@link Grid} cell flags: nothing may be built there; water; an existing road of this tool (cleared near the ends). */
@@ -39,6 +39,7 @@ public final class Route {
      * @param half      the road's half width (cells beside the centreline it covers): obstacles and water are widened by it
      * @param lens      the family's straight lengths (what segments tile with)
      * @param offStart  cells the joint / cap at the start takes; @param offEnd the same at the end; @param corner a corner's
+     *                  (0: the set has no corner piece, see {@link #cornerEnd})
      * @param maxLen    longest route (sum of segment lengths, blocks)
      * @param bridges   water may be crossed straight, at most {@code bridgeMax} cells in a row
      * @param avoid     earlier routes (Try another): each of their cells costs {@code avoidCost} more per route through it
@@ -126,7 +127,7 @@ public final class Route {
         int w = g.w(), h = g.h(), n = w * h;
         boolean[] bad = new boolean[n], wet = new boolean[n];
         byte[] f = g.flags();
-        int ex = p.half() + p.corner() + 1;
+        int c0 = cornerStart(p), c1 = cornerEnd(p), ex = p.half() + c0 + 1;
         for (int z = 0; z < h; z++)
             for (int x = 0; x < w; x++) {
                 int i = z * w + x;
@@ -140,10 +141,10 @@ public final class Route {
         int maxM = p.maxLen();
         boolean[] interior = new boolean[maxM + 1], first = new boolean[maxM + 1];
         for (int m = 1; m <= maxM; m++) {
-            interior[m] = LineSnap.exact(m + 1, p.corner(), p.corner(), p.lens());
-            first[m] = p.freeStart() ? m + 1 >= PieceLayout.need(p.offStart(), p.corner(), p.lens()) : LineSnap.exact(m + 1, p.offStart(), p.corner(), p.lens());
+            interior[m] = LineSnap.exact(m + 1, c0, c1, p.lens());
+            first[m] = p.freeStart() ? m + 1 >= PieceLayout.need(p.offStart(), c1, p.lens()) : LineSnap.exact(m + 1, p.offStart(), c1, p.lens());
         }
-        int needLast = PieceLayout.need(p.corner(), p.offEnd(), p.lens()), needOne = PieceLayout.need(p.offStart(), p.offEnd(), p.lens());
+        int needLast = PieceLayout.need(c0, p.offEnd(), p.lens()), needOne = PieceLayout.need(p.offStart(), p.offEnd(), p.lens());
         if (needOne == Integer.MAX_VALUE) return Result.failed("no_route");
         // States: cell * 2 + the axis the last segment ran along (0 = x, 1 = z); n * 2 is the start, n * 2 + 1 the end.
         int states = 2 * n + 2, startS = 2 * n, goal = 2 * n + 1;
@@ -177,8 +178,8 @@ public final class Route {
                 if (!isStart && axis == (st & 1)) continue;
                 if (isStart && p.banStart().contains(d)) continue;
                 double c = cost[st] + (isStart ? 0 : p.turnCost());
-                int run = 0, x = cx, z = cz, prevH = g.ground()[g.at(cx, cz)];
-                for (int m = 1; ; m++) {
+                int run = 0, x = cx, z = cz, prevH = g.ground()[g.at(cx, cz)], free = isStart ? Integer.MAX_VALUE : ahead(g, p, from, st, cx, cz, d);
+                for (int m = 1; m <= free; m++) {
                     if (len[st] + m > p.maxLen()) {
                         pruned = true;
                         break;
@@ -203,7 +204,7 @@ public final class Route {
                         if (!p.banEnd().contains(d) && m + 1 >= (isStart ? needOne : needLast)) {
                             // A free end is trimmed afterwards: its leftover cells cost nothing.
                             boolean trims = p.freeEnd() || isStart && p.freeStart();
-                            int gap = trims ? 0 : uncovered(m + 1, isStart ? p.offStart() : p.corner(), p.offEnd(), p.lens());
+                            int gap = trims ? 0 : uncovered(m + 1, isStart ? p.offStart() : c0, p.offEnd(), p.lens());
                             relax(q, cost, len, from, done, goal, st, c + GAP * gap, len[st] + m, 0);
                         }
                         break;
@@ -231,11 +232,54 @@ public final class Route {
         // A kept end (a door) never moves: a one-segment route trims its other end, else that segment's leftover is filled.
         int last = pts.size() - 1;
         boolean ts = trimsStart(p), te = trimsEnd(p);
-        int o1 = last == 1 ? p.offEnd() : p.corner(), u0 = ts && !(last == 1 && te) ? uncovered(LineSnap.length(pts.get(0), pts.get(1)) + 1, p.offStart(), o1, p.lens()) : 0;
+        int o1 = last == 1 ? p.offEnd() : c1, u0 = ts && !(last == 1 && te) ? uncovered(LineSnap.length(pts.get(0), pts.get(1)) + 1, p.offStart(), o1, p.lens()) : 0;
         length -= trim(pts, 0, 1, u0);
-        int o0 = last == 1 ? p.offStart() : p.corner(), u1 = te ? uncovered(LineSnap.length(pts.get(last - 1), pts.get(last)) + 1, o0, p.offEnd(), p.lens()) : 0;
+        int o0 = last == 1 ? p.offStart() : c0, u1 = te ? uncovered(LineSnap.length(pts.get(last - 1), pts.get(last)) + 1, o0, p.offEnd(), p.lens()) : 0;
         length -= trim(pts, last, last - 1, u1);
         return new Result(pts, length, null);
+    }
+
+    /** @return the cells a corner takes from the segment that starts at it ({@link #cornerEnd}) */
+    static int cornerStart(Params p) {
+        return p.corner() > 0 ? p.corner() : p.half() + 1;
+    }
+
+    /**
+     * @return the cells a corner takes from the segment that ends at it: its piece's reach; without a corner piece the
+     * earlier segment runs on through the corner square (negative) and the next starts past it ({@link PieceLayout#offset}),
+     * so a segment between two such corners is one cell longer than its pieces
+     */
+    static int cornerEnd(Params p) {
+        return p.corner() > 0 ? p.corner() : -p.half();
+    }
+
+    /**
+     * How far a segment from (cx, cz) along d may run before the road touches an earlier segment of its own route.
+     * ponytail: each state keeps one way in, so a dearer way round that never meets itself can be missed (no route is shown then).
+     */
+    private static int ahead(Grid g, Params p, int[] from, int st, int cx, int cz, int d) {
+        int w = g.w(), n = 2 * w * g.h(), r = 2 * p.half(), free = Integer.MAX_VALUE, bx = cx, bz = cz;
+        for (int s = st, k = 1; s != n; s = from[s], k++) {
+            int a = from[s], ax = a == n ? p.start()[0] : g.x0() + (a >> 1) % w, az = a == n ? p.start()[1] : g.z0() + (a >> 1) / w;
+            // The segment before joins this one at its corner; the one before that, running the same way (a zigzag), stays behind.
+            boolean behind = k == 2 && Integer.signum(bx - ax) == D[d][0] && Integer.signum(bz - az) == D[d][1];
+            if (k > 1 && !behind) {
+                int x0 = Math.min(ax, bx) - r, x1 = Math.max(ax, bx) + r, z0 = Math.min(az, bz) - r, z1 = Math.max(az, bz) + r;
+                boolean onX = d % 2 == 0;
+                if (onX ? cz >= z0 && cz <= z1 : cx >= x0 && cx <= x1) {
+                    int near = switch (d) {
+                        case 0 -> x1 < cx ? Integer.MAX_VALUE : x0 - cx;
+                        case 1 -> z1 < cz ? Integer.MAX_VALUE : z0 - cz;
+                        case 2 -> x0 > cx ? Integer.MAX_VALUE : cx - x1;
+                        default -> z0 > cz ? Integer.MAX_VALUE : cz - z1;
+                    };
+                    if (near != Integer.MAX_VALUE) free = Math.min(free, Math.max(0, near - 1));
+                }
+            }
+            bx = ax;
+            bz = az;
+        }
+        return free;
     }
 
     /**
