@@ -360,6 +360,7 @@ final class PlannerScreen extends Screen {
         }
         hits.addAll(0, gmine);
         guideCoach.coachTip(g, mouseX, mouseY);
+        guideCoach.flyCard(g, mouseX, mouseY);
         g.pose().popPose();
         status(g);
         boolean overUi = overPanel(mouseX, mouseY);

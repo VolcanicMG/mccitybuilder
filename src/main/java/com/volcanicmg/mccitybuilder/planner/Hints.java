@@ -59,10 +59,12 @@ public final class Hints {
         // The first-person camera's, in place of "view".
         section("fly",
                 row("*", "WASD"),
-                row("*", "Space", "/", "#shift"),
+                row("*", "@up", "/", "@down"),
                 row("*", "#rdrag"),
+                row("Q", "/", "E"),
+                row("@sprint"),
                 row("#wheel"),
-                row("*", "F5"),
+                row("*", "@perspective"),
                 row("*", "@toggle", "/", "#esc"));
         section("browse",
                 row("*", "#click"),

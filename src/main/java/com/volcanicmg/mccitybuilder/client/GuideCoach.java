@@ -264,14 +264,19 @@ final class GuideCoach {
                 g.drawString(ui.font(), hl, hx + 5, ay + 5, VanillaUi.INK, false);
                 ui.hits.add(new Hit(hx, ay, hw, 18, () -> ui.minecraft().setScreen(new PonderScreen()), Component.translatable("mccitybuilder.help.button")));
             }
-            int cx = x + Hints.PAD, cy = y + Hints.PAD + 20;
-            for (Hints.Item it : laid.items()) {
-                if (it.cap()) ui.keyCap(g, cx + it.x(), cy + it.y(), it.w(), it.text());
-                else if (it.title()) {
-                    g.drawString(ui.font(), it.text(), cx + it.x() + 1, cy + it.y(), VanillaUi.LABEL, false);
-                    g.fill(cx, cy + it.y() + 9, cx + it.w(), cy + it.y() + 10, VanillaUi.SLOT);
-                } else g.drawString(ui.font(), it.text(), cx + it.x(), cy + it.y(), 0xFF555555, false);
+            // The first-person camera's how-to, in the same place.
+            else if (FlyCamera.on) {
+                String hl = Component.translatable("mccitybuilder.hint.help").getString();
+                int hw = ui.font().width(hl) + 10, hx = ax - 2 - hw;
+                VanillaUi.button(g, hx, ay, hw, 18, false, false, mx >= hx && mx < hx + hw && my >= ay && my < ay + 18);
+                g.drawString(ui.font(), hl, hx + 5, ay + 5, VanillaUi.INK, false);
+                anchor("fly_help", hx, ay, hw, 18);
+                ui.hits.add(new Hit(hx, ay, hw, 18, () -> {
+                    click();
+                    flyHelp = !flyHelp;
+                }, Component.translatable("mccitybuilder.fly.help.tip")));
             }
+            rows(g, laid, x + Hints.PAD, y + Hints.PAD + 20, w - 2 * Hints.PAD);
         } else ui.panels.add(new int[]{bx, by, bs, bs});
         boolean over = mx >= bx && mx < bx + bs && my >= by && my < by + bs;
         VanillaUi.button(g, bx, by, bs, bs, false, false, over);
@@ -281,6 +286,56 @@ final class GuideCoach {
             Config.SHOW_HINTS.save();
         }, Component.translatable("mccitybuilder.hint.toggle")));
         cameraButton(g, ui.width - 4 - 20, y - 24, mx, my);
+    }
+
+    private void rows(GuiGraphics g, Hints.Laid laid, int cx, int cy, int w) {
+        for (Hints.Item it : laid.items()) {
+            if (it.cap()) ui.keyCap(g, cx + it.x(), cy + it.y(), it.w(), it.text());
+            else if (it.title()) {
+                g.drawString(ui.font(), it.text(), cx + it.x() + 1, cy + it.y(), VanillaUi.LABEL, false);
+                g.fill(cx, cy + it.y() + 9, cx + w, cy + it.y() + 10, VanillaUi.SLOT);
+            } else g.drawString(ui.font(), it.text(), cx + it.x(), cy + it.y(), 0xFF555555, false);
+        }
+    }
+
+    // The how-to card opened from the guide (it also shows by itself until its first "Got it").
+    static boolean flyHelp;
+
+    /** The first-person camera's how-to card: what it is, why it is on in a cave, and its keys. Out of the way while something is placed or drawn. */
+    void flyCard(GuiGraphics g, int mx, int my) {
+        if (!FlyCamera.on || !flyHelp && Config.FLY_TIP_SEEN.get() || PlannerPlacing.isPlacing() || LineView.active()) return;
+        int pad = Hints.PAD, w = Hints.WIDTH + 24;
+        List<String> text = new ArrayList<>();
+        if (FlyCamera.cave()) text.addAll(LineHelp.wrap(Component.translatable("mccitybuilder.fly.help.cave").getString(), w - 2 * pad, ui.font()::width));
+        int cave = text.size();
+        text.addAll(LineHelp.wrap(Component.translatable("mccitybuilder.fly.help").getString(), w - 2 * pad, ui.font()::width));
+        Hints.Ctx ctx = new Hints.Ctx(false, false);
+        Hints.Laid keys = Hints.layout(List.of("fly"), true, ctx, GuideCoach::hintText, ui.font()::width);
+        int room = ui.height - 8, fixed = pad + 10 * text.size() + 6 + 6 + 18 + pad;
+        // A small screen: the main keys, then the keys alone.
+        if (fixed + keys.height() > room) keys = Hints.layout(List.of("fly"), false, ctx, GuideCoach::hintText, ui.font()::width);
+        if (fixed + keys.height() > room) {
+            fixed -= 10 * text.size() + 6;
+            text = List.of();
+        }
+        int h = fixed + keys.height(), x = (ui.width - w) / 2, y = Math.max(4, Math.min(48, ui.height - 4 - h));
+        ui.panels.add(new int[]{x, y, w, h});
+        VanillaUi.panel(g, x, y, w, h);
+        for (int i = 0; i < text.size(); i++) g.drawString(ui.font(), text.get(i), x + pad, y + pad + 10 * i, i < cave ? 0xFF206080 : VanillaUi.LABEL, false);
+        rows(g, keys, x + pad, y + pad + (text.isEmpty() ? 0 : 10 * text.size() + 6), w - 2 * pad);
+        String l = Component.translatable("mccitybuilder.tip.done").getString();
+        int bw = Math.max(60, ui.font().width(l) + 12), bx = x + w - pad - bw, by = y + h - pad - 18;
+        VanillaUi.button(g, bx, by, bw, 18, false, false, mx >= bx && mx < bx + bw && my >= by && my < by + 18);
+        VanillaUi.buttonLabel(g, ui.font(), l, bx, by, bw, 18, VanillaUi.INK);
+        anchor("fly_ok", bx, by, bw, 18);
+        ui.hits.add(0, new Hit(x, y, w, h, BLOCK, null));
+        ui.hits.add(0, new Hit(bx, by, bw, 18, () -> {
+            click();
+            flyHelp = false;
+            if (Config.FLY_TIP_SEEN.get()) return;
+            Config.FLY_TIP_SEEN.set(true);
+            Config.FLY_TIP_SEEN.save();
+        }, null));
     }
 
     /** First person on / off: a small button of its own in the corner, as it changes the view, not what is being built. */
@@ -355,6 +410,15 @@ final class GuideCoach {
     }
 
     static String hintText(String key) {
-        return key.equals("@toggle") ? PlannerClient.TOGGLE.getTranslatedKeyMessage().getString() : Component.translatable(key).getString();
+        var o = net.minecraft.client.Minecraft.getInstance().options;
+        net.minecraft.client.KeyMapping k = switch (key) {
+            case "@toggle" -> PlannerClient.TOGGLE;
+            case "@up" -> o.keyJump;
+            case "@down" -> o.keyShift;
+            case "@sprint" -> o.keySprint;
+            case "@perspective" -> o.keyTogglePerspective;
+            default -> null;
+        };
+        return k == null ? Component.translatable(key).getString() : k.getTranslatedKeyMessage().getString().replace("Left ", "");
     }
 }

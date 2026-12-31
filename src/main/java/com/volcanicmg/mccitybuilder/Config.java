@@ -8,6 +8,7 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue SHOW_HINTS;
     public static final ModConfigSpec.BooleanValue ALL_HINTS;
     public static final ModConfigSpec.BooleanValue LINE_TIPS_SEEN;
+    public static final ModConfigSpec.BooleanValue FLY_TIP_SEEN;
     public static final ModConfigSpec.BooleanValue ROUTE_TIP_SEEN;
     public static final ModConfigSpec.IntValue ROUTE_MAX_LENGTH;
     public static final ModConfigSpec.DoubleValue ROUTE_TURN_COST;
@@ -31,6 +32,7 @@ public final class Config {
     static {
         ModConfigSpec.Builder c = new ModConfigSpec.Builder();
         SHOW_HINTS = c.comment("Show the controls guide in planner view (toggled with its ? button).").define("showHints", true);
+        FLY_TIP_SEEN = c.comment("The first-person camera's how-to card was shown (set false to see it again).").define("flyTipSeen", false);
         LINE_TIPS_SEEN = c.comment("The road / wall tool's first-use tips were shown (set false to see them again).").define("lineTipsSeen", false);
         ROUTE_TIP_SEEN = c.comment("The road tool's Route tip was shown (set false to see it again).").define("routeTipSeen", false);
         ROUTE_MAX_LENGTH = c.comment("Route (road tool): the longest road it plans between two clicks, blocks.").defineInRange("routeMaxLength", 256, 32, 1024);

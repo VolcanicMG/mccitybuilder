@@ -96,6 +96,7 @@ public final class FlyCamera {
         at = free(from) ? from : mc.player.getEyePosition();
         v = Vec3.ZERO;
         on = true;
+        GuideCoach.flyHelp = false;
         inCave = underground(at);
         lastCave = 0;
         BlueprintHandler.getInstance().clearCache();
@@ -107,6 +108,8 @@ public final class FlyCamera {
         if (!on) {
             chosen = true;
             start(PlannerCamera.camera.position());
+            // Once the how-to card was read: the one thing that isn't obvious, each time.
+            if (Config.FLY_TIP_SEEN.get()) ui.toast(Component.translatable("mccitybuilder.fly.on", Minecraft.getInstance().options.keyTogglePerspective.getTranslatedKeyMessage()));
         } else if (underground(at)) ui.toast(Component.translatable("mccitybuilder.fly.cave"));
         else {
             on = chosen = false;
