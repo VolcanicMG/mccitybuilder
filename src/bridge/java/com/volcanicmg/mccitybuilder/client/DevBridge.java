@@ -1821,7 +1821,8 @@ public final class DevBridge {
         int[] v = (int[]) f.get(scr);
         if (v == null) return "none";
         if (a.length == 0) return "rect " + v[0] + " " + v[1] + " " + v[2] + " " + v[3];
-        int cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2, dx = Integer.parseInt(a[1]), dy = Integer.parseInt(a[2]);
+        // Beside the pieces: a drag on one moves it in the joint editor.
+        int cx = v[0] + 6, cy = v[1] + 6, dx = Integer.parseInt(a[1]), dy = Integer.parseInt(a[2]);
         mouse(new String[]{"press", "" + cx, "" + cy});
         mouse(new String[]{"drag", "" + (cx + dx), "" + (cy + dy)});
         mouse(new String[]{"release", "" + (cx + dx), "" + (cy + dy)});
