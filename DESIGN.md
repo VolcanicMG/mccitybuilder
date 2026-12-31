@@ -846,6 +846,18 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   in-memory overlay read before the saved overrides and never written to the file (`PieceSets.alignLookup`); it is
   cleared whenever the editor screen goes (`removed()`: Esc, death, another screen), when the planner exits or hides.
   Save asks before keeping drafts that would break blocks; on "Save the others" it skips them and says how many (`PieceSets.saveable`); Reset returns a run to auto.
+- The editor's mouse (`client/JointEditorMouse`): a press on a piece's block (`JointHelp.hit`, a ray through the cursor, cell by
+  cell) selects it and drags it over the ground in whole blocks (`JointHelp.slid`: along the run = depth, across = shift);
+  beside the pieces it turns the view; right / middle drag pans, the wheel zooms at the cursor. The top-down map drags, pans
+  and zooms the same way. Everything saved is a run against the joint piece, so dragging the joint piece moves every run
+  the other way and draws the scene off by as much (`offX`, `offZ`): the runs stay put on screen. A run can't leave the
+  joint piece's side (depth -1), so a run the joint piece is pulled away from follows it, and is found where it was
+  when the joint piece moves back (`JointEditorScreen.wanted`). The view is framed once per joint (`show`), on the joint
+  piece and 14 blocks round it, and never turns by itself (`PieceView.still`).
+- Flat road corners (a deck at most 3 high, `PieceLayoutJoints.flat`) whose shape reads as a corner (`cornerSides`) take the
+  turn that opens toward the runs (`shapeTurn`) instead of the one with the most contact, and a run that meets them badly
+  butts on the arm's tip, flush with the outside of the bend (`tipFit`; centred when no wider than the tip): Sword and Kingdom's crescent has 3-wide tips on a 5-wide road, and the back of
+  its bend is a longer edge than its tips. Its old built-in settings ran the road 8 blocks into the bend; they are gone.
 - Joint check and editor helpers (`JointEditorScreen.openCheck(pack, family)`; package-private, called by the set-up
   screen's "Check joints" and by the editor's own button): lays out every joint case the family has (corner and inner
   corner in both hands, T, cross, tower, end cap) against its main straight with `layout(role, case, faces, turn)`
@@ -1216,8 +1228,9 @@ cells past its last piece.
 
 ### How-to guide (`client/PonderScreen`, `planner/Ponder`)
 
-- Scenes: each step is a small plan laid out by the planner itself on a plate (`PieceCatalog.groundOverride`: flat or a slope), the
-  player's own pieces. `Ponder` holds the scripts as pure data; `PieceCatalog.pieceDy` (hand steps) is ignored while a scene lays out.
+- Scenes: each step is a small plan laid out by the planner itself on a plate (`PieceCatalog.groundOverride`: flat or a slope), always
+  in MineColonies' own Colonial, whatever style the player builds with: tall or
+  leafy walls and styles with few pieces hid what a page shows (`PonderScreen.pack`). `Ponder` holds the scripts as pure data; `PieceCatalog.pieceDy` (hand steps) is ignored while a scene lays out.
 - The plate is baked per step and per phase (`held` before a click, `sink` while the previous step's pieces go): a piece stands in a hole
   of the plate from its lowest block up, so the pieces of the step before keep their holes until they have sunk (without them they sat
   buried in grass and showed as dashes). They sink at the click when some of the step's pieces stay, at once when the scene is replaced.
@@ -1411,6 +1424,14 @@ buttons is projected under the anchor (`CameraMath.project`, the inverse of the 
   still runs its per-frame resets, then returns. Toolbar, guide, coach tips and cursor labels stay; Show Menu (gold,
   pulsing) takes the queue's top-right corner.
 
+### Choosing from a list (`client/ChooserScreen`)
+
+A "< name >" picker given `Choices` opens every choice when its name is clicked (style packs, categories, sets, hut designs,
+builders; numbers and the two or three-way options keep only their arrows). It is a NeoForge GUI layer over the screen it
+opens from, whose `removed()` never runs, so the joint editor's drafts and views stay. Choosing calls the picker's own arrow
+action with the distance to the choice, so an unsaved draft still asks first. Pack pictures (`StructurePackMeta.getIconPath`)
+are read off the render thread when their card first shows, and freed with the screen.
+
 ### Which way a set's straights run (`PieceSets.classify`, `tunnel`, `RUN`)
 
 In order: the player's `<family>|RUN` line in the piece set file (`x` or `z`, the "Turn direction" button), a tunnel's way
@@ -1419,6 +1440,16 @@ by width clusters). `PieceSets.shape` adds `TUNNEL_X` / `TUNNEL_Z` to a road's o
 floored and roofed for three quarters of it, crosses the piece along one axis only: the arch under a bridge has no floor,
 turns and crossings go through both ways or neither. It counts only when every straight of the set agrees, and role readings
 mask it out. Issue #4: Byzantine's avenue tunnel is 12 (and 6) long and 14 wide.
+
+A wall piece's outside is its blueprint's south side (along x). Packs don't all keep to that: Byzantine's and Shogun's palisades (the same files) all face
+north, and its retaining wall mixes both (`longdbl`, `shortwide` and `widearch` against `long`, `short` and the corners), so
+the outer corner met the backs of its walls and a tiled run swapped its parapet's side. The mod's own file for the pack marks
+such pieces (`back|<path>`: `Piece.back`, `nativeDir` + 2) and corrects a piece anchored at another height than its set
+(`ground|<path>` = blocks added to its ground offset; the palisade tower stood 3 above its walls). The layers
+above the corrected ground all count in the joint fit (`Grid.hidden` leaves the correction out). `piece|<path>` gives a piece
+its role where a pack names it the other way round (Space Wars' and Ancient Athens fortress' outer / inner corners). The
+joint audit can't see a wall facing the wrong way when every fit is equal, so a new pack is judged from pictures of each case. Built-in only, no setting
+in the game. The joint check can't see either: it scores what touches, not what looks right.
 
 ### Previews never ask the server (`mixin/PreviewLevelMixin`)
 
@@ -1464,7 +1495,7 @@ call each other through plain static imports. A name you can't find in the old f
 | `LineView` | chain state, `aim` (live preview), `click` / `drop`, routing glue | `LineSnapView` (snapping, auto-connect, probe), `LineEdit` (edit mode, drags), `LineSingle` (single-piece edit), `LineJointMenu` (joint types, menu), `LineUndo`, `LineOptions`, `LineWheel` (Shift / Ctrl + wheel), `LineActions` (raise, fill gaps, remove, clear, gate), `LineRender` (world outlines) |
 | `PieceLayout` | tiling, `Grid` / `Fit`, joint squares, run starts | `PieceLayoutJoints` (joint fit, face scores, turn choice, memo), `PieceLayoutAlign` (alignments, override keys, `JointFix`), `PieceLayoutHeights` (levels, smoothing, climb clamp), `PieceLayoutSlopes`, `PieceLayoutGround`, `PieceLayoutCrops` |
 | `Planner` | active / enter / exit / tick, selection, confirm and the creative actions | `PlannerCamera` (drone, zoom, picking), `PlannerPlacing` (ghost, rotate, drop, validate), `PlannerDecos` (decoration / other-pieces sync), `PlannerBuilders`, `PlannerBorder` (border, world render) |
-| `JointEditorScreen` | state, layout, saving, input | `JointTuning` (check / auto-fix engine), `JointEditorDraw` |
+| `JointEditorScreen` | state, layout, saving, input | `JointTuning` (check / auto-fix engine), `JointEditorDraw`, `JointEditorMouse` (dragging pieces, the view and the map) |
 | `PieceCatalog` | `Placed`, pack caches (blueprints, families, load state), `layout` itself, the joint / fill state it writes | `PieceCatalogSetup` (set-up, overrides, alignment drafts), `PieceCatalogGrids` (profile grids, bodies, ground offsets, block counts), `PieceCatalogFill` (built pieces a new joint replaces), `PieceCatalogClimb` (cut / raise limits, climb levels), `PieceCatalogPick` (reaches, run lengths, primary straight, slope fits, preview), `PieceCatalogJoints` (joint piece choice, joint configs), `PieceCatalogPlace` (placing on ground, clash tests) |
 | `InstantBuild` | payload records (`Request`, `Piece`, `PieceBatch`, `BatchResult`), registration, busy / hold bookkeeping, request checks (`submit`, `load`, `allowed`), protection and clean-up helpers | `InstantBuildBatch` (piece batches: queue, replacing groups, old orders), `InstantBuildPaste` (`start` paste, `finish`, `moveFinish`, `levels`), `InstantBuildClear` (footprint checks, `delete` / `restore`, ground refill) |
 | `PlanView` | plan state (entries, lines, layout results), `load` / `unload` / `save`, `refreshLines` (the layout driver), `linesChanged`, held saves | `PlanSingles` (single pieces and the selected entry: add, move, rotate, delete), `PlanRender` (per-frame boxes and conflicts, world outlines), `PlanCommit` (survival / creative commit, queue, progress), `PlanLines` (line add / remove / split, joint settings, built-segment removal, selection), `PlanBatches` (road / wall batches in flight, server answers, adopt) |

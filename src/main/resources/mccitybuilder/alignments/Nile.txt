@@ -1,0 +1,7 @@
+ground|walls/tower/corner.blueprint	5
+ground|walls/tower/cornertall.blueprint	5
+ground|walls/tower/tee.blueprint	5
+ground|walls/tower/teetall.blueprint	5
+align|infrastructure/avenue/turn.blueprint|3|infrastructure/avenue/straight.blueprint|2	1,0
+align|infrastructure/avenue/turn.blueprint|2|infrastructure/avenue/straight.blueprint|0	0,0
+joint|infrastructure/avenue/turn.blueprint|0:infrastructure/avenue/straight.blueprint:0,3:infrastructure/avenue/straight.blueprint:1	2

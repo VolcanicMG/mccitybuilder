@@ -1,3 +1,18 @@
 joint|infrastructure/roads/waterfront/corner2.blueprint|0:infrastructure/roads/waterfront/straight2.blueprint:0,1:infrastructure/roads/waterfront/straight2.blueprint:3	1 1:0,0 0:-1,0
 joint|infrastructure/roads/waterfront/corner1.blueprint|0:infrastructure/roads/waterfront/straight1.blueprint:0,1:infrastructure/roads/waterfront/straight1.blueprint:3	1 1:0,0 0:-1,0
 joint|infrastructure/roads/waterfront/corner3.blueprint|0:infrastructure/roads/waterfront/straight3.blueprint:0,1:infrastructure/roads/waterfront/straight3.blueprint:3	1 1:0,0 0:-1,0
+back|walls/wall/gate1.blueprint	1
+back|walls/wall/gate2.blueprint	1
+back|walls/wall/gate3.blueprint	1
+back|walls/wall/long1.blueprint	1
+back|walls/wall/long2.blueprint	1
+back|walls/wall/long3.blueprint	1
+back|walls/wall/loooong1.blueprint	1
+back|walls/wall/loooong2.blueprint	1
+back|walls/wall/loooong3.blueprint	1
+back|walls/wall/short1.blueprint	1
+back|walls/wall/short2.blueprint	1
+back|walls/wall/short3.blueprint	1
+ground|walls/wall/gate1.blueprint	1
+ground|walls/wall/gate2.blueprint	1
+ground|walls/wall/gate3.blueprint	1

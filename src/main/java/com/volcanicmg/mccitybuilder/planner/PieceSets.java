@@ -18,8 +18,15 @@ public final class PieceSets {
     public enum Role { STRAIGHT, CORNER, INNER, TEE, CROSS, END, GATE, TOWER, SLOPE, OTHER }
 
     /** One blueprint: pack sub-path, its base name (no digits), its number (0 = none) and its unrotated size. */
-    /** @param axis the run's axis in the blueprint (0 along x, 1 along z), -1: the longer side */
-    public record Piece(String path, String base, int number, int sx, int sy, int sz, int axis) {
+    /**
+     * @param axis the run's axis in the blueprint (0 along x, 1 along z), -1: the longer side
+     * @param back drawn the other way round by its pack: its outside is where other packs' walls have their inside ({@link #BACK})
+     */
+    public record Piece(String path, String base, int number, int sx, int sy, int sz, int axis, boolean back) {
+        public Piece(String path, String base, int number, int sx, int sy, int sz, int axis) {
+            this(path, base, number, sx, sy, sz, axis, false);
+        }
+
         public Piece(String path, String base, int number, int sx, int sy, int sz) {
             this(path, base, number, sx, sy, sz, -1);
         }
@@ -34,9 +41,9 @@ public final class PieceSets {
             return axis == 0 ? sz : axis == 1 ? sx : Math.min(sx, sz);
         }
 
-        /** @return the direction the blueprint runs in unturned (0 east along x, 1 south along z) */
+        /** @return the direction the blueprint runs in unturned (0 east along x, 1 south along z; 2 west, 3 north when {@code back}), its outside on the right */
         public int nativeDir() {
-            return axis >= 0 ? axis : sx >= sz ? 0 : 1;
+            return (axis >= 0 ? axis : sx >= sz ? 0 : 1) + (back ? 2 : 0);
         }
     }
 
@@ -177,7 +184,7 @@ public final class PieceSets {
         if (notInSet(n)) return Role.OTHER;
         if (has(n, "corner", "curve", "turn", "outer", "bend", "弯")) return Role.CORNER;
         if (has(n, "tower", "pillar", "watch")) return Role.TOWER;
-        if (has(n, "stair", "climb", "step", "incline", "slope", "hill", "sloped", "↑", "楼梯") || tokens(n).anyMatch(t -> t.equals("up") || UP_N.matcher(t).lookingAt()) || UP.matcher(n).find()
+        if (has(n, "stair", "climb", "step", "incline", "slope", "hill", "sloped", "increase", "↑", "楼梯") || tokens(n).anyMatch(t -> t.equals("up") || UP_N.matcher(t).lookingAt()) || UP.matcher(n).find()
                 || n.contains("ramp") && !n.contains("rampart")
                 // quartercline, incline, decline; not recline / clinic.
                 || n.contains("cline") && !has(n, "recline", "clinic")) return Role.SLOPE;
@@ -209,16 +216,17 @@ public final class PieceSets {
         if (has(t, "╲", "╱", "grade separation", "立交")) return Role.OTHER;
         if (has(t, "gate", "\u57ce\u95e8")) return Role.GATE;
         if (has(t, "curve", "弯")) return Role.CORNER;
-        if (has(t, "↑")) return Role.SLOPE;
+        // Sword and Kingdom's wall stairs are [▲]: open at both ends, so their shape reads as a straight.
+        if (has(t, "↑", "▲")) return Role.SLOPE;
         if (has(t, "long", "short", "长", "短") || !t.isEmpty() && t.chars().allMatch(c -> c == '━')) return Role.STRAIGHT;
         // Words or a number (【Bottom】, 【1】) say nothing; bare glyphs ([■], [∩]) are a shape only the blocks can tell.
         return t.codePoints().anyMatch(Character::isLetterOrDigit) ? null : Role.OTHER;
     }
 
-    /** @return true when the name says the piece plays no role in a set: diagonals (jungle's longdiagonalwalk), offsets and jogs, shims, overpasses */
+    /** @return true when the name says the piece plays no role in a set: diagonals (jungle's longdiagonalwalk), offsets and jogs, shims, adapters to another set, overpasses */
     public static boolean notInSet(String name) {
         String n = name.toLowerCase(Locale.ROOT);
-        return n.contains("diagonal") || n.startsWith("diag") || n.startsWith("offset") || n.endsWith("jog") || token(n, "ess") || n.contains("shim") || has(n, "╲", "╱", "grade separation", "立交");
+        return n.contains("diagonal") || n.startsWith("diag") || n.startsWith("offset") || n.endsWith("jog") || token(n, "ess") || n.contains("shim") || n.contains("adapter") || has(n, "╲", "╱", "grade separation", "立交");
     }
 
     // ---- shape: which sides a piece's body leaves through (bits 1 east +x, 2 south +z, 4 west, 8 north) ----
@@ -505,6 +513,7 @@ public final class PieceSets {
             if (v != null && v.startsWith(VARIANT) && v.length() > VARIANT.length()) p = new Piece(p.path(), variantRoot(v.substring(VARIANT.length()), variantOf), p.number(), p.sx(), p.sy(),
                     p.sz(), p.axis());
             else if (v != null) for (Role r : Role.values()) if (r.name().equals(v)) roleOf.put(p.path(), r);
+            if (overrides.containsKey(BACK + p.path())) p = new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), p.axis(), true);
             eff.add(p);
         }
         pieces = eff;
@@ -607,7 +616,7 @@ public final class PieceSets {
                         for (Piece p : g.pieces()) {
                             boolean along = r == Role.STRAIGHT || p.sx() == p.sz() || (ax == 0 ? p.sz() : p.sx()) == wide;
                             Integer own = r == Role.STRAIGHT && p.sx() != p.sz() ? clusterAxis.get(p.path()) : null;
-                            ps.add(own != null ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), own) : along ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), ax) : p);
+                            ps.add(own != null ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), own, p.back()) : along ? new Piece(p.path(), p.base(), p.number(), p.sx(), p.sy(), p.sz(), ax, p.back()) : p);
                         }
                         fixed.add(new Group(g.base(), g.role(), ps, g.levels()));
                     }
@@ -773,6 +782,12 @@ public final class PieceSets {
 
     /** Override key prefixes: "tool|folder or blueprint path" to road / wall / none; "piece|blueprint path" to a role, a variant or excluded. */
     public static final String TOOL = "tool|", PIECE = "piece|", VARIANT = "variant:", EXCLUDED = "excluded", NONE = "none";
+
+    /**
+     * Built-in key prefixes by blueprint path: "back|" (any value) = a straight drawn the other way round ({@link Piece#back}),
+     * "ground|" = blocks added to the piece's ground offset (-3 stands it 3 lower), where a pack's own pieces disagree.
+     */
+    public static final String BACK = "back|", GROUND = "ground|";
 
     /** Override key suffix after a family's key ("road:infrastructure/tunnel/avenue|RUN"): "x" or "z", the blueprint axis its straights run along. */
     public static final String RUN = "|RUN";

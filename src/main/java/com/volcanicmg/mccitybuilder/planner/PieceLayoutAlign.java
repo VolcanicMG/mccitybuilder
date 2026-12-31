@@ -104,10 +104,8 @@ public final class PieceLayoutAlign {
         int layers = d % 2 == 0 ? joint.sx() : joint.sz();
         Set<Long> J = depth < layers ? visible(joint.profile(d, depth, ja, false), joint) : Set.of();
         // A profile cell's y is its bits from 16 up ({@link PieceLayout#profile}).
-        int sh = shift + dy * 65536, hit = 0;
-        for (long v : S) if (J.contains(v + sh)) hit++;
-        // Under half the run's cells meeting a block isn't a joint (as in the search).
-        double m = hit * 2 < S.size() ? 0 : jaccard(J, S, sh);
+        // Under half the run's cells meeting a block isn't a joint (as in the search); a flat corner's tip may be narrower.
+        double m = contact(J, S, shift + dy * 65536, flat(joint) && (cornerSides(joint) & 1 << d) != 0);
         return new Fit(edge - depth - si, shift, m, depth, dy, false);
     }
 

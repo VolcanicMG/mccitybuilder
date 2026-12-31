@@ -58,14 +58,14 @@ C	-	road:infrastructure/road/other	STRAIGHT	Coastal road【2】	false	infrastruc
 C	-	wall:walls	GATE	city wall[gate]	false	walls/city wall[gate].blueprint	-1
 C	-	wall:walls	OTHER	city wall[━╲]	false	walls/city wall[━╲].blueprint	-1
 C	-	wall:walls	OTHER	city wall[╲]	false	walls/city wall[╲].blueprint	-1
+C	-	wall:walls	SLOPE	city wall[▲]	false	walls/city wall[▲].blueprint	-1
+C	-	wall:walls	SLOPE	city wall[▲▲]	false	walls/city wall[▲▲].blueprint	-1
 C	-	wall:walls	STRAIGHT	city wall[∩]	false	walls/city wall[∩].blueprint	0
 C	-	wall:walls	STRAIGHT	city wall[∩‖]	false	walls/city wall[∩‖].blueprint	0
 C	-	wall:walls	STRAIGHT	city wall[∩∩∩]	false	walls/city wall[∩∩∩].blueprint	0
 C	-	wall:walls	STRAIGHT	city wall[∩∩∩‖]	false	walls/city wall[∩∩∩‖].blueprint	0
 C	-	wall:walls	STRAIGHT	city wall[━]	false	walls/city wall[━].blueprint	0
 C	-	wall:walls	STRAIGHT	city wall[━━━]	false	walls/city wall[━━━].blueprint	0
-C	-	wall:walls	STRAIGHT	city wall[▲]	false	walls/city wall[▲].blueprint	0
-C	-	wall:walls	STRAIGHT	city wall[▲▲]	false	walls/city wall[▲▲].blueprint	0
 C	-	wall:walls	TOWER	city wall[■]	false	walls/city wall[■].blueprint	-1
 C	-	wall:walls	TOWER	city wall[□]	false	walls/city wall[□].blueprint	-1
 O	infrastructure/road/3-lane road【↑↑↑】.blueprint
@@ -78,3 +78,5 @@ O	infrastructure/road/Cliff spiral staircase【Bottom】.blueprint
 O	infrastructure/road/Cliff spiral staircase【Link】.blueprint
 O	walls/city wall[━╲].blueprint
 O	walls/city wall[╲].blueprint
+O	walls/city wall[▲].blueprint
+O	walls/city wall[▲▲].blueprint

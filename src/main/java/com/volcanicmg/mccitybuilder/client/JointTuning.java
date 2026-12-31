@@ -266,6 +266,11 @@ final class JointTuning {
             int lat = r.out() % 2 == 0 ? 1 : 0;
             // A run continuing the joint's face (a piece whose arms sit off its middle by design) isn't off-centre.
             boolean continues = f.depth() >= 0 ? f.match() >= 0.9 : ui.meets(l, r);
+            // Nor is one that joins a corner flush with the outside of its bend: a curve's arms never stand mid-box.
+            if (!l.tower() && l.runs().size() == 2 && f.depth() >= 0) {
+                Run o = l.runs().get(l.runs().get(0) == r ? 1 : 0);
+                continues |= PieceLayout.outerFlush(new int[]{r.out(), o.out()}, l.jb(), List.of(b, ui.runBoxes(l, o).get(0))) == 2;
+            }
             off |= !continues && Math.abs(b[lat] + b[lat + 2] - l.jb()[lat] - l.jb()[lat + 2]) > 2;
             // One road running through (opposite arms, the same straight) must sit on one line.
             for (Run o : l.runs())

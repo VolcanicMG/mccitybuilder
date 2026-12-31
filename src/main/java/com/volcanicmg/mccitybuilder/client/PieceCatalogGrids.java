@@ -62,8 +62,9 @@ final class PieceCatalogGrids {
         // A crop may have lost its anchor's tags: its straight's.
         Blueprint tagged = PieceLayoutCrops.cropOf(path) == null ? bp : rotated(pack, PieceLayoutCrops.cropBase(path), turns);
         if (tagged == null) return null;
+        // A height set by the mod's own file corrects a misread ground: what's above that ground all counts.
         PieceLayout.Grid g = new PieceLayout.Grid(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids, bp.getPrimaryBlockOffset().getY() - gao,
-                gao - BlueprintTagUtils.getGroundAnchorOffset(tagged, 1), halves(bp));
+                gao - groundFix(pack, path) - BlueprintTagUtils.getGroundAnchorOffset(tagged, 1), halves(bp));
         grids.put(key, g);
         gridOf.put(g, new Object[]{pack, path, turns});
         return g;
@@ -94,6 +95,11 @@ final class PieceCatalogGrids {
                             && st.getValue(net.minecraft.world.level.block.SlabBlock.TYPE) == net.minecraft.world.level.block.state.properties.SlabType.BOTTOM;
                 }
         return half;
+    }
+
+    /** @return the blocks the mod's own file adds to a piece's ground offset ({@link PieceSets#GROUND}; a crop has its straight's) */
+    static int groundFix(String pack, String path) {
+        return Integer.parseInt(PieceSets.builtIn(pack).getOrDefault(PieceSets.GROUND + PieceLayoutCrops.cropBase(path), "0"));
     }
 
     /** @return the piece's ground anchor offset, or null while the pack's pieces load */

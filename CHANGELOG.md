@@ -10,6 +10,32 @@
 - Fill gaps pieces are built for roads and walls that run across their pieces' longer side; the server refused them before.
 - Auto-route no longer loops back over its own start, and routes with roads that have no corner piece (Sword and Kingdom's
   5- and 7-lane roads) are the right length for their pieces. They left whole stretches empty before.
+- Fix joints works with the mouse: drag either road or wall, or the centre piece itself, in the 3D view or on the small map.
+  Right-drag moves the view, the wheel zooms where you point, and the view no longer turns by itself.
+- Sword and Kingdom's road corner is turned the right way and the 3- and 5-lane roads meet its tips. They ran into the bend
+  before. Its coastal road uses its own corner piece.
+- Byzantine: palisade corners curve with the wall instead of against it, palisade towers stand level with their walls, and
+  the retaining wall's arches and parapet stay on one side along the wall and round its corners. Planned palisades
+  and retaining walls turn their other side out; flip one if you want it the way it was. Built ones stay as they are.
+- Shogun's palisades are the same pieces and get the same fix.
+- Every style's roads and walls were checked joint by joint, and the ones that came out wrong are fixed:
+  - Nordic Spruce's log walls, Dark Oak Treehouse's walls, both Desert Oasis walls and Ancient Athens' fortress walls had
+    their straight pieces back to front against their corners. Planned walls of these sets turn their other side out.
+  - Space Wars' inner and outer wall corners were swapped.
+  - Pieces that stood too high or too low against their walls are level now: Nile's wall corners and T-junctions (5 blocks),
+    Desert Oasis' inner corners, fancy gatehouse and fancy tower, Fortress' corners, crossing and gates, the gates of Nordic
+    Spruce and Space Wars, Space Wars' wooden road crossing, Urban Savanna's gates, corners and one of its straights, and an
+    Ancient Athens corner. Walls planned on from ones you built earlier still line up with them.
+  - Corners that were turned or placed wrong: Shogun's avenue, Nile's avenue, Fortress' walls, Desert Oasis' inner corners and
+    the inner corner of Minecolonies Original's original wall.
+- If you raised or lowered one of these pieces by hand to make up for it, set it back: the planner now does it for you.
+- Sword and Kingdom's walls no longer end in stairs that climb into the air on flat ground: its stair pieces were read as
+  plain wall. They are under Single piece now, to place by hand. Incan's stepped wall pieces and Byzantine's wall adapters
+  were misread the same way.
+- "How roads and walls work" always shows the same clear style instead of the one you build with.
+- Fix joints no longer warns about a corner whose walls or roads run on along the outside of its bend.
+- Click a style's name to pick it from a list with every style's picture, authors and description, with a search. Categories,
+  road and wall sets, hut designs and builders open as a list the same way. The arrows still work.
 - Set up pieces fits small windows and large GUI scales: its Save button was squeezed away there, and some lines were cut off.
   Text that doesn't fit now ends in "…" and shows in full when you hover it.
 

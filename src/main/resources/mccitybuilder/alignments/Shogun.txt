@@ -3,3 +3,7 @@ align|infrastructure/avenue/curve.blueprint|0|infrastructure/avenue/straight.blu
 joint|infrastructure/avenue/curve.blueprint|0:infrastructure/avenue/straight.blueprint:1,1:infrastructure/avenue/straight.blueprint:0	1
 align|infrastructure/avenue/curve.blueprint|0|infrastructure/avenue/straight.blueprint|1	-2,0
 align|infrastructure/avenue/curve.blueprint|1|infrastructure/avenue/straight.blueprint|3	-2,0
+back|walls/palisades/long.blueprint	1
+back|walls/palisades/short.blueprint	1
+ground|walls/palisades/tower.blueprint	-3
+road:infrastructure/avenue|CORNER	turn

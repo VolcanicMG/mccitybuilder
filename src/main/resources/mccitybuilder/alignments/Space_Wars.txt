@@ -1,0 +1,4 @@
+piece|walls/walloutercornertower.blueprint	INNER
+piece|walls/wallinnercornertower.blueprint	CORNER
+ground|walls/wallgate.blueprint	-1
+ground|infrastructure/roads/woodenwalkintersection.blueprint	-1

@@ -334,7 +334,10 @@ final class LinePanel {
                 mx, my, d -> {
                     LineOptions.cycleFamily(d);
                     click();
-                }, Component.translatable("mccitybuilder.line.family.tip"));
+                }, Component.translatable("mccitybuilder.line.family.tip"), () -> {
+                    List<String> keys = PieceCatalog.familyKeys(pk, tool);
+                    return ChooserScreen.sets(keys == null ? List.of() : keys, fam);
+                });
         if (lvl) {
             int lv = sel != null ? sel.level() : LineView.level, va = sel != null ? sel.variant() : LineView.variant;
             String lvText = li[1] == 1 ? Component.translatable("mccitybuilder.line.level", Math.min(lv, li[0]), li[0]).getString()

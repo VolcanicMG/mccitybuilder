@@ -169,7 +169,12 @@ final class PieceCatalog {
             votes.put(p.path(), new Integer[]{t == null ? 1 : t, PieceLayoutGround.groundVote(bp.getSizeX(), bp.getSizeY(), bp.getSizeZ(), ids(bp),
                     bp.getPrimaryBlockOffset().getY(), t, "road".equals(PieceSets.toolOf(p.path(), setup)))});
         }
-        groundOffsets.put(pack, PieceLayoutGround.groundOffsets(votes, own));
+        Map<String, Integer> offs = PieceLayoutGround.groundOffsets(votes, own);
+        // Only the mod's own file sets these: a player's file never moves pieces up or down.
+        PieceSets.builtIn(pack).forEach((k, v) -> {
+            if (k.startsWith(PieceSets.GROUND)) offs.computeIfPresent(k.substring(PieceSets.GROUND.length()), (p, o) -> o + Integer.parseInt(v));
+        });
+        groundOffsets.put(pack, offs);
         Map<String, Integer> sides = new HashMap<>();
         for (PieceSets.Piece p : pieces) sides.put(p.path(), shape(pack, p.path(), "road".equals(PieceSets.toolOf(p.path(), setup))));
         Map<String, PieceSets.Family> out = PieceSets.classify(pieces, sides, setup);
@@ -299,6 +304,24 @@ final class PieceCatalog {
                 bp.getSizeY(), level, under(box)[0]);
     }
 
+    /** @return a built joint piece at its segment's level, when it was built before its height was corrected ({@link PieceLayoutHeights#builtLevel}) */
+    private static Placed builtLevel(String pack, Placed p, List<Placed> segment) {
+        int fix = p.joint() ? PieceCatalogGrids.groundFix(pack, p.path()) : 0;
+        if (fix == 0) return p;
+        Placed arm = null;
+        int best = Integer.MAX_VALUE;
+        for (Placed s : segment) {
+            int[] a = s.box(), b = p.box();
+            int gap = Math.max(Math.max(a[0] - b[2], b[0] - a[2]), Math.max(a[1] - b[3], b[1] - a[3]));
+            if (s.role() == PieceSets.Role.STRAIGHT && gap < best) {
+                arm = s;
+                best = gap;
+            }
+        }
+        int level = arm == null ? p.level() : PieceLayoutHeights.builtLevel(p.level(), fix, arm.level());
+        return level == p.level() ? p : new Placed(p.path(), p.turns(), p.anchor(), p.box(), p.role(), p.blocks(), p.y0(), p.h(), level, p.low());
+    }
+
     /** @return a piece the server recorded (another player's) as it stands, or null while its blueprint loads */
     static Placed synced(String pack, String path, BlockPos anchor, int turns) {
         Blueprint bp = rotated(pack, path, turns);
@@ -375,6 +398,7 @@ final class PieceCatalog {
                 if (p == null) loading = true;
                 else ps.add(p);
             }
+            ps.replaceAll(p -> builtLevel(l.pack(), p, ps));
             frozenLines.put(i, ps);
             if (loading) complete = false;
             for (Placed p : new ArrayList<>(ps))

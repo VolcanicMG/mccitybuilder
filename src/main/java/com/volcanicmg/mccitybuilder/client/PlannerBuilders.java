@@ -73,7 +73,23 @@ final class PlannerBuilders {
     static String builderName() {
         BlockPos p = builder();
         if (p.equals(BlockPos.ZERO)) return null;
-        IBuildingView b = colony.getClientBuildingManager().getBuilding(p);
+        return name(colony.getClientBuildingManager().getBuilding(p));
+    }
+
+    /** @return the builder picker's choices, {@code any} first ({@link #cycleBuilder}'s order) */
+    static ChooserScreen.Choices choices(String any) {
+        java.util.List<String> out = new java.util.ArrayList<>(java.util.List.of(any));
+        int at = 0;
+        BlockPos cur = builder();
+        for (IBuildingView b : builderHuts()) {
+            if (b.getPosition().equals(cur)) at = out.size();
+            out.add(name(b));
+        }
+        return new ChooserScreen.Choices(Component.translatable("mccitybuilder.choose.builder"), out, at, false);
+    }
+
+    private static String name(IBuildingView b) {
+        BlockPos p = b.getPosition();
         for (int id : b.getAllAssignedCitizens()) {
             var c = colony.getCitizen(id);
             if (c != null) return c.getName() + " (Lv " + b.getBuildingLevel() + ")";

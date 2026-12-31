@@ -1,6 +1,5 @@
 package com.volcanicmg.mccitybuilder.client;
 
-import com.volcanicmg.mccitybuilder.planner.PieceSets;
 import com.volcanicmg.mccitybuilder.planner.Plan;
 import com.volcanicmg.mccitybuilder.planner.Ponder;
 import java.util.ArrayList;
@@ -17,7 +16,7 @@ import static com.volcanicmg.mccitybuilder.client.PonderOverlays.*;
 import static com.volcanicmg.mccitybuilder.client.PonderStage.*;
 
 /**
- * "How roads and walls work", Create-Ponder style: topic cards, a stage with the player's own pieces on a block plate
+ * "How roads and walls work", Create-Ponder style: topic cards, a stage with Colonial's pieces on a block plate
  * (each step's little plan laid out by the planner itself, {@link Ponder}) that animate in, outlines in the planner's
  * colours, a gliding cursor, key caps and callouts, a captioned step and a segmented timeline. It plays by itself
  * (Space pauses, arrows step, up / down change topic); drag turns, scroll zooms, a double-click gives the camera back.
@@ -49,7 +48,12 @@ final class PonderScreen extends Screen {
     final List<Hit> hits = new ArrayList<>();
     // Cut-off texts' boxes this frame: hovering one shows the whole text (they never take a click).
     final List<Hit> tips = new ArrayList<>();
-    final String pack;
+    /**
+     * The style the pages use: always Colonial (MineColonies' own: low plain walls and roads that hide nothing), whatever the
+     * player builds with, since a style's own quirks (tall walls, trees, few pieces) hid what a page shows. The player's when
+     * Colonial is switched off.
+     */
+    final String pack = Blueprints.packs().contains("Colonial") ? "Colonial" : PlannerScreen.pack();
     int topic, step;
     long stepStart = System.currentTimeMillis(), lastFrame;
     boolean paused, sounded;
@@ -79,18 +83,10 @@ final class PonderScreen extends Screen {
 
     PonderScreen() {
         super(Component.translatable("mccitybuilder.help.title"));
-        String p = PlannerScreen.pack();
-        // The player's style when it has both road and wall pieces (pages mix them), else Colonial.
-        pack = has(p, "wall") && has(p, "road") ? p : "Colonial";
         topic = Math.min(lastTopic, Ponder.TOPICS.size() - 1);
         PieceView.yaw = 35;
         PieceView.pitch = 32;
         PieceView.zoom = ZOOM;
-    }
-
-    private static boolean has(String pack, String tool) {
-        List<String> k = PieceCatalog.familyKeys(pack, tool);
-        return k != null && !k.isEmpty();
     }
 
     @Override
@@ -188,18 +184,8 @@ final class PonderScreen extends Screen {
 
     String family(String tool) {
         List<String> keys = PieceCatalog.familyKeys(pack, tool);
-        String cur = tool.equals("wall") ? LineView.wallFamily : LineView.roadFamily;
         if (keys == null || keys.isEmpty()) return null;
-        String pick = cur != null && keys.contains(cur) ? cur : keys.get(0);
-        // A page that types a tower takes a wall family with tower pieces (the stone wall), so the tower shows.
-        if (tool.equals("wall") && topic().steps().stream().anyMatch(s -> s.joints.containsValue(Plan.J_TOWER)) && !towers(pick))
-            for (String k : keys) if (towers(k)) return k;
-        return pick;
-    }
-
-    private boolean towers(String key) {
-        PieceSets.Family f = PieceCatalog.familyOf(pack, key);
-        return f != null && !PieceCatalogSetup.groups(pack, f, PieceSets.Role.TOWER).isEmpty();
+        return keys.get(0);
     }
 
     /** @return the tool a step's pieces come from: its own, else its topic's */
@@ -218,7 +204,7 @@ final class PonderScreen extends Screen {
             if (lensOf.containsKey(tool)) continue;
             String fam = family(tool);
             if (fam == null) return null;
-            int[] lens = PieceCatalogPick.runLengths(new Plan.Line(tool, 0, 0, 30, 0, pack, fam, LineView.level, LineView.variant, false, false));
+            int[] lens = PieceCatalogPick.runLengths(new Plan.Line(tool, 0, 0, 30, 0, pack, fam, 1, 0, false, false));
             if (lens.length == 0) return null;
             lensOf.put(tool, lens);
         }
@@ -352,7 +338,7 @@ final class PonderScreen extends Screen {
                 for (int[] c : cellsOf(s)) base = Math.max(base == Plan.NO_BASE ? Integer.MIN_VALUE : base, Ponder.ground(ground, c[0], c[1]));
         List<Plan.Line> out = new ArrayList<>();
         for (Ponder.Seg s : segs)
-            out.add(new Plan.Line(tool, s.x0(), s.z0(), s.x1(), s.z1(), pack, fam, LineView.level, LineView.variant, false, s.gate(), s.flip(), s.height(), s.dy(),
+            out.add(new Plan.Line(tool, s.x0(), s.z0(), s.x1(), s.z1(), pack, fam, 1, 0, false, s.gate(), s.flip(), s.height(), s.dy(),
                     s.height() == Plan.CHAIN ? base : Plan.NO_BASE, false, s.fill()));
         return out;
     }

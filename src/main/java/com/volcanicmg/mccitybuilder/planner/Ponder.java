@@ -160,7 +160,7 @@ public final class Ponder {
                 s("joints", 1).line("0 0 2L 0", "2L 0 2L L ~").call(c, "0", 6, "mccitybuilder.ponder.call.corner"),
                 s("joints", 2).line("0 0 2L 0", "2L 0 2L L ~", "2L 0 3L 0 ~").call(c, "0", 6, "mccitybuilder.ponder.call.tee"),
                 s("joints", 3).line("0 0 2L 0", "2L 0 2L L ~", "2L 0 3L 0 ~", "2L 0 2L -L ~ flip").call(c, "0", 6, "mccitybuilder.ponder.call.cross"),
-                s("joints", 4).line("0 0 2L 0", "2L 0 2L L ~").joint("2L 0", Plan.J_TOWER).keys("C").call(c, "0", 7, "mccitybuilder.ponder.call.type"));
+                s("joints", 4).line("0 0 2L 0", "2L 0 2L L ~").joint("2L 0", Plan.J_NONE).keys("C").call(c, "0", 7, "mccitybuilder.ponder.call.type"));
         // A loop of W x H cells (the screen fits the closed loop to whole pieces; while open, Fill gaps closes what its
         // end caps leave). Once the connect snaps, the planner lays the chain out closed (corners for end caps), as here.
         String c1 = "W 0 0 0 fill", c2 = "0 0 0 H fill";
@@ -194,9 +194,9 @@ public final class Ponder {
                 s("edit", 2).line(ea, eb2).nodes().move("2L", "L", "2L", "2L").call("2L", "2L", 2, "mccitybuilder.ponder.call.end_node"),
                 s("edit", 3).line(ea3, eb3).nodes().move("L", "0", "L", "-4").call("L", "-4", 2, "mccitybuilder.ponder.call.handle"),
                 s("edit", 4).line(ea3, eb3).nodes().mark("2L", "-4", "sel").cursor("2L", "-4", true).label("mccitybuilder.edit.hint_joint"),
-                s("edit", 5).line(ea3, eb3).nodes().mark("2L", "-4", "sel").joint("2L -4", Plan.J_TOWER).keys("C").cursor("2L", "-4", false)
-                        .call("2L", "-4", 4, "mccitybuilder.ponder.call.tower"),
-                s("edit", 6).line(ea3, eb3).nodes().joint("2L -4", Plan.J_TOWER).colour(0, "cyan").colour(1, "cyan").keys("#alt", "+", "#click", "/", "#tab")
+                s("edit", 5).line(ea3, eb3).nodes().mark("2L", "-4", "sel").joint("2L -4", Plan.J_NONE).keys("C").cursor("2L", "-4", false)
+                        .call("2L", "-4", 4, "mccitybuilder.ponder.call.none"),
+                s("edit", 6).line(ea3, eb3).nodes().joint("2L -4", Plan.J_NONE).colour(0, "cyan").colour(1, "cyan").keys("#alt", "+", "#click", "/", "#tab")
                         .cursor("L", "-4", true).call("2L", "L", 6, "mccitybuilder.ponder.call.whole"),
                 s("edit", 7).line(ea3).nodes().keys("#delete").cursor("2L", "L", true));
         topic("building", "road",

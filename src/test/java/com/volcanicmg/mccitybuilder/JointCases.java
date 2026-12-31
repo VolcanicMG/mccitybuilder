@@ -92,7 +92,7 @@ final class JointCases {
             PieceLayout.Grid g = PackPieces.grid(pack + "/" + p.path());
             shapes.put(p.path(), PieceSets.shape(g, "road".equals(PieceSets.tool(p.path()))));
         }
-        return PieceSets.classify(packs().get(pack), shapes);
+        return PieceSets.classify(packs().get(pack), shapes, builtIn(pack));
     }
 
     /** @return every case of every bundled road / wall family that has a straight and a joint or cap piece (top level) */
@@ -396,6 +396,11 @@ final class JointCases {
             int alt = ROAD_FIX && closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, bestMatch, shape, closedRun, weakest) : pick;
             boolean fixTurn = alt != pick;
             pick = alt;
+            int shaped = roadCorner ? PieceLayoutJoints.shapeTurn(jg, outList) : -1;
+            if (shaped >= 0 && shaped != ks.get(pick)) {
+                pick = ks.indexOf(shaped);
+                fixTurn = false;
+            }
             // Of the frames, the one whose weakest run meets the joint best, then the most contact.
             PieceLayout.Grid tp = jg.turned(ks.get(pick));
             int[] tpb = box(c, ocf[0], tp, role, jp);

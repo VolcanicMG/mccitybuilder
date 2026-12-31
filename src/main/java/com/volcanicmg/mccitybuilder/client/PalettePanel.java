@@ -258,7 +258,9 @@ final class PalettePanel {
             if (PlannerPlacing.placing != null && Planner.moving == null) PlannerPlacing.startPlacing(PlannerPlacing.placing);
             else if (PlannerPlacing.deco != null) PlannerPlacing.stopPlacing();
             click();
-        }, Component.translatable("mccitybuilder.pack"));
+        }, Component.translatable("mccitybuilder.pack"), () -> new ChooserScreen.Choices(Component.translatable("mccitybuilder.choose.pack"), packs, Math.max(0, packs.indexOf(cur)), true));
+        java.util.function.Function<String, String> catName = k -> k.startsWith("deco:") ? k.substring(5)
+                : Component.translatable("mccitybuilder.category." + (k.equals("all") && decoTab ? otherTab ? "all_other" : "all_deco" : k)).getString();
         String catLabel = !search.isEmpty() ? Component.translatable("mccitybuilder.search_results", decoMode ? decos.size() : huts.size()).getString()
                 : decoMode && !decoFolder().isEmpty() ? Component.translatable("mccitybuilder.category.deco", decoFolder()).getString()
                 : Component.translatable("mccitybuilder.category." + (decoMode ? otherTab ? "all_other" : "all_deco" : category())).getString();
@@ -269,7 +271,8 @@ final class PalettePanel {
             search = "";
             decoScroll = 0;
             click();
-        }, Component.translatable("mccitybuilder.category"));
+        }, Component.translatable("mccitybuilder.category"), () -> new ChooserScreen.Choices(Component.translatable("mccitybuilder.choose.category"),
+                categories().stream().map(catName).toList(), Math.max(0, categories().indexOf(category())), false, !search.isEmpty()));
         if (!recent.isEmpty()) {
             g.drawString(ui.font(), Component.translatable("mccitybuilder.recent"), ix + 1, yy, VanillaUi.LABEL, false);
             yy += 10;
@@ -359,7 +362,8 @@ final class PalettePanel {
             yy = ui.picker(g, ix, yy - 2, iw, Component.translatable("mccitybuilder.design", Blueprints.altName(alts, n), n + 1, alts.size()).getString(), mx, my, d -> {
                 PlannerPlacing.setPlacingAlt(Math.floorMod(n + d, alts.size()));
                 click();
-            }, Component.translatable("mccitybuilder.design.tip"));
+            }, Component.translatable("mccitybuilder.design.tip"), () -> new ChooserScreen.Choices(Component.translatable("mccitybuilder.choose.design"),
+                    java.util.stream.IntStream.range(0, alts.size()).mapToObj(i -> Blueprints.altName(alts, i)).toList(), n, false));
         }
         if (modePickerShown()) yy = ui.buildModePicker(g, ix, yy - 2, iw, mx, my);
         // Survival huts: which builder takes the build order (decorations go through MineColonies' own window, which asks).

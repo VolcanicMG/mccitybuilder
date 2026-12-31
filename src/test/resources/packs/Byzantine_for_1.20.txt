@@ -350,15 +350,18 @@ C	-	wall:walls/wall_main/diag	OTHER	diag_m	false	walls/wall_main/diag_m2.bluepri
 C	-	wall:walls/wall_main/diag	OTHER	diag_m	false	walls/wall_main/diag_m3.blueprint	-1
 C	-	wall:walls/wall_main/footing	OTHER	footing_fill	false	walls/wall_main/footing_fill.blueprint	-1
 C	-	wall:walls/wall_main/footing	OTHER	footing_stone	false	walls/wall_main/footing_stone.blueprint	-1
-C	-	wall:walls/wall_small	GATE	gate	false	walls/wall_small/gate1.blueprint	0
-C	-	wall:walls/wall_small	GATE	gate	false	walls/wall_small/gate2.blueprint	0
-C	-	wall:walls/wall_small	GATE	gate	false	walls/wall_small/gate3.blueprint	0
+C	-	wall:walls/wall_small	GATE	gate	false	walls/wall_small/gate1.blueprint	-1
+C	-	wall:walls/wall_small	GATE	gate	false	walls/wall_small/gate2.blueprint	-1
+C	-	wall:walls/wall_small	GATE	gate	false	walls/wall_small/gate3.blueprint	-1
 C	-	wall:walls/wall_small	OTHER	coastal	false	walls/wall_small/coastal1.blueprint	-1
 C	-	wall:walls/wall_small	OTHER	coastal	false	walls/wall_small/coastal2.blueprint	-1
 C	-	wall:walls/wall_small	OTHER	coastal	false	walls/wall_small/coastal3.blueprint	-1
 C	-	wall:walls/wall_small	OTHER	diag	false	walls/wall_small/diag1.blueprint	-1
 C	-	wall:walls/wall_small	OTHER	diag	false	walls/wall_small/diag2.blueprint	-1
 C	-	wall:walls/wall_small	OTHER	diag	false	walls/wall_small/diag3.blueprint	-1
+C	-	wall:walls/wall_small	OTHER	walladapter	false	walls/wall_small/walladapter1.blueprint	-1
+C	-	wall:walls/wall_small	OTHER	walladapter	false	walls/wall_small/walladapter2.blueprint	-1
+C	-	wall:walls/wall_small	OTHER	walladapter	false	walls/wall_small/walladapter3.blueprint	-1
 C	-	wall:walls/wall_small	SLOPE	fourup	false	walls/wall_small/fourup1.blueprint	-1
 C	-	wall:walls/wall_small	SLOPE	fourup	false	walls/wall_small/fourup2.blueprint	-1
 C	-	wall:walls/wall_small	SLOPE	fourup	false	walls/wall_small/fourup3.blueprint	-1
@@ -374,9 +377,6 @@ C	-	wall:walls/wall_small	SLOPE	stair	false	walls/wall_small/stair3.blueprint	-1
 C	-	wall:walls/wall_small	SLOPE	twoup	false	walls/wall_small/twoup1.blueprint	-1
 C	-	wall:walls/wall_small	SLOPE	twoup	false	walls/wall_small/twoup2.blueprint	-1
 C	-	wall:walls/wall_small	SLOPE	twoup	false	walls/wall_small/twoup3.blueprint	-1
-C	-	wall:walls/wall_small	STRAIGHT	walladapter	false	walls/wall_small/walladapter1.blueprint	0
-C	-	wall:walls/wall_small	STRAIGHT	walladapter	false	walls/wall_small/walladapter2.blueprint	0
-C	-	wall:walls/wall_small	STRAIGHT	walladapter	false	walls/wall_small/walladapter3.blueprint	0
 C	-	wall:walls/wall_small	STRAIGHT	wallsmall	false	walls/wall_small/wallsmall1.blueprint	0
 C	-	wall:walls/wall_small	STRAIGHT	wallsmall	false	walls/wall_small/wallsmall2.blueprint	0
 C	-	wall:walls/wall_small	STRAIGHT	wallsmall	false	walls/wall_small/wallsmall3.blueprint	0
@@ -492,3 +492,6 @@ O	walls/wall_small/stair3.blueprint
 O	walls/wall_small/twoup1.blueprint
 O	walls/wall_small/twoup2.blueprint
 O	walls/wall_small/twoup3.blueprint
+O	walls/wall_small/walladapter1.blueprint
+O	walls/wall_small/walladapter2.blueprint
+O	walls/wall_small/walladapter3.blueprint

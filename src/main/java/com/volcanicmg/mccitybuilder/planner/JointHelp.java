@@ -35,6 +35,67 @@ public final class JointHelp {
     }
 
     /**
+     * A run slid over the ground beside its joint piece.
+     *
+     * @param out the run's direction out of the joint; @param at its {shift, depth, dy}
+     * @return the {shift, depth, dy} that put it {@code dx}, {@code dz} blocks from there, not yet {@link #bounded} (a run
+     * can't leave the joint piece's side: a depth of -1 is the farthest out)
+     */
+    public static int[] slid(int out, int[] at, int dx, int dz) {
+        int away = switch (out) {
+            case 0 -> dx;
+            case 1 -> dz;
+            case 2 -> -dx;
+            default -> -dz;
+        };
+        return new int[]{at[0] + (out % 2 == 0 ? dz : dx), at[1] - away, at[2]};
+    }
+
+    /** @return a run's {shift, depth, dy} within what is stored ({@link PieceLayoutAlign#parseAlign}) */
+    public static int[] bounded(int[] at) {
+        int shift = at[0], depth = at[1], dy = at[2];
+        int m = PieceLayoutAlign.DY_MAX;
+        return new int[]{Math.max(-16, Math.min(16, shift)), Math.max(-1, Math.min(32, depth)), Math.max(-m, Math.min(m, dy))};
+    }
+
+    /**
+     * Where a line first meets a block of a piece: from (px, py, pz) along (vx, vy, vz), in the piece's own cells.
+     *
+     * @return how far along (0 to 1 of the vector), or -1 when it meets none
+     */
+    public static double hit(PieceLayout.Grid g, double px, double py, double pz, double vx, double vy, double vz) {
+        double[] p = {px, py, pz}, v = {vx, vy, vz};
+        int[] n = {g.sx(), g.sy(), g.sz()}, c = new int[3], step = new int[3];
+        double t0 = 0, t1 = 1;
+        for (int k = 0; k < 3; k++) {
+            if (Math.abs(v[k]) < 1e-9) {
+                if (p[k] < 0 || p[k] >= n[k]) return -1;
+                continue;
+            }
+            double a = -p[k] / v[k], b = (n[k] - p[k]) / v[k];
+            t0 = Math.max(t0, Math.min(a, b));
+            t1 = Math.min(t1, Math.max(a, b));
+        }
+        if (t0 >= t1) return -1;
+        // Cell by cell through the box.
+        double t = t0;
+        double[] next = new double[3];
+        for (int k = 0; k < 3; k++) {
+            c[k] = Math.max(0, Math.min(n[k] - 1, (int) Math.floor(p[k] + v[k] * (t0 + 1e-9))));
+            step[k] = v[k] > 0 ? 1 : -1;
+            next[k] = Math.abs(v[k]) < 1e-9 ? Double.MAX_VALUE : (c[k] + (v[k] > 0 ? 1 : 0) - p[k]) / v[k];
+        }
+        while (true) {
+            if (g.id(c[0], c[1], c[2]) > 0) return t;
+            int k = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1 : 2;
+            t = next[k];
+            c[k] += step[k];
+            if (t > t1 || c[k] < 0 || c[k] >= n[k]) return -1;
+            next[k] += Math.abs(1 / v[k]);
+        }
+    }
+
+    /**
      * Alignment keys carry no case (an L's left and right share their first arm's keys), so clearing one case's keys
      * must spare those another case of the same joint piece uses at its own turn.
      *

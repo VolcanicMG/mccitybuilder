@@ -87,6 +87,11 @@ final class PackPieces {
         return g;
     }
 
+    private static int fixedGround(String path) {
+        int i = path.indexOf('/');
+        return Integer.parseInt(JointCases.builtIn(path.substring(0, i)).getOrDefault(com.volcanicmg.mccitybuilder.planner.PieceSets.GROUND + path.substring(i + 1), "0"));
+    }
+
     private static final Map<String, PieceLayout.Grid> GRIDS = new HashMap<>();
 
     private static PieceLayout.Grid readGrid(String path) throws IOException {
@@ -118,11 +123,14 @@ final class PackPieces {
                     votes.put(p, new Integer[]{r.tag == null ? 1 : r.tag, PieceLayoutGround.groundVote(r.sx, r.sy, r.sz, r.ids, r.py, r.tag,
                             "road".equals(com.volcanicmg.mccitybuilder.planner.PieceSets.tool(p.substring(p.indexOf('/') + 1))))});
                 }
-                OFFSETS = PieceLayoutGround.groundOffsets(votes, own);
+                Map<String, Integer> offs = PieceLayoutGround.groundOffsets(votes, own);
+                // The heights the mod's own files set, as in the game.
+                offs.replaceAll((p, o) -> o + fixedGround(p));
+                OFFSETS = offs;
             }
             Integer gao = OFFSETS.get(path);
             int base = groundTag(root) != null ? groundTag(root) : 1, off = gao != null ? gao : base;
-            return new PieceLayout.Grid(sx, sy, sz, ids, py - off, off - base);
+            return new PieceLayout.Grid(sx, sy, sz, ids, py - off, off - fixedGround(path) - base);
         }
     }
 

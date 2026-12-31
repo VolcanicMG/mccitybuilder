@@ -1,0 +1,6 @@
+back|walls/palisades/long.blueprint	1
+back|walls/palisades/short.blueprint	1
+back|infrastructure/retainingwall/wall/longdbl.blueprint	1
+back|infrastructure/retainingwall/wall/shortwide.blueprint	1
+back|infrastructure/retainingwall/wall/widearch.blueprint	1
+ground|walls/palisades/tower.blueprint	-3

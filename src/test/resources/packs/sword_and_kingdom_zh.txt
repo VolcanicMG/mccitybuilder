@@ -58,14 +58,14 @@ C	-	road:infrastructure/道路/other	STRAIGHT	沿岸道路【2】	false	infrastr
 C	-	wall:城墙	GATE	城墙[城门]	false	城墙/城墙[城门].blueprint	-1
 C	-	wall:城墙	OTHER	城墙[━╲]	false	城墙/城墙[━╲].blueprint	-1
 C	-	wall:城墙	OTHER	城墙[╲]	false	城墙/城墙[╲].blueprint	-1
+C	-	wall:城墙	SLOPE	城墙[▲]	false	城墙/城墙[▲].blueprint	-1
+C	-	wall:城墙	SLOPE	城墙[▲▲]	false	城墙/城墙[▲▲].blueprint	-1
 C	-	wall:城墙	STRAIGHT	城墙[∩]	false	城墙/城墙[∩].blueprint	0
 C	-	wall:城墙	STRAIGHT	城墙[∩‖]	false	城墙/城墙[∩‖].blueprint	0
 C	-	wall:城墙	STRAIGHT	城墙[∩∩∩]	false	城墙/城墙[∩∩∩].blueprint	0
 C	-	wall:城墙	STRAIGHT	城墙[∩∩∩‖]	false	城墙/城墙[∩∩∩‖].blueprint	0
 C	-	wall:城墙	STRAIGHT	城墙[━]	false	城墙/城墙[━].blueprint	0
 C	-	wall:城墙	STRAIGHT	城墙[━━━]	false	城墙/城墙[━━━].blueprint	0
-C	-	wall:城墙	STRAIGHT	城墙[▲]	false	城墙/城墙[▲].blueprint	0
-C	-	wall:城墙	STRAIGHT	城墙[▲▲]	false	城墙/城墙[▲▲].blueprint	0
 C	-	wall:城墙	TOWER	城墙[■]	false	城墙/城墙[■].blueprint	-1
 C	-	wall:城墙	TOWER	城墙[□]	false	城墙/城墙[□].blueprint	-1
 O	infrastructure/道路/3格道路【↑↑↑】.blueprint
@@ -78,3 +78,5 @@ O	infrastructure/道路/悬崖旋转楼梯【可连接】.blueprint
 O	infrastructure/道路/悬崖旋转楼梯【底】.blueprint
 O	城墙/城墙[━╲].blueprint
 O	城墙/城墙[╲].blueprint
+O	城墙/城墙[▲].blueprint
+O	城墙/城墙[▲▲].blueprint

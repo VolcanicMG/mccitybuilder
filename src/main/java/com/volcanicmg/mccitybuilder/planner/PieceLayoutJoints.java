@@ -52,7 +52,92 @@ public final class PieceLayoutJoints {
             }
         }
         if (best != null && best.depth() < 0) best = new Fit(edge, noContactShift(d, ja, sa, joint, straight, width, best.shift()), 0, -1);
-        return best;
+        Fit tip = best == null || best.match() >= TIP_BELOW ? null : tipFit(c, d, jb, joint, straight, width, run);
+        return tip == null ? best : tip;
+    }
+
+    // A run meeting a flat corner worse than this is tried on the corner's tip.
+    private static final double TIP_BELOW = 0.75;
+
+    /** @return whether the piece is only a deck (a road corner's surface, no railing or wall): it is met at its tips or not at all */
+    static boolean flat(Grid g) {
+        return g.sy() <= 3;
+    }
+
+    /**
+     * A flat road corner's arm narrower than the road (Sword and Kingdom's crescent: 3-wide tips on a 5-wide road) never
+     * holds half the run's cells at its tip, so the search ran the road on to where the bend is wide enough. The road
+     * belongs at the tip, its outer edge running on into the outside of the bend (Ethan's pick over centred: one long line
+     * unbroken instead of a step on both sides); a road no wider than the tip is centred on it.
+     *
+     * @return the run butting on the corner's first layer so; null when the joint isn't a flat
+     * corner open toward {@code d}, or the run can't stand there
+     */
+    static Fit tipFit(int[] c, int d, int[] jb, Grid joint, Grid straight, int width, int run) {
+        if (!flat(joint) || (cornerSides(joint) & 1 << d) == 0) return null;
+        int si = straight.inset((d + 2) % 4), edge = reach(c, d, jb), ref = d % 2 == 0 ? c[1] : c[0];
+        int[] sbox0 = boxes(c, d, edge, List.of(run), width, 0).get(0);
+        int ja = (d % 2 == 0 ? jb[1] : jb[0]) - ref, sa = (d % 2 == 0 ? sbox0[1] : sbox0[0]) - ref;
+        Set<Long> S = visible(straight.profile((d + 2) % 4, si, sa, false), straight), J = visible(joint.profile(d, 0, ja, false), joint);
+        if (S.isEmpty() || J.isEmpty()) return null;
+        int[] j = span(J), r = span(S);
+        // The bend's outside is the side away from the corner's other arm.
+        int other = cornerSides(joint) & ~(1 << d);
+        int s = r[1] - r[0] <= j[1] - j[0] ? Math.floorDiv(j[0] + j[1] - r[0] - r[1], 2) : (other & 3) != 0 ? j[0] - r[0] : j[1] - r[1];
+        double m = contact(J, S, s, true);
+        if (m == 0 || destructiveAt(c, d, jb, joint, straight, width, run, s, 0)) return null;
+        return new Fit(edge - si, s, m, 0);
+    }
+
+    // The least and the greatest lateral coordinate of a profile.
+    private static int[] span(Set<Long> p) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (long v : p) {
+            lo = Math.min(lo, (int) (v & 0xFFFF));
+            hi = Math.max(hi, (int) (v & 0xFFFF));
+        }
+        return new int[]{lo, hi};
+    }
+
+    /**
+     * How well a run's end {@code S} (moved by {@code shift}) meets the joint's layer {@code J}: their Jaccard match, 0 when under half
+     * the run's cells meet a block. On a flat corner the narrower of the two decides, by the share of it that is met.
+     */
+    static double contact(Set<Long> J, Set<Long> S, int shift, boolean flat) {
+        int hit = 0;
+        for (long v : S) if (J.contains(v + shift)) hit++;
+        int least = flat ? Math.min(S.size(), J.size()) : S.size();
+        if (least == 0 || hit * 2 < least) return 0;
+        return flat ? (double) hit / least : jaccard(J, S, shift);
+    }
+
+    // Per joint grid, the open sides of a corner (0: no corner, or unclear).
+    private static final java.util.Map<Grid, Integer> CORNERS = new java.util.HashMap<>();
+
+    /** @return a corner's two open sides as seen from above (bits 1 east, 2 south, 4 west, 8 north), or 0 when its shape reads as anything else */
+    public static int cornerSides(Grid joint) {
+        Integer v = CORNERS.get(joint);
+        if (v == null) {
+            if (CORNERS.size() > 5_000) CORNERS.clear();
+            int s = PieceSets.shape(joint, true);
+            v = PieceSets.shapeRole(s) == PieceSets.Role.CORNER ? s & 15 : 0;
+            CORNERS.put(joint, v);
+        }
+        return v;
+    }
+
+    /**
+     * A flat road corner whose shape is plain from above stands with its open sides toward the runs. Contact alone took
+     * Sword and Kingdom's crescent the wrong way round: the back of its bend is a longer edge than its tips.
+     *
+     * @param unturned the corner piece at turn 0
+     * @return the turn, or -1 when the shape doesn't say
+     */
+    public static int shapeTurn(Grid unturned, List<Integer> outs) {
+        int s = flat(unturned) ? cornerSides(unturned) : 0, want = 0;
+        for (int o : outs) want |= 1 << o;
+        for (int k = 0; s != 0 && k < 4; k++) if (((s << k | s >> 4 - k) & 15) == want) return k;
+        return -1;
     }
 
     /**
@@ -330,6 +415,7 @@ public final class PieceLayoutJoints {
     public static void clearCache() {
         FITS.clear();
         SCORES.clear();
+        CORNERS.clear();
     }
 
     /**

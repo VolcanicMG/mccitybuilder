@@ -3273,7 +3273,7 @@ public final class SelfCheck {
         check(PieceSets.fileName("Sword and Kingdom").equals("Sword_and_Kingdom") && PieceSets.fileName("Colonial").equals("Colonial"), "an ASCII-only pack keeps its plain name");
         check(PieceSets.fileName("\u5251\u4e0e\u738b\u56fd\u98ce\u683c").equals("______-f96960dd"), "a non-Latin pack name gets its hash: " + PieceSets.fileName("\u5251\u4e0e\u738b\u56fd\u98ce\u683c"));
         check(!PieceSets.fileName("\u4e00\u4e8c\u4e09\u56db\u4e94\u516d").equals(PieceSets.fileName("\u5251\u4e0e\u738b\u56fd\u98ce\u683c")), "two six-character non-Latin names don't share a file");
-        check(!PieceSets.builtIn("\u5251\u4e0e\u738b\u56fd\u98ce\u683c").isEmpty() && PieceSets.builtIn("\u4e00\u4e8c\u4e09\u56db\u4e94\u516d").isEmpty(), "the Chinese Sword and Kingdom built-ins load for that pack only");
+        check(PieceSets.builtIn("\u4e00\u4e8c\u4e09\u56db\u4e94\u516d").isEmpty(), "a pack without built-ins has none");
         int files = 0, keys = 0, checked = 0;
         try (var dir = Files.list(Path.of("src/main/resources/mccitybuilder/alignments"))) {
             for (Path f : (Iterable<Path>) dir.sorted()::iterator) {
@@ -3290,7 +3290,7 @@ public final class SelfCheck {
                 for (String line : Files.readAllLines(f)) {
                     String[] kv = line.split("\t");
                     check(kv.length == 2 && !kv[1].isBlank(), name + ": 'key TAB value' lines only: " + line);
-                    check(kv[0].matches("(align|joint|tool)\\|.*|(road|wall):[^|]+\\|[A-Z]+"), name + ": unknown key kind: " + kv[0]);
+                    check(kv[0].matches("(align|joint|tool|piece|back|ground)\\|.*|(road|wall):[^|]+\\|[A-Z]+"), name + ": unknown key kind: " + kv[0]);
                     keys++;
                     if (fixtureOf.containsKey(name)) {
                         if (kv[0].matches("(road|wall):[^|]+\\|[A-Z]+")) check(groups.contains(kv[0].substring(0, kv[0].lastIndexOf('|')) + "|" + kv[1]), name + ": role pick names no group of its family: " + line);
@@ -3316,6 +3316,68 @@ public final class SelfCheck {
         System.out.println("CityBuilder self-check: built-in settings, " + files + " files, " + keys + " keys, " + checked + " piece paths checked against fixtures; " + rows + " tuned-joint ratchet rows");
     }
 
+    /**
+     * Sword and Kingdom's crescent corner (12x12, 3-wide tips west and north) with its 3- and 5-wide roads: it stands with
+     * its tips toward the roads (its back, the longer edge, matched more blocks), each road on a tip with its outer edge
+     * running on into the outside of the bend, not run into the bend.
+     */
+    private static void crescentCorner() {
+        String[] top = {".........111", ".........111", ".........111", "........1111", "........1111", "........1111", ".......11111", "......11111.", "...11111111.", "1111111111..", "111111111...", "1111111....."};
+        int[] ids = new int[2 * 144];
+        for (int i = 0; i < 288; i++) ids[i] = top[i % 144 / 12].charAt(i % 12) == '1' ? 1 : 0;
+        var corner = new com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid(12, 2, 12, ids, 0);
+        for (int wide : new int[]{3, 5}) {
+            int[] r = new int[2 * 20 * wide];
+            java.util.Arrays.fill(r, 1);
+            var road = new com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid(20, 2, wide, r, 0);
+            for (int[] outs : new int[][]{{2, 3}, {2, 1}, {0, 1}, {0, 3}}) {
+                int t = com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.shapeTurn(corner, List.of(outs[0], outs[1]));
+                check(t >= 0 && com.volcanicmg.mccitybuilder.planner.PieceLayoutJoints.cornerSides(corner.turned(t)) == (1 << outs[0] | 1 << outs[1]), "crescent: turned with its tips toward the roads");
+                var g = corner.turned(t);
+                int[] c = {0, 0}, jb = com.volcanicmg.mccitybuilder.planner.PieceLayout.centred(c, 12, 12);
+                for (int o : outs) {
+                    var f = com.volcanicmg.mccitybuilder.planner.PieceLayout.fit(c, o, jb, g, road.turned(o), wide, 20, Math.max(3, wide));
+                    int[] b = com.volcanicmg.mccitybuilder.planner.PieceLayout.boxes(c, o, f.off(), List.of(20), wide, f.shift()).get(0);
+                    int lat = o % 2 == 0 ? 1 : 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                    for (int i = 0; i < 12; i++) {
+                        int x = o == 0 ? 11 : o == 2 ? 0 : i, z = o == 1 ? 11 : o == 3 ? 0 : i;
+                        if (g.id(x, 0, z) <= 0) continue;
+                        lo = Math.min(lo, jb[lat] + i);
+                        hi = Math.max(hi, jb[lat] + i);
+                    }
+                    boolean beside = b[2] < jb[0] || b[0] > jb[2] || b[3] < jb[1] || b[1] > jb[3];
+                    // Outside of the bend: away from the other arm.
+                    int other = o == outs[0] ? outs[1] : outs[0];
+                    check(f.depth() == 0 && beside && (other < 2 ? b[lat] == lo : b[lat + 2] == hi), "crescent: a " + wide + "-wide road flush with the outside of the tip toward " + o + " (" + java.util.Arrays.toString(b) + ", tip " + lo + ".." + hi + ")");
+                    check(com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign.fitAt(c, o, jb, g, road.turned(o), wide, 20, f.shift(), 0).match() > 0.9, "crescent: placed there by hand it touches as well");
+                    check(com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign.fitAt(c, o, com.volcanicmg.mccitybuilder.planner.PieceLayout.centred(c, 12, 12), corner.turned(t + 2), road.turned(o), wide, 20, f.shift(), 0).match() < 0.9, "crescent: its back is no tip");
+                }
+            }
+        }
+    }
+
+    /** The joint editor's mouse: a dragged piece follows the ground cell under the cursor, the line of sight finds the block it meets. */
+    private static void jointDrag() {
+        int[] at = {2, 1, 0}, c = {0, 0};
+        for (int o = 0; o < 4; o++) {
+            // Its box really moves by the drag (depth 1 less = one block farther out).
+            int[] to = com.volcanicmg.mccitybuilder.planner.JointHelp.slid(o, at, o == 0 ? 1 : o == 2 ? -1 : 3, o == 1 ? 1 : o == 3 ? -1 : 3);
+            int[] a = com.volcanicmg.mccitybuilder.planner.PieceLayout.boxes(c, o, 9 - at[1], List.of(8), 5, at[0]).get(0), b = com.volcanicmg.mccitybuilder.planner.PieceLayout.boxes(c, o, 9 - to[1], List.of(8), 5, to[0]).get(0);
+            check(b[0] - a[0] == (o == 0 ? 1 : o == 2 ? -1 : 3) && b[1] - a[1] == (o == 1 ? 1 : o == 3 ? -1 : 3), "joint drag: a run toward " + o + " follows the cursor (" + (b[0] - a[0]) + "," + (b[1] - a[1]) + ")");
+        }
+        int[] far = com.volcanicmg.mccitybuilder.planner.JointHelp.bounded(com.volcanicmg.mccitybuilder.planner.JointHelp.slid(0, at, 90, -90));
+        check(far[0] == -16 && far[1] == -1, "joint drag: kept within what is stored");
+        int[] ids = new int[27];
+        ids[(0 * 3 + 1) * 3 + 2] = 5;
+        ids[(2 * 3 + 0) * 3 + 0] = 5;
+        var g = new com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid(3, 3, 3, ids, 0);
+        double t = com.volcanicmg.mccitybuilder.planner.JointHelp.hit(g, 2.5, 10, 1.5, 0, -20, 0);
+        check(Math.abs(t - 0.45) < 1e-6, "joint pick: straight down onto a block's top (" + t + ")");
+        check(com.volcanicmg.mccitybuilder.planner.JointHelp.hit(g, 1.5, 10, 1.5, 0, -20, 0) == -1 && com.volcanicmg.mccitybuilder.planner.JointHelp.hit(g, 9, 10, 9, 0, -20, 0) == -1, "joint pick: through the gaps and beside the piece");
+        double sl = com.volcanicmg.mccitybuilder.planner.JointHelp.hit(g, -3, 5.5, 0.5, 6, -6, 0);
+        check(sl > 0 && Math.abs(-3 + 6 * sl - 0) < 1e-6, "joint pick: aslant onto the nearest block (" + sl + ")");
+    }
+
     /** @return an x-run box sx long, sz wide, 6 high: floor (optional), side walls, a 2-high way through, roof (optional) */
     private static com.volcanicmg.mccitybuilder.planner.PieceLayout.Grid bore(int sx, int sz, boolean floor, boolean roof) {
         int[] ids = new int[sx * 6 * sz];
@@ -3332,6 +3394,15 @@ public final class SelfCheck {
      * direction beats everything and turns end pieces of the road's width along.
      */
     private static void runDirections() {
+        // Pieces a pack drew the other way round: only those marked turn, their run and width stay; Byzantine's file reads.
+        List<PieceSets.Piece> pal = List.of(new PieceSets.Piece("walls/palisades/long.blueprint", "long", 0, 25, 6, 5), new PieceSets.Piece("walls/palisades/other.blueprint", "other", 0, 8, 6, 5));
+        Map<String, String> byz = PieceSets.builtIn("Byzantine_for_1.20");
+        for (var g : PieceSets.classify(pal, Map.of(), byz).get("wall:walls/palisades").straights())
+            for (var p : g.pieces()) check(p.nativeDir() == (p.base().equals("long") ? 2 : 0) && p.run() == p.sx() && p.across() == 5, "a piece drawn the other way round: " + p);
+        check(PieceSets.builtIn("Shogun").containsKey(PieceSets.BACK + "walls/palisades/long.blueprint"), "Shogun's palisades are Byzantine's");
+        check(PieceLayoutHeights.builtLevel(59, 5, 64) == 64 && PieceLayoutHeights.builtLevel(64, 5, 64) == 64 && PieceLayoutHeights.builtLevel(67, -3, 64) == 64
+                && PieceLayoutHeights.builtLevel(66, 5, 64) == 66, "a joint built before its height was corrected keeps its arm's level");
+        check(byz.keySet().stream().filter(k -> k.startsWith(PieceSets.BACK)).count() == 5 && Integer.parseInt(byz.get(PieceSets.GROUND + "walls/palisades/tower.blueprint")) == -3, "Byzantine's built-in settings");
         int tx = PieceSets.TUNNEL_X, tz = PieceSets.TUNNEL_Z, both = tx | tz;
         var t = bore(12, 14, true, true);
         check((PieceSets.shape(t, true) & both) == tx && (PieceSets.shape(t.turned(1), true) & both) == tz, "a tunnel runs along its way through");
@@ -3379,7 +3450,7 @@ public final class SelfCheck {
                 {"halfincline", "SLOPE"}, {"upone", "SLOPE"}, {"endwalker", "END"}, {"cornerin", "INNER"}, {"insideturn", "INNER"}, {"outsideturn", "CORNER"},
                 {"3-lane road【long】", "STRAIGHT"}, {"3-lane road【short】", "STRAIGHT"}, {"3-lane road【curve】", "CORNER"},
                 {"3-lane road【↑↑】", "SLOPE"}, {"3 or 5-lane wide intersection【1】", "CROSS"}, {"5-lane road【grade separation】", "OTHER"},
-                {"city wall[━]", "STRAIGHT"}, {"city wall[━━━]", "STRAIGHT"}, {"city wall[╲]", "OTHER"}, {"city wall[gate]", "GATE"},
+                {"city wall[━]", "STRAIGHT"}, {"city wall[━━━]", "STRAIGHT"}, {"city wall[▲]", "SLOPE"}, {"城墙[▲▲]", "SLOPE"}, {"brickwallincrease", "SLOPE"}, {"walladapter", "OTHER"}, {"city wall[╲]", "OTHER"}, {"city wall[gate]", "GATE"},
                 {"city wall[■]", "OTHER"}, {"Cliff spiral staircase【Bottom】", "SLOPE"}, {"guardtower3", "TOWER"}, {"rampart", "OTHER"}, {"quartercline", "SLOPE"}, {"decline_long", "SLOPE"},
                 {"recline_bench", "OTHER"}, {"clinic", "OTHER"}};
         for (String[] r : roles) check(PieceSets.role(r[0]).name().equals(r[1]), "role of " + r[0] + ": " + PieceSets.role(r[0]));
@@ -3515,6 +3586,8 @@ public final class SelfCheck {
                 && forum.roles().values().stream().flatMap(List::stream).noneMatch(g -> g.base().equals("lamp")), "role / variant / excluded overrides: " + forum);
         check(PieceSets.classify(set).isEmpty(), "an unknown folder is no set without its override");
         runDirections();
+        crescentCorner();
+        jointDrag();
         // Completeness: the slots a tool's set has, and which a family lacks.
         check(PieceSets.missing("road", r -> r == PieceSets.Role.STRAIGHT || r == PieceSets.Role.CORNER)
                 .equals(List.of(PieceSets.Role.TEE, PieceSets.Role.CROSS, PieceSets.Role.END))

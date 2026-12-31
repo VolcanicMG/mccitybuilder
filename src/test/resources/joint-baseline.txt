@@ -1,4 +1,8 @@
-throughArmsAligned fortress walls|T-cross|walls/wall/intersection.blueprint|7cf40cd0x16|2:cea57abe:8,-2,0|0:cea57abe:9,-1,-1|1:4cecd2c6:5,3,-1	throughArmsAligned fortress walls L1|T-cross
-throughArmsAligned fortress walls|T-cross|walls/wall/intersection.blueprint|7cf40cd0x16|2:d193b900:8,2,0|0:d193b900:9,0,0|1:e302c054:5,2,0	throughArmsAligned fortress walls L3|T-cross
 throughArmsAligned fortress walls|T-flipped-cross|walls/wall/intersection.blueprint|19cb212x16|2:19911be2:8,1,0|0:19911be2:9,-1,0|1:6628040e:5,3,0	throughArmsAligned fortress walls L3|T-flipped-cross
-throughArmsAligned fortress walls|T-flipped-cross|walls/wall/intersection.blueprint|19cb212x16|2:2131c8a4:8,2,-1|0:2131c8a4:9,3,0|1:2e79679c:5,-1,0	throughArmsAligned fortress walls L1|T-flipped-cross
+throughArmsAligned fortress walls|cross-flipped|walls/wall/intersection.blueprint|5f9418dcx8|2:2131c8a4:4,3,0|0:2131c8a4:5,-2,0|1:2e79679c:9,-1,0|3:4cecd2c6:8,3,0	throughArmsAligned fortress walls L1|cross-flipped
+throughArmsAligned fortress walls|cross|walls/wall/intersection.blueprint|5f9418dcx8|2:fc16963e:4,-1,0|0:fc16963e:5,3,0|1:3ae26e46:9,-1,0|3:6eaf9a9c:8,-1,0	throughArmsAligned fortress walls L2|cross
+wallCornerTurns fortress walls|L-left-arrive|walls/corner/corner1.blueprint|e42c4a87x16|2:cea57abe:8,0,0|3:4cecd2c6:5,0,0	wallCornerTurns fortress walls L1|L-left-arrive
+wallCornerTurns fortress walls|L-left-flipped-leave|walls/corner/corner1.blueprint|e42c4a87x16|2:cea57abe:8,0,0|3:4cecd2c6:5,0,0	wallCornerTurns fortress walls L1|L-left-flipped-leave
+wallCornerTurns fortress walls|L-right-arrive|walls/corner/corner1.blueprint|4b09e975x16|2:cea57abe:5,0,0|1:2e79679c:8,0,0	wallCornerTurns fortress walls L1|L-right-arrive
+wallCornerTurns fortress walls|L-right-flipped-leave|walls/corner/corner1.blueprint|4b09e975x16|2:cea57abe:5,0,0|1:2e79679c:8,0,0	wallCornerTurns fortress walls L1|L-right-flipped-leave
+wallCornerTurns sandstone walls/basic|L-right-flipped-inner|walls/basic/corner_inner.blueprint|aa02382fx7|2:494b4c00:6,0,0|1:1dcb7df8:3,0,0	wallCornerTurns sandstone walls/basic L0|L-right-flipped-inner

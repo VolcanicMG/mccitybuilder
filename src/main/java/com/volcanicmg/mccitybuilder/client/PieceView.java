@@ -36,6 +36,9 @@ final class PieceView {
     private static final Map<String, Map<RenderType, VertexBuffer>> baked = new HashMap<>();
     static float yaw = 30, pitch = 25, zoom = 1;
     static boolean dragging;
+    /** The next scene holds still, moved this far off the box's middle (GUI pixels): the joint editor's. */
+    static boolean still;
+    static float panX, panY;
     private static long last;
     // Set by a resource reload (maybe off the render thread): the baked UVs are stale, rebake on the next draw.
     static volatile boolean stale;
@@ -366,7 +369,7 @@ final class PieceView {
     static Matrix4f renderScene(GuiGraphics g, List<Part> parts, float[] bounds, java.util.function.BiConsumer<PoseStack, net.minecraft.client.renderer.MultiBufferSource> extra,
                                 float[] lift, float[] grow, int x, int y, int w, int h) {
         long now = System.currentTimeMillis();
-        if (!dragging && last != 0) yaw += Math.min(100, now - last) * 0.01f;
+        if (!dragging && !still && last != 0) yaw += Math.min(100, now - last) * 0.01f;
         last = now;
         if (stale) {
             stale = false;
@@ -378,7 +381,7 @@ final class PieceView {
         g.enableScissor(x, y, x + w, y + h);
         PoseStack pose = g.pose();
         pose.pushPose();
-        pose.translate(x + w / 2f, y + h / 2f, 400);
+        pose.translate(x + w / 2f + (still ? panX : 0), y + h / 2f + (still ? panY : 0), 400);
         pose.scale(scale, -scale, scale);
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));

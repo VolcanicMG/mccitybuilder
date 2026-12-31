@@ -26,7 +26,8 @@ import static com.volcanicmg.mccitybuilder.client.JointEditorDraw.*;
  * auto. Adjustments show in the planned walls at once; Close drops what wasn't saved. A case list (with the joint
  * check's verdicts) steps through the family's joints; Auto-align drops the saved settings and reruns the search,
  * Try next best steps through the search's ranked candidates, the arrow keys nudge the run (left / right sideways, up /
- * down depth), PgUp / PgDn move its end piece up / down, R turns the joint piece, Copy to mirrored case carries an L
+ * down depth), PgUp / PgDn move its end piece up / down, R turns the joint piece, every piece can be dragged with the
+ * mouse in the 3D view ({@link JointEditorMouse}), Copy to mirrored case carries an L
  * corner's settings to the other hand. An overlap that breaks blocks is saved only after the player confirms it. The
  * same screen in check mode ({@link #openCheck}) lists every joint case of a family with its verdict and a Fix button.
  * By default the editor is the plain fixing mode ({@link JointEditorDraw#drawSimple}): the case list, a big 3D close-up,
@@ -60,20 +61,20 @@ final class JointEditorScreen extends Screen {
     String note;
     long noteUntil;
     int[] view;
-    boolean drag;
+    final JointEditorMouse mouse = new JointEditorMouse(this);
+    // The joint piece is the one to adjust, not run runSel.
+    boolean jointSel;
     // Check mode (the joint check list) and the verdicts per case (null = recompute).
     boolean checking;
     int scroll;
-    Map<Case, Verdict> status;
+    Map<Case, Verdict> status, checked;
     long statusAt;
-    // The expert controls (More) instead of the fixing mode; the 3D view's projection and each arm's centre on screen.
+    // The expert controls (More) instead of the fixing mode; the 3D view's projection.
     boolean more;
     // The side panel this frame (the wheel scrolls its body there), and its body's scroll per mode (0 simple, 1 advanced).
     int[] panelBox;
     final int[] bodyScroll = new int[2];
     org.joml.Matrix4f toGui;
-    final List<float[]> armAt = new ArrayList<>();
-    double pressX, pressY;
 
     /** One joint case of the family: a joint role laid out in one of {@link #CASES}, its walls facing as {@link #faces}. */
     record Case(int role, int kase, int faces) {
@@ -152,6 +153,7 @@ final class JointEditorScreen extends Screen {
 
     /** Runs a change that drops the unsaved adjustments: at once without any, else after "Discard N unsaved changes?". */
     void confirm(Runnable change) {
+        mouse.release();
         if (drafts.isEmpty()) {
             change.run();
             return;
@@ -295,7 +297,7 @@ final class JointEditorScreen extends Screen {
             pack = packs.get(Math.floorMod(packs.indexOf(pack) + d, packs.size()));
             fam = null;
             dropDrafts();
-        }));
+        }), () -> new ChooserScreen.Choices(Component.translatable("mccitybuilder.choose.pack"), packs, Math.max(0, packs.indexOf(pack)), true));
         List<String> fams = new ArrayList<>();
         boolean keysLoading = false;
         for (String t : new String[]{"wall", "road"}) {
@@ -312,44 +314,44 @@ final class JointEditorScreen extends Screen {
         iy = picker(g, ix, iy, iw, Component.translatable("mccitybuilder.align.family", fam == null ? "-" : folderName(fam)).getString(), mx, my, d -> confirm(() -> {
             if (!fams.isEmpty()) fam = fams.get(Math.floorMod(fams.indexOf(fam) + d, fams.size()));
             dropDrafts();
-        }));
+        }), () -> ChooserScreen.sets(fams, fam));
         return iy;
     }
 
-    /** The top-down map: columns by their top block's map colour, the joint's box (yellow), runs (green, cyan selected, red destructive, orange a deliberate overlap: hover says so). */
+    /**
+     * The top-down map: columns by their top block's map colour, the joint's box (yellow), runs (green, cyan selected, red destructive, orange a
+     * deliberate overlap: hover says so), the piece under the cursor white. {@link JointEditorMouse} drags its pieces and the map.
+     */
     void map(GuiGraphics g, Layout lay, int x, int y, int w, int h, int mx, int my) {
         VanillaUi.slot(g, x, y, w, h);
         // Long runs reach past the map: clipped to it.
         g.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
-        int r = 16, cell = Math.max(2, Math.min((w - 4) / (2 * r + 1), (h - 4) / (2 * r + 1))), ox = x + w / 2, oz = y + h / 2;
-        column(g, lay.joint, lay.jb[0], lay.jb[1], ox, oz, cell, r);
-        for (Run rn : lay.runs) for (int[] b : runBoxes(lay, rn)) column(g, rn.grid(), b[0], b[1], ox, oz, cell, r);
-        box(g, lay.jb, ox, oz, cell, 0xFFFFE040);
+        int cell = mouse.map(x, y, w, h), ox = mouse.mapOx(), oz = mouse.mapOz();
+        int[] clip = {x, y, x + w, y + h};
+        column(g, lay.joint, lay.jb[0], lay.jb[1], ox, oz, cell, clip);
+        for (Run rn : lay.runs) for (int[] b : runBoxes(lay, rn)) column(g, rn.grid(), b[0], b[1], ox, oz, cell, clip);
+        int over = modal.open() ? JointEditorMouse.NONE : mouse.overMap(lay, mx, my);
+        box(g, lay.jb, ox, oz, cell, over == JointEditorMouse.JOINT ? 0xFFFFFFFF : jointSel ? 0xFF40E0FF : 0xFFFFE040);
         for (int i = 0; i < lay.runs.size(); i++) {
             Run rn = lay.runs.get(i);
-            int fi = i;
-            int[] b = runBoxes(lay, rn).get(0);
-            box(g, b, ox, oz, cell, rn.bad() ? 0xFFFF4040 : rn.chosen() ? JointEditorDraw.MAP_CHOSEN : i == runSel ? 0xFF40E0FF : 0xFF40E040);
-            Hit hit = new Hit(Math.max(x, ox + b[0] * cell), Math.max(y, oz + b[1] * cell), Math.min(x + w, ox + (b[2] + 1) * cell) - Math.max(x, ox + b[0] * cell),
-                    Math.min(y + h, oz + (b[3] + 1) * cell) - Math.max(y, oz + b[1] * cell), () -> runSel = fi);
-            hits.add(hit);
-            if (rn.chosen() && in(mx, my, hit.x(), hit.y(), hit.w(), hit.h())) hoverTip = Component.translatable(word("mccitybuilder.fix.arm.chosen.tip")).getString();
+            box(g, runBoxes(lay, rn).get(0), ox, oz, cell, over == i ? 0xFFFFFFFF : rn.bad() ? 0xFFFF4040 : rn.chosen() ? JointEditorDraw.MAP_CHOSEN : i == runSel && !jointSel ? 0xFF40E0FF : 0xFF40E040);
+            if (rn.chosen() && over == i) hoverTip = Component.translatable(word("mccitybuilder.fix.arm.chosen.tip")).getString();
         }
         g.disableScissor();
     }
 
-    static void column(GuiGraphics g, PieceLayout.Grid p, int px, int pz, int ox, int oz, int cell, int r) {
+    private static void column(GuiGraphics g, PieceLayout.Grid p, int px, int pz, int ox, int oz, int cell, int[] clip) {
         for (int x = 0; x < p.sx(); x++)
-            for (int z = 0; z < p.sz(); z++)
+            for (int z = 0; z < p.sz(); z++) {
+                int sx = ox + (px + x) * cell, sy = oz + (pz + z) * cell;
+                if (sx + cell <= clip[0] || sy + cell <= clip[1] || sx >= clip[2] || sy >= clip[3]) continue;
                 for (int y = p.sy() - 1; y >= 0; y--) {
                     int id = p.id(x, y, z);
                     if (id <= 0) continue;
-                    int wx = px + x, wz = pz + z;
-                    if (Math.abs(wx) > r || Math.abs(wz) > r) break;
-                    int c = BuiltInRegistries.BLOCK.byId(id - 1).defaultMapColor().col;
-                    g.fill(ox + wx * cell, oz + wz * cell, ox + (wx + 1) * cell, oz + (wz + 1) * cell, 0xFF000000 | c);
+                    g.fill(sx, sy, sx + cell, sy + cell, 0xFF000000 | BuiltInRegistries.BLOCK.byId(id - 1).defaultMapColor().col);
                     break;
                 }
+            }
     }
 
     static void box(GuiGraphics g, int[] b, int ox, int oz, int cell, int c) {
@@ -519,6 +521,11 @@ final class JointEditorScreen extends Screen {
             int pick = PieceLayoutJoints.pickTurn(contact, floor, shape);
             t = closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, floor, shape, closedRun, weakest) : pick;
             fixTurn = t != pick;
+            int shaped = roadCorner ? PieceLayoutJoints.shapeTurn(PieceCatalogGrids.gridFor(pack, jp.path(), 0), outList) : -1;
+            if (shaped >= 0 && shaped != t) {
+                t = shaped;
+                fixTurn = false;
+            }
         }
         PieceLayout.Grid jg = PieceCatalogGrids.gridFor(pack, jp.path(), t);
         Blueprint jbp = PieceCatalog.rotated(pack, jp.path(), t);
@@ -572,9 +579,52 @@ final class JointEditorScreen extends Screen {
 
     /** {@link #adjust} with its end piece moved {@code dDy} blocks up (down when negative) from the joint's level. */
     void adjust(Run r, int dShift, int dDepth, int dDy) {
-        int[] cur = drafts.getOrDefault(r.key(), new int[]{r.fit().shift(), r.fit().depth(), r.fit().dy()});
-        int m = PieceLayoutAlign.DY_MAX;
-        setDraft(r, new int[]{Math.max(-16, Math.min(16, cur[0] + dShift)), Math.max(-1, Math.min(32, cur[1] + dDepth)), Math.max(-m, Math.min(m, cur[2] + dDy))});
+        int[] cur = at(r);
+        setDraft(r, com.volcanicmg.mccitybuilder.planner.JointHelp.bounded(new int[]{cur[0] + dShift, cur[1] + dDepth, cur[2] + dDy}));
+    }
+
+    /** @return a run's {shift, depth, dy} now, unsaved changes counted */
+    int[] at(Run r) {
+        return drafts.getOrDefault(r.key(), new int[]{r.fit().shift(), r.fit().depth(), r.fit().dy()}).clone();
+    }
+
+    /** The piece to adjust: a run's index, or {@link JointEditorMouse#JOINT}. */
+    void pieceSel(int i) {
+        jointSel = i == JointEditorMouse.JOINT;
+        if (!jointSel) runSel = i;
+    }
+
+    // Per run (its key) where the joint piece's moves would put it had it no limits: moved back, the joint finds a run it pulled along where it was.
+    private final Map<String, int[]> wanted = new HashMap<>();
+
+    /** @return where each run stands for a move of the joint piece ({@link #wanted}, else {@link #at}) */
+    List<int[]> forJoint(List<Run> runs) {
+        List<int[]> out = new ArrayList<>();
+        for (Run r : runs) out.add(wanted.getOrDefault(r.key(), at(r)).clone());
+        return out;
+    }
+
+    /** Moves the joint piece {@code dx}, {@code dz} blocks and {@code up}: each run the other way against it, from where they stood ({@link #forJoint}). */
+    void moveJoint(List<Run> runs, List<int[]> at, int dx, int dz, int up) {
+        for (int i = 0; i < runs.size(); i++) {
+            int[] to = com.volcanicmg.mccitybuilder.planner.JointHelp.slid(runs.get(i).out(), at.get(i), -dx, -dz);
+            to[2] -= up;
+            setDraft(runs.get(i), com.volcanicmg.mccitybuilder.planner.JointHelp.bounded(to));
+            wanted.put(runs.get(i).key(), to);
+        }
+    }
+
+    /** One block of {@link #moveJoint}, the way (sx, sy) points on screen; the runs stay put in the view. */
+    void nudgeJoint(Layout lay, int sx, int sy) {
+        int[] d = mouse.step(sx, sy);
+        moveJoint(lay.runs(), forJoint(lay.runs()), d[0], d[1], 0);
+        mouse.offX += d[0];
+        mouse.offZ += d[1];
+    }
+
+    /** The joint piece {@code up} blocks higher against its runs (they are stored against it: each goes the other way). */
+    void liftJoint(Layout lay, int up) {
+        moveJoint(lay.runs(), forJoint(lay.runs()), 0, 0, up);
     }
 
     /**
@@ -582,6 +632,7 @@ final class JointEditorScreen extends Screen {
      * overlap (so the player sees it; Save asks before keeping it).
      */
     void setDraft(Run r, int[] n) {
+        wanted.remove(r.key());
         // The joint's auto turn and a wall L's frame are scored with the drafts applied: a nudge that lowers the match (a
         // raised end piece always does) would pick another turn / frame whose runs have other keys, and the draft would
         // vanish. The first draft pins both as shown (Save then keeps the turn, as Auto-fix does).
@@ -613,6 +664,8 @@ final class JointEditorScreen extends Screen {
     void dropDrafts() {
         status = null;
         drafts.clear();
+        wanted.clear();
+        mouse.offX = mouse.offZ = 0;
         unpin();
         PieceCatalogSetup.clearDrafts();
     }
@@ -668,6 +721,7 @@ final class JointEditorScreen extends Screen {
     void reset(Run r) {
         status = null;
         drafts.remove(r.key());
+        wanted.remove(r.key());
         if (drafts.isEmpty()) unpin();
         PieceCatalogSetup.draftAlignment(pack, r.key(), null);
         PieceCatalogSetup.setAlignment(pack, r.key(), null);
@@ -888,6 +942,8 @@ final class JointEditorScreen extends Screen {
 
     /** @return the verdict per case, recomputed after a change (and every second while pieces still load) */
     Map<Case, Verdict> verdicts(List<Case> cs) {
+        // Checking every case again per dragged block would stutter: the marks follow when the piece is let go.
+        if (status == null && mouse.dragging() && checked != null && checked.keySet().equals(new java.util.HashSet<>(cs))) return checked;
         boolean loading = status != null && status.values().stream().anyMatch(Verdict::loading);
         // Another set of cases (the family's pieces finished loading, a role pick changed): all of them again.
         if (status == null || !status.keySet().equals(new java.util.HashSet<>(cs)) || loading && System.currentTimeMillis() - statusAt > 1000) {
@@ -896,7 +952,7 @@ final class JointEditorScreen extends Screen {
                 Layout l = layout(c.role(), c.kase(), c.faces(), -1);
                 m.put(c, l == null ? new Verdict(true, List.of()) : new Verdict(false, jointTuning.issues(l)));
             }
-            status = m;
+            status = checked = m;
             statusAt = System.currentTimeMillis();
         }
         return status;
@@ -909,6 +965,7 @@ final class JointEditorScreen extends Screen {
         faces = c.faces();
         turn = -1;
         runSel = 0;
+        jointSel = false;
         dropDrafts();
         Layout l = layout();
         if (l == null) return;
@@ -933,10 +990,21 @@ final class JointEditorScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (modal.open() && key != InputConstants.KEY_ESCAPE) return true;
+        // A piece held by the mouse is moved by it alone.
+        if (mouse.dragging() && key != InputConstants.KEY_ESCAPE) return true;
         if (!checking) {
             Layout lay = layout();
             if (lay != null) {
                 Run sel = lay.runs.get(Math.min(runSel, lay.runs.size() - 1));
+                boolean arrow = key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT || key == InputConstants.KEY_UP || key == InputConstants.KEY_DOWN;
+                if (jointSel && arrow) {
+                    nudgeJoint(lay, key == InputConstants.KEY_LEFT ? -1 : key == InputConstants.KEY_RIGHT ? 1 : 0, key == InputConstants.KEY_UP ? -1 : key == InputConstants.KEY_DOWN ? 1 : 0);
+                    return true;
+                }
+                if (jointSel && (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN)) {
+                    liftJoint(lay, key == InputConstants.KEY_PAGEUP ? 1 : -1);
+                    return true;
+                }
                 // As the buttons: left / right as seen from the wall's far end, up = closer (deeper into the joint).
                 if (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT) {
                     adjust(sel, (key == InputConstants.KEY_LEFT ? -1 : 1) * com.volcanicmg.mccitybuilder.planner.JointHelp.rightShift(sel.out()), 0);
@@ -964,15 +1032,20 @@ final class JointEditorScreen extends Screen {
     }
 
     int picker(GuiGraphics g, int x, int y, int w, String label, int mx, int my, java.util.function.IntConsumer step) {
+        return picker(g, x, y, w, label, mx, my, step, null);
+    }
+
+    /** @param all what a click on the name lists ({@link ChooserScreen}), or null when only the arrows change it */
+    int picker(GuiGraphics g, int x, int y, int w, String label, int mx, int my, java.util.function.IntConsumer step, java.util.function.Supplier<ChooserScreen.Choices> all) {
         VanillaUi.button(g, x, y, 16, 16, false, false, in(mx, my, x, y, 16, 16));
         VanillaUi.button(g, x + w - 16, y, 16, 16, false, false, in(mx, my, x + w - 16, y, 16, 16));
-        VanillaUi.slot(g, x + 18, y, w - 36, 16);
+        boolean cut = ChooserScreen.label(g, font, x + 18, y, w - 36, label, all != null, in(mx, my, x + 18, y, w - 36, 16));
         g.drawString(font, "<", x + 5, y + 4, VanillaUi.INK, false);
         g.drawString(font, ">", x + w - 10, y + 4, VanillaUi.INK, false);
-        String l = fit(label, w - 42, in(mx, my, x + 18, y, w - 36, 16));
-        g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
+        if (cut && in(mx, my, x + 18, y, w - 36, 16)) hoverTip = label;
         hits.add(new Hit(x, y, 16, 16, () -> step.accept(-1)));
         hits.add(new Hit(x + w - 16, y, 16, 16, () -> step.accept(1)));
+        if (all != null) hits.add(new Hit(x + 18, y, w - 36, 16, () -> ChooserScreen.open(all.get(), step)));
         return y + 20;
     }
 
@@ -984,46 +1057,23 @@ final class JointEditorScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         return Planner.guard(() -> {
             if (modal.click(mx, my)) return true;
-            if (button != 0) return false;
-            for (Hit h : List.copyOf(hits))
+            if (button == 0) for (Hit h : List.copyOf(hits))
                 if (in(mx, my, h.x(), h.y(), h.w(), h.h())) {
                     h.run().run();
                     return true;
                 }
-            if (view != null && in(mx, my, view[0], view[1], view[2], view[3])) {
-                drag = PieceView.dragging = true;
-                pressX = mx;
-                pressY = my;
-                return true;
-            }
-            return false;
+            return !checking && !noJoints && mouse.press(layout(), mx, my, button);
         });
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (!drag) return false;
-        PieceView.yaw += (float) dx * 1.5f;
-        PieceView.pitch = Math.max(-10, Math.min(89, PieceView.pitch + (float) dy * 1.5f));
-        return true;
+        return Planner.guard(() -> mouse.move(mx, my, dx, dy));
     }
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
-        // A click (not a drag) in the 3D view selects the wall nearest the cursor.
-        if (drag && Math.abs(mx - pressX) + Math.abs(my - pressY) < 4) {
-            int best = -1;
-            double bd = 40 * 40;
-            for (int i = 0; i < armAt.size(); i++) {
-                double dx = armAt.get(i)[0] - mx, dy = armAt.get(i)[1] - my;
-                if (dx * dx + dy * dy < bd) {
-                    bd = dx * dx + dy * dy;
-                    best = i;
-                }
-            }
-            if (best >= 0) runSel = best;
-        }
-        drag = PieceView.dragging = false;
+        mouse.release();
         return true;
     }
 
@@ -1039,8 +1089,6 @@ final class JointEditorScreen extends Screen {
             bodyScroll[m] = Math.max(0, bodyScroll[m] - (int) Math.signum(sy) * 24);
             return true;
         }
-        if (view == null || !in(mx, my, view[0], view[1], view[2], view[3])) return false;
-        PieceView.zoom = (float) Math.max(0.3, Math.min(5, PieceView.zoom * (sy > 0 ? 1.15 : 1 / 1.15)));
-        return true;
+        return mouse.scroll(mx, my, sy);
     }
 }

@@ -15,3 +15,5 @@ joint|infrastructure/roads/nice/nicetjunctionodd.blueprint|0:infrastructure/road
 joint|infrastructure/roads/nice/nicetjunctionodd.blueprint|0:infrastructure/roads/nice/nicepathodd.blueprint:1,1:infrastructure/roads/nice/nicepathodd.blueprint:0,2:infrastructure/roads/nice/nicepathodd.blueprint:1	0 2:-1,0 0:-2,0 1:-3,0
 joint|infrastructure/roads/poor/poorintersectionodd.blueprint|0:infrastructure/roads/poor/poorpathodd.blueprint:1,2:infrastructure/roads/poor/poorpathodd.blueprint:1,3:infrastructure/roads/poor/poorpathodd.blueprint:2	2 0:-4,0 2:-3,0 3:-4,0
 joint|infrastructure/roads/nice/nicetjunctionodd.blueprint|0:infrastructure/roads/nice/nicepathodd.blueprint:1,1:infrastructure/roads/nice/nicepathodd.blueprint:2,3:infrastructure/roads/nice/nicepathodd.blueprint:2	3 1:-1,0 3:-2,0 0:-3,0
+joint|walls/original/inner_corner1.blueprint|0:walls/original/long1.blueprint:1,3:walls/original/long1.blueprint:2	0
+joint|walls/original/inner_corner2.blueprint|0:walls/original/long2.blueprint:1,3:walls/original/long2.blueprint:2	0

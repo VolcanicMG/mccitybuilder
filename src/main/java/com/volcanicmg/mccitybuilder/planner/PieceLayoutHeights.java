@@ -50,6 +50,16 @@ public final class PieceLayoutHeights {
     }
 
     /**
+     * A built joint's level is read from its anchor and today's ground offset, so one built before that offset was
+     * corrected by {@code fix} blocks reads that much off. It stood at its arm's level then.
+     *
+     * @return the level it was built for
+     */
+    public static int builtLevel(int level, int fix, int arm) {
+        return level + fix == arm ? arm : level;
+    }
+
+    /**
      * @return a joint piece's level: the highest of its own ground and the first pieces of the runs meeting it (those
      * pieces then take the same level, {@link #shareSeams}: one Y at every seam, runs step only further away)
      */

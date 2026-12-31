@@ -162,6 +162,11 @@ final class PieceCatalogJoints {
                 int alt = roadCorner && closedRun[pick] ? PieceLayoutJoints.pickRoadCorner(contact, bestMatch, shape, closedRun, weakest) : pick;
                 boolean fixTurn = alt != pick;
                 pick = alt;
+                int shaped = roadCorner ? PieceLayoutJoints.shapeTurn(grid(l.pack(), p.path(), 0), ocf) : -1;
+                if (shaped >= 0 && shaped != pick) {
+                    pick = shaped;
+                    fixTurn = false;
+                }
                 PieceLayout.Grid jp = grid(l.pack(), p.path(), pick);
                 int[] jpb = jp == null ? null : PieceLayout.centred(c, jp.sx(), jp.sz());
                 double worst = 1;

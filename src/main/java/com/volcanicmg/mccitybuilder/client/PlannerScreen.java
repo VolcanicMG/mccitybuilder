@@ -279,7 +279,17 @@ final class PlannerScreen extends Screen {
         // Camera movement is polled every frame in Planner.updateCamera.
     }
 
+    // Where the cursor was before a list opened over this screen: under one, the game passes a cursor far outside.
+    private int overX, overY;
+
     void renderImpl(GuiGraphics g, int mouseX, int mouseY) {
+        if (minecraft.screen == this) {
+            overX = mouseX;
+            overY = mouseY;
+        } else {
+            mouseX = overX;
+            mouseY = overY;
+        }
         hits.clear();
         fitTips.clear();
         palettePanel.setupHits.clear();
@@ -770,15 +780,26 @@ final class PlannerScreen extends Screen {
 
     /** A "[<] label [>]" row; {@code step} gets -1 or +1. @return the y below it */
     int picker(GuiGraphics g, int x, int y, int w, String label, int mx, int my, java.util.function.IntConsumer step, Component tip) {
+        return picker(g, x, y, w, label, mx, my, step, tip, null);
+    }
+
+    /** @param all what a click on the name lists ({@link ChooserScreen}), or null when only the arrows change it */
+    int picker(GuiGraphics g, int x, int y, int w, String label, int mx, int my, java.util.function.IntConsumer step, Component tip, java.util.function.Supplier<ChooserScreen.Choices> all) {
         int bw = 16;
         boolean overL = mx >= x && mx < x + bw && my >= y && my < y + 16, overR = mx >= x + w - bw && mx < x + w && my >= y && my < y + 16;
         VanillaUi.button(g, x, y, bw, 16, false, false, overL);
         VanillaUi.button(g, x + w - bw, y, bw, 16, false, false, overR);
-        VanillaUi.slot(g, x + bw + 2, y, w - 2 * bw - 4, 16);
+        if (all == null) VanillaUi.slot(g, x + bw + 2, y, w - 2 * bw - 4, 16);
         g.drawString(font, "<", x + 5, y + 4, linePanel.lit ? 0xFFFFFFFF : VanillaUi.INK, linePanel.lit);
         g.drawString(font, ">", x + w - bw + 6, y + 4, linePanel.lit ? 0xFFFFFFFF : VanillaUi.INK, linePanel.lit);
-        String l = fit(label, x + bw + 2, y + 3, w - 2 * bw - 10);
-        g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
+        if (all == null) {
+            String l = fit(label, x + bw + 2, y + 3, w - 2 * bw - 10);
+            g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
+        } else {
+            int lx = x + bw + 2, lw = w - 2 * bw - 4;
+            boolean cut = ChooserScreen.label(g, font, lx, y, lw, label, true, mx >= lx && mx < lx + lw && my >= y && my < y + 16);
+            hits.add(new Hit(lx, y, lw, 16, () -> ChooserScreen.open(all.get(), step), cut ? Component.literal(label) : Component.translatable("mccitybuilder.choose.tip")));
+        }
         hits.add(new Hit(x, y, bw, 16, () -> step.accept(-1), tip));
         hits.add(new Hit(x + w - bw, y, bw, 16, () -> step.accept(1), tip));
         return y + 16 + linePanel.pickGap;
@@ -835,7 +856,10 @@ final class PlannerScreen extends Screen {
             click();
         };
         Component tip = Component.translatable(shared ? "mccitybuilder.builder.line_tip" : "mccitybuilder.builder.tip");
-        return lead == null ? picker(g, x, y, w, label, mx, my, step, tip) : lead.isEmpty() ? picker(g, x, y, w, afterColon(label), mx, my, step, tip) : labeledPicker(g, x, y, w, lead, afterColon(label), mx, my, step, tip);
+        java.util.function.Supplier<ChooserScreen.Choices> all = () -> PlannerBuilders.choices(afterColon(Component.translatable(shared ? "mccitybuilder.builder.any_shared" : "mccitybuilder.builder.any").getString()));
+        if (lead == null || lead.isEmpty()) return picker(g, x, y, w, lead == null ? label : afterColon(label), mx, my, step, tip, all);
+        g.drawString(font, fit(lead, x + 1, y + 3, 40), x + 1, y + 4, 0xFF555555, false);
+        return picker(g, x + 42, y, w - 42, afterColon(label), mx, my, step, tip, all);
     }
 
     // ---- queue ----

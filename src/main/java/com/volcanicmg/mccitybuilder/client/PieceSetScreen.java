@@ -625,7 +625,8 @@ final class PieceSetScreen extends Screen {
         }
         if (keys.size() > 1) {
             String fl = famKey.substring(famKey.indexOf(':') + 1);
-            iy = picker(g, ix, iy, iw, !folder.isEmpty() && fl.startsWith(folder + "/") ? fl.substring(folder.length() + 1) : fl, mx, my, d -> famIndex = Math.floorMod(Math.floorMod(famIndex - 1, keys.size()) + d, keys.size()) + 1);
+            iy = picker(g, ix, iy, iw, !folder.isEmpty() && fl.startsWith(folder + "/") ? fl.substring(folder.length() + 1) : fl, mx, my, d -> famIndex = Math.floorMod(Math.floorMod(famIndex - 1, keys.size()) + d, keys.size()) + 1,
+                    () -> ChooserScreen.sets(keys, famKey));
         }
         iy = caption(g, ix, iy, iw, Component.translatable("mccitybuilder.sets.slots_cap").getString());
         PieceSets.Family fam = famKey == null ? null : fams.get(famKey);
@@ -719,7 +720,7 @@ final class PieceSetScreen extends Screen {
     private int runButton(GuiGraphics g, int x, int y, int w, String famKey, PieceSets.Piece straight, int mx, int my) {
         String key = famKey + PieceSets.RUN;
         boolean picked = lastSetup.containsKey(key);
-        run = (straight.nativeDir() == 0 ? "x" : "z") + (picked ? "!" : "");
+        run = (straight.nativeDir() % 2 == 0 ? "x" : "z") + (picked ? "!" : "");
         boolean over = in(mx, my, x, y, w, 16);
         String text = Component.translatable("mccitybuilder.sets.run", straight.run(), straight.across()).getString();
         btn(g, x, y, w, 16, null, text, picked, over, false);
@@ -727,7 +728,7 @@ final class PieceSetScreen extends Screen {
         hits.add(new Hit(x, y, w, 16, () -> {
             PlannerScreen.click();
             saved = false;
-            String to = picked ? null : straight.nativeDir() == 0 ? "z" : "x";
+            String to = picked ? null : straight.nativeDir() % 2 == 0 ? "z" : "x";
             // Back to what is saved: no change left to save.
             if (java.util.Objects.equals(to, PieceCatalogSetup.overrides(pack).get(key))) changes.remove(key);
             else changes.put(key, to);
@@ -843,16 +844,20 @@ final class PieceSetScreen extends Screen {
     }
 
     private int picker(GuiGraphics g, int x, int y, int w, String label, int mx, int my, java.util.function.IntConsumer step) {
+        return picker(g, x, y, w, label, mx, my, step, null);
+    }
+
+    /** @param all what a click on the name lists ({@link ChooserScreen}), or null when only the arrows change it */
+    private int picker(GuiGraphics g, int x, int y, int w, String label, int mx, int my, java.util.function.IntConsumer step, java.util.function.Supplier<ChooserScreen.Choices> all) {
         VanillaUi.button(g, x, y, 16, 16, false, false, in(mx, my, x, y, 16, 16));
         VanillaUi.button(g, x + w - 16, y, 16, 16, false, false, in(mx, my, x + w - 16, y, 16, 16));
-        VanillaUi.slot(g, x + 18, y, w - 36, 16);
+        boolean cut = ChooserScreen.label(g, font, x + 18, y, w - 36, label, all != null, in(mx, my, x + 18, y, w - 36, 16));
         g.drawString(font, "<", x + 5, y + 4, 0xFFFFFFFF, true);
         g.drawString(font, ">", x + w - 10, y + 4, 0xFFFFFFFF, true);
-        String l = cut(label, w - 42);
-        if (!l.equals(label) && in(mx, my, x + 18, y, w - 36, 16)) tip = label;
-        g.drawString(font, l, x + (w - font.width(l)) / 2, y + 4, 0xFFFFFFFF, true);
+        if (cut && in(mx, my, x + 18, y, w - 36, 16)) tip = label;
         hits.add(new Hit(x, y, 16, 16, () -> step.accept(-1)));
         hits.add(new Hit(x + w - 16, y, 16, 16, () -> step.accept(1)));
+        if (all != null) hits.add(new Hit(x + 18, y, w - 36, 16, () -> ChooserScreen.open(all.get(), step)));
         return y + 20;
     }
 

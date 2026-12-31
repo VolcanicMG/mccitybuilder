@@ -6,6 +6,7 @@ import com.volcanicmg.mccitybuilder.planner.PieceLayoutAlign;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import static com.volcanicmg.mccitybuilder.client.JointEditorScreen.*;
@@ -60,21 +61,11 @@ final class JointEditorDraw {
             return y;
         });
         if (lay == null) return;
-        // The 3D view (drag turns it, the wheel zooms) and the top-down map with the boxes.
+        // The 3D view and the top-down map with the boxes.
         int px = 6, py = 6, vx = px + pw + 6, vw = ui.width - vx - 6, mh = Math.min(160, ui.height / 3), vh = ui.height - 12 - mh - 6;
         ui.view = new int[]{vx, py, vw, vh};
         VanillaUi.slot(g, vx, py, vw, vh);
-        List<PieceView.Part> parts = new ArrayList<>();
-        parts.add(new PieceView.Part("align|" + ui.pack + "|" + lay.jointPath() + "|" + lay.turn(), lay.jointBp(), lay.jb()[0], -lay.joint().ground(), lay.jb()[1]));
-        for (Run r : lay.runs()) {
-            Blueprint bp = PieceCatalog.rotated(ui.pack, r.path(), r.turns());
-            if (bp == null) continue;
-            // The end piece stands dy over the joint's level, the next one on the ground.
-            List<int[]> bs = ui.runBoxes(lay, r);
-            for (int[] b : bs)
-                parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, b[0], -r.grid().ground() + (b == bs.get(0) ? r.fit().dy() : 0), b[1]));
-        }
-        PieceView.renderScene(g, parts, vx + 1, py + 1, vw - 2, vh - 2);
+        scene(g, lay, vx + 1, py + 1, vw - 2, vh - 2, mx, my);
         ui.map(g, lay, vx, py + vh + 6, vw, mh, mx, my);
     }
 
@@ -119,7 +110,7 @@ final class JointEditorDraw {
             Run run = lay.runs().get(r);
             int fr = r;
             ui.button(g, ix + r * (tw + 2), iy, r == n - 1 ? iw - r * (tw + 2) : tw, 16, tr("mccitybuilder.fix.dir." + run.out()) + (run.overridden() ? "*" : ""),
-                    r == ui.runSel, false, run.bad() ? 0xFFFF6060 : run.chosen() ? TAB_CHOSEN : 0, mx, my, () -> ui.runSel = fr);
+                    !ui.jointSel && r == ui.runSel, false, run.bad() ? 0xFFFF6060 : run.chosen() ? TAB_CHOSEN : 0, mx, my, () -> ui.pieceSel(fr));
         }
         iy += 20;
         // The selected wall facing the other way (the planner flips walls to suit a joint): its own alignments.
@@ -304,12 +295,20 @@ final class JointEditorDraw {
         int px = 6, py = 6, vx = px + pw + 6, vw = ui.width - vx - 6, vh = ui.height - 12;
         ui.view = new int[]{vx, py, vw, vh};
         VanillaUi.slot(g, vx, py, vw, vh);
-        scene(g, lay, vx + 1, py + 1, vw - 2, vh - 2);
+        scene(g, lay, vx + 1, py + 1, vw - 2, vh - 2, mx, my);
         int ms = Math.max(60, Math.min(130, Math.min(vw, vh) / 3));
         ui.map(g, lay, vx + 4, py + vh - ms - 4, ms, ms, mx, my);
-        String keys = Component.translatable(ui.word("mccitybuilder.fix.keys")).getString();
-        int kw = vw - ms - 16;
-        g.drawString(ui.font(), ui.fit(keys, kw, in(mx, my, vx + ms + 10, py + vh - 13, kw, 10)), vx + ms + 10, py + vh - 12, 0xFFB0B0B0, true);
+        // The keys, on up to three lines; in a small window one, cut (whole on hover), so the pieces stay in sight.
+        String help = tr(ui.word("mccitybuilder.fix.keys"));
+        int kx = vx + ms + 10, kw = Math.max(40, vw - ms - 16);
+        var keys = ui.font().split(Component.literal(help), kw);
+        if (keys.size() > 3) keys = ui.font().split(Component.literal(ui.fit(help, kw, in(mx, my, kx, py + vh - 15, kw, 13))), kw + 20);
+        g.fill(kx - 4, py + vh - 7 - 10 * keys.size(), vx + vw - 1, py + vh - 1, 0x90000000);
+        for (int k = 0; k < keys.size(); k++) g.drawString(ui.font(), keys.get(k), kx, py + vh - 3 - 10 * (keys.size() - k), 0xFFE0E0E0, true);
+        // The view back to where it started.
+        String fit = tr("mccitybuilder.fix.fitview");
+        int fw = Math.min(vw - 8, ui.font().width(fit) + 12);
+        ui.button(g, vx + vw - fw - 4, py + 4, fw, 16, fit, false, false, 0, mx, my, ui.mouse::centre);
     }
 
     /** The simple panel's body. @return the y below it */
@@ -335,17 +334,38 @@ final class JointEditorDraw {
         // The wall to adjust: one tab per wall, its label coloured by its state, the selected one green.
         iy = ui.caption(g, ix, iy, iw, tr(ui.word("mccitybuilder.fix.sec.wall")), mx, my);
         int n = lay.runs().size(), tw = (iw - 2 * (n - 1)) / n;
+        // The joint piece first, on a row of its own (four roads fill theirs), then its runs.
+        ui.button(g, ix, iy, iw, 16, tr("mccitybuilder.fix.centre"), ui.jointSel, false, 0, mx, my, () -> ui.pieceSel(JointEditorMouse.JOINT));
+        iy += 18;
         for (int r = 0; r < n; r++) {
             int bx = ix + r * (tw + 2), bw = r == n - 1 ? iw - r * (tw + 2) : tw, fr = r;
-            ui.button(g, bx, iy, bw, 16, tr("mccitybuilder.fix.dir." + lay.runs().get(r).out()), r == ui.runSel, false, r == ui.runSel ? 0 : lay.runs().get(r).chosen() ? TAB_CHOSEN : TAB_STATE[st[r]], mx, my,
-                    () -> ui.runSel = fr);
+            boolean on = r == ui.runSel && !ui.jointSel;
+            ui.button(g, bx, iy, bw, 16, tr("mccitybuilder.fix.dir." + lay.runs().get(r).out()), on, false, on ? 0 : lay.runs().get(r).chosen() ? TAB_CHOSEN : TAB_STATE[st[r]], mx, my,
+                    () -> ui.pieceSel(fr));
             if (in(mx, my, bx, iy, bw, 16) && ui.hoverTip == null) ui.hoverTip = tr(ui.word("mccitybuilder.fix.wall"));
         }
         iy += 19;
         Run sel = lay.runs().get(ui.runSel);
+        if (ui.jointSel) iy = jointButtons(g, lay, ix, iy, iw, mx, my);
+        else iy = runButtons(g, sel, st[ui.runSel], ix, iy, iw, mx, my);
+        ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.turn"), false, false, 0, mx, my, () -> ui.confirm(() -> ui.turnJoint(lay)));
+        if (in(mx, my, ix, iy, half, 20)) ui.hoverTip = tr("mccitybuilder.fix.turn.tip");
+        ui.button(g, ix + half + 2, iy, iw - half - 2, 20, tr("mccitybuilder.fix.mirror"), false, false, 0, mx, my, () -> ui.confirm(() -> ui.mirrorJoint(lay)));
+        if (in(mx, my, ix + half + 2, iy, iw - half - 2, 20)) ui.hoverTip = tr("mccitybuilder.fix.mirror.tip");
+        iy += 24;
+        // Back to the automatic layout: drops this case's saved nudges and turn (the same as Advanced's Auto-align).
+        ui.button(g, ix, iy, iw, 20, tr("mccitybuilder.fix.reset"), false, false, 0, mx, my, () -> ui.autoAlign(lay));
+        if (in(mx, my, ix, iy, iw, 20)) ui.hoverTip = tr("mccitybuilder.fix.reset.tip");
+        iy += 24;
+        if (ui.note != null && System.currentTimeMillis() < ui.noteUntil) iy = wrapped(g, ui.note, ix, iy, iw, 0xFF804000);
+        return iy;
+    }
+    /** The selected wall or road: how it stands, and the buttons that move it. @return the y below */
+    private int runButtons(GuiGraphics g, Run sel, int state, int ix, int iy, int iw, int mx, int my) {
+        int half = (iw - 2) / 2;
         String arm = Component.translatable(ui.word("mccitybuilder.fix.arm"), Component.translatable("mccitybuilder.fix.dir." + sel.out()),
-                Component.translatable(sel.chosen() ? "mccitybuilder.fix.arm.chosen" : "mccitybuilder.fix.arm." + st[ui.runSel])).getString();
-        g.drawString(ui.font(), ui.fit(arm, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, sel.chosen() ? TEXT_CHOSEN : TEXT_STATE[st[ui.runSel]], false);
+                Component.translatable(sel.chosen() ? "mccitybuilder.fix.arm.chosen" : "mccitybuilder.fix.arm." + state)).getString();
+        g.drawString(ui.font(), ui.fit(arm, iw, in(mx, my, ix, iy, iw, 10)), ix, iy, sel.chosen() ? TEXT_CHOSEN : TEXT_STATE[state], false);
         if (sel.chosen() && in(mx, my, ix, iy, iw, 10)) ui.hoverTip = tr(ui.word("mccitybuilder.fix.arm.chosen.tip"));
         iy += 12;
         int right = com.volcanicmg.mccitybuilder.planner.JointHelp.rightShift(sel.out());
@@ -360,62 +380,83 @@ final class JointEditorDraw {
         ui.button(g, ix, iy, half, 20, sel.fit().dy() > 0 ? up + " (+" + sel.fit().dy() + ")" : up, false, false, 0, mx, my, () -> ui.adjust(sel, 0, 0, 1));
         ui.button(g, ix + half + 2, iy, iw - half - 2, 20, sel.fit().dy() < 0 ? down + " (" + sel.fit().dy() + ")" : down, false, false, 0, mx, my, () -> ui.adjust(sel, 0, 0, -1));
         iy += 22;
-        ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.turn"), false, false, 0, mx, my, () -> ui.confirm(() -> ui.turnJoint(lay)));
-        if (in(mx, my, ix, iy, half, 20)) ui.hoverTip = tr("mccitybuilder.fix.turn.tip");
-        ui.button(g, ix + half + 2, iy, iw - half - 2, 20, tr("mccitybuilder.fix.mirror"), false, false, 0, mx, my, () -> ui.confirm(() -> ui.mirrorJoint(lay)));
-        if (in(mx, my, ix + half + 2, iy, iw - half - 2, 20)) ui.hoverTip = tr("mccitybuilder.fix.mirror.tip");
-        iy += 24;
-        // Back to the automatic layout: drops this case's saved nudges and turn (the same as Advanced's Auto-align).
-        ui.button(g, ix, iy, iw, 20, tr("mccitybuilder.fix.reset"), false, false, 0, mx, my, () -> ui.autoAlign(lay));
-        if (in(mx, my, ix, iy, iw, 20)) ui.hoverTip = tr("mccitybuilder.fix.reset.tip");
-        iy += 24;
-        if (ui.note != null && System.currentTimeMillis() < ui.noteUntil) iy = wrapped(g, ui.note, ix, iy, iw, 0xFF804000);
         return iy;
     }
-    /** The joint and its walls in 3D, the selected wall outlined; remembers where each wall is on screen (click to select). */
-    void scene(GuiGraphics g, Layout lay, int x, int y, int w, int h) {
+
+    /** The joint piece selected: the buttons move it as seen in the 3D view. @return the y below */
+    private int jointButtons(GuiGraphics g, Layout lay, int ix, int iy, int iw, int mx, int my) {
+        int half = (iw - 2) / 2;
+        g.drawString(ui.font(), ui.fit(tr("mccitybuilder.fix.centre.hint"), iw, in(mx, my, ix, iy, iw, 10)), ix, iy, VanillaUi.LABEL, false);
+        iy += 12;
+        String[] keys = {"left", "right", "back", "front"};
+        int[][] ways = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        for (int k = 0; k < 4; k++) {
+            int[] way = ways[k];
+            ui.button(g, k % 2 == 0 ? ix : ix + half + 2, iy, k % 2 == 0 ? half : iw - half - 2, 20, tr("mccitybuilder.fix." + keys[k]), false, false, 0, mx, my, () -> ui.nudgeJoint(lay, way[0], way[1]));
+            if (k % 2 == 1) iy += 22;
+        }
+        ui.button(g, ix, iy, half, 20, tr("mccitybuilder.fix.up"), false, false, 0, mx, my, () -> ui.liftJoint(lay, 1));
+        ui.button(g, ix + half + 2, iy, iw - half - 2, 20, tr("mccitybuilder.fix.down"), false, false, 0, mx, my, () -> ui.liftJoint(lay, -1));
+        return iy + 22;
+    }
+
+    // How far past the joint piece the first view reaches: a 60-long road would leave the joint tiny.
+    private static final int CLOSE_UP = 14;
+
+    /**
+     * The joint and its runs in 3D, each outlined by how it stands (green touching, amber a gap, red breaking blocks), the
+     * selected one cyan, the one under the cursor white; {@link JointEditorMouse} moves them and the view.
+     */
+    void scene(GuiGraphics g, Layout lay, int x, int y, int w, int h, int mx, int my) {
+        boolean fresh = ui.mouse.show(ui.pack + "|" + ui.fam + "|" + ui.role + "," + ui.kase + "," + ui.faces + "|" + lay.turn());
+        int ox = ui.mouse.offX, oz = ui.mouse.offZ, n = lay.runs().size();
         List<PieceView.Part> parts = new ArrayList<>();
-        parts.add(new PieceView.Part("align|" + ui.pack + "|" + lay.jointPath() + "|" + lay.turn(), lay.jointBp(), lay.jb()[0], -lay.joint().ground(), lay.jb()[1]));
-        List<float[]> centres = new ArrayList<>();
-        float[] sel = null;
-        for (int i = 0; i < lay.runs().size(); i++) {
+        // Per piece (the joint last) its outline.
+        net.minecraft.world.phys.AABB[] boxes = new net.minecraft.world.phys.AABB[n + 1];
+        parts.add(new PieceView.Part("align|" + ui.pack + "|" + lay.jointPath() + "|" + lay.turn(), lay.jointBp(), lay.jb()[0] + ox, -lay.joint().ground(), lay.jb()[1] + oz));
+        boxes[n] = outline(lay.jb(), -lay.joint().ground(), lay.joint().sy(), ox, oz);
+        for (int i = 0; i < n; i++) {
             Run r = lay.runs().get(i);
             Blueprint bp = PieceCatalog.rotated(ui.pack, r.path(), r.turns());
-            int[] b0 = ui.runBoxes(lay, r).get(0);
-            int y0 = -r.grid().ground() + r.fit().dy();
-            float[] box = {b0[0], y0, b0[1], b0[2] + 1, y0 + r.grid().sy(), b0[3] + 1};
-            centres.add(box);
-            if (i == ui.runSel) sel = box;
-            if (bp == null) continue;
-            // One straight per wall: a close-up of the joint.
-            parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, b0[0], y0, b0[1]));
-        }
-        float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-        for (PieceView.Part p : parts) {
-            bounds[0] = Math.min(bounds[0], p.x());
-            bounds[1] = Math.min(bounds[1], p.y());
-            bounds[2] = Math.min(bounds[2], p.z());
-            bounds[3] = Math.max(bounds[3], p.x() + p.bp().getSizeX());
-            bounds[4] = Math.max(bounds[4], p.y() + p.bp().getSizeY());
-            bounds[5] = Math.max(bounds[5], p.z() + p.bp().getSizeZ());
+            // One straight per wall for a close-up; the numbers view shows the next one too, which stands on the ground.
+            List<int[]> bs = ui.runBoxes(lay, r);
+            boxes[i] = outline(bs.get(0), -r.grid().ground() + r.fit().dy(), r.grid().sy(), ox, oz);
+            for (int k = 0; bp != null && k < (ui.more ? bs.size() : 1); k++)
+                parts.add(new PieceView.Part("align|" + ui.pack + "|" + r.path() + "|" + Math.floorMod(r.turns(), 4), bp, bs.get(k)[0] + ox, -r.grid().ground() + (k == 0 ? r.fit().dy() : 0), bs.get(k)[1] + oz));
         }
         logScene(lay, parts);
-        float[] hl = sel;
-        // The joint piece outlined like on the map (yellow): a tower as tall as its walls and built of the same stone
-        // otherwise reads as the walls running into each other.
-        net.minecraft.world.phys.AABB jbox = new net.minecraft.world.phys.AABB(lay.jb()[0], -lay.joint().ground(), lay.jb()[1], lay.jb()[2] + 1,
-                -lay.joint().ground() + lay.joint().sy(), lay.jb()[3] + 1).inflate(0.05);
-        ui.toGui = PieceView.renderScene(g, parts, bounds, (pose, buffers) -> {
-            var lines = buffers.getBuffer(net.minecraft.client.renderer.RenderType.lines());
-            net.minecraft.client.renderer.LevelRenderer.renderLineBox(pose, lines, jbox, 1f, 0.88f, 0.25f, 1f);
-            if (hl != null) net.minecraft.client.renderer.LevelRenderer.renderLineBox(pose, lines,
-                    new net.minecraft.world.phys.AABB(hl[0], hl[1], hl[2], hl[3], hl[4], hl[5]).inflate(0.05), 0.25f, 0.9f, 1f, 1f);
-        }, null, null, x, y, w, h);
-        ui.armAt.clear();
-        for (float[] c : centres) {
-            org.joml.Vector3f v = ui.toGui.transformPosition(new org.joml.Vector3f((c[0] + c[3]) / 2, (c[1] + c[4]) / 2, (c[2] + c[5]) / 2));
-            ui.armAt.add(new float[]{v.x(), v.y()});
+        if (fresh) {
+            net.minecraft.world.phys.AABB all = boxes[n], near = boxes[n].inflate(CLOSE_UP);
+            for (net.minecraft.world.phys.AABB b : boxes) all = all.minmax(b);
+            all = all.intersect(near);
+            ui.mouse.frame = new float[]{(float) all.minX, (float) all.minY, (float) all.minZ, (float) all.maxX, (float) all.maxY, (float) all.maxZ};
         }
+        int[] st = armStates(lay);
+        int over = ui.modal.open() ? JointEditorMouse.NONE : ui.mouse.over(lay, mx, my), sel = ui.jointSel ? JointEditorMouse.JOINT : ui.runSel;
+        PieceView.still = true;
+        PieceView.panX = ui.mouse.panX;
+        PieceView.panY = ui.mouse.panY;
+        try {
+            ui.toGui = PieceView.renderScene(g, parts, ui.mouse.frame, (pose, buffers) -> {
+                var lines = buffers.getBuffer(net.minecraft.client.renderer.RenderType.lines());
+                for (int i = 0; i <= n; i++) {
+                    int at = i == n ? JointEditorMouse.JOINT : i;
+                    // The joint piece yellow, as on the map: a tower as tall as its walls and built of the same stone
+                    // otherwise reads as the walls running into each other.
+                    int c = at == over ? 0xFFFFFF : at == sel ? 0x40E6FF : i == n ? 0xFFE040 : lay.runs().get(i).chosen() ? MAP_CHOSEN : STATE_COLOUR[st[i]];
+                    net.minecraft.client.renderer.LevelRenderer.renderLineBox(pose, lines, boxes[i], (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1f);
+                }
+            }, null, null, x, y, w, h);
+        } finally {
+            PieceView.still = false;
+        }
+        // The map, the texts and tooltips lie over the pieces, however near these stand.
+        g.flush();
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+    }
+
+    private static net.minecraft.world.phys.AABB outline(int[] b, int y, int sy, int ox, int oz) {
+        return new net.minecraft.world.phys.AABB(b[0] + ox, y, b[1] + oz, b[2] + 1 + ox, y + sy, b[3] + 1 + oz).inflate(0.05);
     }
 
     String sceneLogged;
