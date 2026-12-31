@@ -306,7 +306,7 @@ final class MarkerOverlay {
             var l = PlanView.lines.get(i);
             for (var p : PlanView.linePieces.get(i)) {
                 int[] b = p.box();
-                if (!p.joint() || c[0] < b[0] || c[0] > b[2] || c[1] < b[1] || c[1] > b[3]) continue;
+                if (!p.joint() || com.volcanicmg.mccitybuilder.planner.Plan.isAway(l) || c[0] < b[0] || c[0] > b[2] || c[1] < b[1] || c[1] > b[3]) continue;
                 ui.minecraft().setScreen(new JointEditorScreen(l.pack(), l.family(), p.role(), com.volcanicmg.mccitybuilder.planner.PieceLayout.normOrient(p.turns())));
                 return;
             }

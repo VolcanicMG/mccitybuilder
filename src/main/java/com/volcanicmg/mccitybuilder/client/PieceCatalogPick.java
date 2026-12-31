@@ -282,7 +282,12 @@ final class PieceCatalogPick {
         if (p == null) return null;
         int[] a = {l.x0(), l.z0()};
         int dir = PieceLayout.dir(a, new int[]{l.x1(), l.z1()});
-        return place(l.pack(), p.path(), sturn(p, dir, l.flip()), PieceLayout.boxes(a, dir, 0, List.of(p.run()), p.across(), 0).get(0), PieceSets.Role.STRAIGHT);
+        PieceCatalogPlace.along = l;
+        try {
+            return place(l.pack(), p.path(), sturn(p, dir, l.flip()), PieceLayout.boxes(a, dir, 0, List.of(p.run()), p.across(), 0).get(0), PieceSets.Role.STRAIGHT);
+        } finally {
+            PieceCatalogPlace.along = null;
+        }
     }
 
     /** @return a straight of run length {@code run} and the line's width, of the run's number ({@link #runNumber}) */

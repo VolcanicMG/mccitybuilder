@@ -156,6 +156,7 @@ final class LineView {
         elbowAlt = false;
         chainBase = Plan.NO_BASE;
         liveOffs = null;
+        LineFloor.clear();
         chain.clear();
         clearLive();
     }
@@ -243,7 +244,7 @@ final class LineView {
 
     static List<int[][]> segments() {
         List<int[][]> out = new ArrayList<>();
-        for (Plan.Line l : PlanView.lines) out.add(l.ends());
+        for (Plan.Line l : PlanView.lines) if (!Plan.isAway(l)) out.add(l.ends());
         return out;
     }
 
@@ -255,6 +256,9 @@ final class LineView {
      */
     static void aim(BlockHitResult hit) {
         String fam = active() ? family() : null;
+        hit = LineFloor.onFloor(hit);
+        if (active()) LineFloor.aim(hit);
+        else Plan.away = java.util.Set.of();
         snap = null;
         guide = null;
         cursor = null;
@@ -336,7 +340,7 @@ final class LineView {
             }
         }
         int[] key = {a[0], a[1], b[0], b[1], start == null ? held ? 2 : 0 : 1, PlanView.layoutVersion,
-                Objects.hash(tool, fam, PlannerScreen.pack(), level, variant, towers, gate, flip, chainFlip, heightMode, dy, chainBase, java.util.Arrays.hashCode(connect)),
+                Objects.hash(tool, fam, PlannerScreen.pack(), level, variant, towers, gate, flip, chainFlip, heightMode, dy, chainBase, java.util.Arrays.hashCode(connect), next(a, b).near(), Plan.away),
                 liveIncomplete ? PieceCatalog.loadVersion * 31 + (int) (System.currentTimeMillis() / 500) : 0};
         if (!LineSnap.relayout(liveKey, key)) return;
         liveKey = key;
@@ -554,6 +558,7 @@ final class LineView {
         endChain();
         checkpoint();
         start = pts.get(0).clone();
+        LineFloor.begin(start);
         PlanLines.splitAt(start);
         PlanLines.splitBuiltAt(start, tool);
         // Chain mode: drop() lifts the chain to liveSegMax, which only the live segment's layout sets: the route's level instead.
@@ -593,7 +598,7 @@ final class LineView {
 
     /** @return true when cell c is on the segment (ends included) */
     static boolean onLine(Plan.Line l, int[] c) {
-        return c[0] >= Math.min(l.x0(), l.x1()) && c[0] <= Math.max(l.x0(), l.x1()) && c[1] >= Math.min(l.z0(), l.z1()) && c[1] <= Math.max(l.z0(), l.z1());
+        return !Plan.isAway(l) && c[0] >= Math.min(l.x0(), l.x1()) && c[0] <= Math.max(l.x0(), l.x1()) && c[1] >= Math.min(l.z0(), l.z1()) && c[1] <= Math.max(l.z0(), l.z1());
     }
 
     /** @return the snap radius: about 24 GUI pixels at the cursor's distance, in blocks */
@@ -610,6 +615,7 @@ final class LineView {
      */
     static boolean click(BlockHitResult hit) {
         if (!active() || hit == null || family() == null) return true;
+        hit = LineFloor.onFloor(hit);
         if (start == null) {
             checkpoint();
             start = hover != null ? hover : LineSnap.snapStart(hit.getLocation().x, hit.getLocation().z, segments());
@@ -624,6 +630,7 @@ final class LineView {
                 startWholePieces = wholePieces;
             }
             start = extendForJoint(start);
+            LineFloor.begin(start);
             liveKey = null;
             return true;
         }
@@ -702,7 +709,7 @@ final class LineView {
             for (int k = 0; k <= crosses.size(); k++) {
                 int[] to = k < crosses.size() ? crosses.get(k) : end;
                 for (Plan.Line x : PlanView.lines)
-                    if (x.x0() == from[0] && x.z0() == from[1] && x.x1() == to[0] && x.z1() == to[1] && x.tool().equals(l.tool())) chain.add(x);
+                    if (x.x0() == from[0] && x.z0() == from[1] && x.x1() == to[0] && x.z1() == to[1] && x.tool().equals(l.tool()) && !Plan.isAway(x)) chain.add(x);
                 from = to;
             }
         }
@@ -716,6 +723,7 @@ final class LineView {
         // The chain faces out as drawn so far (a closed loop: out of it), in this drop's undo step.
         faceOut();
         prevDir = new int[]{end[0] - start[0], end[1] - start[1]};
+        LineFloor.goOn(end, l);
         start = end;
         end = null;
         // A gate is for one segment.
@@ -727,7 +735,7 @@ final class LineView {
     static int builtEnds(int[] c) {
         int n = 0;
         for (Plan.Line l : PlanView.lines)
-            for (int[] x : l.ends()) if (x[0] == c[0] && x[1] == c[1] && l.built() && l.tool().equals(tool)) n++;
+            for (int[] x : l.ends()) if (x[0] == c[0] && x[1] == c[1] && l.built() && l.tool().equals(tool) && !Plan.isAway(l)) n++;
         return n;
     }
 
@@ -738,6 +746,13 @@ final class LineView {
             flashUntil = System.currentTimeMillis() + 1500;
             return true;
         }
+        // The same cells on another level: a saved plan and the built pieces know a segment by its ends only.
+        for (Plan.Line l : Plan.away)
+            if (l.x0() == s[0] && l.z0() == s[1] && l.x1() == e[0] && l.z1() == e[1] || l.x0() == e[0] && l.z0() == e[1] && l.x1() == s[0] && l.z1() == s[1]) {
+                flash = "mccitybuilder.line.same_ends";
+                flashUntil = System.currentTimeMillis() + 2500;
+                return true;
+            }
         // Through a built or sending segment, or a built joint piece: no intersection there (it can't change); along a
         // segment already there: it would overlap.
         for (int[] c : PlanRoute.crossings(PlanView.lines, next(s, e), PlanLines::locked))
@@ -818,7 +833,7 @@ final class LineView {
         for (int i = 0; i < PlanView.lines.size(); i++) {
             Plan.Line a = PlanView.lines.get(i);
             int k = a.x0() == c[0] && a.z0() == c[1] ? 0 : a.x1() == c[0] && a.z1() == c[1] ? 1 : -1;
-            if (k < 0 || PlanLines.locked(a)) continue;
+            if (k < 0 || PlanLines.locked(a) || Plan.isAway(a)) continue;
             int[] lens = PieceCatalogPick.runLengths(a);
             int reach = PieceCatalogPick.expectedReach(a, jointDefault), other = i < PlanView.lineOffs.size() ? PlanView.lineOffs.get(i)[1 - k] : 0;
             int cells = LineSnap.length(new int[]{a.x0(), a.z0()}, new int[]{a.x1(), a.z1()}) + 1, max = reach;
@@ -860,6 +875,7 @@ final class LineView {
     static Plan.Line next(int[] a, int[] b) {
         Plan.Line l = new Plan.Line(tool, a[0], a[1], b[0], b[1], PlannerScreen.pack(), family(), level, variant, towers, wall() && gate, flipFor(a, b), heightMode, dy,
                 heightMode == Plan.CHAIN ? chainBase : Plan.NO_BASE, false).withSlopes(slopes && heightMode == Plan.FOLLOW);
+        l = LineFloor.on(l);
         // The planner's side: a loop closed later may still turn it.
         return autoSide() ? l.faced(l.flip()) : l;
     }
@@ -867,12 +883,11 @@ final class LineView {
 
     /** @return the chain's last segment going straight on to {@code c}, at the height set while drawing */
     static Plan.Line onward(Plan.Line prev, int[] c) {
-        return prev.between(prev.x0(), prev.z0(), c[0], c[1]).withHeight(prev.height(), dy, prev.base());
+        return LineFloor.onward(prev.between(prev.x0(), prev.z0(), c[0], c[1]).withHeight(prev.height(), dy, prev.base()));
     }
 
     static int groundY(int x, int z) {
-        Integer g = Planner.groundAt(x, z);
-        return g == null ? 64 : g;
+        return LineFloor.shown(x, z);
     }
 
     /** @return the piece the next segments are built from (or the selected segment's): its main straight, or null */

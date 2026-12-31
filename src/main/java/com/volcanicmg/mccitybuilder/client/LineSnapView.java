@@ -84,6 +84,7 @@ final class LineSnapView {
         // On a segment: the nearest piece centre along it.
         for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++) {
             Plan.Line l = PlanView.lines.get(i);
+            if (Plan.isAway(l)) continue;
             boolean alongX = l.z0() == l.z1();
             int across = alongX ? l.z0() : l.x0();
             // Anywhere across the road's width (a T off its side), not only near its centreline.
@@ -130,6 +131,7 @@ final class LineSnapView {
         double bd = r * r;
         for (int i = 0; i < PlanView.lines.size(); i++) {
             Plan.Line l = PlanView.lines.get(i);
+            if (Plan.isAway(l)) continue;
             int[][] ends = l.ends();
             for (int k = 0; k < 2; k++) {
                 double d = (ends[k][0] + 0.5 - cx) * (ends[k][0] + 0.5 - cx) + (ends[k][1] + 0.5 - cz) * (ends[k][1] + 0.5 - cz);
@@ -185,6 +187,7 @@ final class LineSnapView {
             int[] chainStart = chain.isEmpty() ? null : new int[]{chain.get(0).x0(), chain.get(0).z0()};
             for (int i = 0; i < PlanView.lines.size(); i++) {
                 Plan.Line a = PlanView.lines.get(i);
+                if (Plan.isAway(a)) continue;
                 for (int k = 0; k < 2; k++) {
                     int[] e = a.ends()[k];
                     if (e[0] == start[0] && e[1] == start[1] || !LineSnap.closes(c, e, chainStart, r)) continue;
@@ -208,6 +211,7 @@ final class LineSnapView {
         List<int[]> endRef = new ArrayList<>();
         for (int i = 0; i < PlanView.lines.size(); i++) {
             Plan.Line a = PlanView.lines.get(i);
+            if (Plan.isAway(a)) continue;
             boolean across = (a.z0() == a.z1()) != (dir % 2 == 0);
             for (int k = 0; k < 2; k++) {
                 int[] e = a.ends()[k];
@@ -297,7 +301,7 @@ final class LineSnapView {
     static List<int[]> freeEnds() {
         List<int[]> out = new ArrayList<>();
         for (Plan.Line l : PlanView.lines)
-            if (l.tool().equals(tool) && !PlanLines.locked(l)) for (int[] e : l.ends()) if (endCount(e) == 1) out.add(e);
+            if (l.tool().equals(tool) && !PlanLines.locked(l) && !Plan.isAway(l)) for (int[] e : l.ends()) if (endCount(e) == 1) out.add(e);
         return out;
     }
 
@@ -354,7 +358,7 @@ final class LineSnapView {
         List<Integer> at = new ArrayList<>();
         for (int i = 0; i < PlanView.lines.size(); i++) {
             Plan.Line o = PlanView.lines.get(i);
-            if (o.equals(added)) continue;
+            if (o.equals(added) || Plan.isAway(o)) continue;
             for (int[] e : o.ends()) for (int[] c : cells) if (e[0] == c[0] && e[1] == c[1] && !at.contains(i)) at.add(i);
         }
         if (at.isEmpty()) return;
@@ -453,7 +457,7 @@ final class LineSnapView {
         for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++)
             for (int k = 0; k < 2; k++) {
                 int[] e = PlanView.lines.get(i).ends()[k];
-                if (endCount(e) != 1) continue;
+                if (endCount(e) != 1 || Plan.isAway(PlanView.lines.get(i))) continue;
                 for (PieceCatalog.Placed p : PlanView.linePieces.get(i))
                     if (covers(p.box(), e)) {
                         // A cell of slack round it: the cursor on its edge still means that end, never a start beside it.
@@ -469,7 +473,7 @@ final class LineSnapView {
 
     static int endCount(int[] c) {
         int n = 0;
-        for (Plan.Line l : PlanView.lines) for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) n++;
+        for (Plan.Line l : PlanView.lines) if (!Plan.isAway(l)) for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) n++;
         return n;
     }
 

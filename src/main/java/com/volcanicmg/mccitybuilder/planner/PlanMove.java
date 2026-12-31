@@ -25,12 +25,12 @@ public final class PlanMove {
      */
     public static List<Line> unsplit(List<Line> lines, int[] c) {
         List<Integer> at = new java.util.ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) for (int[] e : lines.get(i).ends()) if (e[0] == c[0] && e[1] == c[1]) at.add(i);
+        for (int i = 0; i < lines.size(); i++) for (int[] e : lines.get(i).ends()) if (e[0] == c[0] && e[1] == c[1] && !isAway(lines.get(i))) at.add(i);
         if (at.size() != 2) return lines;
         Line a = lines.get(at.get(0)), b = lines.get(at.get(1));
         boolean ax = a.z0() == a.z1(), bx = b.z0() == b.z1();
-        if (ax != bx || a.built() || b.built() || !a.with(a.family(), a.level(), a.variant(), a.towers(), false).between(0, 0, 0, 0)
-                .equals(b.with(b.family(), b.level(), b.variant(), b.towers(), false).between(0, 0, 0, 0))) return lines;
+        if (ax != bx || a.built() || b.built() || !a.with(a.family(), a.level(), a.variant(), a.towers(), false).withNear(NO_BASE).between(0, 0, 0, 0)
+                .equals(b.with(b.family(), b.level(), b.variant(), b.towers(), false).withNear(NO_BASE).between(0, 0, 0, 0))) return lines;
         int[] fa = a.x0() == c[0] && a.z0() == c[1] ? new int[]{a.x1(), a.z1()} : new int[]{a.x0(), a.z0()};
         int[] fb = b.x0() == c[0] && b.z0() == c[1] ? new int[]{b.x1(), b.z1()} : new int[]{b.x0(), b.z0()};
         Line m = a.between(fa[0], fa[1], fb[0], fb[1]);
@@ -61,11 +61,11 @@ public final class PlanMove {
         java.util.Set<Long> m = new java.util.HashSet<>();
         for (int[] p : points) m.add(cell(p[0], p[1]));
         java.util.Map<Long, Integer> ends = new java.util.HashMap<>();
-        for (Line l : lines) for (int[] e : l.ends()) ends.merge(cell(e[0], e[1]), 1, Integer::sum);
+        for (Line l : lines) if (!isAway(l)) for (int[] e : l.ends()) ends.merge(cell(e[0], e[1]), 1, Integer::sum);
         boolean allowX = true, allowZ = true;
         for (Line l : lines) {
             boolean a = m.contains(cell(l.x0(), l.z0())), b = m.contains(cell(l.x1(), l.z1()));
-            if (!a && !b) continue;
+            if (!a && !b || isAway(l)) continue;
             if (locked.test(l)) return null;
             if (a && b) continue;
             int[] other = a ? new int[]{l.x1(), l.z1()} : new int[]{l.x0(), l.z0()};
@@ -78,7 +78,7 @@ public final class PlanMove {
         List<Line> out = new ArrayList<>();
         for (Line l : lines) {
             boolean a = m.contains(cell(l.x0(), l.z0())), b = m.contains(cell(l.x1(), l.z1()));
-            if (!a && !b) {
+            if (!a && !b || isAway(l)) {
                 out.add(l);
                 continue;
             }
@@ -113,7 +113,7 @@ public final class PlanMove {
     /** @return how many segment ends there are at each cell */
     public static java.util.Map<Long, Integer> endCounts(List<Line> lines) {
         java.util.Map<Long, Integer> out = new java.util.HashMap<>();
-        for (Line l : lines) for (int[] e : l.ends()) out.merge(cell(e[0], e[1]), 1, Integer::sum);
+        for (Line l : lines) if (!isAway(l)) for (int[] e : l.ends()) out.merge(cell(e[0], e[1]), 1, Integer::sum);
         return out;
     }
 
@@ -131,7 +131,7 @@ public final class PlanMove {
                 for (int j = 0; j < lines.size(); j++)
                     if (!seen[j])
                         for (int[] f : lines.get(j).ends())
-                            if (f[0] == e[0] && f[1] == e[1]) {
+                            if (f[0] == e[0] && f[1] == e[1] && !LineLevels.apart(lines.get(i), lines.get(j), e[0], e[1], levels)) {
                                 seen[j] = true;
                                 q.add(j);
                                 break;
@@ -163,7 +163,7 @@ public final class PlanMove {
                 if (takenDown.test(s)) r = s.asPlanned();
             } else if (locked.test(s)) continue;
             boolean clash = false;
-            for (Line h : held) clash |= sharedCells(r, h) >= Math.min(2, cells(r));
+            for (Line h : held) clash |= !LineLevels.apart(r, h, LineLevels.cell(h, r.x0(), r.z0())[0], LineLevels.cell(h, r.x0(), r.z0())[1], levels) && sharedCells(r, h) >= Math.min(2, cells(r));
             if (!clash) out.add(r);
         }
         for (Line h : held) if (!out.contains(h)) out.add(h);

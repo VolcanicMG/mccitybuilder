@@ -43,6 +43,8 @@ public final class PlanShare {
     public static final int MAX_ENTRIES = 256, MAX_LINES = 256;
     // A shared line's flag byte: Follow ground (slopes) (bit 0 is Fill gaps, the boolean older builds read).
     static final int SLOPES = 2;
+    // ...and below the surface: the base is the floor level at its start (a flat chain's own level doubles as it).
+    static final int NEAR = 4;
     /** Per player: a ghost at most this often (the client sends 5 a second), a plan at most this often (1 a second). */
     static final long GHOST_MS = 150, PLAN_MS = 500, ALL_MS = 1000;
     private static final UUID NOBODY = new UUID(0, 0);
@@ -123,12 +125,12 @@ public final class PlanShare {
                 buf.writeUtf(l.tool(), 16);
                 buf.writeUtf(l.pack(), Plan.MAX_NAME);
                 buf.writeUtf(l.family() == null ? "" : l.family(), Plan.MAX_NAME);
-                for (int v : new int[]{l.x0(), l.z0(), l.x1(), l.z1(), l.level(), l.variant(), l.height(), l.dy(), l.base()}) buf.writeVarInt(v);
+                for (int v : new int[]{l.x0(), l.z0(), l.x1(), l.z1(), l.level(), l.variant(), l.height(), l.dy(), l.near() != Plan.NO_BASE && l.height() != Plan.CHAIN ? l.near() : l.base()}) buf.writeVarInt(v);
                 buf.writeBoolean(l.towers());
                 buf.writeBoolean(l.gate());
                 buf.writeBoolean(l.flip());
                 // Fill gaps in bit 0, Follow ground (slopes) in bit SLOPES: one byte, which an older decoder reads as fill (any bit).
-                buf.writeByte((l.fill() ? 1 : 0) | (l.slopes() ? SLOPES : 0));
+                buf.writeByte((l.fill() ? 1 : 0) | (l.slopes() ? SLOPES : 0) | (l.near() != Plan.NO_BASE ? NEAR : 0));
             }
         }, buf -> {
             int colony = buf.readVarInt();
@@ -152,8 +154,8 @@ public final class PlanShare {
                 for (int k = 0; k < v.length; k++) v[k] = buf.readVarInt();
                 boolean towers = buf.readBoolean(), gate = buf.readBoolean(), flip = buf.readBoolean();
                 int flags = buf.readByte();
-                ls.add(new Plan.Line(tool, v[0], v[1], v[2], v[3], pack, family, v[4], v[5], towers, gate, flip, v[6], v[7], v[8], false, (flags & 1) != 0, false,
-                        (flags & SLOPES) != 0));
+                ls.add(new Plan.Line(tool, v[0], v[1], v[2], v[3], pack, family, v[4], v[5], towers, gate, flip, v[6], v[7], (flags & NEAR) != 0 && v[6] != Plan.CHAIN ? Plan.NO_BASE : v[8], false, (flags & 1) != 0, false,
+                        (flags & SLOPES) != 0, (flags & NEAR) != 0 ? v[8] : Plan.NO_BASE));
             }
             return new Shared(colony, owner, name, es, ls);
         });

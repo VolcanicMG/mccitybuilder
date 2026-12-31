@@ -322,7 +322,7 @@ final class PlanLines {
     /** @return the index of a line with a piece covering (x, z), or -1 */
     static int lineAt(BlockPos pos) {
         for (int i = linePieces.size() - 1; i >= 0; i--)
-            for (PieceCatalog.Placed p : linePieces.get(i)) {
+            if (i >= lines.size() || !Plan.isAway(lines.get(i))) for (PieceCatalog.Placed p : linePieces.get(i)) {
                 int[] b = p.box();
                 if (pos.getX() >= b[0] && pos.getX() <= b[2] && pos.getZ() >= b[1] && pos.getZ() <= b[3]) return i;
             }

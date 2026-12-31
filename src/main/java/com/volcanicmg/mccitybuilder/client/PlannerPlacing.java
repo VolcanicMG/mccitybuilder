@@ -166,9 +166,7 @@ final class PlannerPlacing {
             place.lose();
             return;
         }
-        BlockPos ground = hit.getBlockPos();
-        // First person also points at walls and ceilings: the floor in front of or under them.
-        if (FlyCamera.on && hit.getDirection() != net.minecraft.core.Direction.UP) ground = ground.relative(hit.getDirection());
+        BlockPos ground = LineFloor.onFloor(hit).getBlockPos();
         // The ray stops on grass and flowers: the ground is the first real block under the hit.
         int gy = WORLD.settle(ground.getX(), ground.getY(), ground.getZ()), rise = placingHut != null ? anchorRise(placingHut) : 0;
         place.follow(ground.getX(), gy + rise, ground.getZ());

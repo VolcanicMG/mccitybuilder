@@ -110,6 +110,7 @@ final class PlannerInput {
         BlockHitResult hit = PlannerCamera.pick(mx / ui.width, my / ui.height);
         // Road / wall tool: clicks start a chain or drop the live segment.
         if (LineView.active()) {
+            if (RouteView.on && FlyCamera.cave()) RouteView.reset();
             if (RouteView.on) {
                 if (RouteView.click(hit)) click();
                 return true;

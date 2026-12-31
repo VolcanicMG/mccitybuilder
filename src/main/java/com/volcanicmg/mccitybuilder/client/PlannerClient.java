@@ -73,6 +73,7 @@ public final class PlannerClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre.class, e -> {
             if (FlyCamera.hidesPlayer(e.getEntity())) e.setCanceled(true);
         });
+        LineFloor.init();
         // Terrain fog measures max(horizontal, vertical) distance, so from high up it hid the ground: push it out by the height.
         NeoForge.EVENT_BUS.addListener(ViewportEvent.RenderFog.class, e -> {
             if (!Planner.active() || e.getMode() != net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) return;

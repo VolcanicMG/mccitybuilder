@@ -345,7 +345,65 @@ final class PieceCatalog {
     }
 
     static Layout layout(List<Plan.Line> lines, Map<Long, Integer> jointTypes) {
-        return layout(lines, jointTypes, new java.util.HashSet<>());
+        try {
+            int[] groups = LineFloor.groups(lines);
+            return groups == null ? layout(lines, jointTypes, new java.util.HashSet<>()) : byLevel(lines, jointTypes, groups);
+        } finally {
+            PieceCatalogPlace.along = null;
+        }
+    }
+
+    /**
+     * Segments on several levels: each group laid out as if the others weren't there (cells and joints are x, z only), then
+     * put together. The others keep their place in the list as blanks far away: piece choices go by a segment's index.
+     */
+    // ponytail: a joint type or a hand-set piece step at (x, z) counts on every level there; key them by level if that ever matters.
+    private static Layout byLevel(List<Plan.Line> lines, Map<Long, Integer> jointTypes, int[] groups) {
+        Layout[] of = new Layout[lines.size()];
+        List<Layout> all = new ArrayList<>();
+        Map<Long, int[]> notes = new HashMap<>(), outs = new HashMap<>();
+        Map<Long, Double> match = new HashMap<>();
+        Map<Long, Map<Integer, int[]>> fixes = new HashMap<>();
+        Map<Long, Integer> rots = new HashMap<>();
+        Map<Integer, String> why = new HashMap<>();
+        java.util.Set<Long> air = new java.util.HashSet<>(), butt = new java.util.HashSet<>();
+        for (int g : java.util.Arrays.stream(groups).distinct().sorted().toArray()) {
+            List<Plan.Line> ls = new ArrayList<>();
+            for (int i = 0; i < lines.size(); i++) {
+                Plan.Line l = lines.get(i);
+                ls.add(groups[i] == g ? l : new Plan.Line(l.tool(), 29000000, 4 * i, 29000000, 4 * i, l.pack(), "", 0, 0, false, false));
+            }
+            Layout lay = layout(ls, jointTypes, new java.util.HashSet<>());
+            for (int i = 0; i < lines.size(); i++) if (groups[i] == g) of[i] = lay;
+            all.add(lay);
+            notes.putAll(jointNotes);
+            outs.putAll(jointOuts);
+            match.putAll(jointMatch);
+            fixes.putAll(jointFixes);
+            rots.putAll(jointRots);
+            why.putAll(fillWhy);
+            air.addAll(jointGapAir);
+            butt.addAll(jointButt);
+        }
+        jointNotes.putAll(notes);
+        jointOuts.putAll(outs);
+        jointMatch.putAll(match);
+        jointFixes.putAll(fixes);
+        jointRots.putAll(rots);
+        fillWhy.putAll(why);
+        jointGapAir.addAll(air);
+        jointButt.addAll(butt);
+        return new Layout(each(of, Layout::lines), each(of, Layout::shortened), each(of, Layout::gaps), each(of, Layout::need), each(of, Layout::lineComplete), each(of, Layout::heights),
+                each(of, Layout::offs), each(of, Layout::steep), all.stream().allMatch(Layout::complete),
+                all.stream().flatMap(l -> l.replaced().stream()).collect(java.util.stream.Collectors.toCollection(ArrayList::new)),
+                all.stream().flatMap(l -> l.chosen().stream()).collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
+    }
+
+    /** @return per segment its own entry of its group's layout */
+    private static <T> List<T> each(Layout[] of, java.util.function.Function<Layout, List<T>> f) {
+        List<T> out = new ArrayList<>();
+        for (int i = 0; i < of.length; i++) out.add(f.apply(of[i]).get(i));
+        return out;
     }
 
     /** @param noReach run ends ({@code line * 2 + end}) whose gap-closing reach into a joint clashed: they keep the gap */
@@ -391,6 +449,7 @@ final class PieceCatalog {
             Plan.Line l = lines.get(i);
             List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1())) : null;
             if (stored == null || stored.isEmpty()) continue;
+            PieceCatalogPlace.along = l;
             List<Placed> ps = new ArrayList<>();
             boolean loading = false;
             for (Plan.BuiltPiece b : stored) {
@@ -422,6 +481,7 @@ final class PieceCatalog {
         Map<Integer, Climb> climbs = new HashMap<>();
         for (int i = 0; i < lines.size(); i++) {
             Plan.Line l = lines.get(i);
+            PieceCatalogPlace.along = l;
             List<Placed> placed = new ArrayList<>();
             out.add(placed);
             if (frozenLines.containsKey(i)) {
@@ -899,6 +959,7 @@ final class PieceCatalog {
             // Next to a built segment: its level, so the new joint and runs join it flush.
             // A road joint too: land under it never stays over its deck.
             Plan.Line jl = lines.get(where[0]);
+            PieceCatalogPlace.along = jl;
             int[] jc = "road".equals(jl.tool()) && jl.height() == Plan.FOLLOW && !jl.built() ? PieceCatalogClimb.cover(jl.pack(), j) : null;
             int jown = jc == null ? j.level() : Math.max(j.level(), PieceLayoutHeights.bounds(j.level(), land(j.box(), -1), jc)[0]);
             int level = PieceLayoutHeights.jointLevel(jown, nb, kinds, dys);

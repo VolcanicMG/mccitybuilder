@@ -490,6 +490,8 @@ final class InstantBuildClear {
                     || t.is(net.minecraft.world.level.block.Blocks.GRAVEL) || t.is(net.minecraft.world.level.block.Blocks.DIRT_PATH))
                 hs.add(top.getY());
         }
-        return PasteRules.mode(hs);
+        int top = PasteRules.mode(hs);
+        // The land goes on over the piece: it stood in a cave or a tunnel, which stays open.
+        return top > far.getY() + 1 ? Integer.MIN_VALUE : top;
     }
 }

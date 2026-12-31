@@ -50,7 +50,7 @@ final class CursorLabels {
                     : LineView.liveNeed == Integer.MAX_VALUE ? Component.translatable("mccitybuilder.line.no_fit")
                     : Component.translatable("mccitybuilder.line.too_short", LineView.liveNeed);
             double wx = (LineView.start[0] + LineView.end[0]) / 2.0 + 0.5, wz = (LineView.start[1] + LineView.end[1]) / 2.0 + 0.5;
-            Integer gy = Planner.groundAt((int) Math.floor(wx), (int) Math.floor(wz));
+            Integer gy = LineView.groundY((int) Math.floor(wx), (int) Math.floor(wz));
             int top = 0;
             for (PieceCatalog.Placed p : LineView.live) top = Math.max(top, p.y0() + p.h());
             double[] ndc = PlannerCamera.project(wx, Math.max(top, (gy == null ? 64 : gy) + 2) + 1, wz);
@@ -226,7 +226,7 @@ final class CursorLabels {
                 ink = v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.PROBLEM ? 0xFFFFB347 : v == com.volcanicmg.mccitybuilder.planner.EndMark.Verdict.MINOR ? 0xFF9AA3AD : 0xFF5FE36A;
             }
             if (text == null) continue;
-            double[] p = PlannerCamera.project(m.x() + 0.5, LineView.groundY(m.x(), m.z()) + 3, m.z() + 0.5);
+            double[] p = PlannerCamera.project(m.x() + 0.5, LineFloor.at(m.line(), m.x(), m.z()) + 3, m.z() + 0.5);
             if (p == null || Math.abs(p[0]) > 1 || Math.abs(p[1]) > 1) continue;
             int sx = (int) Math.round((p[0] + 1) / 2 * ui.width), sy = (int) Math.round((1 - p[1]) / 2 * ui.height);
             // Up to two rows of 180 px (the longest reason fits), the box growing with them.
@@ -270,7 +270,7 @@ final class CursorLabels {
         // other nodes at built segments open the joint menu but don't drag.
         for (var l : ls)
             for (int[] e : l.ends())
-                if (seen.add(com.volcanicmg.mccitybuilder.planner.Plan.cell(e[0], e[1])) && !com.volcanicmg.mccitybuilder.planner.PlanBuilt.builtJointAt(PlanView.builtPieces.values(), e)) {
+                if (!com.volcanicmg.mccitybuilder.planner.Plan.isAway(l) && seen.add(com.volcanicmg.mccitybuilder.planner.Plan.cell(e[0], e[1])) && !com.volcanicmg.mccitybuilder.planner.PlanBuilt.builtJointAt(PlanView.builtPieces.values(), e)) {
                     double[] p = ui.screen(e[0], e[1], 1.5);
                     if (p != null) {
                         hs.add(new double[]{p[0], p[1], 0});
@@ -279,7 +279,7 @@ final class CursorLabels {
                 }
         for (int i = 0; i < ls.size(); i++) {
             var l = ls.get(i);
-            if (PlanLines.locked(l)) continue;
+            if (PlanLines.locked(l) || com.volcanicmg.mccitybuilder.planner.Plan.isAway(l)) continue;
             double[] p = ui.screen((l.x0() + l.x1()) / 2, (l.z0() + l.z1()) / 2, 1.5);
             if (p != null) {
                 hs.add(new double[]{p[0], p[1], 1});

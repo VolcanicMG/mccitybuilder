@@ -74,8 +74,12 @@ final class PieceCatalogPlace {
     /** The help scenes' plate instead of the world's ground while they lay out (null: the world). */
     static java.util.function.IntBinaryOperator groundOverride;
 
+    /** The segment being laid out: below the surface its pieces stand on its own floor ({@link LineFloor}). */
+    static Plan.Line along;
+
     private static int ground(int x, int z) {
         if (groundOverride != null) return groundOverride.applyAsInt(x, z);
+        if (along != null && along.near() != Plan.NO_BASE) return LineFloor.at(along, x, z);
         Integer g = Planner.groundAt(x, z);
         return g == null ? 64 : g;
     }
@@ -89,7 +93,7 @@ final class PieceCatalogPlace {
      */
     private static int terrain(int x, int z) {
         if (groundOverride != null) return groundOverride.applyAsInt(x, z);
-        Integer g = Planner.groundAt(x, z);
+        Integer g = along != null && along.near() != Plan.NO_BASE ? Integer.valueOf(LineFloor.at(along, x, z)) : Planner.groundAt(x, z);
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (g == null || level == null) return -PieceLayoutHeights.ANY;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
@@ -124,7 +128,8 @@ final class PieceCatalogPlace {
     static Placed relevel(String pack, Placed p, int level) {
         if (p.level() == level) return p;
         Placed q = placeAt(pack, p.path(), p.turns(), p.box(), p.role(), level);
-        return q == null ? p : q;
+        // The land under it stays as measured (its segment may not be the one being laid out any more).
+        return q == null ? p : new Placed(q.path(), q.turns(), q.anchor(), q.box(), q.role(), q.blocks(), q.y0(), q.h(), q.level(), p.low());
     }
 
     /** @return a box's position along a run direction (for ordering pieces from the run's start) */

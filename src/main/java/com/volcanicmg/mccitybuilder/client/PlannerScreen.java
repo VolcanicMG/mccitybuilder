@@ -475,8 +475,7 @@ final class PlannerScreen extends Screen {
 
     /** @return where cell (x, z) at {@code up} blocks over its ground appears on screen (GUI pixels), or null */
     double[] screen(int x, int z, double up) {
-        Integer gy = Planner.groundAt(x, z);
-        double[] ndc = PlannerCamera.project(x + 0.5, (gy == null ? 64 : gy) + up, z + 0.5);
+        double[] ndc = PlannerCamera.project(x + 0.5, LineView.groundY(x, z) + up, z + 0.5);
         if (ndc == null || Math.abs(ndc[0]) > 1.2 || Math.abs(ndc[1]) > 1.2) return null;
         return new double[]{(ndc[0] + 1) / 2 * width, (1 - ndc[1]) / 2 * height};
     }

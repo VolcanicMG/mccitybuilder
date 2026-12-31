@@ -74,7 +74,7 @@ public final class PlanFacing {
                 continue;
             }
             List<Line> parts = new ArrayList<>();
-            for (Line o : ls) if (!ch.contains(o) && along(r, o)) parts.add(o);
+            for (Line o : ls) if (!ch.contains(o) && along(r, o) && !LineLevels.apart(r, o, o.x0(), o.z0(), levels)) parts.add(o);
             int d = dirOf(r.x0(), r.z0(), r.x1(), r.z1());
             parts.sort(java.util.Comparator.comparingInt(o -> d == 0 ? o.x0() + o.x1() : d == 2 ? -(o.x0() + o.x1()) : d == 1 ? o.z0() + o.z1() : -(o.z0() + o.z1())));
             ch.addAll(parts);
@@ -184,7 +184,7 @@ public final class PlanFacing {
     private static Boolean joinFlip(List<Line> chain, List<Line> lines, int x, int z, boolean start) {
         Boolean other = null;
         for (Line o : lines) {
-            if (!o.isWall() || chain.contains(o)) continue;
+            if (!o.isWall() || chain.contains(o) || !chain.isEmpty() && LineLevels.apart(chain.get(0), o, x, z, levels)) continue;
             boolean at0 = o.x0() == x && o.z0() == z, at1 = o.x1() == x && o.z1() == z;
             // Flowing on: from a wall ending here / into one starting here.
             if (start ? at1 : at0) return o.flip();

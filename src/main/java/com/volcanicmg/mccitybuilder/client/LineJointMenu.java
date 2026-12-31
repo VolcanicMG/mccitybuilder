@@ -107,7 +107,7 @@ final class LineJointMenu {
     static List<Integer> linesAt(int[] c) {
         List<Integer> at = new ArrayList<>();
         for (int i = 0; i < PlanView.lines.size(); i++)
-            for (int[] e : PlanView.lines.get(i).ends()) if (e[0] == c[0] && e[1] == c[1]) at.add(i);
+            if (!Plan.isAway(PlanView.lines.get(i))) for (int[] e : PlanView.lines.get(i).ends()) if (e[0] == c[0] && e[1] == c[1]) at.add(i);
         return at;
     }
 
@@ -118,7 +118,7 @@ final class LineJointMenu {
         for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++)
             for (PieceCatalog.Placed p : PlanView.linePieces.get(i)) {
                 int[] b = p.box();
-                if (p.joint() && c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]) return p;
+                if (p.joint() && !Plan.isAway(PlanView.lines.get(i)) && c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]) return p;
             }
         return null;
     }

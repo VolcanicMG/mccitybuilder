@@ -160,7 +160,7 @@ final class Others {
                     PlannerPlacing.rotation.ordinal(), BlockPos.ZERO);
         }
         if (LineView.active() && LineView.start != null && LineView.end != null) {
-            Integer gy = LineView.liveY != Integer.MIN_VALUE ? Integer.valueOf(LineView.liveY) : Planner.groundAt(LineView.start[0], LineView.start[1]);
+            Integer gy = LineView.liveY != Integer.MIN_VALUE ? Integer.valueOf(LineView.liveY) : Integer.valueOf(LineView.groundY(LineView.start[0], LineView.start[1]));
             int y = gy == null ? 64 : gy;
             return PlanShare.Ghost.of(c.getID(), PlanShare.LINE, PlannerScreen.pack(), LineView.wall() ? "wall" : "road", 0,
                     new BlockPos(LineView.start[0], y, LineView.start[1]), 0, new BlockPos(LineView.end[0], y, LineView.end[1]));
@@ -262,7 +262,7 @@ final class Others {
     private static int[] box(Plan.Line l) {
         Integer y = lineY.get(l);
         if (y == null) {
-            y = Planner.groundAt((l.x0() + l.x1()) / 2, (l.z0() + l.z1()) / 2);
+            y = l.near() != Plan.NO_BASE ? Integer.valueOf(LineFloor.at(l, (l.x0() + l.x1()) / 2, (l.z0() + l.z1()) / 2)) : Planner.groundAt((l.x0() + l.x1()) / 2, (l.z0() + l.z1()) / 2);
             if (y != null) lineY.put(l, y);
         }
         int gy = y == null ? 64 : y;

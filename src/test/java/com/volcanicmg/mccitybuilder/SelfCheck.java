@@ -42,6 +42,28 @@ public final class SelfCheck {
     private SelfCheck() {
     }
 
+    /** Roads below the surface: following a cave floor, laying levels out apart, saving, and what the tool doesn't see. */
+    private static void lineLevels(Plan.Line top) {
+        // Floor at 10, a step up at x 5..9 (12), a pit at x 12..13 (deep), rock from x 16; a roof at 20.
+        com.volcanicmg.mccitybuilder.planner.LineLevels.Solid cave = (x, y, z) -> y >= 20 || x >= 16 || y < (x >= 5 && x <= 9 ? 12 : x == 12 || x == 13 ? -20 : 10);
+        var low = top.withNear(10);
+        int[] p = com.volcanicmg.mccitybuilder.planner.LineLevels.profile(low, cave);
+        check(p.length == 21 && p[4] == 10 && p[5] == 12 && p[9] == 12 && p[10] == 10 && p[12] == 10 && p[14] == 10 && p[20] == 10, "a cave road follows its floor, bridges a pit and goes on through rock: " + java.util.Arrays.toString(p));
+        com.volcanicmg.mccitybuilder.planner.LineLevels.At at = (l, x, z) -> l.near() == Plan.NO_BASE ? 64 : l.near();
+        var cross = new Plan.Line("road", 20, 0, 20, 9, "birch", "fancy", 1, -1, false, false);
+        check(java.util.Arrays.equals(com.volcanicmg.mccitybuilder.planner.LineLevels.groups(List.of(top, cross, low, cross.withNear(11), cross.withNear(63)), at), new int[]{0, 0, 3, 3, 0}),
+                "segments are laid out with those they meet at their level");
+        check(PlanText.readLines(PlanText.write(List.of(), List.of(low, cross))).equals(List.of(low, cross)), "a segment's cave level is saved");
+        check(!PlanText.write(List.of(), List.of(top, cross)).contains("\nU\t"), "a surface plan is saved as before");
+        try {
+            Plan.away = java.util.Set.of(top);
+            var ls = new java.util.ArrayList<>(List.of(top, low));
+            check(PlanRoute.split(ls, new int[]{8, 0}, Plan.Line::built) == 1 && ls.size() == 3 && ls.get(0).equals(top) && ls.get(1).near() == 10, "a split in a cave leaves the road above whole: " + ls);
+        } finally {
+            Plan.away = java.util.Set.of();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         camera();
         drone();
@@ -924,6 +946,7 @@ public final class SelfCheck {
         check(!Plan.shareable(a.with(a.path(), 2, 1, new int[]{5, 64, 5, 400, 72, 15}), 0, 0, 200, -64, 320), "a huge box isn't");
         check(!Plan.shareable(new Plan.Entry("Bad Id", "birch", a.path(), 2, 10, 64, 10, 1, 5, 64, 5, 14, 72, 15), 0, 0, 200, -64, 320), "a bad hut id isn't");
         var sl = new Plan.Line("road", 0, 0, 20, 0, "birch", "fancy", 1, -1, false, false);
+        lineLevels(sl);
         check(Plan.shareable(sl, 0, 0, 200) && !Plan.shareable(sl.asBuilt(), 0, 0, 200), "planned segments are shareable, built ones not");
         check(!Plan.shareable(new Plan.Line("lava", 0, 0, 20, 0, "birch", "fancy", 1, -1, false, false), 0, 0, 200), "unknown tools aren't");
         check(!Plan.shareable(sl.between(0, 0, 300, 0), 0, 0, 1000), "too long a segment isn't");

@@ -32,13 +32,13 @@ final class EndMarkers {
 
     /** @return the tool's open ends, worked out again only when the plan, its layout or the tool changed */
     static List<Marker> all() {
-        List<Object> key = List.of(PlanView.layoutVersion, PlanView.lines.size(), String.valueOf(LineView.tool), PlanView.builtVersion);
+        List<Object> key = List.of(PlanView.layoutVersion, PlanView.lines.size(), String.valueOf(LineView.tool), PlanView.builtVersion, Plan.away);
         if (key.equals(cacheKey)) return cache;
         cacheKey = key;
         List<Marker> out = new ArrayList<>();
         if (LineView.tool != null)
             for (Plan.Line l : PlanView.lines) {
-                if (!l.tool().equals(LineView.tool)) continue;
+                if (!l.tool().equals(LineView.tool) || Plan.isAway(l)) continue;
                 for (int k = 0; k < 2; k++) {
                     int[] e = l.ends()[k], o = l.ends()[1 - k];
                     int dx = Integer.signum(e[0] - o[0]), dz = Integer.signum(e[1] - o[1]);
@@ -52,7 +52,7 @@ final class EndMarkers {
 
     private static int endCount(int[] c) {
         int n = 0;
-        for (Plan.Line l : PlanView.lines) for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) n++;
+        for (Plan.Line l : PlanView.lines) if (!Plan.isAway(l)) for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1]) n++;
         return n;
     }
 
@@ -142,7 +142,7 @@ final class EndMarkers {
         int[] bx = null;
         // A road is flat: its face is the surface edge (the blueprint box above it is air), a wall's is its real height.
         boolean road = l.tool().equals("road");
-        int y0 = LineView.groundY(mx, mz), h = road ? 1 : 3;
+        int y0 = LineFloor.at(l, mx, mz), h = road ? 1 : 3;
         if (li >= 0 && li < PlanView.linePieces.size())
             for (PieceCatalog.Placed p : PlanView.linePieces.get(li)) {
                 int[] b = p.box();
@@ -184,7 +184,7 @@ final class EndMarkers {
     }
 
     private static double scale() {
-        double above = PlannerCamera.drone == null ? 20 : PlannerCamera.drone.altitude - LineView.groundY((int) Math.floor(PlannerCamera.drone.x), (int) Math.floor(PlannerCamera.drone.z));
+        double above = PlannerCamera.drone == null || FlyCamera.on ? 10 : PlannerCamera.drone.altitude - LineView.groundY((int) Math.floor(PlannerCamera.drone.x), (int) Math.floor(PlannerCamera.drone.z));
         return EndMark.scale(above);
     }
 
@@ -254,7 +254,7 @@ final class EndMarkers {
             q.addVertex(mat, (float) (f.x0() + ox), (float) f.yHi(), (float) (f.z0() + oz)).setColor(c[0], c[1], c[2], fa);
             if (st == EndMark.State.SNAPPED) continue;
             // Two chevrons lie flat just past the end; near, they march outward one after the other.
-            double cx = (f.x0() + f.x1()) / 2, cz = (f.z0() + f.z1()) / 2, y = LineView.groundY(m.x(), m.z()) + 0.07, px = -f.dz(), pz = f.dx();
+            double cx = (f.x0() + f.x1()) / 2, cz = (f.z0() + f.z1()) / 2, y = LineFloor.at(m.line(), m.x(), m.z()) + 0.07, px = -f.dz(), pz = f.dx();
             // Sized to the face (never wider than a third of it each side), however far the camera is: a hint, not a banner.
             double fw = Math.hypot(f.x1() - f.x0(), f.z1() - f.z0()), wing = Math.max(0.3, Math.min(0.7 * sc, fw * 0.3)), depth = Math.max(0.35, Math.min(0.75 * sc, fw * 0.3));
             for (int k = 0; k < 2; k++) {

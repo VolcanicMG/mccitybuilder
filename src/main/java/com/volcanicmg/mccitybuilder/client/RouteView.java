@@ -74,6 +74,12 @@ final class RouteView {
     /** The panel's Route button: on (the chain ends, edit mode off) or off. */
     static void toggle() {
         boolean was = on;
+        // It searches over the top of the land.
+        if (!was && FlyCamera.cave()) {
+            LineView.flash = "mccitybuilder.route.cave";
+            LineView.flashUntil = System.currentTimeMillis() + 2500;
+            return;
+        }
         reset();
         on = !was;
         if (on) {

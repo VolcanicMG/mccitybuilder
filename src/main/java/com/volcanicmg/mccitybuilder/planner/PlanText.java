@@ -122,6 +122,9 @@ public final class PlanText {
         // Follow ground with slopes: its own row (not a new height-mode number), so older builds load plain Follow.
         for (Line l : lines)
             if (l.slopes()) sb.append("S\t").append(lineKey(l.x0(), l.z0(), l.x1(), l.z1())).append('\n');
+        // Below the surface: the floor level at the segment's start, its own row too (older builds put it on the surface).
+        for (Line l : lines)
+            if (l.near() != NO_BASE) sb.append("U\t").append(lineKey(l.x0(), l.z0(), l.x1(), l.z1())).append('\t').append(l.near()).append('\n');
         for (Entry e : entries)
             sb.append(e.single() ? "SP\t" : "").append(String.join("\t", e.isHut() ? e.hut() : "-", e.pack(), e.path(), "" + e.level(), "" + e.x(), "" + e.y(), "" + e.z(), "" + e.rot(),
                     "" + e.minX(), "" + e.minY(), "" + e.minZ(), "" + e.maxX(), "" + e.maxY(), "" + e.maxZ())).append('\n');
@@ -198,12 +201,15 @@ public final class PlanText {
         if (rows.length == 0 || !rows[0].startsWith("mccitybuilder-plan\t") && !rows[0].startsWith("colonyplanner-plan\t")) return out;
         // Fill gaps rows ("F x0 z0 x1 z1"): the segments they name fill their gaps.
         java.util.Set<String> filled = new java.util.HashSet<>(), faced = new java.util.HashSet<>(), sloped = new java.util.HashSet<>();
+        java.util.Map<String, Integer> near = new java.util.HashMap<>();
         for (String r : rows) {
             String[] f = r.split("\t");
             if (f.length == 5 && f[0].equals("F")) filled.add(f[1].trim() + "," + f[2].trim() + "," + f[3].trim() + "," + f[4].trim());
             if (f.length == 5 && f[0].equals("A")) faced.add(f[1].trim() + "," + f[2].trim() + "," + f[3].trim() + "," + f[4].trim());
             // Follow ground with slopes ("S lineKey").
             if (f.length == 2 && f[0].equals("S")) sloped.add(f[1].trim());
+            // Below the surface ("U lineKey level").
+            if (f.length == 3 && f[0].equals("U") && f[2].trim().matches("-?\\d{1,4}")) near.put(f[1].trim(), Integer.parseInt(f[2].trim()));
         }
         for (int i = 1; i < rows.length; i++) {
             String[] f = rows[i].split("\t");
@@ -220,7 +226,7 @@ public final class PlanText {
                     if (mode < FOLLOW || mode > SMOOTH || Math.abs(dy) > 64 || base != NO_BASE && Math.abs(base) > 4096) continue;
                     l = new Line(l.tool(), x0, z0, x1, z1, l.pack(), l.family(), l.level(), l.variant(), l.towers(), l.gate(), Boolean.parseBoolean(f[12]),
                             mode, dy, base, Boolean.parseBoolean(f[16].trim()), filled.contains(x0 + "," + z0 + "," + x1 + "," + z1),
-                            faced.contains(x0 + "," + z0 + "," + x1 + "," + z1), sloped.contains(lineKey(x0, z0, x1, z1)));
+                            faced.contains(x0 + "," + z0 + "," + x1 + "," + z1), sloped.contains(lineKey(x0, z0, x1, z1)), near.getOrDefault(lineKey(x0, z0, x1, z1), NO_BASE));
                 }
                 out.add(l);
             } catch (NumberFormatException ignored) {

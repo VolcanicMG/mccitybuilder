@@ -139,6 +139,18 @@ public final class Plan {
         });
     }
 
+    /** A segment's level at a cell; the client sets it (it knows the blocks). */
+    public static LineLevels.At levels = (l, x, z) -> l.near();
+    /**
+     * The segments the line tool doesn't see now: on another level than its cursor ({@link LineLevels}). Everything that
+     * matches segments by cell skips them. Empty while the plan and the cursor are on the surface.
+     */
+    public static java.util.Set<Line> away = java.util.Set.of();
+
+    public static boolean isAway(Line l) {
+        return !away.isEmpty() && away.contains(l);
+    }
+
     /** Height modes of a line: each piece on its ground, flat per segment, flat per chain, smoothed (steps of 1). */
     public static final int FOLLOW = 0, FLAT = 1, CHAIN = 2, SMOOTH = 3;
     /** {@link Line#base} when no chain height is fixed yet. */
@@ -153,10 +165,16 @@ public final class Plan {
      * their own, {@link #autoFlip}) and the player hasn't changed it, so a loop closed later may turn it (saved as
      * {@code A} rows; lines saved without one, shared or older, count as the player's); {@code slopes}: Follow ground
      * swaps slope pieces in for steps where they fit ({@link PieceLayout#slopeSwaps}; saved as {@code S} rows, older
-     * builds load plain Follow ground).
+     * builds load plain Follow ground); {@code near}: drawn below the surface (a cave, under a roof), the floor level at its
+     * start, followed from there ({@link LineLevels}); {@link #NO_BASE} on the surface (saved as {@code U} rows).
      */
     public record Line(String tool, int x0, int z0, int x1, int z1, String pack, String family, int level, int variant, boolean towers,
-                       boolean gate, boolean flip, int height, int dy, int base, boolean built, boolean fill, boolean faced, boolean slopes) {
+                       boolean gate, boolean flip, int height, int dy, int base, boolean built, boolean fill, boolean faced, boolean slopes, int near) {
+        public Line(String tool, int x0, int z0, int x1, int z1, String pack, String family, int level, int variant, boolean towers,
+                    boolean gate, boolean flip, int height, int dy, int base, boolean built, boolean fill, boolean faced, boolean slopes) {
+            this(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, slopes, NO_BASE);
+        }
+
         public Line(String tool, int x0, int z0, int x1, int z1, String pack, String family, int level, int variant, boolean towers,
                     boolean gate, boolean flip, int height, int dy, int base, boolean built, boolean fill, boolean faced) {
             this(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, false);
@@ -180,32 +198,33 @@ public final class Plan {
             return "wall".equals(tool);
         }
 
-        /** @return this segment with other ends (a split keeps every option) */
+        /** @return this segment with other ends (a split keeps every option; below the surface it goes on at its level there) */
         public Line between(int ax, int az, int bx, int bz) {
-            return new Line(tool, ax, az, bx, bz, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, slopes);
+            int n = near == NO_BASE || ax == x0 && az == z0 ? near : levels.level(this, ax, az);
+            return new Line(tool, ax, az, bx, bz, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, slopes, n);
         }
 
         /** @return this segment with side {@code f} chosen by the player (no longer the planner's to turn) */
         public Line withFlip(boolean f) {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, f, height, dy, base, built, fill, false, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, f, height, dy, base, built, fill, false, slopes, near);
         }
 
         /** @return this segment faced by the planner: side {@code f}, still the planner's to turn */
         public Line faced(boolean f) {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, f, height, dy, base, built, fill, true, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, f, height, dy, base, built, fill, true, slopes, near);
         }
 
         public Line withHeight(int mode, int d, int b) {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, mode, d, b, built, fill, faced, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, mode, d, b, built, fill, faced, slopes, near);
         }
 
         public Line asBuilt() {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, true, fill, faced, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, true, fill, faced, slopes, near);
         }
 
         /** @return this segment as a plain planned one (its built blocks were taken down) */
         public Line asPlanned() {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, false, fill, faced, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, false, fill, faced, slopes, near);
         }
 
         public int[][] ends() {
@@ -213,15 +232,20 @@ public final class Plan {
         }
 
         public Line with(String family, int level, int variant, boolean towers, boolean gate) {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, slopes, near);
         }
 
         public Line withFill(boolean f) {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, f, faced, slopes);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, f, faced, slopes, near);
         }
 
         public Line withSlopes(boolean s) {
-            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, s);
+            return new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, s, near);
+        }
+
+        /** @return this segment on the floor at level {@code n} at its start ({@link #NO_BASE}: on the surface) */
+        public Line withNear(int n) {
+            return n == near ? this : new Line(tool, x0, z0, x1, z1, pack, family, level, variant, towers, gate, flip, height, dy, base, built, fill, faced, slopes, n);
         }
 
         /** @return true when slope pieces may replace its steps: Follow ground with slopes */
@@ -385,7 +409,8 @@ public final class Plan {
         if (l.built() || !"road".equals(l.tool()) && !"wall".equals(l.tool())) return false;
         if (l.pack() == null || l.pack().isEmpty() || !plain(l.pack(), MAX_NAME) || !plain(l.family(), MAX_NAME)) return false;
         if (Math.abs((long) l.x1() - l.x0()) + Math.abs((long) l.z1() - l.z0()) > MAX_LINE) return false;
-        return l.height() >= FOLLOW && l.height() <= SMOOTH && Math.abs(l.dy()) <= 64 && (l.base() == NO_BASE || Math.abs(l.base()) <= 4096);
+        return l.height() >= FOLLOW && l.height() <= SMOOTH && Math.abs(l.dy()) <= 64 && (l.base() == NO_BASE || Math.abs(l.base()) <= 4096)
+                && (l.near() == NO_BASE || Math.abs(l.near()) <= 4096);
     }
 
     /**
