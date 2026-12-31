@@ -232,7 +232,8 @@ final class GuideCoach {
         List<String> ids = state.equals("browse") ? List.of(state, FlyCamera.on ? "fly" : "view") : List.of(state);
         boolean all = Config.ALL_HINTS.get();
         Hints.Laid laid = open ? Hints.layout(ids, all, ctx, GuideCoach::hintText, ui.font()::width) : null;
-        int room = ui.height - 8 - ui.queuePanel.queueBottom;
+        // The camera button sits on top of the guide.
+        int room = ui.height - 8 - ui.queuePanel.queueBottom - 24;
         // Too tall: the main controls only, then without the camera, then just the "?" button.
         if (open && all && Hints.PAD + 20 + laid.height() + Hints.PAD > room) laid = Hints.layout(ids, false, ctx, GuideCoach::hintText, ui.font()::width);
         if (open && Hints.PAD + 20 + laid.height() + Hints.PAD > room) laid = Hints.layout(List.of(state), false, ctx, GuideCoach::hintText, ui.font()::width);
@@ -279,6 +280,15 @@ final class GuideCoach {
             Config.SHOW_HINTS.set(!Config.SHOW_HINTS.get());
             Config.SHOW_HINTS.save();
         }, Component.translatable("mccitybuilder.hint.toggle")));
+        cameraButton(g, ui.width - 4 - 20, y - 24, mx, my);
+    }
+
+    /** First person on / off: a small button of its own in the corner, as it changes the view, not what is being built. */
+    private void cameraButton(GuiGraphics g, int x, int y, int mx, int my) {
+        ui.toolbarButton(g, mx, my, x, y, 20, 20, "camera_fly", "tb_fly", "", FlyCamera.on, () -> {
+            click();
+            FlyCamera.toggle(ui);
+        }, Component.translatable("mccitybuilder.fly.tip", ui.minecraft().options.keyTogglePerspective.getTranslatedKeyMessage()));
     }
 
     /**

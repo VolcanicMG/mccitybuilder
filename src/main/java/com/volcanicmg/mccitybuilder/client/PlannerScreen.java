@@ -591,7 +591,7 @@ final class PlannerScreen extends Screen {
         // Plan, Road and Wall under the banner, each with the help's pixel icon (the overlay is always on).
         // A narrow screen (a large GUI scale): icons only, so the side panels keep clear of it (the tooltips still name them).
         boolean compact = width < 800;
-        int y = 20, bh = 22, pw = compact ? bh : 82, tw = compact ? bh : 74, gap = 4, uw = compact ? bh : 98, px = (width - pw - 2 * (tw + gap) - uw - gap) / 2;
+        int y = 20, bh = 22, pw = compact ? bh : 82, tw = compact ? bh : 74, gap = 4, px = (width - pw - 2 * (tw + gap)) / 2;
         toolbarButton(g, mx, my, px, y, pw, bh, "toolbar_plan", "tb_plan", compact ? "" : Component.translatable(PlanView.on ? "mccitybuilder.plan.on_short" : "mccitybuilder.plan.off_short").getString(),
                 PlanView.on, this::togglePlan, Component.translatable("mccitybuilder.plan.tip"));
         String[] tools = {"road", "wall"}, icons = {"tb_road", "draw"};
@@ -600,11 +600,6 @@ final class PlannerScreen extends Screen {
             toolbarButton(g, mx, my, px + pw + gap + i * (tw + gap), y, tw, bh, "toolbar_" + t, icons[i], compact ? "" : Component.translatable("mccitybuilder.line.tool." + t).getString(),
                     t.equals(LineView.tool), () -> useTool(t), Component.translatable("mccitybuilder.line.tool." + t + ".tip"));
         }
-        toolbarButton(g, mx, my, px + pw + gap + 2 * (tw + gap), y, uw, bh, "toolbar_fly", "tb_fly", compact ? "" : Component.translatable("mccitybuilder.fly").getString(),
-                FlyCamera.on, () -> {
-                    click();
-                    FlyCamera.toggle(this);
-                }, Component.translatable("mccitybuilder.fly.tip", minecraft.options.keyTogglePerspective.getTranslatedKeyMessage()));
     }
 
     /**
