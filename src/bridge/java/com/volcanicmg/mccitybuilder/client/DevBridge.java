@@ -96,6 +96,32 @@ public final class DevBridge {
             }
             case "/camera" -> client(() -> camera(a));
             // x y z dist yaw pitch: puts the drone so the world point is at screen centre from that distance / yaw / pitch, lifting the colony-box and loaded-circle clamps for the pose.
+            // [right up ahead seconds [yaw pitch]]: flies the first-person camera with those keys held; answers where it is and whether it is underground. "toggle" switches cameras.
+            case "/fly" -> client(() -> {
+                if (a[0].equals("at")) FlyCamera.start(new net.minecraft.world.phys.Vec3(Double.parseDouble(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3])));
+                // open y: the spot at that height within 48 of the player with the most air around (radius 9).
+                if (a[0].equals("open")) {
+                    var l = Minecraft.getInstance().level;
+                    BlockPos me = Minecraft.getInstance().player.blockPosition(), best = me;
+                    int most = 0, y = Integer.parseInt(a[1]);
+                    for (int x = -48; x <= 48; x += 3) for (int z = -48; z <= 48; z += 3) {
+                        BlockPos c = new BlockPos(me.getX() + x, y, me.getZ() + z);
+                        int n = 0;
+                        if (l.isEmptyBlock(c)) for (int i = -9; i <= 9; i += 3) for (int j = -3; j <= 3; j += 3) for (int k = -9; k <= 9; k += 3) if (l.isEmptyBlock(c.offset(i, j, k))) n++;
+                        if (n > most) { most = n; best = c; }
+                    }
+                    return best.toShortString() + " " + most + "/147";
+                }
+                if (body.equals("toggle") && Minecraft.getInstance().screen instanceof PlannerScreen ps) FlyCamera.toggle(ps);
+                else if (a.length >= 4 && FlyCamera.on) {
+                    if (a.length > 5) {
+                        PlannerCamera.drone.yaw = Float.parseFloat(a[4]);
+                        PlannerCamera.drone.pitch = Float.parseFloat(a[5]);
+                    }
+                    for (double t = Double.parseDouble(a[3]); t > 0; t -= 0.05) FlyCamera.move(0.05, Double.parseDouble(a[0]), Double.parseDouble(a[1]), Double.parseDouble(a[2]), false);
+                }
+                return (FlyCamera.on ? "fly " + FlyCamera.at : "overhead") + " underground=" + FlyCamera.underground(FlyCamera.on ? FlyCamera.at : Minecraft.getInstance().player.getEyePosition());
+            });
             case "/lookat" -> client(() -> {
                 var d = PlannerCamera.drone;
                 if (!Planner.active() || d == null) return "planner is off";

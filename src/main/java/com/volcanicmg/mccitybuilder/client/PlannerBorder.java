@@ -32,6 +32,13 @@ final class PlannerBorder {
     static final RenderType BORDER_THROUGH = borderType("mccitybuilder_border_through", RenderStateShard.NO_DEPTH_TEST);
     static final RenderType BORDER = borderType("mccitybuilder_border", RenderStateShard.LEQUAL_DEPTH_TEST);
 
+    /** {@link RenderType#lines} that shows through blocks. */
+    static final RenderType LINES_THROUGH = RenderType.create("mccitybuilder_lines_through", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_NORMAL,
+            com.mojang.blaze3d.vertex.VertexFormat.Mode.LINES, 1536, RenderType.CompositeState.builder().setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
+                    .setLineState(new RenderStateShard.LineStateShard(java.util.OptionalDouble.empty())).setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setWriteMaskState(RenderStateShard.COLOR_WRITE).setCullState(RenderStateShard.NO_CULL)
+                    .setDepthTestState(RenderStateShard.NO_DEPTH_TEST).createCompositeState(false));
+
     static RenderType borderType(String name, RenderStateShard.DepthTestStateShard depth) {
         return RenderType.create(name, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
                 8192, false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
@@ -145,6 +152,11 @@ final class PlannerBorder {
                 AABB box = new AABB(f[0].getX(), f[0].getY(), f[0].getZ(), f[1].getX() + 1, f[1].getY() + 1, f[1].getZ() + 1).inflate(0.03);
                 LevelRenderer.renderLineBox(pose, lines, box, ok ? 0.3f : 1f, ok ? 1f : 0.2f, ok ? 0.3f : 0.2f, 1);
                 buffers.endBatch(RenderType.lines());
+                // In first person the box is often inside rock: its outline shows faintly through it (nothing else does).
+                if (FlyCamera.on) {
+                    LevelRenderer.renderLineBox(pose, buffers.getBuffer(LINES_THROUGH), box, ok ? 0.3f : 1f, ok ? 1f : 0.2f, ok ? 0.3f : 0.2f, 0.45f);
+                    buffers.endBatch(LINES_THROUGH);
+                }
                 // Invalid: a translucent red box over the whole footprint.
                 if (!ok) {
                     VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());

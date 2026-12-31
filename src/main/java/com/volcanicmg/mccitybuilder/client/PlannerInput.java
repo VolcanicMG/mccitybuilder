@@ -252,6 +252,7 @@ final class PlannerInput {
             return true;
         }
         if (ui.overPanel(mx, my)) return true;
+        if (hasShiftDown()) FlyCamera.shiftTaken = true;
         // Shift+wheel on a hovered planned segment raises / lowers it, Ctrl+wheel just the hovered piece (a hut ghost keeps Shift).
         // Edit: what is under the cursor wins: a planned single (Shift / Ctrl + wheel raise it), else a segment; a
         // selected single takes Shift + wheel with nothing under the cursor.
@@ -263,6 +264,7 @@ final class PlannerInput {
         if ((hasShiftDown() || hasControlDown()) && !PlannerPlacing.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
         if (PlannerPlacing.isPlacing() && hasShiftDown()) PlannerPlacing.raise((int) Math.signum(sy));
+        else if (FlyCamera.on) FlyCamera.scroll(sy, ui);
         else PlannerCamera.zoom(sy, mx / ui.width, my / ui.height);
         return true;
     }
@@ -326,6 +328,10 @@ final class PlannerInput {
         // Ctrl+Z: Undo, like Backspace, also while a single piece is picked (Undo takes back the last one placed).
         if (key == GLFW.GLFW_KEY_Z && hasControlDown() && (LineView.active() || PlanLines.selectedLine() != null)) {
             LineUndo.undo();
+            return true;
+        }
+        if (net.minecraft.client.Minecraft.getInstance().options.keyTogglePerspective.matches(key, scancode)) {
+            FlyCamera.toggle(ui);
             return true;
         }
         if (key == GLFW.GLFW_KEY_V) {

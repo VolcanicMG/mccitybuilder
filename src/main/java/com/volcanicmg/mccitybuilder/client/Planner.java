@@ -191,23 +191,17 @@ public final class Planner {
             PacketDistributor.sendToServer(new com.volcanicmg.mccitybuilder.server.DecoSync.Query(c.getID()));
         }
         camera = new Marker(EntityType.MARKER, mc.level);
-        // Start above the land at the player (the same baseline the limits use), looking 60° down the way the player
-        // faces; the height is the last session's, clamped to today's range, or 30 blocks the first time.
-        double ground = CameraMath.sampleQuantile(mc.player.getX(), mc.player.getZ(), CameraRig.BASELINE_RADIUS, CameraRig.SAMPLE_STEP, 0.5,
-                mc.player.getY(), WORLD::ground);
-        double above = Double.isNaN(savedAbove) ? ENTRY_HEIGHT : CameraMath.clamp(savedAbove, Config.MIN_HEIGHT.get(), maxAbove());
-        drone = new DroneCamera(mc.player.getX(), ground + above, mc.player.getZ(), mc.player.getYRot());
-        drone.minAbove = Config.MIN_HEIGHT.get();
-        drone.maxAbove = maxAbove();
-        rig = new CameraRig(drone);
+        startDrone(mc.player.getX(), mc.player.getZ(), mc.player.getYRot());
+        FlyCamera.on = false;
+        if (FlyCamera.startsOn(mc.player)) {
+            FlyCamera.start(mc.player.getEyePosition());
+            drone.pitch = mc.player.getXRot();
+        }
         PlanView.load(c);
-        rig.top = mc.level.getMaxBuildHeight();
-        groundCentre = Double.NaN;
         // The marker sits at the camera before the first pick (else the first ray starts at 0,0,0).
-        camera.setPos(drone.camX(), drone.y(), drone.camZ());
+        if (FlyCamera.on) camera.setPos(FlyCamera.at);
+        else camera.setPos(drone.camX(), drone.y(), drone.camZ());
         lastFrameNanos = lastSampleMs = 0;
-        turnPivot = null;
-        turning = false;
         previousCameraType = mc.options.getCameraType();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
         active = true;
@@ -217,6 +211,24 @@ public final class Planner {
         updateCamera(1);
         mc.setCameraEntity(camera);
         mc.setScreen(new PlannerScreen());
+    }
+
+    /**
+     * The overhead camera over (x, z): above the land there (the same baseline the limits use), looking 60° down; the
+     * height is the last session's, clamped to today's range, or 30 blocks the first time.
+     */
+    static void startDrone(double x, double z, float yaw) {
+        Minecraft mc = Minecraft.getInstance();
+        double ground = CameraMath.sampleQuantile(x, z, CameraRig.BASELINE_RADIUS, CameraRig.SAMPLE_STEP, 0.5, mc.player.getY(), WORLD::ground);
+        double above = Double.isNaN(savedAbove) ? ENTRY_HEIGHT : CameraMath.clamp(savedAbove, Config.MIN_HEIGHT.get(), maxAbove());
+        drone = new DroneCamera(x, ground + above, z, yaw);
+        drone.minAbove = Config.MIN_HEIGHT.get();
+        drone.maxAbove = maxAbove();
+        rig = new CameraRig(drone);
+        rig.top = mc.level.getMaxBuildHeight();
+        groundCentre = Double.NaN;
+        turnPivot = null;
+        turning = false;
     }
 
     /** Tells the server the planner is open over {@code colony} (0: closed), for MineColonies' building-message range check. */
@@ -258,7 +270,7 @@ public final class Planner {
         selected = null;
         selectedDeco = hoveredDeco = null;
         // Measured like the scroll clamp (from the centre ground), so a full zoom-out restores as 160, not more.
-        if (drone != null && !Double.isNaN(baseline())) savedAbove = drone.altitudeTarget + rig.pendingFollow() - baseline();
+        if (drone != null && !FlyCamera.on && !Double.isNaN(baseline())) savedAbove = drone.altitudeTarget + rig.pendingFollow() - baseline();
         if (mc.player != null) mc.setCameraEntity(mc.player);
         if (previousCameraType != null) mc.options.setCameraType(previousCameraType);
         // The planner's screens close with it (the joint editor drops its unsaved drafts when removed).

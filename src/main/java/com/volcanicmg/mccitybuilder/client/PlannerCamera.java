@@ -100,6 +100,11 @@ final class PlannerCamera {
             exit(Component.translatable("mccitybuilder.exit.left_colony"));
             return;
         }
+        if (FlyCamera.on) {
+            FlyCamera.frame(dt);
+            show(FlyCamera.at.x, FlyCamera.at.y, FlyCamera.at.z);
+            return;
+        }
         double right = 0, ahead = 0, turn = 0;
         // Shift: faster panning; the velocity eases to the new speed, so no jump on press or release.
         boolean fast = mc.screen instanceof PlannerScreen && mc.isWindowActive() && !PalettePanel.typing() && Screen.hasShiftDown();
@@ -123,11 +128,15 @@ final class PlannerCamera {
         turning = turn != 0;
         rig.frame(WORLD, dt, right, ahead, turn * Config.TURN_SPEED.get(), turning || dragTurning ? turnPivot : null,
                 Config.PAN_SPEED.get() / SPEED_HEIGHT * (fast ? Config.FAST_PAN.get() : 1), groundCentre);
-        double y = drone.y();
-        camera.setPos(drone.camX(), y, drone.camZ());
-        camera.xo = camera.xOld = drone.camX();
+        show(drone.camX(), drone.y(), drone.camZ());
+    }
+
+    /** Puts the camera entity there and updates what follows the view. */
+    private static void show(double x, double y, double z) {
+        camera.setPos(x, y, z);
+        camera.xo = camera.xOld = x;
         camera.yo = camera.yOld = y;
-        camera.zo = camera.zOld = drone.camZ();
+        camera.zo = camera.zOld = z;
         camera.setYRot(drone.yaw);
         camera.setXRot(drone.pitch);
         camera.yRotO = drone.yaw;
@@ -148,7 +157,7 @@ final class PlannerCamera {
 
     /** @return the camera's height above the smoothed ground under the screen centre (0 when unknown) */
     static double heightAboveGround() {
-        return drone == null || Double.isNaN(baseline()) ? 0 : Math.max(0, drone.y() - baseline());
+        return drone == null || FlyCamera.on || Double.isNaN(baseline()) ? 0 : Math.max(0, drone.y() - baseline());
     }
 
     /** @return the terrain baseline under the camera, the one height reference (NaN before the first sample) */
@@ -186,12 +195,13 @@ final class PlannerCamera {
     }
 
     static void dragTurn(float dyaw, float dpitch) {
-        if (drone != null) drone.turn(turnPivot, dyaw, dpitch);
+        if (FlyCamera.on) FlyCamera.look(dyaw, dpitch);
+        else if (drone != null) drone.turn(turnPivot, dyaw, dpitch);
     }
 
     /** Toggles straight down / the default tilt, around the screen-centre ground point. */
     static void togglePitch() {
-        if (drone == null) return;
+        if (drone == null || FlyCamera.on) return;
         float target = drone.pitch >= DroneCamera.MAX_PITCH - 0.5f ? DroneCamera.DEFAULT_PITCH : DroneCamera.MAX_PITCH;
         drone.turn(centrePoint(), 0, target - drone.pitch);
     }

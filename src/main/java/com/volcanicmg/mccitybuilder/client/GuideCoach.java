@@ -229,7 +229,7 @@ final class GuideCoach {
         com.volcanicmg.mccitybuilder.planner.Plan.Line sl = PlanLines.selectedLine();
         Hints.Ctx ctx = new Hints.Ctx(sl != null ? sl.isWall() : LineView.wall(), LineView.active() && !LineActions.fillTargets().isEmpty());
         // The camera keys only while nothing else is going on; the guide must stay below the queue panel.
-        List<String> ids = state.equals("browse") ? List.of(state, "view") : List.of(state);
+        List<String> ids = state.equals("browse") ? List.of(state, FlyCamera.on ? "fly" : "view") : List.of(state);
         boolean all = Config.ALL_HINTS.get();
         Hints.Laid laid = open ? Hints.layout(ids, all, ctx, GuideCoach::hintText, ui.font()::width) : null;
         int room = ui.height - 8 - ui.queuePanel.queueBottom;
