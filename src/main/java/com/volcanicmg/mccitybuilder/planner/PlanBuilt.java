@@ -28,10 +28,10 @@ public final class PlanBuilt {
         return false;
     }
 
-    // A built joint piece on c at about level y (one in a cave under a road isn't in its way).
-    private static boolean builtJointNear(java.util.Collection<List<BuiltPiece>> built, int[] c, int y) {
+    // A built joint piece on c that segment l meets at level y: one in a cave under a road isn't in its way.
+    private static boolean builtJointNear(java.util.Collection<List<BuiltPiece>> built, int[] c, Line l, int y) {
         for (List<BuiltPiece> ps : built)
-            if (builtJointAt(List.of(ps.stream().filter(b -> Math.abs(b.ay() - y) <= 16).toList()), c)) return true;
+            if (builtJointAt(List.of(ps.stream().filter(b -> b.near() == NO_BASE && l.near() == NO_BASE || Math.abs(b.ay() - y) <= LineLevels.APART + 2).toList()), c)) return true;
         return false;
     }
 
@@ -54,7 +54,7 @@ public final class PlanBuilt {
         for (int[] e : built.ends()) {
             boolean own = false;
             for (int[] u : unbuilt.ends()) own |= u[0] == e[0] && u[1] == e[1];
-            if (own && e[0] >= jointBox[0] && e[0] <= jointBox[2] && e[1] >= jointBox[1] && e[1] <= jointBox[3] && !builtJointNear(builtPieces, e, plainLevel)) return true;
+            if (own && e[0] >= jointBox[0] && e[0] <= jointBox[2] && e[1] >= jointBox[1] && e[1] <= jointBox[3] && !builtJointNear(builtPieces, e, built, plainLevel)) return true;
         }
         return false;
     }

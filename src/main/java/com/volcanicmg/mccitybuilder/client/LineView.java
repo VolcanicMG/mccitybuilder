@@ -186,7 +186,7 @@ final class LineView {
         if (flip || !wall()) return flip;
         boolean now = !chain.isEmpty() && chain.get(0).flip();
         List<Plan.Line> c = new ArrayList<>(chain);
-        c.add(new Plan.Line(tool, a[0], a[1], b[0], b[1], "", "", 0, 0, false, false));
+        c.add(LineFloor.on(new Plan.Line(tool, a[0], a[1], b[0], b[1], "", "", 0, 0, false, false)));
         Boolean f = PlanFacing.autoFlip(c, PlanView.lines, centre());
         return f != null ? f : now;
     }

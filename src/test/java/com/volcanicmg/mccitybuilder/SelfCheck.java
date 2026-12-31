@@ -2591,11 +2591,13 @@ public final class SelfCheck {
         Plan.Line nl = new Plan.Line("road", 0, 0, 0, 12, "p", "f", 1, -1, false, false);
         int[] jbox = {-2, -2, 2, 2}, farBox = {-12, -2, -8, 2};
         var noBuilt = java.util.Map.<String, List<Plan.BuiltPiece>>of();
-        var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 5, 0, -2, -2, 2, 2, "CORNER")));
+        var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 64, 0, -2, -2, 2, 2, "CORNER")));
         var nb = noBuilt.values();
         check(PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, true, 5, nb), "joint over a built plain end: exempt");
         check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, true, 5, jointAtEnd.values()), "joint over a built joint piece: clash");
-        check(PlanBuilt.builtEndExempt(nl, true, new int[]{-2, -2, 2, 2}, 64, bl, true, 64, jointAtEnd.values()), "a built joint in a cave far below isn't in the way");
+        var caveJoint = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 54, 0, -2, -2, 2, 2, "CORNER", 54)));
+        check(PlanBuilt.builtEndExempt(nl, true, jbox, 64, bl, true, 64, caveJoint.values()) && !PlanBuilt.builtEndExempt(nl, true, jbox, 54, bl, true, 54, caveJoint.values()),
+                "a built joint in a cave below isn't in the way, one at its level is");
         check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, false, 5, nb), "joint over a built joint piece (frozen piece is one): clash");
         check(!PlanBuilt.builtEndExempt(nl, false, jbox, 5, bl, true, 5, nb), "straight over a built piece: clash");
         check(!PlanBuilt.builtEndExempt(nl, true, farBox, 5, bl, true, 5, nb), "joint mid-segment, off the end cells: clash");

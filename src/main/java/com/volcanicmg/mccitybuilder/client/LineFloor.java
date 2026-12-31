@@ -31,6 +31,8 @@ final class LineFloor {
     // Floor levels along the segments below the surface, read again when the plan is laid out.
     private static final Map<Plan.Line, int[]> profiles = new HashMap<>();
     private static long read;
+    // The run's floor per cell asked for, for this frame and start.
+    private static final Map<Long, Integer> runs = new HashMap<>();
 
     private LineFloor() {
     }
@@ -106,14 +108,15 @@ final class LineFloor {
     // Whether the run being drawn passes c over or under segment l; without one, what the cursor sees.
     private static boolean away(Plan.Line l, int[] c) {
         if (flat) return false;
-        if (LineView.start == null) return Plan.isAway(l);
+        // A route is searched over the top of the land, wherever the cursor is.
+        if (LineView.start == null) return RouteView.on ? under(l, c[0], c[1]) : Plan.isAway(l);
         if (!deep() && l.near() == Plan.NO_BASE) return false;
         return Math.abs(meet(l, c[0], c[1]) - run(c[0], c[1])) > LineLevels.APART;
     }
 
     // The floor of the run being drawn at a cell.
     private static int run(int x, int z) {
-        return deep() ? LineLevels.walk(LineFloor::solid, beginAt[0], beginAt[1], begin, x, z) : surface(x, z);
+        return deep() ? runs.computeIfAbsent(Plan.cell(x, z), k -> LineLevels.walk(LineFloor::solid, beginAt[0], beginAt[1], begin, x, z)) : surface(x, z);
     }
 
     /** In first person the cursor also meets walls and ceilings: the floor in front of or under them. @return the hit on that floor */
@@ -135,6 +138,7 @@ final class LineFloor {
     /** Each frame, before the tool aims: the cursor's floor and what the tool can't see from there. */
     static void aim(BlockHitResult hit) {
         // A drag keeps what it started with (LineEdit.startDrag).
+        runs.clear();
         if (hit == null || LineEdit.dragging()) return;
         int x = (int) Math.floor(hit.getLocation().x), z = (int) Math.floor(hit.getLocation().z), top = surface(x, z);
         // The camera from above always means the surface.
@@ -171,7 +175,7 @@ final class LineFloor {
             int d = Math.abs(meet(l, c[0], c[1]) - cursor);
             if (d >= best) continue;
             best = d;
-            y = at(l, c[0], c[1]);
+            y = meet(l, c[0], c[1]);
             deep = l.near() != Plan.NO_BASE && y != surface(c[0], c[1]);
         }
         set(c, y, deep);
@@ -185,7 +189,7 @@ final class LineFloor {
 
     /** The chain goes on from {@code c}, the end of {@code l}. */
     static void goOn(int[] c, Plan.Line l) {
-        int y = at(l, c[0], c[1]);
+        int y = meet(l, c[0], c[1]);
         set(c, y, l.near() != Plan.NO_BASE && y != surface(c[0], c[1]));
     }
 
@@ -196,6 +200,7 @@ final class LineFloor {
     }
 
     private static void set(int[] c, int y, boolean deep) {
+        runs.clear();
         begin = y;
         beginAt = c.clone();
         beginDeep = deep;
@@ -243,7 +248,7 @@ final class LineFloor {
         if (!deep()) return surface(x, z);
         int[] s = LineView.start, c = {x, z};
         if (s != null && s[0] == x && s[1] == z) return begin;
-        for (Plan.Line l : PlanView.lines) if (LineView.onLine(l, c)) return at(l, x, z);
+        for (Plan.Line l : PlanView.lines) if (LineView.onLine(l, c)) return meet(l, x, z);
         return LineLevels.step(LineFloor::solid, x, z, cursor);
     }
 

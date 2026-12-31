@@ -1311,8 +1311,8 @@ surface). From there the floor is followed cell to cell (up 3, down 4; more is r
   segment keeps its index, which picks its piece variants.
 - Saved as its own `U <lineKey> <level> <nth> <flags>` row, which older builds skip (the segment lands on the surface there). Shared plans use
   flag bit 4 and the base field.
-- `PlanBuilt.lineKey(Line)` carries the level, so segments may lie over each other with the same ends; `P` rows get it as an
-  extra field, `U` rows say which of them they mean.
+- `PlanBuilt.lineKey(Line)` carries the level, so segments may lie over each other with the same ends; a `P` row is followed by a
+  `PN <level>` row (skipped by older builds, which keep the piece), `U` rows say which of them they mean.
 - A joint type chosen by hand counts at its x, z on every level.
 
 ### Auto-route (`planner/Route`, `client/RouteView`)

@@ -191,7 +191,7 @@ final class RouteView {
                     int[][] e = l.ends();
                     boolean same = java.util.Arrays.equals(e[0], pts.get(k)) && java.util.Arrays.equals(e[1], pts.get(k + 1))
                             || java.util.Arrays.equals(e[1], pts.get(k)) && java.util.Arrays.equals(e[0], pts.get(k + 1));
-                    if (same && !l.fill()) {
+                    if (same && !l.fill() && l.near() == Plan.NO_BASE) {
                         ls.set(i, l.withFill(true));
                         changed = true;
                     }
