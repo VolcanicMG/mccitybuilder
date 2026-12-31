@@ -70,9 +70,17 @@ public final class FlyCamera {
                 if (top == null) continue;
                 known++;
                 var st = level.getBlockState(new BlockPos(x, top - 1, z));
-                if (top - p.y >= 3 && (PreviewGround.natural(st) || !st.getFluidState().isEmpty())) over++;
+                if (top - p.y >= 3 && (PreviewGround.natural(st) || !st.getFluidState().isEmpty() || rock(level, x, (int) p.y + 3, top, z))) over++;
             }
         return over * 2 > known;
+    }
+
+    // Three natural blocks on each other between two heights: the land under a building, not the building.
+    private static boolean rock(net.minecraft.world.level.Level level, int x, int from, int to, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int n = 0;
+        for (int y = from; y < to && n < 3; y++) n = PreviewGround.natural(level.getBlockState(p.set(x, y, z))) ? n + 1 : 0;
+        return n == 3;
     }
 
     /** @return how strongly the view is lit (0 to 1, like night vision fading in): caves only, and only what is in sight */
