@@ -103,7 +103,7 @@ public final class PlanText {
         for (var en : new java.util.TreeMap<>(built).entrySet())
             for (BuiltPiece b : en.getValue())
                 sb.append(String.join("\t", "P", "" + b.x0(), "" + b.z0(), "" + b.x1(), "" + b.z1(), b.path(), (b.turns() & 3) + (PieceLayout.mirrorOf(b.turns()) ? "m" : ""), "" + b.ax(), "" + b.ay(), "" + b.az(),
-                        "" + b.bx0(), "" + b.bz0(), "" + b.bx1(), "" + b.bz1(), b.role())).append('\n');
+                        "" + b.bx0(), "" + b.bz0(), "" + b.bx1(), "" + b.bz1(), b.role())).append(b.near() == NO_BASE ? "" : "\t" + b.near()).append('\n');
         for (var en : new java.util.TreeMap<>(joints).entrySet())
             if (en.getValue() != J_AUTO) sb.append("J\t").append(cellX(en.getKey())).append('\t').append(cellZ(en.getKey())).append('\t').append(en.getValue()).append('\n');
         for (var en : new java.util.TreeMap<>(pieceDy).entrySet()) {
@@ -115,16 +115,21 @@ public final class PlanText {
                     "" + l.variant(), "" + l.towers(), "" + l.gate(), "" + l.flip(), "" + l.height(), "" + l.dy(), "" + l.base(), "" + l.built())).append('\n');
         // Fill gaps: its own row type (older builds skip rows they don't know; an extra L3 field would drop the line).
         for (Line l : lines)
-            if (l.fill()) sb.append(String.join("\t", "F", "" + l.x0(), "" + l.z0(), "" + l.x1(), "" + l.z1())).append('\n');
+            if (l.fill() && l.near() == NO_BASE) sb.append(String.join("\t", "F", "" + l.x0(), "" + l.z0(), "" + l.x1(), "" + l.z1())).append('\n');
         // Faced by the planner (its own row type too): without one a line's side is the player's.
         for (Line l : lines)
-            if (l.faced()) sb.append(String.join("\t", "A", "" + l.x0(), "" + l.z0(), "" + l.x1(), "" + l.z1())).append('\n');
+            if (l.faced() && l.near() == NO_BASE) sb.append(String.join("\t", "A", "" + l.x0(), "" + l.z0(), "" + l.x1(), "" + l.z1())).append('\n');
         // Follow ground with slopes: its own row (not a new height-mode number), so older builds load plain Follow.
         for (Line l : lines)
-            if (l.slopes()) sb.append("S\t").append(lineKey(l.x0(), l.z0(), l.x1(), l.z1())).append('\n');
-        // Below the surface: the floor level at the segment's start, its own row too (older builds put it on the surface).
-        for (Line l : lines)
-            if (l.near() != NO_BASE) sb.append("U\t").append(lineKey(l.x0(), l.z0(), l.x1(), l.z1())).append('\t').append(l.near()).append('\n');
+            if (l.slopes() && l.near() == NO_BASE) sb.append("S\t").append(lineKey(l.x0(), l.z0(), l.x1(), l.z1())).append('\n');
+        // Below the surface, its own row too (older builds put it on the surface): the floor level at the segment's start, which
+        // of the segments with these ends it is, and its fill / faced / slopes flags.
+        java.util.Map<String, Integer> nth = new java.util.HashMap<>();
+        for (Line l : lines) {
+            String k = lineKey(l.x0(), l.z0(), l.x1(), l.z1());
+            int n = nth.merge(k, 1, Integer::sum);
+            if (l.near() != NO_BASE) sb.append(String.join("\t", "U", k, "" + l.near(), "" + n, "" + ((l.fill() ? 1 : 0) | (l.faced() ? 2 : 0) | (l.slopes() ? 4 : 0)))).append('\n');
+        }
         for (Entry e : entries)
             sb.append(e.single() ? "SP\t" : "").append(String.join("\t", e.isHut() ? e.hut() : "-", e.pack(), e.path(), "" + e.level(), "" + e.x(), "" + e.y(), "" + e.z(), "" + e.rot(),
                     "" + e.minX(), "" + e.minY(), "" + e.minZ(), "" + e.maxX(), "" + e.maxY(), "" + e.maxZ())).append('\n');
@@ -201,22 +206,26 @@ public final class PlanText {
         if (rows.length == 0 || !rows[0].startsWith("mccitybuilder-plan\t") && !rows[0].startsWith("colonyplanner-plan\t")) return out;
         // Fill gaps rows ("F x0 z0 x1 z1"): the segments they name fill their gaps.
         java.util.Set<String> filled = new java.util.HashSet<>(), faced = new java.util.HashSet<>(), sloped = new java.util.HashSet<>();
-        java.util.Map<String, Integer> near = new java.util.HashMap<>();
+        java.util.Map<String, int[]> near = new java.util.HashMap<>();
         for (String r : rows) {
             String[] f = r.split("\t");
             if (f.length == 5 && f[0].equals("F")) filled.add(f[1].trim() + "," + f[2].trim() + "," + f[3].trim() + "," + f[4].trim());
             if (f.length == 5 && f[0].equals("A")) faced.add(f[1].trim() + "," + f[2].trim() + "," + f[3].trim() + "," + f[4].trim());
             // Follow ground with slopes ("S lineKey").
             if (f.length == 2 && f[0].equals("S")) sloped.add(f[1].trim());
-            // Below the surface ("U lineKey level").
-            if (f.length == 3 && f[0].equals("U") && f[2].trim().matches("-?\\d{1,4}")) near.put(f[1].trim(), Integer.parseInt(f[2].trim()));
+            // Below the surface ("U lineKey level nth flags").
+            if (f.length == 5 && f[0].equals("U") && f[2].matches("-?\\d{1,4}") && f[3].matches("\\d{1,4}") && f[4].trim().matches("[0-7]"))
+                near.put(f[1] + "#" + f[3], new int[]{Integer.parseInt(f[2]), Integer.parseInt(f[4].trim())});
         }
+        java.util.Map<String, Integer> nth = new java.util.HashMap<>();
         for (int i = 1; i < rows.length; i++) {
             String[] f = rows[i].split("\t");
             boolean v3 = f.length == 17 && f[0].equals("L3");
             if (!v3 && (f.length != 12 || !f[0].equals("L2")) || !f[1].equals("road") && !f[1].equals("wall")) continue;
             try {
                 int x0 = Integer.parseInt(f[2]), z0 = Integer.parseInt(f[3]), x1 = Integer.parseInt(f[4]), z1 = Integer.parseInt(f[5]);
+                String k = lineKey(x0, z0, x1, z1);
+                int[] u = near.get(k + "#" + nth.merge(k, 1, Integer::sum));
                 if (Math.abs(x1 - x0) + Math.abs(z1 - z0) > MAX_LINE) continue;
                 Line l = new Line(f[1], x0, z0, x1, z1, f[6], f[7], Integer.parseInt(f[8]), Integer.parseInt(f[9]), Boolean.parseBoolean(f[10]),
                         Boolean.parseBoolean(f[11].trim()));
@@ -225,8 +234,8 @@ public final class PlanText {
                     int base = Integer.parseInt(f[15]);
                     if (mode < FOLLOW || mode > SMOOTH || Math.abs(dy) > 64 || base != NO_BASE && Math.abs(base) > 4096) continue;
                     l = new Line(l.tool(), x0, z0, x1, z1, l.pack(), l.family(), l.level(), l.variant(), l.towers(), l.gate(), Boolean.parseBoolean(f[12]),
-                            mode, dy, base, Boolean.parseBoolean(f[16].trim()), filled.contains(x0 + "," + z0 + "," + x1 + "," + z1),
-                            faced.contains(x0 + "," + z0 + "," + x1 + "," + z1), sloped.contains(lineKey(x0, z0, x1, z1)), near.getOrDefault(lineKey(x0, z0, x1, z1), NO_BASE));
+                            mode, dy, base, Boolean.parseBoolean(f[16].trim()), u == null ? filled.contains(k) : (u[1] & 1) != 0,
+                            u == null ? faced.contains(k) : (u[1] & 2) != 0, u == null ? sloped.contains(k) : (u[1] & 4) != 0, u == null ? NO_BASE : u[0]);
                 }
                 out.add(l);
             } catch (NumberFormatException ignored) {
@@ -244,7 +253,7 @@ public final class PlanText {
         if (rows.length == 0 || !rows[0].startsWith("mccitybuilder-plan\t")) return out;
         for (int i = 1; i < rows.length; i++) {
             String[] f = rows[i].split("\t");
-            if (f.length != 15 || !f[0].equals("P")) continue;
+            if (f.length != 15 && f.length != 16 || !f[0].equals("P")) continue;
             try {
                 int[] n = new int[12];
                 int[] at = {1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13};
@@ -253,7 +262,7 @@ public final class PlanText {
                 if (mir) f[6] = f[6].trim().substring(0, f[6].trim().length() - 1);
                 for (int k = 0; k < 12; k++) n[k] = Integer.parseInt(f[at[k]].trim());
                 int turns = Math.floorMod(n[4], 4) | (mir ? PieceLayout.MIRROR : 0);
-                BuiltPiece b = new BuiltPiece(n[0], n[1], n[2], n[3], f[5], turns, n[5], n[6], n[7], n[8], n[9], n[10], n[11], f[14].trim());
+                BuiltPiece b = new BuiltPiece(n[0], n[1], n[2], n[3], f[5], turns, n[5], n[6], n[7], n[8], n[9], n[10], n[11], f[14].trim(), f.length == 16 ? Integer.parseInt(f[15].trim()) : NO_BASE);
                 out.computeIfAbsent(b.key(), k -> new ArrayList<>()).add(b);
             } catch (NumberFormatException ignored) {
                 // A damaged row: skip it.

@@ -39,6 +39,16 @@ public final class LineLevels {
         return from;
     }
 
+    /** @return the floor level at (x, z) followed cell by cell from level {@code y} at (x0, z0), along x first */
+    public static int walk(Solid s, int x0, int z0, int y, int x, int z) {
+        while (x0 != x || z0 != z) {
+            if (x0 != x) x0 += Integer.signum(x - x0);
+            else z0 += Integer.signum(z - z0);
+            y = step(s, x0, z0, y);
+        }
+        return y;
+    }
+
     /** @return the floor level per cell from the segment's start to its end */
     public static int[] profile(Line l, Solid s) {
         int n = Math.max(Math.abs(l.x1() - l.x0()), Math.abs(l.z1() - l.z0())), dx = Integer.signum(l.x1() - l.x0()), dz = Integer.signum(l.z1() - l.z0());

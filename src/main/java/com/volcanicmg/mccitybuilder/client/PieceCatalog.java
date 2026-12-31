@@ -293,7 +293,7 @@ final class PieceCatalog {
         int[] box = {b.bx0(), b.bz0(), b.bx1(), b.bz1()};
         PieceLayout.Grid gr = grid(pack, b.path(), b.turns());
         if (gr == null) return null;
-        int level = b.ay() - (bp.getPrimaryBlockOffset().getY() - gr.ground()) + 2;
+        int level = levelOf(b, bp, gr);
         PieceSets.Role role;
         try {
             role = PieceSets.Role.valueOf(b.role());
@@ -302,6 +302,17 @@ final class PieceCatalog {
         }
         return new Placed(b.path(), b.turns(), new BlockPos(b.ax(), b.ay(), b.az()), box, role, blocks(pack, b.path()), b.ay() - bp.getPrimaryBlockOffset().getY(),
                 bp.getSizeY(), level, under(box)[0]);
+    }
+
+    private static int levelOf(Plan.BuiltPiece b, Blueprint bp, PieceLayout.Grid gr) {
+        return b.ay() - (bp.getPrimaryBlockOffset().getY() - gr.ground()) + 2;
+    }
+
+    /** @return the ground level a built piece was laid at, or null while its blueprint loads */
+    static Integer builtAt(String pack, Plan.BuiltPiece b) {
+        Blueprint bp = rotated(pack, b.path(), b.turns());
+        PieceLayout.Grid gr = bp == null ? null : grid(pack, b.path(), b.turns());
+        return gr == null ? null : levelOf(b, bp, gr);
     }
 
     /** @return a built joint piece at its segment's level, when it was built before its height was corrected ({@link PieceLayoutHeights#builtLevel}) */
@@ -336,7 +347,7 @@ final class PieceCatalog {
         List<Plan.BuiltPiece> out = new ArrayList<>();
         for (Placed p : ps)
             out.add(new Plan.BuiltPiece(l.x0(), l.z0(), l.x1(), l.z1(), p.path(), p.turns(), p.anchor().getX(), p.anchor().getY(), p.anchor().getZ(),
-                    p.box()[0], p.box()[1], p.box()[2], p.box()[3], p.role().name()));
+                    p.box()[0], p.box()[1], p.box()[2], p.box()[3], p.role().name(), l.near()));
         return out;
     }
 
@@ -447,7 +458,7 @@ final class PieceCatalog {
         Map<Long, Object[]> upgraded = new HashMap<>();
         for (int i = 0; i < lines.size(); i++) {
             Plan.Line l = lines.get(i);
-            List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1())) : null;
+            List<Plan.BuiltPiece> stored = l.built() ? builtPieces.get(PlanBuilt.lineKey(l)) : null;
             if (stored == null || stored.isEmpty()) continue;
             PieceCatalogPlace.along = l;
             List<Placed> ps = new ArrayList<>();

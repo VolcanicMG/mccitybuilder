@@ -461,6 +461,18 @@ final class InstantBuildClear {
         return best;
     }
 
+    // Something solid stands over most of the piece's columns.
+    private static boolean covered(ServerLevel level, BlockPos origin, BlockPos far) {
+        int n = 0, over = 0;
+        for (int x = origin.getX(); x <= far.getX(); x++)
+            for (int z = origin.getZ(); z <= far.getZ(); z++) {
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                n++;
+                if (level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1 > far.getY()) over++;
+            }
+        return over * 2 > n;
+    }
+
     /**
      * @return the top block y of the natural ground just outside the footprint (its most common height), or
      * Integer.MIN_VALUE (no refill) when the ring touches water or has no natural ground; buildings beside it don't count
@@ -492,6 +504,6 @@ final class InstantBuildClear {
         }
         int top = PasteRules.mode(hs);
         // The land goes on over the piece: it stood in a cave or a tunnel, which stays open.
-        return top > far.getY() + 1 ? Integer.MIN_VALUE : top;
+        return top > far.getY() + 1 && covered(level, origin, far) ? Integer.MIN_VALUE : top;
     }
 }

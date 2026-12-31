@@ -32,7 +32,7 @@ final class LineUndo {
     // entries only from a plan clear (null otherwise: hut / decoration edits aren't undone).
     record Snap(List<Plan.Line> lines, java.util.Map<Long, Integer> joints, java.util.Map<String, List<Plan.BuiltPiece>> built, List<Plan.Line> chain,
                         int[] start, int[] prevDir, int chainBase, Plan.Line selected, int[] selectedJoint, List<Plan.Entry> entries, int builtMark,
-                        Boolean chainFlip, java.util.Map<String, Integer> pieceDy, int dy) {
+                        Boolean chainFlip, java.util.Map<String, Integer> pieceDy, int dy, Integer floor) {
     }
 
     static final java.util.ArrayDeque<Snap> undos = new java.util.ArrayDeque<>();
@@ -42,7 +42,7 @@ final class LineUndo {
         return new Snap(new ArrayList<>(PlanView.lines), new java.util.HashMap<>(PlanView.jointTypes), new java.util.HashMap<>(PlanView.builtPieces), new ArrayList<>(chain),
                 start == null ? null : start.clone(), prevDir == null ? null : prevDir.clone(), chainBase, PlanLines.selectedLine(),
                 selectedJoint == null ? null : selectedJoint.clone(), entries ? new ArrayList<>(PlanView.entries) : null, PlanLines.builtMark(), chainFlip,
-                new java.util.HashMap<>(PlanView.pieceDy), dy);
+                new java.util.HashMap<>(PlanView.pieceDy), dy, LineFloor.kept());
     }
 
     static boolean same(Snap a, Snap b) {
@@ -96,7 +96,7 @@ final class LineUndo {
             List<Plan.Line> cur = PlanView.lines;
             for (Plan.Line w : s.lines())
                 if (w.built() && !cur.contains(w)) {
-                    List<Plan.Line> m = PlanBuilt.rejoinBuilt(cur, PlanView.builtPieces, w, s.built().get(PlanBuilt.lineKey(w.x0(), w.z0(), w.x1(), w.z1())));
+                    List<Plan.Line> m = PlanBuilt.rejoinBuilt(cur, PlanView.builtPieces, w, s.built().get(PlanBuilt.lineKey(w)));
                     if (m != cur) PlanView.builtVersion++;
                     cur = m;
                 }
@@ -111,7 +111,7 @@ final class LineUndo {
                 // Huts and decorations planned since stay (their edits aren't undone); a single piece placed since goes.
                 for (Plan.Entry e : PlanView.entries) if (!es.contains(e) && !e.single()) es.add(e);
             }
-            Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip(), s.pieceDy(), s.dy());
+            Snap to = new Snap(ls, s.joints(), s.built(), ch, s.start(), s.prevDir(), s.chainBase(), s.selected(), s.selectedJoint(), es, s.builtMark(), s.chainFlip(), s.pieceDy(), s.dy(), s.floor());
             if (same(to, now)) continue;
             closeJointMenu(false);
             PlanView.jointTypes.clear();
@@ -120,7 +120,7 @@ final class LineUndo {
             PlanLines.assignPieceDy(s.pieceDy());
             // Restored built records keep the pieces they were frozen with (save prunes the rest).
             for (Plan.Line l : ls) {
-                String k = PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
+                String k = PlanBuilt.lineKey(l);
                 if (l.built() && !PlanView.builtPieces.containsKey(k) && s.built().containsKey(k)) PlanView.builtPieces.put(k, s.built().get(k));
             }
             // Assigned without a save: setLines below saves once, against the restored lines.
@@ -129,6 +129,7 @@ final class LineUndo {
             chain.addAll(ch);
             startSplit = null;
             start = s.start();
+            LineFloor.restore(s.floor());
             prevDir = s.prevDir();
             chainBase = s.chainBase();
             chainFlip = s.chainFlip();

@@ -24,7 +24,14 @@ public final class PlanBuilt {
         for (List<BuiltPiece> ps : built)
             for (BuiltPiece b : ps)
                 if (java.util.Set.of("CORNER", "INNER", "TEE", "CROSS", "TOWER").contains(b.role()) && c[0] >= Math.min(b.bx0(), b.bx1())
-                        && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1()) && c[1] <= Math.max(b.bz0(), b.bz1()) && !awayPiece(b)) return true;
+                        && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1()) && c[1] <= Math.max(b.bz0(), b.bz1()) && !pieceAwayAt.test(b, c)) return true;
+        return false;
+    }
+
+    // A built joint piece on c at about level y (one in a cave under a road isn't in its way).
+    private static boolean builtJointNear(java.util.Collection<List<BuiltPiece>> built, int[] c, int y) {
+        for (List<BuiltPiece> ps : built)
+            if (builtJointAt(List.of(ps.stream().filter(b -> Math.abs(b.ay() - y) <= 16).toList()), c)) return true;
         return false;
     }
 
@@ -47,7 +54,7 @@ public final class PlanBuilt {
         for (int[] e : built.ends()) {
             boolean own = false;
             for (int[] u : unbuilt.ends()) own |= u[0] == e[0] && u[1] == e[1];
-            if (own && e[0] >= jointBox[0] && e[0] <= jointBox[2] && e[1] >= jointBox[1] && e[1] <= jointBox[3] && !builtJointAt(builtPieces, e)) return true;
+            if (own && e[0] >= jointBox[0] && e[0] <= jointBox[2] && e[1] >= jointBox[1] && e[1] <= jointBox[3] && !builtJointNear(builtPieces, e, plainLevel)) return true;
         }
         return false;
     }
@@ -68,16 +75,9 @@ public final class PlanBuilt {
     public static int builtThrough(List<Line> lines, int[] c, String tool) {
         for (int i = 0; i < lines.size(); i++) {
             Line l = lines.get(i);
-            if (l.built() && l.tool().equals(tool) && inside(l, c) && !isAway(l)) return i;
+            if (l.built() && l.tool().equals(tool) && inside(l, c) && !isAway(l, c)) return i;
         }
         return -1;
-    }
-
-    /** @return true for a piece of a built segment on another level than the tool's */
-    private static boolean awayPiece(BuiltPiece b) {
-        if (away.isEmpty()) return false;
-        for (Line l : away) if (l.built() && lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(b.key())) return true;
-        return false;
     }
 
     private static boolean inside(Line l, int[] c) {
@@ -94,13 +94,13 @@ public final class PlanBuilt {
         for (List<BuiltPiece> ps : built)
             for (BuiltPiece b : ps)
                 if (java.util.Set.of("CORNER", "INNER", "TEE", "CROSS", "TOWER").contains(b.role()) && c[0] >= Math.min(b.bx0(), b.bx1())
-                        && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1()) && c[1] <= Math.max(b.bz0(), b.bz1()) && !awayPiece(b)) {
+                        && c[0] <= Math.max(b.bx0(), b.bx1()) && c[1] >= Math.min(b.bz0(), b.bz1()) && c[1] <= Math.max(b.bz0(), b.bz1()) && !pieceAwayAt.test(b, c)) {
                     joints++;
                     if ("TEE".equals(b.role())) tees++;
                 }
         int arms = 0;
         for (Line l : lines)
-            for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1] && !isAway(l)) arms += l.built() && l.tool().equals(tool) ? 1 : 100;
+            for (int[] e : l.ends()) if (e[0] == c[0] && e[1] == c[1] && !isAway(l, c)) arms += l.built() && l.tool().equals(tool) ? 1 : 100;
         return tees == 1 && joints == 1 && arms == 3;
     }
 
@@ -113,8 +113,8 @@ public final class PlanBuilt {
         if (builtJointAt(built.values(), c)) return -1;
         for (int i = 0; i < lines.size(); i++) {
             Line l = lines.get(i);
-            if (!l.built() || !ok.test(l) || !inside(l, c) || isAway(l)) continue;
-            List<BuiltPiece> ps = built.get(lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
+            if (!l.built() || !ok.test(l) || !inside(l, c) || isAway(l, c)) continue;
+            List<BuiltPiece> ps = built.get(lineKey(l));
             if (ps == null) return -1;
             Line a = l.between(l.x0(), l.z0(), c[0], c[1]), b = l.between(c[0], c[1], l.x1(), l.z1());
             List<BuiltPiece> pa = new ArrayList<>(), pb = new ArrayList<>();
@@ -129,9 +129,9 @@ public final class PlanBuilt {
             if (pa.isEmpty()) moveOver(pb, pa, c);
             if (pb.isEmpty()) moveOver(pa, pb, c);
             if (pa.isEmpty() || pb.isEmpty()) return -1;
-            built.remove(lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
-            built.put(lineKey(a.x0(), a.z0(), a.x1(), a.z1()), rekey(pa, a));
-            built.put(lineKey(b.x0(), b.z0(), b.x1(), b.z1()), rekey(pb, b));
+            built.remove(lineKey(l));
+            built.put(lineKey(a), rekey(pa, a));
+            built.put(lineKey(b), rekey(pb, b));
             lines.set(i, a);
             lines.add(i + 1, b);
             return i;
@@ -149,10 +149,11 @@ public final class PlanBuilt {
         for (int k = 0; k < lines.size(); k++) {
             Line a = lines.get(k);
             if (!a.built() || a.x0() != whole.x0() || a.z0() != whole.z0() || !inside(whole, new int[]{a.x1(), a.z1()})) continue;
-            Line b = whole.between(a.x1(), a.z1(), whole.x1(), whole.z1());
-            int j = lines.indexOf(b);
-            if (j < 0 || !a.equals(whole.between(whole.x0(), whole.z0(), a.x1(), a.z1()))) continue;
-            List<BuiltPiece> pa = built.get(lineKey(a.x0(), a.z0(), a.x1(), a.z1())), pb = built.get(lineKey(b.x0(), b.z0(), b.x1(), b.z1()));
+            // The far half's own level (below the surface) is whatever the split gave it.
+            Line top = whole.withNear(NO_BASE), far = top.between(a.x1(), a.z1(), whole.x1(), whole.z1());
+            Line b = lines.stream().filter(l -> l.withNear(NO_BASE).equals(far) && !LineLevels.apart(a, l, a.x1(), a.z1(), levels)).findFirst().orElse(null);
+            if (b == null || !a.equals(whole.between(whole.x0(), whole.z0(), a.x1(), a.z1()))) continue;
+            List<BuiltPiece> pa = built.get(lineKey(a)), pb = built.get(lineKey(b));
             if (pa == null || pb == null) continue;
             List<BuiltPiece> both = new ArrayList<>(pa);
             both.addAll(pb);
@@ -160,9 +161,9 @@ public final class PlanBuilt {
             List<Line> out = new ArrayList<>(lines);
             out.set(k, whole);
             out.remove(b);
-            built.remove(lineKey(a.x0(), a.z0(), a.x1(), a.z1()));
-            built.remove(lineKey(b.x0(), b.z0(), b.x1(), b.z1()));
-            built.put(lineKey(whole.x0(), whole.z0(), whole.x1(), whole.z1()), pieces);
+            built.remove(lineKey(a));
+            built.remove(lineKey(b));
+            built.put(lineKey(whole), pieces);
             return out;
         }
         return lines;
@@ -205,7 +206,7 @@ public final class PlanBuilt {
     public static List<BuiltPiece> rekey(List<BuiltPiece> ps, Line l) {
         List<BuiltPiece> out = new ArrayList<>();
         for (BuiltPiece q : ps)
-            out.add(new BuiltPiece(l.x0(), l.z0(), l.x1(), l.z1(), q.path(), q.turns(), q.ax(), q.ay(), q.az(), q.bx0(), q.bz0(), q.bx1(), q.bz1(), q.role()));
+            out.add(new BuiltPiece(l.x0(), l.z0(), l.x1(), l.z1(), q.path(), q.turns(), q.ax(), q.ay(), q.az(), q.bx0(), q.bz0(), q.bx1(), q.bz1(), q.role(), l.near()));
         return out;
     }
 
@@ -214,10 +215,19 @@ public final class PlanBuilt {
         return x0 + "," + z0 + "," + x1 + "," + z1;
     }
 
+    /** @return the key of a segment: its ends, and its level below the surface (two may lie over each other) */
+    public static String lineKey(Line l) {
+        return lineKey(l.x0(), l.z0(), l.x1(), l.z1(), l.near());
+    }
+
+    static String lineKey(int x0, int z0, int x1, int z1, int near) {
+        return lineKey(x0, z0, x1, z1) + (near == NO_BASE ? "" : "," + near);
+    }
+
     /** Drops the built pieces of segments that are no longer built records of the plan. */
     public static void pruneBuilt(java.util.Map<String, List<BuiltPiece>> built, List<Line> lines) {
         java.util.Set<String> keep = new java.util.HashSet<>();
-        for (Line l : lines) if (l.built()) keep.add(lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
+        for (Line l : lines) if (l.built()) keep.add(lineKey(l));
         built.keySet().retainAll(keep);
     }
 }

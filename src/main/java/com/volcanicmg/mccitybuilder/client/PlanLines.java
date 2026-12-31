@@ -180,7 +180,7 @@ final class PlanLines {
      * blueprints at once, survival orders a builder to remove them. @return false without the server part or pieces
      */
     static boolean sendRemoval(Plan.Line l) {
-        List<Plan.BuiltPiece> ps = builtPieces.get(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()));
+        List<Plan.BuiltPiece> ps = builtPieces.get(PlanBuilt.lineKey(l));
         if (!Planner.serverInstant() || ps == null || ps.isEmpty()) return false;
         ps = keepSharedJoints(l, ps);
         List<InstantBuild.Piece> batch = new ArrayList<>();
@@ -218,7 +218,7 @@ final class PlanLines {
         for (var k : taken.keySet())
             if (builtPieces.get(k).isEmpty()) {
                 builtPieces.remove(k);
-                for (Plan.Line l : lines) if (l.built() && PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(k)) dropped.add(l);
+                for (Plan.Line l : lines) if (l.built() && PlanBuilt.lineKey(l).equals(k)) dropped.add(l);
                 lines.removeAll(dropped);
             }
         return taken;
@@ -243,7 +243,7 @@ final class PlanLines {
             for (Plan.BuiltPiece b : en.getValue())
                 if (b.ax() == x && b.ay() == y && b.az() == z) {
                     if (!builtPieces.containsKey(en.getKey())) {
-                        Plan.Line back = dropped.stream().filter(l -> PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(en.getKey())).findFirst().orElse(null);
+                        Plan.Line back = dropped.stream().filter(l -> PlanBuilt.lineKey(l).equals(en.getKey())).findFirst().orElse(null);
                         if (back == null) return false;
                         if (!lines.contains(back)) lines.add(back);
                         builtPieces.put(en.getKey(), List.of());
@@ -281,7 +281,7 @@ final class PlanLines {
         for (var en : PlanBuilt.sharedJoints(lines, l, ps).entrySet()) {
             out.remove(en.getKey());
             Plan.Line to = en.getValue();
-            String k = PlanBuilt.lineKey(to.x0(), to.z0(), to.x1(), to.z1());
+            String k = PlanBuilt.lineKey(to);
             List<Plan.BuiltPiece> theirs = new ArrayList<>(builtPieces.getOrDefault(k, List.of()));
             for (Plan.BuiltPiece b : PlanBuilt.rekey(List.of(en.getKey()), to)) if (!theirs.contains(b)) theirs.add(b);
             builtPieces.put(k, theirs);
@@ -289,7 +289,7 @@ final class PlanLines {
             builtVersion++;
         }
         // The joints now belong to the through road only, so a refused removal can't leave one listed under both.
-        if (out.size() != ps.size() && !out.isEmpty()) builtPieces.put(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), out);
+        if (out.size() != ps.size() && !out.isEmpty()) builtPieces.put(PlanBuilt.lineKey(l), out);
         return out;
     }
 

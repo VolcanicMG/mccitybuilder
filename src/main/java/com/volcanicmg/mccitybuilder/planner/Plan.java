@@ -151,6 +151,16 @@ public final class Plan {
         return !away.isEmpty() && away.contains(l);
     }
 
+    /** Whether a segment passes cell {x, z} on another level than the run being drawn; the client sets it. */
+    public static java.util.function.BiPredicate<Line, int[]> awayAt = (l, c) -> isAway(l);
+    /** The same for a built piece. */
+    public static java.util.function.BiPredicate<BuiltPiece, int[]> pieceAwayAt = (b, c) -> false;
+
+    /** @return true when the line tool can't meet {@code l} at cell c: ask only for segments that are there */
+    public static boolean isAway(Line l, int[] c) {
+        return awayAt.test(l, c);
+    }
+
     /** Height modes of a line: each piece on its ground, flat per segment, flat per chain, smoothed (steps of 1). */
     public static final int FOLLOW = 0, FLAT = 1, CHAIN = 2, SMOOTH = 3;
     /** {@link Line#base} when no chain height is fixed yet. */
@@ -312,9 +322,13 @@ public final class Plan {
      * A piece of a built segment as it was built: the segment's ends (its key), the blueprint, its turns, anchor and
      * footprint box, and its role. Built segments are never laid out again: these are fixed inputs for new segments.
      */
-    public record BuiltPiece(int x0, int z0, int x1, int z1, String path, int turns, int ax, int ay, int az, int bx0, int bz0, int bx1, int bz1, String role) {
+    public record BuiltPiece(int x0, int z0, int x1, int z1, String path, int turns, int ax, int ay, int az, int bx0, int bz0, int bx1, int bz1, String role, int near) {
+        public BuiltPiece(int x0, int z0, int x1, int z1, String path, int turns, int ax, int ay, int az, int bx0, int bz0, int bx1, int bz1, String role) {
+            this(x0, z0, x1, z1, path, turns, ax, ay, az, bx0, bz0, bx1, bz1, role, NO_BASE);
+        }
+
         public String key() {
-            return lineKey(x0, z0, x1, z1);
+            return lineKey(x0, z0, x1, z1, near);
         }
     }
 

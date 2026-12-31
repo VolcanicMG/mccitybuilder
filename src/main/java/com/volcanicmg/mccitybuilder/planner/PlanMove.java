@@ -25,7 +25,7 @@ public final class PlanMove {
      */
     public static List<Line> unsplit(List<Line> lines, int[] c) {
         List<Integer> at = new java.util.ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) for (int[] e : lines.get(i).ends()) if (e[0] == c[0] && e[1] == c[1] && !isAway(lines.get(i))) at.add(i);
+        for (int i = 0; i < lines.size(); i++) for (int[] e : lines.get(i).ends()) if (e[0] == c[0] && e[1] == c[1] && !isAway(lines.get(i), c)) at.add(i);
         if (at.size() != 2) return lines;
         Line a = lines.get(at.get(0)), b = lines.get(at.get(1));
         boolean ax = a.z0() == a.z1(), bx = b.z0() == b.z1();
@@ -60,8 +60,6 @@ public final class PlanMove {
     public static List<Line> move(List<Line> lines, List<int[]> points, int dx, int dz, java.util.function.Predicate<Line> locked) {
         java.util.Set<Long> m = new java.util.HashSet<>();
         for (int[] p : points) m.add(cell(p[0], p[1]));
-        java.util.Map<Long, Integer> ends = new java.util.HashMap<>();
-        for (Line l : lines) if (!isAway(l)) for (int[] e : l.ends()) ends.merge(cell(e[0], e[1]), 1, Integer::sum);
         boolean allowX = true, allowZ = true;
         for (Line l : lines) {
             boolean a = m.contains(cell(l.x0(), l.z0())), b = m.contains(cell(l.x1(), l.z1()));
@@ -69,7 +67,7 @@ public final class PlanMove {
             if (locked.test(l)) return null;
             if (a && b) continue;
             int[] other = a ? new int[]{l.x1(), l.z1()} : new int[]{l.x0(), l.z0()};
-            boolean otherFree = ends.getOrDefault(cell(other[0], other[1]), 0) == 1;
+            boolean otherFree = endsAt(lines, l, other[0], other[1]) == 1;
             if (l.z0() == l.z1() && !otherFree) allowZ = false;
             if (l.x0() == l.x1() && !otherFree) allowX = false;
         }
@@ -110,11 +108,11 @@ public final class PlanMove {
         joints.keySet().retainAll(ends);
     }
 
-    /** @return how many segment ends there are at each cell */
-    public static java.util.Map<Long, Integer> endCounts(List<Line> lines) {
-        java.util.Map<Long, Integer> out = new java.util.HashMap<>();
-        for (Line l : lines) if (!isAway(l)) for (int[] e : l.ends()) out.merge(cell(e[0], e[1]), 1, Integer::sum);
-        return out;
+    /** @return how many segment ends there are at (x, z), an end of {@code l}, on its level (its own included) */
+    private static int endsAt(List<Line> lines, Line l, int x, int z) {
+        int n = 0;
+        for (Line o : lines) for (int[] e : o.ends()) if (e[0] == x && e[1] == z && !LineLevels.apart(l, o, x, z, levels)) n++;
+        return n;
     }
 
     /** @return the segments connected to segment {@code start} through shared ends (branches, T's and loops included), sorted */
@@ -207,11 +205,10 @@ public final class PlanMove {
 
     /** @return true when every segment of {@code after} whose length changed and whose both ends are joints fits exactly */
     public static boolean allFit(List<Line> before, List<Line> after, List<int[]> offs, List<int[]> lens) {
-        java.util.Map<Long, Integer> ends = endCounts(after);
         for (int i = 0; i < after.size() && i < before.size(); i++) {
             Line a = after.get(i);
             if (cells(a) == cells(before.get(i)) || i >= offs.size() || i >= lens.size()) continue;
-            boolean fixed = ends.getOrDefault(cell(a.x0(), a.z0()), 0) > 1 && ends.getOrDefault(cell(a.x1(), a.z1()), 0) > 1;
+            boolean fixed = endsAt(after, a, a.x0(), a.z0()) > 1 && endsAt(after, a, a.x1(), a.z1()) > 1;
             if (fixed && !LineSnap.exact(cells(a), offs.get(i)[0], offs.get(i)[1], lens.get(i))) return false;
         }
         return true;
@@ -226,11 +223,10 @@ public final class PlanMove {
     public static List<Line> refitFree(List<Line> lines, java.util.Collection<Integer> which, List<int[]> offs, List<int[]> lens,
                                        java.util.function.Predicate<Line> locked, int max) {
         List<Line> out = new ArrayList<>(lines);
-        java.util.Map<Long, Integer> ends = endCounts(lines);
         for (int i : which) {
             if (i < 0 || i >= out.size() || i >= offs.size() || i >= lens.size() || locked.test(out.get(i))) continue;
             Line l = out.get(i);
-            boolean free1 = ends.getOrDefault(cell(l.x1(), l.z1()), 0) == 1, free0 = ends.getOrDefault(cell(l.x0(), l.z0()), 0) == 1;
+            boolean free1 = endsAt(lines, l, l.x1(), l.z1()) == 1, free0 = endsAt(lines, l, l.x0(), l.z0()) == 1;
             if (!free0 && !free1) continue;
             int n = cells(l), o0 = offs.get(i)[0], o1 = offs.get(i)[1];
             if (LineSnap.exact(n, o0, o1, lens.get(i))) continue;

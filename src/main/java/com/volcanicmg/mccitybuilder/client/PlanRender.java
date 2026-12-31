@@ -112,7 +112,7 @@ final class PlanRender {
             for (Plan.Line l : PlanView.lines)
                 if (PieceCatalog.familyMissing(l)) {
                     int[] box = {Math.min(l.x0(), l.x1()), Math.min(l.z0(), l.z1()), Math.max(l.x0(), l.x1()), Math.max(l.z0(), l.z1())};
-                    gap(pose, lines, box, LineFloor.at(l, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2) + 1);
+                    if (Planner.groundAt((box[0] + box[2]) / 2, (box[1] + box[3]) / 2) != null) gap(pose, lines, box, LineFloor.at(l, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2) + 1);
                 }
         if (on || LineView.active())
             for (int i = 0; i < linePieces.size() && i < PlanView.lines.size(); i++) {

@@ -2,6 +2,7 @@ package com.volcanicmg.mccitybuilder.client;
 
 import com.volcanicmg.mccitybuilder.planner.LineLevels;
 import com.volcanicmg.mccitybuilder.planner.Plan;
+import com.volcanicmg.mccitybuilder.planner.PlanBuilt;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -21,11 +22,12 @@ import net.minecraft.world.phys.Vec3;
  * tool's sight ({@link Plan#away}).
  */
 final class LineFloor {
-    /** Segments further than this above or below the cursor's floor aren't the tool's to snap to. */
-    private static final int SIGHT = 6;
     // The floor under the cursor and at the chain's start, and whether each lies under the surface.
     private static int cursor = 64, begin = 64;
     private static boolean cursorDeep, beginDeep;
+    // The cell `begin` is the floor of, and whether every segment and the tool are on the surface (then nothing here counts).
+    private static int[] beginAt = {0, 0};
+    private static boolean flat = true;
     // Floor levels along the segments below the surface, read again when the plan is laid out.
     private static final Map<Plan.Line, int[]> profiles = new HashMap<>();
     private static long read;
@@ -34,7 +36,13 @@ final class LineFloor {
     }
 
     static void init() {
-        Plan.levels = LineFloor::at;
+        Plan.levels = LineFloor::meet;
+        Plan.awayAt = LineFloor::away;
+        Plan.pieceAwayAt = (b, c) -> {
+            if (flat) return false;
+            for (Plan.Line l : PlanView.lines) if (l.built() && PlanBuilt.lineKey(l).equals(b.key())) return Plan.isAway(l, c);
+            return false;
+        };
     }
 
     private static boolean solid(int x, int y, int z) {
@@ -57,9 +65,55 @@ final class LineFloor {
             read = System.currentTimeMillis();
             profiles.clear();
         }
-        int[] c = LineLevels.cell(l, x, z), p = profiles.computeIfAbsent(l, k -> LineLevels.profile(k, LineFloor::solid));
-        int y = p[LineLevels.nearest(l, x, z)];
-        return c[0] == x && c[1] == z ? y : LineLevels.step(LineFloor::solid, x, z, y);
+        int[] c = LineLevels.cell(l, x, z), p = profiles.get(l);
+        if (p == null) profiles.put(l, p = l.built() ? built(l) : LineLevels.profile(l, LineFloor::solid));
+        return LineLevels.walk(LineFloor::solid, c[0], c[1], p[LineLevels.nearest(l, x, z)], x, z);
+    }
+
+    /** A built segment lies where its pieces were laid (the blocks there now are its own); cells without one: the floor. */
+    private static int[] built(Plan.Line l) {
+        int[] out = LineLevels.profile(l, LineFloor::solid);
+        for (Plan.BuiltPiece b : PlanView.builtPieces.getOrDefault(PlanBuilt.lineKey(l), List.of())) {
+            Integer y = PieceCatalog.builtAt(l.pack(), b);
+            if (y == null) continue;
+            int dx = Integer.signum(l.x1() - l.x0()), dz = Integer.signum(l.z1() - l.z0());
+            for (int k = 0; k < out.length; k++) {
+                int x = l.x0() + dx * k, z = l.z0() + dz * k;
+                if (x >= b.bx0() && x <= b.bx1() && z >= b.bz0() && z <= b.bz1()) out[k] = y;
+            }
+        }
+        return out;
+    }
+
+    /** The level others meet a segment at: on the surface too, a built one's pieces count, not the top of its wall. */
+    private static int meet(Plan.Line l, int x, int z) {
+        if (l.near() == Plan.NO_BASE && l.built())
+            for (Plan.BuiltPiece b : PlanView.builtPieces.getOrDefault(PlanBuilt.lineKey(l), List.of()))
+                if (x >= b.bx0() && x <= b.bx1() && z >= b.bz0() && z <= b.bz1()) {
+                    Integer y = PieceCatalog.builtAt(l.pack(), b);
+                    if (y != null) return y;
+                }
+        return at(l, x, z);
+    }
+
+    /** @return true for a segment under the land at the cell of it nearest (x, z): out of the way of what goes over the top */
+    static boolean under(Plan.Line l, int x, int z) {
+        if (l.near() == Plan.NO_BASE) return false;
+        int[] c = LineLevels.cell(l, x, z);
+        return surface(c[0], c[1]) - at(l, c[0], c[1]) > LineLevels.APART;
+    }
+
+    // Whether the run being drawn passes c over or under segment l; without one, what the cursor sees.
+    private static boolean away(Plan.Line l, int[] c) {
+        if (flat) return false;
+        if (LineView.start == null) return Plan.isAway(l);
+        if (!deep() && l.near() == Plan.NO_BASE) return false;
+        return Math.abs(meet(l, c[0], c[1]) - run(c[0], c[1])) > LineLevels.APART;
+    }
+
+    // The floor of the run being drawn at a cell.
+    private static int run(int x, int z) {
+        return deep() ? LineLevels.walk(LineFloor::solid, beginAt[0], beginAt[1], begin, x, z) : surface(x, z);
     }
 
     /** In first person the cursor also meets walls and ceilings: the floor in front of or under them. @return the hit on that floor */
@@ -80,54 +134,84 @@ final class LineFloor {
 
     /** Each frame, before the tool aims: the cursor's floor and what the tool can't see from there. */
     static void aim(BlockHitResult hit) {
-        if (hit != null) {
-            int x = (int) Math.floor(hit.getLocation().x), z = (int) Math.floor(hit.getLocation().z), top = surface(x, z);
-            int y = FlyCamera.on ? down(hit.getBlockPos()) : top;
-            // The camera from above always means the surface.
-            cursorDeep = FlyCamera.on && y != top;
-            cursor = cursorDeep ? y : top;
-            see(x, z);
-        }
-    }
-
-    private static void see(int x, int z) {
-        if (!cursorDeep && !beginDeep && PlanView.lines.stream().noneMatch(l -> l.near() != Plan.NO_BASE)) {
+        // A drag keeps what it started with (LineEdit.startDrag).
+        if (hit == null || LineEdit.dragging()) return;
+        int x = (int) Math.floor(hit.getLocation().x), z = (int) Math.floor(hit.getLocation().z), top = surface(x, z);
+        // The camera from above always means the surface.
+        int y = FlyCamera.on ? down(hit.getBlockPos()) : top;
+        cursorDeep = y != top;
+        cursor = y;
+        // On a built piece in a cave (a wall's top): the floor of its segment.
+        if (cursorDeep)
+            for (int i = 0; i < PlanView.lines.size() && i < PlanView.linePieces.size(); i++) {
+                Plan.Line l = PlanView.lines.get(i);
+                if (!l.built() || l.near() == Plan.NO_BASE) continue;
+                for (PieceCatalog.Placed p : PlanView.linePieces.get(i))
+                    if (PieceCatalog.covers(p.box(), new int[]{x, z}) && y >= p.y0() && y <= p.y0() + p.h()) cursor = at(l, x, z);
+            }
+        flat = !deep() && PlanView.lines.stream().allMatch(l -> l.near() == Plan.NO_BASE);
+        if (flat) {
             Plan.away = Set.of();
             return;
         }
         Set<Plan.Line> out = new HashSet<>();
-        int[] s = LineView.start;
         for (Plan.Line l : PlanView.lines) {
-            boolean top = l.near() == Plan.NO_BASE;
-            if (top && !cursorDeep || near(l, x, z, cursor) || s != null && (top && !beginDeep || near(l, s[0], s[1], begin))) continue;
-            out.add(l);
+            int[] c = LineLevels.cell(l, x, z);
+            if ((l.near() != Plan.NO_BASE || cursorDeep) && Math.abs(meet(l, c[0], c[1]) - cursor) > LineLevels.APART) out.add(l);
         }
         Plan.away = out;
     }
 
-    private static boolean near(Plan.Line l, int x, int z, int y) {
-        int[] c = LineLevels.cell(l, x, z);
-        return Math.abs(at(l, c[0], c[1]) - y) <= SIGHT;
+    /** A chain starts at {@code c}: on the floor of the segment it starts on, nearest the cursor's, else on the cursor's. */
+    static void begin(int[] c) {
+        int y = cursorDeep ? LineLevels.step(LineFloor::solid, c[0], c[1], cursor) : surface(c[0], c[1]), best = Integer.MAX_VALUE;
+        boolean deep = cursorDeep;
+        for (Plan.Line l : PlanView.lines) {
+            if (Plan.isAway(l) || !java.util.Arrays.equals(LineLevels.cell(l, c[0], c[1]), c)) continue;
+            int d = Math.abs(meet(l, c[0], c[1]) - cursor);
+            if (d >= best) continue;
+            best = d;
+            y = at(l, c[0], c[1]);
+            deep = l.near() != Plan.NO_BASE && y != surface(c[0], c[1]);
+        }
+        set(c, y, deep);
     }
 
-    /** A chain starts at {@code c}: on the floor of the segment it starts on, else on the cursor's. */
-    static void begin(int[] c) {
-        for (Plan.Line l : PlanView.lines)
-            if (LineView.onLine(l, c)) {
-                on(c, at(l, c[0], c[1]));
-                return;
-            }
-        on(c, cursorDeep ? LineLevels.step(LineFloor::solid, c[0], c[1], cursor) : surface(c[0], c[1]));
+    /** A chain over the top of the land. */
+    static void surface(int[] c) {
+        cursorDeep = false;
+        set(c, surface(c[0], c[1]), false);
     }
 
     /** The chain goes on from {@code c}, the end of {@code l}. */
     static void goOn(int[] c, Plan.Line l) {
-        on(c, at(l, c[0], c[1]));
+        int y = at(l, c[0], c[1]);
+        set(c, y, l.near() != Plan.NO_BASE && y != surface(c[0], c[1]));
     }
 
-    private static void on(int[] c, int y) {
+    /** The chain's start moved to {@code c}: the floor followed there. */
+    static void moveTo(int[] c) {
+        int y = run(c[0], c[1]);
+        set(c, y, beginDeep && y != surface(c[0], c[1]));
+    }
+
+    private static void set(int[] c, int y, boolean deep) {
         begin = y;
-        beginDeep = y != surface(c[0], c[1]);
+        beginAt = c.clone();
+        beginDeep = deep;
+        if (deep) flat = false;
+    }
+
+    /** @return the chain start's floor for an undo step, null on the surface */
+    static Integer kept() {
+        return beginDeep ? begin : null;
+    }
+
+    /** Undo: the chain's start is back where it was. */
+    static void restore(Integer y) {
+        int[] s = LineView.start;
+        if (s != null) set(s, y == null ? surface(s[0], s[1]) : y, y != null);
+        else clear();
     }
 
     /** No chain: the cursor alone counts. */
@@ -145,15 +229,8 @@ final class LineFloor {
         if (!deep()) return l;
         int[] s = LineView.start;
         if (s == null) return l.withNear(cursor);
-        if (l.x0() == s[0] && l.z0() == s[1]) return l.withNear(begin);
-        // Past the start (a grown corner, the second leg of a connect): the floor followed there from the start.
-        int y = begin, x = s[0], z = s[1];
-        while (x != l.x0() || z != l.z0()) {
-            if (x != l.x0()) x += Integer.signum(l.x0() - x);
-            else z += Integer.signum(l.z0() - z);
-            y = LineLevels.step(LineFloor::solid, x, z, y);
-        }
-        return l.withNear(y);
+        // Past the start (a grown corner, the second leg of a connect) too: the floor followed there from the start.
+        return l.withNear(run(l.x0(), l.z0()));
     }
 
     /** @return {@code l}, going on from the surface to under it, on the floor at its start */
@@ -172,6 +249,6 @@ final class LineFloor {
 
     /** @return the segments by the group they are laid out in, or null when all are on the surface (one layout, as ever) */
     static int[] groups(List<Plan.Line> lines) {
-        return lines.stream().allMatch(l -> l.near() == Plan.NO_BASE) ? null : LineLevels.groups(lines, LineFloor::at);
+        return lines.stream().allMatch(l -> l.near() == Plan.NO_BASE) ? null : LineLevels.groups(lines, LineFloor::meet);
     }
 }

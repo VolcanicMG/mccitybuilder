@@ -1291,6 +1291,30 @@ cells past its last piece.
   `EndMark.joint`) and the verdict from the live layout's `jointMatch` / `jointGapAir` (`EndMark.verdict`: gap -> problem, amber; below
   90% -> minor, grey; else fits, green). Dev bridge: `endmarks`.
 
+### First person and caves (`client/FlyCamera`, `mixin/FlyLightMixin`)
+
+A second planner camera with the player's own limits: it moves in small steps and stops at blocks, so it can't show what the
+player couldn't see by being there (a cutaway view was tried and dropped for that reason; don't bring one back). Under a roof it
+is the only camera. Cave light is a floor on the light texture, client only.
+
+### Roads and walls below the surface (`planner/LineLevels`, `client/LineFloor`)
+
+A segment is stored by x, z only; below the surface it also keeps `Line.near`, the floor level at its start (`NO_BASE`: the
+surface). From there the floor is followed cell to cell (up 3, down 4; more is rock to go through or a gap to bridge).
+
+- Matching segments by cell always asks at that cell: `Plan.isAway(l, c)` against the run being drawn, `LineLevels.apart` between
+  two segments. A road can meet a tunnel at the foot of a hill and pass over it at the top, so one answer per segment is wrong.
+  `Plan.away` is only what the cursor doesn't see (hover, picking); a drag in edit mode keeps the one it started with.
+- A built segment's level comes from its pieces: the blocks there now are its own (a wall's top isn't a floor).
+- Layout: without a `near` segment the code path is the one it always was. With one, each group of `LineLevels.groups` (0 is
+  the surface and what meets it) is laid out alone and the results are merged; the others become blanks far away so that a
+  segment keeps its index, which picks its piece variants.
+- Saved as its own `U <lineKey> <level> <nth> <flags>` row, which older builds skip (the segment lands on the surface there). Shared plans use
+  flag bit 4 and the base field.
+- `PlanBuilt.lineKey(Line)` carries the level, so segments may lie over each other with the same ends; `P` rows get it as an
+  extra field, `U` rows say which of them they mean.
+- A joint type chosen by hand counts at its x, z on every level.
+
 ### Auto-route (`planner/Route`, `client/RouteView`)
 
 - The road panel's Route toggle (SHAPE row: Flip | Fill gaps | Route; icons only when the panel is narrow). Clicks then

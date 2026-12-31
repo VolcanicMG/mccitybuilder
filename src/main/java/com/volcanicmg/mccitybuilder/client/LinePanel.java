@@ -433,6 +433,8 @@ final class LinePanel {
                 click();
                 if (fi == 0) LineOptions.toggleFlip();
                 else if (fi == 1) LineActions.fillGaps();
+                // It searches over the top of the land.
+                else if (!RouteView.on && FlyCamera.cave()) ui.toast(Component.translatable("mccitybuilder.route.cave"));
                 else RouteView.toggle();
             }, Component.translatable(bTip[i])));
         }

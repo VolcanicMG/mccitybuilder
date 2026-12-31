@@ -154,10 +154,11 @@ final class PlanAdopt {
                 r = r.plus(old);
                 for (String w : old.why()) CityBuilder.LOGGER.info("CityBuilder: recorded pieces kept as they are (no segment reproduces them): {}", w);
             }
+            r = onFloors(r);
             // Never over a segment the plan has (its key, or two cells of it): that group stays as it is.
             boolean clash = false;
             for (Plan.Line l : r.lines())
-                for (Plan.Line o : PlanView.lines) clash |= PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()).equals(PlanBuilt.lineKey(o.x0(), o.z0(), o.x1(), o.z1())) || PlanMove.sharedCells(l, o) >= 2;
+                for (Plan.Line o : PlanView.lines) clash |= PlanBuilt.lineKey(l).equals(PlanBuilt.lineKey(o)) || PlanMove.sharedCells(l, o) >= 2;
             if (clash) continue;
             add.addAll(r.lines());
             built.putAll(r.built());
@@ -172,6 +173,28 @@ final class PlanAdopt {
         PlanBatches.adopt(add, built, joints);
         doneFor = List.of(PlannerDecos.decosVersion, Planner.colony.getID(), String.valueOf(mc.level.dimension()), PlanView.builtVersion,
                 PieceCatalogSetup.setupVersion, PlanView.lines.size());
+    }
+
+    // Recorded pieces with the land going on over them were built in a cave: their segments get the level they lie at.
+    private static Adopt.Result onFloors(Adopt.Result r) {
+        List<Plan.Line> ls = new ArrayList<>();
+        Map<String, List<Plan.BuiltPiece>> built = new HashMap<>();
+        for (Plan.Line l : r.lines()) {
+            List<Plan.BuiltPiece> ps = r.built().getOrDefault(PlanBuilt.lineKey(l), List.of());
+            int best = Integer.MAX_VALUE, near = Plan.NO_BASE;
+            for (Plan.BuiltPiece b : ps) {
+                int x = (b.bx0() + b.bx1()) / 2, z = (b.bz0() + b.bz1()) / 2, d = Math.abs(x - l.x0()) + Math.abs(z - l.z0());
+                PieceCatalog.Placed p = d < best ? PieceCatalog.frozen(l.pack(), b) : null;
+                if (p == null) continue;
+                Integer top = Planner.groundAt(x, z);
+                best = d;
+                near = top != null && top > p.y0() + p.h() + 1 ? p.level() : Plan.NO_BASE;
+            }
+            Plan.Line n = l.withNear(near);
+            ls.add(n);
+            built.put(PlanBuilt.lineKey(n), PlanBuilt.rekey(ps, n));
+        }
+        return new Adopt.Result(ls, built, r.joints(), r.loading(), r.why());
     }
 
     // The segment a straight belongs to: its family (by the key lines name it with), and its number as the level (levels) or variant (variants).

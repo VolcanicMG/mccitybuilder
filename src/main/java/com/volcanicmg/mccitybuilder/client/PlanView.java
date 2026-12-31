@@ -289,7 +289,7 @@ final class PlanView {
         boolean froze = false;
         for (int i = 0; i < lines.size() && i < linePieces.size(); i++) {
             Plan.Line l = lines.get(i);
-            String k = PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
+            String k = PlanBuilt.lineKey(l);
             if (l.built() && !builtPieces.containsKey(k) && lay.lineComplete().get(i) && !linePieces.get(i).isEmpty()) {
                 builtPieces.put(k, PieceCatalog.freeze(l, linePieces.get(i)));
                 builtVersion++;

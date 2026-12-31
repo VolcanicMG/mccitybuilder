@@ -333,7 +333,7 @@ public final class Adopt {
                     Rec r = byKey.get(p.key());
                     ps.add(new Plan.BuiltPiece(l.x0(), l.z0(), l.x1(), l.z1(), p.path(), p.turns(), r.x(), r.y(), r.z(), p.box()[0], p.box()[1], p.box()[2], p.box()[3], p.role().name()));
                 }
-                String k = PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1());
+                String k = PlanBuilt.lineKey(l);
                 if (built.containsKey(k)) return false;
                 built.put(k, ps);
                 done.add(l);

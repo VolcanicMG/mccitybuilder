@@ -74,12 +74,6 @@ final class RouteView {
     /** The panel's Route button: on (the chain ends, edit mode off) or off. */
     static void toggle() {
         boolean was = on;
-        // It searches over the top of the land.
-        if (!was && FlyCamera.cave()) {
-            LineView.flash = "mccitybuilder.route.cave";
-            LineView.flashUntil = System.currentTimeMillis() + 2500;
-            return;
-        }
         reset();
         on = !was;
         if (on) {
@@ -255,10 +249,10 @@ final class RouteView {
             byte f = PlanView.lines.get(i).tool().equals("road") ? Route.ROAD : Route.BLOCKED;
             // A segment whose pieces aren't laid out yet (just planned, or still loading) is not skipped: its centreline at least.
             List<PieceCatalog.Placed> placed = i < PlanView.linePieces.size() ? PlanView.linePieces.get(i) : List.of();
-            for (PieceCatalog.Placed p : placed) mark(p.box()[0], p.box()[1], p.box()[2], p.box()[3], f);
+            for (PieceCatalog.Placed p : placed) if (!LineFloor.under(PlanView.lines.get(i), (p.box()[0] + p.box()[2]) / 2, (p.box()[1] + p.box()[3]) / 2)) mark(p.box()[0], p.box()[1], p.box()[2], p.box()[3], f);
             if (placed.isEmpty()) {
                 Plan.Line l = PlanView.lines.get(i);
-                for (int[] c : Roads.centreline(List.of(new int[]{l.x0(), l.z0()}, new int[]{l.x1(), l.z1()}))) mark(c[0], c[1], c[0], c[1], f);
+                for (int[] c : Roads.centreline(List.of(new int[]{l.x0(), l.z0()}, new int[]{l.x1(), l.z1()}))) if (!LineFloor.under(l, c[0], c[1])) mark(c[0], c[1], c[0], c[1], f);
             }
         }
     }
@@ -489,7 +483,7 @@ final class RouteView {
         // beside a hut took the click, and as the route's other end it was ignored).
         List<int[]> boxes = obstacles();
         List<int[][]> segs = new ArrayList<>();
-        for (Plan.Line l : PlanView.lines) if (l.tool().equals("road")) segs.add(l.ends());
+        for (Plan.Line l : PlanView.lines) if (l.tool().equals("road") && !LineFloor.under(l, c[0], c[1])) segs.add(l.ends());
         int[] e = LineSnap.nearEndpoint(cx, cz, segs, r);
         for (int[] b : boxes)
             if (c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]) {

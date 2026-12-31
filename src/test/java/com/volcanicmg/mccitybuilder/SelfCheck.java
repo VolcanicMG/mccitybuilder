@@ -42,6 +42,12 @@ public final class SelfCheck {
     private SelfCheck() {
     }
 
+    private static Map<Long, Integer> endCounts(List<Plan.Line> lines) {
+        Map<Long, Integer> out = new java.util.HashMap<>();
+        for (Plan.Line l : lines) for (int[] e : l.ends()) out.merge(Plan.cell(e[0], e[1]), 1, Integer::sum);
+        return out;
+    }
+
     /** Roads below the surface: following a cave floor, laying levels out apart, saving, and what the tool doesn't see. */
     private static void lineLevels(Plan.Line top) {
         // Floor at 10, a step up at x 5..9 (12), a pit at x 12..13 (deep), rock from x 16; a roof at 20.
@@ -55,6 +61,26 @@ public final class SelfCheck {
                 "segments are laid out with those they meet at their level");
         check(PlanText.readLines(PlanText.write(List.of(), List.of(low, cross))).equals(List.of(low, cross)), "a segment's cave level is saved");
         check(!PlanText.write(List.of(), List.of(top, cross)).contains("\nU\t"), "a surface plan is saved as before");
+        // Two segments with the same ends, one below: each keeps its own flags, level and built pieces.
+        var under = low.withFill(true).asBuilt();
+        var lp = new Plan.BuiltPiece(0, 0, 20, 0, "a.blueprint", 0, 0, 9, 0, 0, 0, 7, 4, "STRAIGHT", 10);
+        var tp = new Plan.BuiltPiece(0, 0, 20, 0, "a.blueprint", 0, 0, 63, 0, 0, 0, 7, 4, "STRAIGHT");
+        String both = PlanText.write(List.of(), List.of(top.asBuilt(), under), Map.of(), Map.of(PlanBuilt.lineKey(top), List.of(tp), PlanBuilt.lineKey(under), List.of(lp)));
+        check(PlanText.readLines(both).equals(List.of(top.asBuilt(), under)), "stacked segments are saved apart: " + PlanText.readLines(both));
+        var bs = PlanText.readBuilt(both);
+        check(bs.size() == 2 && bs.get(PlanBuilt.lineKey(top)).equals(List.of(tp)) && bs.get(PlanBuilt.lineKey(under)).equals(List.of(lp)), "so are their built pieces");
+        // A tunnel level with the foot of a hill: the road over the hill meets it at the foot, not at the top.
+        com.volcanicmg.mccitybuilder.planner.LineLevels.At was = Plan.levels;
+        try {
+            Plan.levels = (l, x, z) -> l.near() == Plan.NO_BASE ? 64 + Math.min(x, 16) : l.near();
+            var tunnel = new Plan.Line("road", 12, -8, 12, 8, "birch", "fancy", 1, -1, false, false);
+            check(PlanRoute.crossings(List.of(tunnel.withNear(64)), top, Plan.Line::built).isEmpty(), "a road over a tunnel doesn't cross it");
+            check(PlanRoute.crossings(List.of(tunnel), top, Plan.Line::built).size() == 1 && PlanRoute.crossings(List.of(tunnel.withNear(75)), top, Plan.Line::built).size() == 1, "one at its level does");
+            var hill = new java.util.ArrayList<>(List.of(top, tunnel.withNear(64)));
+            check(PlanRoute.splitThrough(hill, top, Plan.Line::built).size() == 1 && hill.size() == 2, "nor splits it");
+        } finally {
+            Plan.levels = was;
+        }
         try {
             Plan.away = java.util.Set.of(top);
             var ls = new java.util.ArrayList<>(List.of(top, low));
@@ -2565,10 +2591,11 @@ public final class SelfCheck {
         Plan.Line nl = new Plan.Line("road", 0, 0, 0, 12, "p", "f", 1, -1, false, false);
         int[] jbox = {-2, -2, 2, 2}, farBox = {-12, -2, -8, 2};
         var noBuilt = java.util.Map.<String, List<Plan.BuiltPiece>>of();
-        var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 64, 0, -2, -2, 2, 2, "CORNER")));
+        var jointAtEnd = java.util.Map.of("k", List.of(new Plan.BuiltPiece(-20, 0, 0, 0, "roads/c.blueprint", 0, 0, 5, 0, -2, -2, 2, 2, "CORNER")));
         var nb = noBuilt.values();
         check(PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, true, 5, nb), "joint over a built plain end: exempt");
         check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, true, 5, jointAtEnd.values()), "joint over a built joint piece: clash");
+        check(PlanBuilt.builtEndExempt(nl, true, new int[]{-2, -2, 2, 2}, 64, bl, true, 64, jointAtEnd.values()), "a built joint in a cave far below isn't in the way");
         check(!PlanBuilt.builtEndExempt(nl, true, jbox, 5, bl, false, 5, nb), "joint over a built joint piece (frozen piece is one): clash");
         check(!PlanBuilt.builtEndExempt(nl, false, jbox, 5, bl, true, 5, nb), "straight over a built piece: clash");
         check(!PlanBuilt.builtEndExempt(nl, true, farBox, 5, bl, true, 5, nb), "joint mid-segment, off the end cells: clash");
@@ -4536,7 +4563,7 @@ public final class SelfCheck {
      * past it, leftover cells go to a free end the way {@link PieceLayout#runStart} puts them.
      */
     private static List<List<Adopt.Out>> fakeLayout(List<Plan.Line> lines, Map<Long, Integer> types) {
-        Map<Long, Integer> deg = PlanMove.endCounts(lines);
+        Map<Long, Integer> deg = endCounts(lines);
         java.util.Set<Long> placed = new java.util.HashSet<>();
         List<List<Adopt.Out>> out = new java.util.ArrayList<>();
         for (Plan.Line l : lines) {
@@ -4592,11 +4619,11 @@ public final class SelfCheck {
         List<Plan.Line> ell = List.of(like.between(0, 0, 14, 0), like.between(14, 0, 14, 14));
         Adopt.Result rl = Adopt.adopt(fakeRecs(ell, Map.of(), like), SelfCheck::fakeLayout, failed);
         long corners = rl.built().values().stream().flatMap(List::stream).filter(b -> b.role().equals("CORNER")).count();
-        check(rl.lines().size() == 2 && corners == 1 && PlanMove.endCounts(rl.lines()).getOrDefault(Plan.cell(14, 0), 0) == 2, "adopt: a corner joins two segments at its cell " + rl.lines());
+        check(rl.lines().size() == 2 && corners == 1 && endCounts(rl.lines()).getOrDefault(Plan.cell(14, 0), 0) == 2, "adopt: a corner joins two segments at its cell " + rl.lines());
         // A T: three segments at one cell, its piece once.
         List<Plan.Line> tee = List.of(like.between(0, 0, 14, 0), like.between(14, 0, 30, 0), like.between(14, 0, 14, 14));
         Adopt.Result rt = Adopt.adopt(fakeRecs(tee, Map.of(), like), SelfCheck::fakeLayout, failed);
-        check(rt.lines().size() == 3 && PlanMove.endCounts(rt.lines()).getOrDefault(Plan.cell(14, 0), 0) == 3
+        check(rt.lines().size() == 3 && endCounts(rt.lines()).getOrDefault(Plan.cell(14, 0), 0) == 3
                 && rt.built().values().stream().flatMap(List::stream).filter(b -> b.role().equals("TEE")).count() == 1, "adopt: a T is three segments " + rt.lines());
         // A T whose stem is gone (the layout can't make a T of two arms): the arms are adopted, the T stays as it is.
         List<Adopt.Rec> stemless = new java.util.ArrayList<>(fakeRecs(tee, Map.of(), like));

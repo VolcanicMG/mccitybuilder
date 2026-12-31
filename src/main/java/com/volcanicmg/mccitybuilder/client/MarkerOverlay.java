@@ -311,7 +311,7 @@ final class MarkerOverlay {
                 return;
             }
         }
-        var line = PlanView.lines.stream().filter(l -> l.x0() == c[0] && l.z0() == c[1] || l.x1() == c[0] && l.z1() == c[1]).findFirst().orElse(null);
+        var line = PlanView.lines.stream().filter(l -> (l.x0() == c[0] && l.z0() == c[1] || l.x1() == c[0] && l.z1() == c[1]) && !com.volcanicmg.mccitybuilder.planner.Plan.isAway(l)).findFirst().orElse(null);
         if (line != null) ui.minecraft().setScreen(new JointEditorScreen(line.pack(), line.family(), com.volcanicmg.mccitybuilder.planner.PieceSets.Role.CORNER, -1));
     }
 

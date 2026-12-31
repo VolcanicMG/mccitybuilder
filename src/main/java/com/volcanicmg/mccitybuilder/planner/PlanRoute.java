@@ -32,10 +32,10 @@ public final class PlanRoute {
     public static int split(List<Line> lines, int[] c, java.util.function.Predicate<Line> locked) {
         for (int i = 0; i < lines.size(); i++) {
             Line l = lines.get(i);
-            if (locked.test(l) || isAway(l)) continue;
+            if (locked.test(l)) continue;
             boolean onX = l.z0() == l.z1() && c[1] == l.z0() && c[0] > Math.min(l.x0(), l.x1()) && c[0] < Math.max(l.x0(), l.x1());
             boolean onZ = l.x0() == l.x1() && c[0] == l.x0() && c[1] > Math.min(l.z0(), l.z1()) && c[1] < Math.max(l.z0(), l.z1());
-            if (!onX && !onZ) continue;
+            if (!onX && !onZ || isAway(l, c)) continue;
             Line[] h = halves(l, c);
             lines.set(i, h[0]);
             lines.add(i + 1, h[1]);
@@ -57,14 +57,14 @@ public final class PlanRoute {
         List<int[]> out = new java.util.ArrayList<>();
         if (start[0] == target[0] || start[1] == target[1]) return out;
         List<Line> same = new java.util.ArrayList<>();
-        for (Line l : lines) if (l.tool().equals(tool) && !isAway(l)) same.add(l);
+        for (Line l : lines) if (l.tool().equals(tool)) same.add(l);
         for (int[] e : new int[][]{{target[0], start[1]}, {start[0], target[1]}}) {
             boolean ok = !arms(same, start).contains(dirOf(start[0], start[1], e[0], e[1])) && !arms(same, target).contains(dirOf(target[0], target[1], e[0], e[1]));
-            for (Line l : same) ok &= !touches(l, e);
+            for (Line l : same) ok &= !touches(l, e) || isAway(l, e);
             for (int[][] leg : new int[][][]{{start, e}, {e, target}}) {
                 Line run = new Line(tool, leg[0][0], leg[0][1], leg[1][0], leg[1][1], "", "", 0, 0, false, false);
-                ok &= crossings(same, run, l -> false).isEmpty();
-                for (Line l : same) ok &= !overlaps(l, run) && !diagonalOn(l, run, start, target);
+                ok &= crossings(same, run, l -> false, Plan::isAway).isEmpty();
+                for (Line l : same) ok &= !overlaps(l, run) && !diagonalOn(l, run, start, target) || isAway(l, LineLevels.cell(l, e[0], e[1]));
             }
             if (ok) out.add(e);
         }
@@ -110,9 +110,12 @@ public final class PlanRoute {
 
     /** @return the directions out of cell {@code c} along the segments ending there (a joint's arms) */
     public static java.util.Set<Integer> arms(List<Line> lines, int[] c) {
+        return armsOf(lines.stream().filter(l -> (l.x0() == c[0] && l.z0() == c[1] || l.x1() == c[0] && l.z1() == c[1]) && !isAway(l, c)).toList(), c);
+    }
+
+    private static java.util.Set<Integer> armsOf(List<Line> lines, int[] c) {
         java.util.Set<Integer> out = new java.util.TreeSet<>();
         for (Line l : lines) {
-            if (isAway(l)) continue;
             if (l.x0() == c[0] && l.z0() == c[1] && (l.x1() != c[0] || l.z1() != c[1])) out.add(dirOf(l.x0(), l.z0(), l.x1(), l.z1()));
             if (l.x1() == c[0] && l.z1() == c[1] && (l.x0() != c[0] || l.z0() != c[1])) out.add(dirOf(l.x1(), l.z1(), l.x0(), l.z0()));
         }
@@ -136,30 +139,35 @@ public final class PlanRoute {
      * already lies along the run there (the run would overlap it)
      */
     public static List<int[]> crossings(List<Line> lines, Line run, java.util.function.Predicate<Line> locked) {
+        return crossings(lines, run, locked, (l, c) -> LineLevels.apart(l, run, c[0], c[1], levels));
+    }
+
+    /** @param over whether a segment passes a cell over or under the run: no meeting there */
+    private static List<int[]> crossings(List<Line> lines, Line run, java.util.function.Predicate<Line> locked, java.util.function.BiPredicate<Line, int[]> over) {
         List<int[]> out = new java.util.ArrayList<>();
         // A diagonal run crosses no axis segment at a cell both share.
         if (run.x0() != run.x1() && run.z0() != run.z1()) return out;
         boolean runX = run.z0() == run.z1();
         for (Line l : lines) {
-            if (l == run || isAway(l) || !l.tool().equals(run.tool()) || (l.z0() == l.z1()) == runX || l.x0() != l.x1() && l.z0() != l.z1()) continue;
+            if (l == run || !l.tool().equals(run.tool()) || (l.z0() == l.z1()) == runX || l.x0() != l.x1() && l.z0() != l.z1()) continue;
             Line h = runX ? run : l, v = runX ? l : run;
             int x = v.x0(), z = h.z0();
             boolean inH = x > Math.min(h.x0(), h.x1()) && x < Math.max(h.x0(), h.x1()), inV = z > Math.min(v.z0(), v.z1()) && z < Math.max(v.z0(), v.z1());
-            if (inH && inV) out.add(new int[]{x, z, locked.test(l) ? 1 : 0, 0});
+            if (inH && inV && !over.test(l, new int[]{x, z})) out.add(new int[]{x, z, locked.test(l) ? 1 : 0, 0});
         }
         // Through segment ends (a joint or a free end) inside the run.
         int d = dirOf(run.x0(), run.z0(), run.x1(), run.z1());
         List<Line> others = new java.util.ArrayList<>();
         // Diagonal segments have no axis end to cross.
-        for (Line l : lines) if (l != run && !isAway(l) && l.tool().equals(run.tool()) && (l.x0() == l.x1() || l.z0() == l.z1())) others.add(l);
+        for (Line l : lines) if (l != run && l.tool().equals(run.tool()) && (l.x0() == l.x1() || l.z0() == l.z1())) others.add(l);
         java.util.Set<Long> seen = new java.util.HashSet<>();
         for (int[] c : out) seen.add(cell(c[0], c[1]));
         for (Line l : others)
             for (int[] e : l.ends()) {
                 boolean inside = runX ? e[1] == run.z0() && e[0] > Math.min(run.x0(), run.x1()) && e[0] < Math.max(run.x0(), run.x1())
                         : e[0] == run.x0() && e[1] > Math.min(run.z0(), run.z1()) && e[1] < Math.max(run.z0(), run.z1());
-                if (!inside || !seen.add(cell(e[0], e[1]))) continue;
-                java.util.Set<Integer> a = arms(others, e);
+                if (!inside || over.test(l, e) || !seen.add(cell(e[0], e[1]))) continue;
+                java.util.Set<Integer> a = armsOf(others.stream().filter(o -> !over.test(o, e)).toList(), e);
                 out.add(new int[]{e[0], e[1], a.contains(d) || a.contains((d + 2) % 4) ? 2 : 0, 1});
             }
         out.sort(java.util.Comparator.comparingInt(c -> Math.abs(c[0] - run.x0()) + Math.abs(c[1] - run.z0())));
@@ -187,7 +195,7 @@ public final class PlanRoute {
             // A cell already split at (two segments cross there) or a run not in the list: a split would leave a zero-length half.
             if (i < 0 || c[0] == last.x0() && c[1] == last.z0() || c[0] == last.x1() && c[1] == last.z1()) continue;
             // Only the crossed segment: same tool, across the run (never the run itself or another line through the cell).
-            split(lines, c, l -> locked.test(l) || parts.contains(l) || !l.tool().equals(run.tool()) || (l.z0() == l.z1()) == runX);
+            split(lines, c, l -> locked.test(l) || parts.contains(l) || !l.tool().equals(run.tool()) || (l.z0() == l.z1()) == runX || LineLevels.apart(l, run, c[0], c[1], levels));
             i = lines.indexOf(last);
             Line[] h = halves(last, c);
             lines.set(i, h[0]);

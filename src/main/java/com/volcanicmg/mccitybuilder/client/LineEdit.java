@@ -133,12 +133,32 @@ final class LineEdit {
     }
 
     static void startDrag(int kind, List<int[]> points, int[] from) {
+        // What moves is settled here: the cursor passing over another floor doesn't change it.
+        List<Plan.Line> mine = new ArrayList<>();
+        for (int i = 0; i < PlanView.lines.size(); i++) {
+            Plan.Line l = PlanView.lines.get(i);
+            if (kind == 1 ? sel.contains(i) : !Plan.isAway(l) && endsAt(l, points.get(0))) mine.add(l);
+        }
+        java.util.Set<Plan.Line> away = new java.util.HashSet<>(Plan.away);
+        for (Plan.Line l : PlanView.lines)
+            for (int[] p : points)
+                if (endsAt(l, p)) {
+                    boolean with = mine.contains(l);
+                    for (Plan.Line m : mine) with |= endsAt(m, p) && !com.volcanicmg.mccitybuilder.planner.LineLevels.apart(l, m, p[0], p[1], Plan.levels);
+                    if (with) away.remove(l);
+                    else away.add(l);
+                }
+        Plan.away = away;
         dragKind = kind;
         dragPoints = points;
         dragFrom = from;
         dragPreview = null;
         dragDelta = null;
         dragStatus = null;
+    }
+
+    private static boolean endsAt(Plan.Line l, int[] c) {
+        return l.x0() == c[0] && l.z0() == c[1] || l.x1() == c[0] && l.z1() == c[1];
     }
 
     static boolean dragging() {
@@ -168,7 +188,7 @@ final class LineEdit {
             for (Plan.Line l : PlanView.lines) {
                 boolean mine = false;
                 for (int[] e : l.ends()) mine |= e[0] == dragPoints.get(0)[0] && e[1] == dragPoints.get(0)[1];
-                if (!mine) others.add(l.ends());
+                if (!mine && !Plan.isAway(l)) others.add(l.ends());
             }
             int[] e = LineSnap.nearEndpoint(hit.getLocation().x, hit.getLocation().z, others, radius(hit));
             if (e != null) c = new int[]{e[0] + dragFrom[0] - dragPoints.get(0)[0], e[1] + dragFrom[1] - dragPoints.get(0)[1]};

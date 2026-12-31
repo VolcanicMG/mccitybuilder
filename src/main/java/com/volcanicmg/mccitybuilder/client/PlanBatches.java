@@ -100,7 +100,7 @@ final class PlanBatches {
             if (refills != null)
                 for (var en : refills.entrySet()) {
                     Plan.Line arm = en.getValue();
-                    String k = PlanBuilt.lineKey(arm.x0(), arm.z0(), arm.x1(), arm.z1());
+                    String k = PlanBuilt.lineKey(arm);
                     List<Plan.BuiltPiece> ps = new ArrayList<>(builtPieces.getOrDefault(k, List.of()));
                     ps.addAll(PieceCatalog.freeze(arm, List.of(en.getKey())));
                     builtPieces.put(k, ps);
@@ -146,7 +146,7 @@ final class PlanBatches {
                 if (at >= 0) {
                     // Its pieces as sent and accepted: fixed from now on (the world has them), whatever a later layout says.
                     if (sentAll != null && !sentAll.isEmpty()) {
-                        builtPieces.put(PlanBuilt.lineKey(l.x0(), l.z0(), l.x1(), l.z1()), PieceCatalog.freeze(l, sentAll));
+                        builtPieces.put(PlanBuilt.lineKey(l), PieceCatalog.freeze(l, sentAll));
                         builtVersion++;
                     }
                     lines.set(at, l.asBuilt());

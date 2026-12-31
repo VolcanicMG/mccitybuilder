@@ -184,7 +184,7 @@ public final class PlanFacing {
     private static Boolean joinFlip(List<Line> chain, List<Line> lines, int x, int z, boolean start) {
         Boolean other = null;
         for (Line o : lines) {
-            if (!o.isWall() || chain.contains(o) || !chain.isEmpty() && LineLevels.apart(chain.get(0), o, x, z, levels)) continue;
+            if (!o.isWall() || chain.contains(o) || !chain.isEmpty() && LineLevels.apart(chain.get(start ? 0 : chain.size() - 1), o, x, z, levels)) continue;
             boolean at0 = o.x0() == x && o.z0() == z, at1 = o.x1() == x && o.z1() == z;
             // Flowing on: from a wall ending here / into one starting here.
             if (start ? at1 : at0) return o.flip();
