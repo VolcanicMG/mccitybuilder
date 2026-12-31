@@ -96,6 +96,11 @@ public final class DevBridge {
             }
             case "/camera" -> client(() -> camera(a));
             // x y z dist yaw pitch: puts the drone so the world point is at screen centre from that distance / yaw / pitch, lifting the colony-box and loaded-circle clamps for the pose.
+            // off | <y>: the underground view's cut; answers the depth.
+            case "/depth" -> client(() -> {
+                if (!body.isEmpty()) Cutaway.set(body.equals("off") ? Cutaway.OFF : Integer.parseInt(body));
+                return Cutaway.on() ? "" + Cutaway.depth() : "off";
+            });
             case "/lookat" -> client(() -> {
                 var d = PlannerCamera.drone;
                 if (!Planner.active() || d == null) return "planner is off";

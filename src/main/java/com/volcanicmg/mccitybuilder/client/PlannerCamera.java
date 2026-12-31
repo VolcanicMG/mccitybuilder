@@ -12,7 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Marker;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -51,7 +50,7 @@ final class PlannerCamera {
 
         @Override
         public int motionBlocking(int x, int z) {
-            return Minecraft.getInstance().level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            return Math.min(Cutaway.depth(), Minecraft.getInstance().level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
         }
 
         @Override
@@ -226,7 +225,7 @@ final class PlannerCamera {
     static BlockHitResult pick(double fx, double fy) {
         Vec3[] r = ray(fx, fy);
         if (r == null) return null;
-        BlockHitResult hit = Minecraft.getInstance().level.clip(new ClipContext(r[0], r[1], ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, camera));
+        BlockHitResult hit = Minecraft.getInstance().level.clip(new Cutaway.Ray(r[0], r[1], camera));
         // Blocks the client holds but doesn't draw (beyond render distance) are a miss: everything further along the
         // ray is further from the camera too, so no re-clip.
         if (hit.getType() == HitResult.Type.MISS || FarBuildings.undrawn(hit.getBlockPos().getX(), hit.getBlockPos().getZ(), false)) return null;
