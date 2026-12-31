@@ -7,9 +7,6 @@
     "BuildingMessageRangeMixin"
   ],
   "client": [
-    "CutawayEntityMixin",
-    "CutawayRegionMixin",
-    "CutawaySodiumMixin",
     "PreviewLevelMixin"
   ],
   "injectors": {

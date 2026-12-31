@@ -263,7 +263,6 @@ final class PlannerInput {
         if ((hasShiftDown() || hasControlDown()) && !PlannerPlacing.isPlacing() && LineWheel.scrollStep(sy, hasShiftDown())) return true;
         // Shift+scroll raises / lowers the ghost; plain scroll moves the camera.
         if (PlannerPlacing.isPlacing() && hasShiftDown()) PlannerPlacing.raise((int) Math.signum(sy));
-        else if (hasControlDown() && Cutaway.step((int) Math.signum(sy))) return true;
         else PlannerCamera.zoom(sy, mx / ui.width, my / ui.height);
         return true;
     }
@@ -333,12 +332,6 @@ final class PlannerInput {
             PlannerCamera.togglePitch();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_L) {
-            Cutaway.toggle();
-            return true;
-        }
-        // Ctrl + PgUp / PgDn always moves the underground floor; without Ctrl what is being placed or drawn takes them.
-        if (hasControlDown() && (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) && Cutaway.step(key == GLFW.GLFW_KEY_PAGE_UP ? 1 : -1)) return true;
         if (PlannerPlacing.isPlacing()) {
             switch (key) {
                 case GLFW.GLFW_KEY_R -> PlannerPlacing.rotatePlacing();

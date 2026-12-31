@@ -121,22 +121,10 @@ final class OverlayView {
                 if (at != null) citizens.add(marker(at, Overlays.jobColor(c.getJob()), c, null, hutItem(colony, c)));
             }
         citizens.addAll(builders);
-        // The underground view: nothing over what is cut away.
-        if (Cutaway.on()) {
-            s.removeIf(x -> x.site() != null && Cutaway.above(x.box() != null && x.box().getSize() > 0 ? x.box().minY : x.site().getY()));
-            citizens.removeIf(m -> Cutaway.above(m.pos().y - 2.5));
-            st.keySet().removeIf(OverlayView::cutAway);
-            ct.keySet().removeIf(OverlayView::cutAway);
-        }
         sites = s;
         markers = citizens;
         staff = st;
         counts = ct;
-    }
-
-    private static boolean cutAway(BlockPos hut) {
-        IBuildingView b = Planner.colony() == null ? null : Planner.colony().getClientBuildingManager().getBuilding(hut);
-        return b != null && Cutaway.above(Planner.box(b)[1]);
     }
 
     private static final net.minecraft.world.entity.EquipmentSlot[] ARMOUR = {net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD,

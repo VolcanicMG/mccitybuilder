@@ -99,7 +99,6 @@ final class PlannerBorder {
         int h = Integer.MIN_VALUE;
         for (int dx = -1; dx <= 0; dx++)
             for (int dz = -1; dz <= 0; dz++) h = Math.max(h, mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz));
-        h = Math.min(h, Cutaway.depth());
         return h + 0.2f;
     }
 

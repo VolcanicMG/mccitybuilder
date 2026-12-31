@@ -52,7 +52,7 @@ final class FarBuildings {
         for (IBuildingView b : far) was.add(b.getPosition());
         for (IBuildingView b : colony.getClientBuildingManager().getBuildings().values()) {
             BlockPos p = b.getPosition();
-            if (undrawn(p.getX(), p.getZ(), was.contains(p)) && !(Cutaway.on() && Cutaway.above(Planner.box(b)[1]))) out.add(b);
+            if (undrawn(p.getX(), p.getZ(), was.contains(p))) out.add(b);
         }
         out.sort(java.util.Comparator.comparingDouble(b -> b.getPosition().distToCenterSqr(cam)));
         far = out;

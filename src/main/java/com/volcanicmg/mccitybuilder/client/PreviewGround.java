@@ -19,8 +19,6 @@ public final class PreviewGround {
      * the dark by the building is dirt); dirt where the land there isn't natural or not loaded
      */
     public static BlockState at(Level level, BlockPos at, @Nullable BlockState above) {
-        // Underground a hut is mostly rock it leaves alone: drawn, it would hide the rooms.
-        if (Cutaway.on()) return Blocks.AIR.defaultBlockState();
         BlockState st = level.getBlockState(at.atY(PlannerCamera.WORLD.settle(at.getX(), at.getY(), at.getZ())));
         if (!natural(st) || st.is(BlockTags.DIRT) && above != null && above.isSolid()) return Blocks.DIRT.defaultBlockState();
         return st.getBlock().defaultBlockState();

@@ -591,7 +591,7 @@ final class PlannerScreen extends Screen {
         // Plan, Road and Wall under the banner, each with the help's pixel icon (the overlay is always on).
         // A narrow screen (a large GUI scale): icons only, so the side panels keep clear of it (the tooltips still name them).
         boolean compact = width < 800;
-        int y = 20, bh = 22, pw = compact ? bh : 82, tw = compact ? bh : 74, gap = 4, uw = compact ? bh : 98, px = (width - pw - 2 * (tw + gap) - uw - gap) / 2;
+        int y = 20, bh = 22, pw = compact ? bh : 82, tw = compact ? bh : 74, gap = 4, px = (width - pw - 2 * (tw + gap)) / 2;
         toolbarButton(g, mx, my, px, y, pw, bh, "toolbar_plan", "tb_plan", compact ? "" : Component.translatable(PlanView.on ? "mccitybuilder.plan.on_short" : "mccitybuilder.plan.off_short").getString(),
                 PlanView.on, this::togglePlan, Component.translatable("mccitybuilder.plan.tip"));
         String[] tools = {"road", "wall"}, icons = {"tb_road", "draw"};
@@ -600,31 +600,6 @@ final class PlannerScreen extends Screen {
             toolbarButton(g, mx, my, px + pw + gap + i * (tw + gap), y, tw, bh, "toolbar_" + t, icons[i], compact ? "" : Component.translatable("mccitybuilder.line.tool." + t).getString(),
                     t.equals(LineView.tool), () -> useTool(t), Component.translatable("mccitybuilder.line.tool." + t + ".tip"));
         }
-        toolbarButton(g, mx, my, px + pw + gap + 2 * (tw + gap), y, uw, bh, "toolbar_depth", "tb_depth", compact ? "" : Component.translatable("mccitybuilder.depth").getString(),
-                Cutaway.on(), () -> {
-                    click();
-                    Cutaway.toggle();
-                }, Component.translatable("mccitybuilder.depth.tip"));
-        if (Cutaway.on()) depthRow(g, mx, my, y + bh + 4);
-    }
-
-    /** The underground floor's level with its down / up buttons, under the toolbar (Shift: 5 at a time). */
-    void depthRow(GuiGraphics g, int mx, int my, int y) {
-        String l = Component.translatable("mccitybuilder.depth.level", Cutaway.depth()).getString();
-        int h = 20, lw = Math.max(70, font.width(l) + 12), w = lw + 2 * 22, x = (width - w) / 2;
-        panels.add(new int[]{x, y, w, h});
-        for (int i = 0; i < 2; i++) {
-            int bx = i == 0 ? x : x + w - 20, by = i == 0 ? -1 : 1;
-            VanillaUi.button(g, bx, y, 20, h, false, false, mx >= bx && mx < bx + 20 && my >= y && my < y + h);
-            VanillaUi.buttonLabel(g, font, i == 0 ? "-" : "+", bx, y, 20, h, VanillaUi.INK);
-            anchor(i == 0 ? "depth_down" : "depth_up", bx, y, 20, h);
-            hits.add(new Hit(bx, y, 20, h, () -> {
-                click();
-                Cutaway.step(by * (hasShiftDown() ? 5 : 1));
-            }, Component.translatable(i == 0 ? "mccitybuilder.depth.down.tip" : "mccitybuilder.depth.up.tip")));
-        }
-        VanillaUi.panel(g, x + 22, y, lw, h);
-        g.drawString(font, l, x + 22 + (lw - font.width(l)) / 2, y + 6, VanillaUi.LABEL, false);
     }
 
     /**

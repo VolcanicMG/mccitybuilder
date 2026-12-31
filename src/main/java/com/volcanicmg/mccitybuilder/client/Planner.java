@@ -245,7 +245,6 @@ public final class Planner {
     static void exit(Component why) {
         if (!active) return;
         active = false;
-        Cutaway.set(Cutaway.OFF);
         // Why the planner closed (damage, leaving the colony, an error...): in the log, so an unexpected close can be traced.
         if (why != null) com.volcanicmg.mccitybuilder.CityBuilder.LOGGER.info("CityBuilder: planner closed: {}", why.getString());
         Minecraft mc = Minecraft.getInstance();
@@ -288,7 +287,6 @@ public final class Planner {
         // A hut window (or any screen) opened from the planner: come back when it closes.
         if (mc.screen == null) mc.setScreen(new PlannerScreen());
         refreshColony();
-        Cutaway.tick();
         OverlayView.refresh(colony);
         if (System.currentTimeMillis() - lastClaimsMs > 1000) {
             lastClaimsMs = System.currentTimeMillis();
