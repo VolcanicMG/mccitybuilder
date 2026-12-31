@@ -460,10 +460,12 @@ public final class PieceLayout {
         /**
          * @param base the world lateral coordinate of local 0 minus the reference
          * @return the body's face (layer {@code inset} from {@code face}) as profile cells: height above ground and
-         * lateral position, plus the block id when {@code withIds}
+         * lateral position, plus the block id when {@code withIds}; empty past the piece's far side (a run moved by hand
+         * deeper than the joint is thick)
          */
         public Set<Long> profile(int face, int inset, int base, boolean withIds) {
             Set<Long> out = new java.util.HashSet<>();
+            if (inset >= (face % 2 == 0 ? sx : sz)) return out;
             for (int y = 0; y < sy; y++)
                 if (face % 2 == 0) {
                     int x = face == 0 ? sx - 1 - inset : inset;

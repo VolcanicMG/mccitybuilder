@@ -3400,6 +3400,14 @@ public final class SelfCheck {
         for (var g : PieceSets.classify(pal, Map.of(), byz).get("wall:walls/palisades").straights())
             for (var p : g.pieces()) check(p.nativeDir() == (p.base().equals("long") ? 2 : 0) && p.run() == p.sx() && p.across() == 5, "a piece drawn the other way round: " + p);
         check(PieceSets.builtIn("Shogun").containsKey(PieceSets.BACK + "walls/palisades/long.blueprint"), "Shogun's palisades are Byzantine's");
+        // A run moved deeper than the joint is thick (dragged through it) is scored like any other, on every side.
+        var cube = new PieceLayout.Grid(3, 2, 3, new int[]{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, 0);
+        PieceLayoutAlign.setAlign((j, st, d) -> new int[]{0, 32});
+        try {
+            for (int d = 0; d < 4; d++) check(PieceLayoutJoints.faceScoreNow(new int[]{0, 0}, d, PieceLayout.centred(new int[]{0, 0}, 3, 3), cube, cube, 3, 3) == 0, "a run past the joint meets nothing: " + d);
+        } finally {
+            PieceLayoutAlign.setAlign(null);
+        }
         check(PieceLayoutHeights.builtLevel(59, 5, 64) == 64 && PieceLayoutHeights.builtLevel(64, 5, 64) == 64 && PieceLayoutHeights.builtLevel(67, -3, 64) == 64
                 && PieceLayoutHeights.builtLevel(66, 5, 64) == 66, "a joint built before its height was corrected keeps its arm's level");
         check(byz.keySet().stream().filter(k -> k.startsWith(PieceSets.BACK)).count() == 5 && Integer.parseInt(byz.get(PieceSets.GROUND + "walls/palisades/tower.blueprint")) == -3, "Byzantine's built-in settings");
