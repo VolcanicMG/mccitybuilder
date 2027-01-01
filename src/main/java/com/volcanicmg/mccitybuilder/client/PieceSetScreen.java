@@ -131,6 +131,19 @@ final class PieceSetScreen extends Screen {
         return m;
     }
 
+    // Settings a renamed set takes along with the unsaved changes ({@link PieceSets#carried}), last frame.
+    private Map<String, String> carried = Map.of();
+
+    /** @return the set-up with the unsaved changes, a renamed set's own settings (direction, role picks) moved to its new key */
+    private Map<String, String> setup(List<Blueprints.Hut> huts) {
+        Map<String, String> m = setup();
+        carried = changes.isEmpty() ? Map.of() : PieceSets.carried(preview(huts, PieceCatalogSetup.setup(pack)), preview(huts, m), m);
+        carried.forEach((k, v) -> {
+            if (v != null && !changes.containsKey(k)) m.putIfAbsent(k, v);
+        });
+        return m;
+    }
+
     private static String base(String path) {
         return PieceSets.split(path.substring(path.lastIndexOf('/') + 1))[0];
     }
@@ -366,7 +379,7 @@ final class PieceSetScreen extends Screen {
             g.drawString(font, Component.translatable("mccitybuilder.invalid.loading"), lx + pad, top + pad + 20, 0xFF606060, false);
             return;
         }
-        Map<String, String> setup = setup();
+        Map<String, String> setup = setup(huts);
         String tool = toolNow(setup);
         Map<String, PieceSets.Family> fams = preview(huts, setup);
         // Rows: one per base name, in path order.
@@ -729,8 +742,8 @@ final class PieceSetScreen extends Screen {
             PlannerScreen.click();
             saved = false;
             String to = picked ? null : straight.nativeDir() % 2 == 0 ? "z" : "x";
-            // Back to what is saved: no change left to save.
-            if (java.util.Objects.equals(to, PieceCatalogSetup.overrides(pack).get(key))) changes.remove(key);
+            // Back to what is saved: no change left to save (a direction taken along from the old name isn't saved yet).
+            if (!carried.containsKey(key) && java.util.Objects.equals(to, PieceCatalogSetup.overrides(pack).get(key))) changes.remove(key);
             else changes.put(key, to);
         }));
         if (over) {
@@ -762,7 +775,18 @@ final class PieceSetScreen extends Screen {
     }
 
     private void save() {
-        if (!changes.isEmpty()) PieceCatalogSetup.setSetup(pack, changes);
+        if (!changes.isEmpty()) {
+            List<Blueprints.Hut> hs = huts();
+            if (hs != null) {
+                Map<String, String> was = PieceCatalogSetup.setup(pack);
+                setup(hs);
+                carried.forEach((k, v) -> {
+                    if (v == null) changes.put(k, null);
+                    else if (!was.containsKey(k) && !changes.containsKey(k)) changes.put(k, v);
+                });
+            }
+            PieceCatalogSetup.setSetup(pack, changes);
+        }
         changes.clear();
         saved = true;
     }

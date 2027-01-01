@@ -3491,6 +3491,28 @@ public final class SelfCheck {
         check(dir.apply(10 | tz, road) == 1 && dir.apply(10 | tx, road) == 0 && dir.apply(10 | tx, toZ) == 1 && dir.apply(10, toZ) == 1, "square straights turn too");
         // One straight that is no tunnel: the set keeps the size rules.
         check(dirs.apply(Map.of(f + "straight.blueprint", 10 | tx, f + "short.blueprint", 10), road).equals(dirs.apply(Map.of(), road)), "a mixed set isn't turned");
+        // The set's folder splits by style / merges back: its own settings follow the pieces to the new keys.
+        String plain = f + "cobble_straight.blueprint", fancy = f + "fancy_straight.blueprint";
+        List<PieceSets.Piece> two = List.of(new PieceSets.Piece(plain, "cobble_straight", 0, 12, 7, 14), new PieceSets.Piece(fancy, "fancy_straight", 0, 12, 7, 14));
+        Map<String, String> one = new java.util.HashMap<>(road);
+        one.put("piece|" + fancy, "excluded");
+        one.put(fam + PieceSets.RUN, "x");
+        one.put(fam + "|CORNER", "-");
+        one.put(fam + "|STRAIGHT", "cobble_straight");
+        var whole = PieceSets.classify(two, Map.of(), one);
+        var split = PieceSets.classify(two, Map.of(), road);
+        check(whole.keySet().equals(java.util.Set.of(fam)) && split.keySet().equals(java.util.Set.of(fam + "/cobble", fam + "/fancy")), "a folder of two styles splits: " + split.keySet());
+        Map<String, String> moved = new java.util.HashMap<>();
+        for (String k : List.of(PieceSets.RUN, "|CORNER", "|STRAIGHT")) moved.put(fam + k, null);
+        moved.put(fam + "/cobble" + PieceSets.RUN, "x");
+        moved.put(fam + "/cobble|CORNER", "-");
+        moved.put(fam + "/cobble|STRAIGHT", "cobble_straight");
+        check(PieceSets.carried(whole, split, one).equals(moved), "a renamed set keeps its direction and role picks: " + PieceSets.carried(whole, split, one));
+        Map<String, String> back = Map.of(fam + "/cobble" + PieceSets.RUN, "x", fam + "/fancy" + PieceSets.RUN, "z");
+        check("x".equals(PieceSets.carried(split, whole, back).get(fam + PieceSets.RUN)), "and back under the folder's name, from the style it is made of");
+        Map<String, PieceSets.Family> wall = PieceSets.classify(two, Map.of(), Map.of("tool|infrastructure/tunnel/avenue", "wall", "piece|" + fancy, "excluded"));
+        check("x".equals(PieceSets.carried(whole, wall, one).get("wall:infrastructure/tunnel/avenue" + PieceSets.RUN)), "another tool keeps the direction");
+        check(PieceSets.carried(whole, Map.of(), one).isEmpty() && PieceSets.carried(whole, whole, one).isEmpty(), "no new set: the settings stay");
         check(PieceSets.shapeRole(10 | tx) == PieceSets.Role.STRAIGHT && PieceSets.shapeRole(tx) == null && "SN".equals(PieceSets.sidesName(10 | tx)), "the mark never changes a role");
     }
 

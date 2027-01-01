@@ -556,20 +556,16 @@ public final class InstantBuild {
         busyPositions.put(key(level, r.pos), now);
         if (move) busyPositions.put(key(level, r.from), now);
         int colonyId = colony.getID();
-        // A crop's source must be one of its folder's straights as City Builder sorts them (read off the server thread).
-        java.util.concurrent.CompletableFuture<java.util.Set<String>> straights = r.crop == null ? java.util.concurrent.CompletableFuture.completedFuture(null)
-                : java.util.concurrent.CompletableFuture.supplyAsync(() -> Crops.straightsOf(pack, path, level.registryAccess()));
-        StructurePacks.getBlueprintFuture(pack, path, level.registryAccess()).thenCombine(straights, (bp, ss) -> new Object[]{bp, ss}).whenComplete((res, t) -> level.getServer().execute(() -> {
+        StructurePacks.getBlueprintFuture(pack, path, level.registryAccess()).whenComplete((bp, t) -> level.getServer().execute(() -> {
             boolean started = false;
-            Blueprint bp = res == null ? null : (Blueprint) res[0];
             try {
                 if (bp == null) reject(p, r, "blueprint not found " + pack + " " + path);
                 else if (r.crop == null) started = start(p, level, colonyId, r, pack, path, rot, bp, now, null);
                 else {
                     // A cropped straight: from here on a piece of the crop pack like any other (records, snapshots, orders).
-                    // Only a straight, shorter than it. Along either side: the player may have turned the set, which isn't known here.
-                    @SuppressWarnings("unchecked") java.util.Set<String> ss = (java.util.Set<String>) res[1];
-                    Blueprint c = ss.contains(path) ? Crops.crop(bp, r.crop) : null;
+                    // Only shorter than its source. Of any decoration and along either side, like the whole pieces a batch takes: which
+                    // ones are straights is the player's set-up, which isn't known here (Crops.store caps the files).
+                    Blueprint c = Crops.crop(bp, r.crop);
                     if (c == null) reject(p, r, "bad crop window for " + pack + " " + path);
                     else {
                         java.nio.file.Path src = StructurePacks.getStructurePack(pack).getPath().resolve(path);

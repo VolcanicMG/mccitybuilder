@@ -780,6 +780,50 @@ public final class PieceSets {
         return best;
     }
 
+    /**
+     * A family's own settings ({@link #RUN} and its role picks) sit under its key, which a set-up change may rename, split or
+     * give another tool. Each new family takes them from the old one it shares the most pieces with.
+     *
+     * @param before the families before the change
+     * @param after  the families after it
+     * @param setup  the settings with the change
+     * @return new keys to their values, and the moved settings of families that are gone to null (one without a new family
+     * keeps its settings: it may come back). A key the set-up or the player already holds is the caller's to keep
+     */
+    public static Map<String, String> carried(Map<String, Family> before, Map<String, Family> after, Map<String, String> setup) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (var en : after.entrySet()) {
+            if (before.containsKey(en.getKey())) continue;
+            java.util.Set<String> mine = paths(en.getValue());
+            String from = null;
+            int most = 0;
+            for (var old : before.entrySet()) {
+                java.util.Set<String> shared = paths(old.getValue());
+                shared.retainAll(mine);
+                if (shared.size() > most) {
+                    most = shared.size();
+                    from = old.getKey();
+                }
+            }
+            if (from == null) continue;
+            for (var s : setup.entrySet()) {
+                if (!s.getKey().startsWith(from + "|")) continue;
+                String what = s.getKey().substring(from.length()), v = s.getValue();
+                // A role pick names a group: only where the new family has it ("-" = none).
+                if (!what.equals(RUN) && !v.equals("-") && en.getValue().roles().values().stream().flatMap(List::stream).noneMatch(g -> g.base().equals(v))) continue;
+                out.put(en.getKey() + what, v);
+                if (!after.containsKey(from)) out.put(s.getKey(), null);
+            }
+        }
+        return out;
+    }
+
+    private static java.util.Set<String> paths(Family f) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (List<Group> gs : f.roles().values()) for (Group g : gs) for (Piece p : g.pieces()) out.add(p.path());
+        return out;
+    }
+
     /** Override key prefixes: "tool|folder or blueprint path" to road / wall / none; "piece|blueprint path" to a role, a variant or excluded. */
     public static final String TOOL = "tool|", PIECE = "piece|", VARIANT = "variant:", EXCLUDED = "excluded", NONE = "none";
 

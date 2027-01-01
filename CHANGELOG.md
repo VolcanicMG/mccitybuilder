@@ -13,6 +13,9 @@
   ground; one started on a road you already have keeps that road's height. Walls start level with the ground as before.
 - A road or wall removed from a cave leaves the cave open instead of filling it with dirt.
 - Auto-route works on the surface only and says so in a cave.
+- Fill gaps works for sets you made yourself in Set up pieces (a tunnel used as a road, for example). The server refused
+  the cut pieces before, so on a server it needs this version there too.
+- A set keeps its Turn direction and its piece choices when you change which pieces or folders belong to it.
 
 ## 1.2.2
 
