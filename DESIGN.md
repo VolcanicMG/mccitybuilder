@@ -1295,7 +1295,8 @@ cells past its last piece.
 
 A second planner camera with the player's own limits: it moves in small steps and stops at blocks, so it can't show what the
 player couldn't see by being there (a cutaway view was tried and dropped for that reason; don't bring one back). Under a roof it
-is the only camera. Cave light is a floor on the light texture, client only.
+is the only camera. Cave light is a weak night vision on the light texture, client only. Shader
+packs ignore that texture, so `mixin/FlyShaderLightMixin` also answers Iris when it asks for night vision (optional: no Iris, no mixin).
 
 ### Roads and walls below the surface (`planner/LineLevels`, `client/LineFloor`)
 

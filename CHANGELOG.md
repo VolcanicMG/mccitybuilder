@@ -4,7 +4,7 @@
 
 - **First-person camera**: the camera button at the bottom right (or F5) flies you through the colony at eye level. Blocks stop
   it, so it never shows what you couldn't see by being there. Caves always use it, with a soft light so you can see where you
-  build. A short how-to shows the first time; Help in the controls guide opens it again.
+  build (with shaders too). A short how-to shows the first time; Help in the controls guide opens it again.
 - **Roads and walls work in caves**: a road or wall drawn in a cave follows the cave floor and turns, branches and joins there. It
   only joins roads at its own level: one on the surface above stays as it is. Plans keep the level; older plans open as before.
 - A road or wall removed from a cave leaves the cave open instead of filling it with dirt.
