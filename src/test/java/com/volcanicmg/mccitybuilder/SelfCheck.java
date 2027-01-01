@@ -3529,6 +3529,18 @@ public final class SelfCheck {
         want.put(fam + "/fancy" + PieceSets.RUN, "z");
         want.put(fam + PieceSets.RUN, null);
         check(PieceSets.carried(sole2, both2, Map.of(fam + PieceSets.RUN, "z")).equals(want), "and takes it along again when the plain pieces return");
+        check(!PieceSets.carried(whole, split, Map.of(fam + PieceSets.RUN, "x", fam + "/cobble" + PieceSets.RUN, "z")).containsKey(fam + "/cobble" + PieceSets.RUN), "a set that comes back finds its own direction");
+        // Roads by lane count: the 5-lane one takes the folder's name once the 7-lane straight is out, though both had the curve.
+        List<PieceSets.Piece> lanes = List.of(new PieceSets.Piece(f + "7-lane road.blueprint", "7-lane road", 0, 14, 2, 7), new PieceSets.Piece(f + "5-lane road.blueprint", "5-lane road", 0, 10, 2, 5),
+                new PieceSets.Piece(f + "3-lane road.blueprint", "3-lane road", 0, 8, 2, 3), new PieceSets.Piece(f + "5-lane curve.blueprint", "5-lane curve", 0, 9, 2, 9));
+        Map<String, String> no7 = new java.util.HashMap<>(road);
+        no7.put("piece|" + f + "7-lane road.blueprint", "excluded");
+        var l7 = PieceSets.classify(lanes, Map.of(), road);
+        var l5 = PieceSets.classify(lanes, Map.of(), no7);
+        check(l7.containsKey(fam + "/5-lane") && l5.containsKey(fam) && !l5.containsKey(fam + "/5-lane"), "lane roads: " + l7.keySet() + " " + l5.keySet());
+        check("z".equals(PieceSets.carried(l7, l5, Map.of(fam + PieceSets.RUN, "x", fam + "/5-lane" + PieceSets.RUN, "z")).get(fam + PieceSets.RUN)), "a shared curve doesn't make two roads one");
+        check(PieceLayoutHeights.sunk(new int[]{-2, -3}) == -2 && PieceLayoutHeights.sunk(new int[]{-2, 1}) == 0 && PieceLayoutHeights.sunk(new int[]{2}) == 0 && PieceLayoutHeights.sunk(new int[0]) == 0,
+                "a joint sinks with its roads");
         check(PieceSets.carried(whole, Map.of(), one).isEmpty() && PieceSets.carried(whole, whole, one).isEmpty(), "no new set: the settings stay");
         check(PieceSets.shapeRole(10 | tx) == PieceSets.Role.STRAIGHT && PieceSets.shapeRole(tx) == null && "SN".equals(PieceSets.sidesName(10 | tx)), "the mark never changes a role");
     }

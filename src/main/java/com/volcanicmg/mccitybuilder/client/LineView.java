@@ -110,6 +110,7 @@ final class LineView {
 
     /** The height new chains of this tool start at (remembered per tool): a height set while drawing was that chain's only. */
     static void dropDy() {
+        saveRaise();
         dy = tool == null ? 0 : (wall() ? Config.WALL_RAISE : Config.ROAD_RAISE).get();
         if (LineWheel.draft) LineWheel.stepUntil = 0;
     }
@@ -122,12 +123,23 @@ final class LineView {
 
     /** Sets the height of the chain being drawn, or before its first click the height new ones start at. */
     static void raiseTo(int v) {
-        dy = Math.max(-16, Math.min(16, v));
+        // A chain gone on from a road raised higher than that keeps going from there.
+        int most = start == null ? 16 : 64;
+        dy = Math.max(-most, Math.min(most, v));
         if (start != null || tool == null) return;
         var c = wall() ? Config.WALL_RAISE : Config.ROAD_RAISE;
         if (c.get() == dy) return;
         c.set(dy);
-        c.save();
+        raiseUnsaved = true;
+    }
+
+    private static boolean raiseUnsaved;
+
+    /** Writes a changed start height to the config file: when the tool is put away or a chain ends, not on every wheel step. */
+    static void saveRaise() {
+        if (!raiseUnsaved) return;
+        raiseUnsaved = false;
+        Config.ROAD_RAISE.save();
     }
 
     // Where the chain's start split a segment (a branch), until its first segment is dropped.

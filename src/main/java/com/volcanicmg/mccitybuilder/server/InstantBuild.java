@@ -564,8 +564,9 @@ public final class InstantBuild {
                 else {
                     // A cropped straight: from here on a piece of the crop pack like any other (records, snapshots, orders).
                     // Only shorter than its source. Of any decoration and along either side, like the whole pieces a batch takes: which
-                    // ones are straights is the player's set-up, which isn't known here (Crops.store caps the files).
-                    Blueprint c = Crops.crop(bp, r.crop);
+                    // ones are straights is the player's set-up, which isn't known here. Crops.tooBig and store cap the sizes.
+                    boolean hut = bp.getBlockState(bp.getPrimaryBlockOffset()).getBlock() instanceof AbstractBlockHut<?>;
+                    Blueprint c = hut || Crops.tooBig(bp) ? null : Crops.crop(bp, r.crop);
                     if (c == null) reject(p, r, "bad crop window for " + pack + " " + path);
                     else {
                         java.nio.file.Path src = StructurePacks.getStructurePack(pack).getPath().resolve(path);

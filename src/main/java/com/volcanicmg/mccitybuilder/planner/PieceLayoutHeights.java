@@ -69,6 +69,11 @@ public final class PieceLayoutHeights {
         return best;
     }
 
+    /** @return how far a joint's own ground counts lower: the highest of the heights set on the segments meeting there, if all are below 0 */
+    public static int sunk(int[] raises) {
+        return raises.length == 0 ? 0 : Math.min(0, java.util.Arrays.stream(raises).max().getAsInt());
+    }
+
     /** Neighbour kinds for {@link #jointLevel(int, int[], int[])}: a run that follows the joint, a flat / chain run, a built run. */
     public static final int FOLLOWS = 0, FLAT = 1, BUILT = 2;
 

@@ -782,7 +782,7 @@ public final class PieceSets {
 
     /**
      * A family's own settings ({@link #RUN} and its role picks) sit under its key, which a set-up change may rename, split or
-     * give another tool. A family that holds none of the pieces its key had before takes them from the old one it shares the most with.
+     * give another tool. Each family takes them from the old one it is made of (sharing the most straights, then pieces).
      *
      * @param before the families before the change
      * @param after  the families after it
@@ -791,45 +791,52 @@ public final class PieceSets {
      * keeps its settings: it may come back)
      */
     public static Map<String, String> carried(Map<String, Family> before, Map<String, Family> after, Map<String, String> setup) {
-        Map<String, String> out = new LinkedHashMap<>();
+        Map<String, String> from = new LinkedHashMap<>();
         for (var en : after.entrySet()) {
-            if (shared(before.get(en.getKey()), en.getValue()) > 0) continue;
-            String from = null;
-            int most = 0;
+            // Its own key first: a tie leaves it as it is.
+            String best = before.containsKey(en.getKey()) ? en.getKey() : null;
+            int most = shared(before.get(en.getKey()), en.getValue());
+            if (most == 0) best = null;
             for (var old : before.entrySet()) {
                 int n = shared(old.getValue(), en.getValue());
                 if (n > most) {
                     most = n;
-                    from = old.getKey();
+                    best = old.getKey();
                 }
             }
-            if (from == null) continue;
-            boolean left = shared(before.get(from), after.get(from)) == 0;
+            if (best != null) from.put(en.getKey(), best);
+        }
+        Map<String, String> out = new LinkedHashMap<>();
+        from.forEach((key, old) -> {
+            if (key.equals(old)) return;
+            boolean had = before.containsKey(key), left = !old.equals(from.get(old));
             // What the key held was another set's.
-            if (before.containsKey(en.getKey())) for (String k : setup.keySet()) if (k.startsWith(en.getKey() + "|")) out.putIfAbsent(k, null);
+            if (had) for (String k : setup.keySet()) if (k.startsWith(key + "|")) out.putIfAbsent(k, null);
             for (var s : setup.entrySet()) {
-                if (!s.getKey().startsWith(from + "|")) continue;
-                String what = s.getKey().substring(from.length()), v = s.getValue();
+                if (!s.getKey().startsWith(old + "|")) continue;
+                String what = s.getKey().substring(old.length()), v = s.getValue();
                 // A role pick names a group: only where the new family has it ("-" = none).
-                if (!what.equals(RUN) && !v.equals("-") && en.getValue().roles().values().stream().flatMap(List::stream).noneMatch(g -> g.base().equals(v))) continue;
-                out.put(en.getKey() + what, v);
+                if (!what.equals(RUN) && !v.equals("-") && after.get(key).roles().values().stream().flatMap(List::stream).noneMatch(g -> g.base().equals(v))) continue;
+                // A set that comes back finds the settings it left.
+                if (had || !setup.containsKey(key + what)) out.put(key + what, v);
                 if (left) out.putIfAbsent(s.getKey(), null);
             }
-        }
+        });
         return out;
     }
 
-    /** @return how many pieces two families share (0 when one is missing) */
+    /** @return how much two families have in common: their shared pieces, a straight counting far more (roads of one folder share corners) */
     private static int shared(Family a, Family b) {
         if (a == null || b == null) return 0;
-        java.util.Set<String> s = paths(a);
-        s.retainAll(paths(b));
-        return s.size();
+        java.util.Set<String> all = paths(a.roles().values()), st = paths(List.of(a.of(Role.STRAIGHT)));
+        all.retainAll(paths(b.roles().values()));
+        st.retainAll(all);
+        return all.size() + 1000 * st.size();
     }
 
-    private static java.util.Set<String> paths(Family f) {
+    private static java.util.Set<String> paths(java.util.Collection<List<Group>> groups) {
         java.util.Set<String> out = new java.util.HashSet<>();
-        for (List<Group> gs : f.roles().values()) for (Group g : gs) for (Piece p : g.pieces()) out.add(p.path());
+        for (List<Group> gs : groups) for (Group g : gs) for (Piece p : g.pieces()) out.add(p.path());
         return out;
     }
 

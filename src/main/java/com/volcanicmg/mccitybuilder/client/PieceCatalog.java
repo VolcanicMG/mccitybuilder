@@ -973,7 +973,10 @@ final class PieceCatalog {
             PieceCatalogPlace.along = jl;
             int[] jc = "road".equals(jl.tool()) && jl.height() == Plan.FOLLOW && !jl.built() ? PieceCatalogClimb.cover(jl.pack(), j) : null;
             int jown = jc == null ? j.level() : Math.max(j.level(), PieceLayoutHeights.bounds(j.level(), land(j.box(), -1), jc)[0]);
-            int level = PieceLayoutHeights.jointLevel(jown, nb, kinds, dys);
+            // Roads / walls set lower than the ground take their joint down with them, as far as the highest of them.
+            int[] set = new int[next.size()];
+            for (int q = 0; q < set.length; q++) set[q] = lines.get(next.get(q)[0]).dy();
+            int level = PieceLayoutHeights.jointLevel(jown + PieceLayoutHeights.sunk(set), nb, kinds, dys);
             ps.set(where[1], relevel(lines.get(where[0]).pack(), j, level));
             for (int[] n : next)
                 if (n[2] == 1 && anyBuilt) setTo(out, lines, lineRun, lineLv, n, level + n[4]);

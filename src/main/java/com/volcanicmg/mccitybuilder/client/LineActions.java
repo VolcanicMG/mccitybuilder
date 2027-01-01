@@ -21,11 +21,21 @@ final class LineActions {
     private LineActions() {
     }
 
-    /** PgUp / PgDn: raise or lower (blocks added to the mode's height). */
+    /** PgUp / PgDn: raise or lower (blocks added to the mode's height) every selected segment, else what is drawn next. */
     static void raise(int d) {
+        if (edit && sel.size() > 1) {
+            List<Plan.Line> ls = new ArrayList<>(PlanView.lines);
+            for (int i : sel)
+                if (i < ls.size() && !PlanLines.locked(ls.get(i)))
+                    ls.set(i, ls.get(i).withHeight(ls.get(i).height(), Math.max(-64, Math.min(64, ls.get(i).dy() + d)), ls.get(i).base()));
+            if (ls.equals(PlanView.lines)) return;
+            checkpoint();
+            PlanLines.setLines(ls);
+            return;
+        }
         Plan.Line s = PlanLines.selectedLine();
         if (s != null) setSelected(s.withHeight(s.height(), Math.max(-64, Math.min(64, s.dy() + d)), s.base()));
-        else raiseTo(dy + d);
+        else if (!edit) raiseTo(dy + d);
     }
 
     /**

@@ -265,6 +265,7 @@ public final class Planner {
         PlannerScreen.tipStep = -1;
         LineSingle.restoreLifted();
         if (LineView.start == null) LineView.dropDy();
+        LineView.saveRaise();
         PlanLines.flushSave();
         PlanRender.hide();
         selected = null;

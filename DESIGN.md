@@ -496,7 +496,8 @@ It reuses MineColonies' and Structurize's own placement and work-order machinery
   player's set-up (protocol stays 11), so its piece check (`InstantBuild`, not_piece) takes any safe path in a known
   pack (hut anchors are refused per piece); the open-orders cap counts orders a batch made (`BuiltRecords.markPiece`,
   saved) besides MineColonies' road / wall folders. Fill gaps crops are taken the same way: a window of any decoration
-  the batch would take whole (no hut anchor), shorter than it; `Crops.store` caps the crop pack's files. Client side a piece is
+  the batch would take whole (no hut anchor), shorter than it; `Crops.tooBig` refuses sources bigger than road / wall pieces and
+  `Crops.store` caps the crop pack (2000 files, 16 MB), which joining players download. Client side a piece is
   `PlannerDecos.linePiece`: MineColonies' folders (the 0.2 rule), or this player's built line pieces in a set folder; a
   standalone decoration there keeps its decoration ground offset and removal path.
 - Fill gaps' answer (`LineActions.fillGaps`, `PieceCatalog.fillWhy`, `PieceLayoutCrops.fillMessage`): a trial layout
@@ -1470,8 +1471,8 @@ floored and roofed for three quarters of it, crosses the piece along one axis on
 turns and crossings go through both ways or neither. It counts only when every straight of the set agrees, and role readings
 mask it out. Issue #4: Byzantine's avenue tunnel is 12 (and 6) long and 14 wide.
 The `|RUN` and `|ROLE` lines sit under the family's key, which a set-up change can rename (a folder splits by style once it
-has two, or changes tool). Set up pieces moves them on save, and shows them moved before it: a family with none of the pieces its
-key had before takes those of the old one it shares the most with (`PieceSets.carried`). A key a pack update renames isn't followed.
+has two, or changes tool). Set up pieces moves them with the click that renames it: each family takes those of the old one it is
+made of (`PieceSets.carried`). A key a pack update renames isn't followed.
 
 A wall piece's outside is its blueprint's south side (along x). Packs don't all keep to that: Byzantine's and Shogun's palisades (the same files) all face
 north, and its retaining wall mixes both (`longdbl`, `shortwide` and `widearch` against `long`, `short` and the corners), so

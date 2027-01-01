@@ -49,6 +49,14 @@ public final class Crops {
     }
 
     /**
+     * @return true for a blueprint bigger than any road or wall piece (the largest one in the packs we know is 32x18x32):
+     * its crops would fill the crop pack, which players download
+     */
+    static boolean tooBig(Blueprint src) {
+        return Math.max(src.getSizeX(), src.getSizeZ()) > 64 || src.getSizeX() * src.getSizeY() * src.getSizeZ() > 32768;
+    }
+
+    /**
      * @param src an unturned blueprint (a fresh copy: it is only read)
      * @param w   {axis (0 = X, 1 = Z), from, len}: a window shorter than the blueprint along that axis
      * @return a copy holding only the window's cells; a wall-hung decoration on its edge whose support was cut off
@@ -197,7 +205,7 @@ public final class Crops {
 
     /** Most crop files / bytes the pack may hold (a client could otherwise ask for endless windows). */
     static final int MAX_FILES = 2000;
-    static final long MAX_BYTES = 64L << 20;
+    static final long MAX_BYTES = 16L << 20;
 
     /**
      * Writes a crop (its unturned blueprint as NBT) into {@link #PACK} unless the same bytes are there, and makes sure
