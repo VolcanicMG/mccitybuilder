@@ -116,7 +116,7 @@ public final class Hints {
                 row("#delete"),
                 row("C"),
                 row("H"),
-                row("#pgup", "/", "#pgdn"),
+                row("*", "#shift", "+", "#wheel"),
                 row("[", "/", "]"),
                 row("-", "/", "="),
                 row("R"),

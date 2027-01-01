@@ -1,6 +1,7 @@
 package com.volcanicmg.mccitybuilder.client;
 
 import com.ldtteam.structurize.storage.rendering.RenderingCache;
+import com.volcanicmg.mccitybuilder.Config;
 import com.volcanicmg.mccitybuilder.planner.LineSnap;
 import com.volcanicmg.mccitybuilder.planner.PieceLayoutHeights;
 import com.volcanicmg.mccitybuilder.planner.PieceSets;
@@ -107,10 +108,20 @@ final class LineView {
         dropDy();
     }
 
-    /** A height set before the first click doesn't outlive its tool. */
+    /** The height new chains of this tool start at (remembered per tool): a height set while drawing was that chain's only. */
     static void dropDy() {
-        dy = 0;
+        dy = tool == null ? 0 : (wall() ? Config.WALL_RAISE : Config.ROAD_RAISE).get();
         if (LineWheel.draft) LineWheel.stepUntil = 0;
+    }
+
+    /** Sets the height of the chain being drawn, or before its first click the height new ones start at. */
+    static void raiseTo(int v) {
+        dy = Math.max(-16, Math.min(16, v));
+        if (start != null || tool == null) return;
+        var c = wall() ? Config.WALL_RAISE : Config.ROAD_RAISE;
+        if (c.get() == dy) return;
+        c.set(dy);
+        c.save();
     }
 
     // Where the chain's start split a segment (a branch), until its first segment is dropped.
@@ -138,7 +149,7 @@ final class LineView {
     }
 
     static void endChain() {
-        // The height set while drawing belongs to that chain: the next one starts on its ground again.
+        // The height set while drawing belongs to that chain: the next one starts at the tool's own again.
         if (start != null) dropDy();
         // Nothing drawn from a branch start: the segment it split is whole again.
         if (chain.isEmpty() && startSplit != null) {

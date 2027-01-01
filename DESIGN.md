@@ -1259,6 +1259,9 @@ cells past its last piece.
 - Shift / Ctrl + wheel while drawing (Shift alone before the first click with nothing hovered) changes `LineView.dy`
   (`LineWheel.draftStep`), for the segment being drawn and the chain's next ones (one going straight on takes it:
   `LineView.onward`); `endChain` and the tool going off set it back to 0, the undo snapshots hold it.
+- Before the first click `dy` is the tool's own start height (`Config.ROAD_RAISE` / `WALL_RAISE`, `LineView.raiseTo`): the panel's
+  Raise row, PgUp / PgDn and Shift + wheel over anything but a planned segment set it, and the hover preview stands at it. While
+  drawing `dy` is that chain's; its end goes back to the start height (`dropDy`).
 - Shift + wheel on a hovered planned segment (road / wall tool on, not drawing, not editing) changes its `dy` (the PgUp / PgDn offset);
   Ctrl + wheel changes `PlanView.pieceDy` for the hovered piece (key: `Plan.pieceKey` = tool + the piece's box corner, not the segment's own key, which changes on a split / join, so steps survive a branch start, a T, drawing across and their Undo; `prunePieceDy` drops keys whose corner lies inside no same-tool segment any more). A hut ghost keeps Shift + wheel,
   the camera zoom keeps the plain wheel.

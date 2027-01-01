@@ -103,7 +103,10 @@ else
   # Before the first click, over nothing: a height set there goes with the tool.
   tat $bx $py $bz -10 8 >/dev/null; sleep 0.8; du=$(B step "whole 1"); sleep 0.5; d7=$(B stepstate)
   B tool off >/dev/null; sleep 0.5; B tool road >/dev/null; sleep 1.5; d8=$(B stepstate)
-  [ "$(tfield drawDy "$d7")" = 1 ] && [ "$(tfield drawDy "$d8")" = 0 ] && step "draw: a height set before the first click goes with the tool (1 -> 0)" ok || step "draw: a height set before the first click goes with the tool" fail "$du; $d7; $d8"
+  [ "$(tfield drawDy "$d7")" = 1 ] && [ "$(tfield drawDy "$d8")" = 1 ] && step "draw: a height set before the first click is kept for the tool (1)" ok || step "draw: a height set before the first click is kept for the tool" fail "$du; $d7; $d8"
+  # The panel's Raise arrow back down: the rest of the steps start on the ground.
+  c=$(B anchor raise_down); set -- $c; B mouse "click $5 $6" >/dev/null; sleep 0.5; d9=$(B stepstate)
+  [ "$(tfield drawDy "$d9")" = 0 ] && step "draw: the Raise row's arrow lowers the start height (0)" ok || step "draw: the Raise row's arrow lowers the start height" fail "$c; $d9"
   s=$(tat $bx $py $bz -10 0); sleep 0.5; B mouse "click $s" >/dev/null; sleep 0.8
   tat $bx $py $bz 0 0 >/dev/null; sleep 1; d0=$(B step "whole 0"); B step "whole 1" >/dev/null; sleep 0.5; d1=$(B stepstate)
   y1=$(sed -n 's/.*text=Y \(-\?[0-9]*\) (+1).*/\1/p' <<< "$d1")

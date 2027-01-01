@@ -7,6 +7,9 @@
   build (with shaders too). A short how-to shows the first time; Help in the controls guide opens it again.
 - **Roads and walls work in caves**: a road or wall drawn in a cave follows the cave floor and turns, branches and joins there. It
   only joins roads at its own level: one on the surface above stays as it is. Plans keep the level; older plans open as before.
+- **Raise**: set how far above or below the ground a road or wall goes before you place it, with Shift + scroll, PgUp / PgDn or
+  the new Raise row in the panel. The preview moves with it, so a road flush with the ground can be put on top of it. It is
+  remembered for roads and walls separately; while you draw, it changes only that one.
 - A road or wall removed from a cave leaves the cave open instead of filling it with dirt.
 - Auto-route works on the surface only and says so in a cave.
 

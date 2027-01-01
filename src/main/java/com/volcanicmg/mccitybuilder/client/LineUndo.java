@@ -133,8 +133,9 @@ final class LineUndo {
             prevDir = s.prevDir();
             chainBase = s.chainBase();
             chainFlip = s.chainFlip();
-            // No chain: nothing to go on at that height.
-            dy = s.start() == null ? 0 : s.dy();
+            // No chain: the next one starts at the tool's own height.
+            if (s.start() == null) dropDy();
+            else dy = s.dy();
             end = null;
             int at = s.selected() == null ? -1 : ls.indexOf(s.selected());
             select(at >= 0 ? List.of(at) : List.of(), false);

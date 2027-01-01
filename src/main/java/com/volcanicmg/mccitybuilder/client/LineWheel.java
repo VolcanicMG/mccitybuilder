@@ -40,6 +40,8 @@ final class LineWheel {
         if (start != null) return draftStep(delta);
         if (hoverLine < 0 || hoverLine >= PlanView.lines.size()) return !edit && whole && PlanLines.selectedLine() == null && draftStep(delta);
         Plan.Line l = PlanView.lines.get(hoverLine);
+        // A built segment can't move: over one too the wheel sets where the next one starts.
+        if (!edit && whole && PlanLines.locked(l) && PlanLines.selectedLine() == null) return draftStep(delta);
         long now = System.currentTimeMillis();
         if (PlanLines.locked(l)) {
             flash = "mccitybuilder.line.step_built";
@@ -91,8 +93,8 @@ final class LineWheel {
     static boolean draft;
 
     /**
-     * Shift / Ctrl + wheel while drawing (Shift alone before the first click, with nothing hovered), like a hut's ghost: the
-     * segment being drawn and the next ones go up or down (PgUp / PgDn's offset). The chain's end sets it back to 0.
+     * Shift / Ctrl + wheel while drawing, like a hut's ghost: the segment being drawn and the rest of its chain go up or down
+     * (PgUp / PgDn's offset). Shift alone before the first click, with no planned segment hovered: where new chains start.
      */
     private static boolean draftStep(double delta) {
         long now = System.currentTimeMillis();
@@ -102,7 +104,7 @@ final class LineWheel {
         }
         int d = wheel.feed(delta, now);
         if (d == 0) return true;
-        dy = com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(dy, d, 0);
+        raiseTo(com.volcanicmg.mccitybuilder.planner.ScrollStep.clamp(dy, d, 0));
         draft = true;
         stepUntil = now + 1800;
         return true;
@@ -118,7 +120,8 @@ final class LineWheel {
 
     /** @return "Y 72 (+3)" for the segment or piece just stepped (its level now, the step), or null once it fades */
     static String stepText() {
-        if (System.currentTimeMillis() > stepUntil) return null;
+        // A raised start shows its level all the time: the ghost alone doesn't say how high it is.
+        if (System.currentTimeMillis() > stepUntil) return active() && start == null && !edit && !RouteView.on && !probe && dy != 0 && hoverLine < 0 && !live.isEmpty() ? draftText() : null;
         if (draft) return draftText();
         if (start != null || stepLine < 0 || stepLine >= PlanView.lines.size() || stepLine >= PlanView.linePieces.size()) return null;
         int level = Integer.MIN_VALUE;

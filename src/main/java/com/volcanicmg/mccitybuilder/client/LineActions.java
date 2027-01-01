@@ -25,7 +25,7 @@ final class LineActions {
     static void raise(int d) {
         Plan.Line s = PlanLines.selectedLine();
         if (s != null) setSelected(s.withHeight(s.height(), Math.max(-64, Math.min(64, s.dy() + d)), s.base()));
-        else dy = Math.max(-64, Math.min(64, dy + d));
+        else raiseTo(dy + d);
     }
 
     /**

@@ -95,12 +95,12 @@ final class LinePanel {
 
     /**
      * @return the panel's height without the preview at a tier: 0 full, 1 captions shrink to a gap, 2 tighter rows, 3 no
-     * info line with Height / Joints and Mode / Builder sharing rows, 4 the Picks row joins the Edit row, the wall's Gate
+     * info line with Height / Joints and Mode / Builder sharing rows and Raise beside the buttons, 4 the Picks row joins the Edit row, the wall's Gate
      * is a toggle at the end of the tiles and the level picker shares the set's row
      */
     static int baseH(int t, boolean picks, boolean lvl, boolean wall, boolean pickMode, boolean pickBuilder) {
         int gb = t < 2 ? 4 : 2, row = 16 + gb, bt = 20 + gb, cap = t == 0 ? 12 : 4, info = t == 0 ? 16 + infoExtra : t < 3 ? 12 + infoExtra : 0;
-        return 2 * PAD + 2 * bt + (picks && t < 4 ? bt : 0) + cap + row + (lvl && t < 4 ? row : 0) + 22 + gb + (wall && t < 4 ? bt : 0) + cap + (t < 3 ? 2 * row : row) + bt + info + cap
+        return 2 * PAD + 2 * bt + (picks && t < 4 ? bt : 0) + cap + row + (lvl && t < 4 ? row : 0) + 22 + gb + (wall && t < 4 ? bt : 0) + cap + (t < 3 ? 3 * row : row) + bt + info + cap
                 + (t >= 3 && pickMode && pickBuilder ? row : (pickMode ? row : 0) + (pickBuilder ? row : 0)) + (MaterialsView.shown() ? MAT_ROW : 0) + 20;
     }
 
@@ -121,6 +121,11 @@ final class LinePanel {
             if (base <= avail || t == 4) return new Lay(t, 0, base);
         }
         return null;
+    }
+
+    private void raiseAnchors(int x, int y, int w) {
+        anchor("raise_down", x, y, 16, 16);
+        anchor("raise_up", x + w - 16, y, 16, 16);
     }
 
     /** @return the large preview window's box */
@@ -390,21 +395,29 @@ final class LinePanel {
         String slopesWhy = slopesOn ? PieceCatalogPick.slopesMissing(pk, fam) : null;
         Component hTip = Component.translatable(slopesWhy != null ? slopesWhy : slopesOn ? "mccitybuilder.line.height.slopes.tip" : "mccitybuilder.line.height.tip");
         String hText = (slopesWhy != null ? "§7" : "") + Component.translatable(slopesOn ? "mccitybuilder.line.height_s.slopes" : "mccitybuilder.line.height_s." + mode).getString()
-                + (flatY != Integer.MIN_VALUE ? "  " + Component.translatable("mccitybuilder.line.height.y", flatY, (hdy >= 0 ? "+" : "") + hdy).getString()
-                : hdy != 0 ? "  " + (hdy > 0 ? "+" : "") + hdy : "");
+                + (flatY != Integer.MIN_VALUE ? "  " + Component.translatable("mccitybuilder.line.height.y", flatY, (hdy >= 0 ? "+" : "") + hdy).getString() : "");
         java.util.function.IntConsumer stepH = d -> {
             LineOptions.cycleHeight(d);
+            click();
+        }, stepR = d -> {
+            LineActions.raise(d);
             click();
         }, stepJ = d -> {
             LineJointMenu.cycleJoint(d);
             click();
         };
+        // Raise: blocks above or below the ground, of the selected segment, the chain being drawn or the next ones.
+        String rText = tier >= 3 ? Component.translatable("mccitybuilder.line.raise.short", (hdy > 0 ? "+" : "") + hdy).getString() : hdy == 0 ? Component.translatable("mccitybuilder.line.raise.0").getString()
+                : Component.translatable(Math.abs(hdy) == 1 ? "mccitybuilder.line.raise.one" : "mccitybuilder.line.raise.n", (hdy > 0 ? "+" : "") + hdy).getString();
+        Component rTip = Component.translatable(sel != null ? "mccitybuilder.line.raise.tip_selected" : "mccitybuilder.line.raise.tip." + tool);
         // Joints: the selected joint's type (edit mode), else the default for new joints.
         int jt = LineEdit.selectedJoint != null ? Plan.jointType(PlanView.jointTypes.get(Plan.cell(LineEdit.selectedJoint[0], LineEdit.selectedJoint[1])))
                 : LineJointMenu.jointDefault;
         String jText = Component.translatable("mccitybuilder.line.joint." + jt).getString();
         if (tier < 3) {
             iy = ui.labeledPicker(g, ix, iy, iw, Component.translatable("mccitybuilder.line.height_label").getString(), hText, mx, my, stepH, hTip);
+            raiseAnchors(ix + 42, iy, iw - 42);
+            iy = ui.labeledPicker(g, ix, iy, iw, Component.translatable("mccitybuilder.line.raise.label").getString(), rText, mx, my, stepR, rTip);
             iy = ui.labeledPicker(g, ix, iy, iw, Component.translatable(LineEdit.selectedJoint != null ? LineJointMenu.selectedIsEnd() ? "mccitybuilder.line.joint_label_end" : "mccitybuilder.line.joint_label_this"
                     : "mccitybuilder.line.joints_label").getString(), jText, mx, my, stepJ, Component.translatable("mccitybuilder.line.joint.tip"));
         } else {
@@ -415,14 +428,19 @@ final class LinePanel {
         }
         boolean canFill = !LineActions.fillTargets().isEmpty(), flipOn = LineView.flipShown();
         // Roads add Route (auto-route between two clicks) to the row: three buttons, icons only when narrow.
-        int nb = "road".equals(tool) ? 3 : 2, hw = (iw - 2 * (nb - 1)) / nb;
+        int rw = tier < 3 ? 0 : 104, nb = "road".equals(tool) ? 3 : 2, bsw = iw - rw, hw = (bsw - 2 * (nb - 1)) / nb;
+        if (rw > 0) {
+            // Tight: Raise shares the buttons' row.
+            raiseAnchors(ix + bsw + 2, iy + 2, rw - 2);
+            ui.picker(g, ix + bsw + 2, iy + 2, rw - 2, rText, mx, my, stepR, rTip);
+        }
         String[] bIcon = {"flip", "fill", "route"}, bKey = {"mccitybuilder.line.flip", "mccitybuilder.line.fill.btn", "mccitybuilder.route.btn"},
                 bTip = {"mccitybuilder.line.flip.tip", "mccitybuilder.line.fill.tip", "mccitybuilder.route.tip"};
         // Labels on all of them, or (too narrow for any one) icons only on all of them.
         boolean labels = true;
         for (int i = 0; i < nb; i++) labels &= ui.font().width(Component.translatable(bKey[i]).getString()) + 16 + 4 + 12 <= hw;
         for (int i = 0; i < nb; i++) {
-            int bx = ix + i * (hw + 2), bwid = i == nb - 1 ? iw - (nb - 1) * (hw + 2) : hw;
+            int bx = ix + i * (hw + 2), bwid = i == nb - 1 ? bsw - (nb - 1) * (hw + 2) : hw;
             boolean off = i == 1 && !canFill;
             String label = labels ? Component.translatable(bKey[i]).getString() : "";
             ui.iconButton(g, bx, iy, bwid, 20, bIcon[i], label, i == 0 && flipOn || i == 2 && RouteView.on, off, mx >= bx && mx < bx + bwid && my >= iy && my < iy + 20, 0);

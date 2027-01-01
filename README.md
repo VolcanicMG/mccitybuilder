@@ -49,7 +49,7 @@ Press **J** again to come back down.
 | Q / E, right-drag | Turn (and tilt) |
 | V | Top-down view |
 | R / M | Rotate / mirror the piece you're placing |
-| PgUp / PgDn | Raise / lower |
+| PgUp / PgDn, Shift + scroll | Raise / lower (roads and walls: before the first click too, kept for the next ones) |
 | U / P | Upgrade / repair the selected building |
 | K | Plan mode |
 | N / B | Road / wall tool |

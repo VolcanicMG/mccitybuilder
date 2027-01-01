@@ -284,7 +284,8 @@ final class PieceCatalogPick {
         int dir = PieceLayout.dir(a, new int[]{l.x1(), l.z1()});
         PieceCatalogPlace.along = l;
         try {
-            return place(l.pack(), p.path(), sturn(p, dir, l.flip()), PieceLayout.boxes(a, dir, 0, List.of(p.run()), p.across(), 0).get(0), PieceSets.Role.STRAIGHT);
+            Placed at = place(l.pack(), p.path(), sturn(p, dir, l.flip()), PieceLayout.boxes(a, dir, 0, List.of(p.run()), p.across(), 0).get(0), PieceSets.Role.STRAIGHT);
+            return at == null ? null : PieceCatalogPlace.relevel(l.pack(), at, at.level() + l.dy());
         } finally {
             PieceCatalogPlace.along = null;
         }
