@@ -782,40 +782,49 @@ public final class PieceSets {
 
     /**
      * A family's own settings ({@link #RUN} and its role picks) sit under its key, which a set-up change may rename, split or
-     * give another tool. Each new family takes them from the old one it shares the most pieces with.
+     * give another tool. A family that holds none of the pieces its key had before takes them from the old one it shares the most with.
      *
      * @param before the families before the change
      * @param after  the families after it
      * @param setup  the settings with the change
-     * @return new keys to their values, and the moved settings of families that are gone to null (one without a new family
-     * keeps its settings: it may come back). A key the set-up or the player already holds is the caller's to keep
+     * @return what changes: keys to their values, null to remove one that moved on (a family that is gone without a new one
+     * keeps its settings: it may come back)
      */
     public static Map<String, String> carried(Map<String, Family> before, Map<String, Family> after, Map<String, String> setup) {
         Map<String, String> out = new LinkedHashMap<>();
         for (var en : after.entrySet()) {
-            if (before.containsKey(en.getKey())) continue;
-            java.util.Set<String> mine = paths(en.getValue());
+            if (shared(before.get(en.getKey()), en.getValue()) > 0) continue;
             String from = null;
             int most = 0;
             for (var old : before.entrySet()) {
-                java.util.Set<String> shared = paths(old.getValue());
-                shared.retainAll(mine);
-                if (shared.size() > most) {
-                    most = shared.size();
+                int n = shared(old.getValue(), en.getValue());
+                if (n > most) {
+                    most = n;
                     from = old.getKey();
                 }
             }
             if (from == null) continue;
+            boolean left = shared(before.get(from), after.get(from)) == 0;
+            // What the key held was another set's.
+            if (before.containsKey(en.getKey())) for (String k : setup.keySet()) if (k.startsWith(en.getKey() + "|")) out.putIfAbsent(k, null);
             for (var s : setup.entrySet()) {
                 if (!s.getKey().startsWith(from + "|")) continue;
                 String what = s.getKey().substring(from.length()), v = s.getValue();
                 // A role pick names a group: only where the new family has it ("-" = none).
                 if (!what.equals(RUN) && !v.equals("-") && en.getValue().roles().values().stream().flatMap(List::stream).noneMatch(g -> g.base().equals(v))) continue;
                 out.put(en.getKey() + what, v);
-                if (!after.containsKey(from)) out.put(s.getKey(), null);
+                if (left) out.putIfAbsent(s.getKey(), null);
             }
         }
         return out;
+    }
+
+    /** @return how many pieces two families share (0 when one is missing) */
+    private static int shared(Family a, Family b) {
+        if (a == null || b == null) return 0;
+        java.util.Set<String> s = paths(a);
+        s.retainAll(paths(b));
+        return s.size();
     }
 
     private static java.util.Set<String> paths(Family f) {

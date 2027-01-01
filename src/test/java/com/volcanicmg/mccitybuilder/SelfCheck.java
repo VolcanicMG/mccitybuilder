@@ -3512,6 +3512,23 @@ public final class SelfCheck {
         check("x".equals(PieceSets.carried(split, whole, back).get(fam + PieceSets.RUN)), "and back under the folder's name, from the style it is made of");
         Map<String, PieceSets.Family> wall = PieceSets.classify(two, Map.of(), Map.of("tool|infrastructure/tunnel/avenue", "wall", "piece|" + fancy, "excluded"));
         check("x".equals(PieceSets.carried(whole, wall, one).get("wall:infrastructure/tunnel/avenue" + PieceSets.RUN)), "another tool keeps the direction");
+        // Only the fancy pieces left: they take over the folder's name, with their own direction instead of the plain set's.
+        String plain2 = f + "straight.blueprint";
+        List<PieceSets.Piece> mix = List.of(new PieceSets.Piece(plain2, "straight", 0, 12, 7, 14), new PieceSets.Piece(fancy, "fancy_straight", 0, 12, 7, 14));
+        Map<String, String> sole = new java.util.HashMap<>(road), dirs2 = Map.of(fam + PieceSets.RUN, "x", fam + "|CORNER", "-", fam + "/fancy" + PieceSets.RUN, "z");
+        sole.put("piece|" + plain2, "excluded");
+        var both2 = PieceSets.classify(mix, Map.of(), road);
+        var sole2 = PieceSets.classify(mix, Map.of(), sole);
+        Map<String, String> want = new java.util.HashMap<>();
+        want.put(fam + PieceSets.RUN, "z");
+        want.put(fam + "|CORNER", null);
+        want.put(fam + "/fancy" + PieceSets.RUN, null);
+        check(both2.keySet().equals(java.util.Set.of(fam, fam + "/fancy")) && sole2.keySet().equals(java.util.Set.of(fam)), "the fancy set takes the folder's name");
+        check(PieceSets.carried(both2, sole2, dirs2).equals(want), "and brings its own direction: " + PieceSets.carried(both2, sole2, dirs2));
+        want.clear();
+        want.put(fam + "/fancy" + PieceSets.RUN, "z");
+        want.put(fam + PieceSets.RUN, null);
+        check(PieceSets.carried(sole2, both2, Map.of(fam + PieceSets.RUN, "z")).equals(want), "and takes it along again when the plain pieces return");
         check(PieceSets.carried(whole, Map.of(), one).isEmpty() && PieceSets.carried(whole, whole, one).isEmpty(), "no new set: the settings stay");
         check(PieceSets.shapeRole(10 | tx) == PieceSets.Role.STRAIGHT && PieceSets.shapeRole(tx) == null && "SN".equals(PieceSets.sidesName(10 | tx)), "the mark never changes a role");
     }

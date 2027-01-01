@@ -1470,8 +1470,8 @@ floored and roofed for three quarters of it, crosses the piece along one axis on
 turns and crossings go through both ways or neither. It counts only when every straight of the set agrees, and role readings
 mask it out. Issue #4: Byzantine's avenue tunnel is 12 (and 6) long and 14 wide.
 The `|RUN` and `|ROLE` lines sit under the family's key, which a set-up change can rename (a folder splits by style once it
-has two, or changes tool). Set up pieces moves them on save, and shows them moved before it: each new family takes those of
-the old one it shares the most pieces with (`PieceSets.carried`). A key a pack update renames isn't followed.
+has two, or changes tool). Set up pieces moves them on save, and shows them moved before it: a family with none of the pieces its
+key had before takes those of the old one it shares the most with (`PieceSets.carried`). A key a pack update renames isn't followed.
 
 A wall piece's outside is its blueprint's south side (along x). Packs don't all keep to that: Byzantine's and Shogun's palisades (the same files) all face
 north, and its retaining wall mixes both (`longdbl`, `shortwide` and `widearch` against `long`, `short` and the corners), so

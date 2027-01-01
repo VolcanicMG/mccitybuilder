@@ -139,7 +139,9 @@ final class PieceSetScreen extends Screen {
         Map<String, String> m = setup();
         carried = changes.isEmpty() ? Map.of() : PieceSets.carried(preview(huts, PieceCatalogSetup.setup(pack)), preview(huts, m), m);
         carried.forEach((k, v) -> {
-            if (v != null && !changes.containsKey(k)) m.putIfAbsent(k, v);
+            if (changes.containsKey(k)) return;
+            if (v == null) m.remove(k);
+            else m.put(k, v);
         });
         return m;
     }
@@ -778,11 +780,9 @@ final class PieceSetScreen extends Screen {
         if (!changes.isEmpty()) {
             List<Blueprints.Hut> hs = huts();
             if (hs != null) {
-                Map<String, String> was = PieceCatalogSetup.setup(pack);
                 setup(hs);
                 carried.forEach((k, v) -> {
-                    if (v == null) changes.put(k, null);
-                    else if (!was.containsKey(k) && !changes.containsKey(k)) changes.put(k, v);
+                    if (!changes.containsKey(k)) changes.put(k, v);
                 });
             }
             PieceCatalogSetup.setSetup(pack, changes);
