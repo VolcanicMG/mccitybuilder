@@ -35,8 +35,8 @@ public final class Config {
         ModConfigSpec.Builder c = new ModConfigSpec.Builder();
         SHOW_HINTS = c.comment("Show the controls guide in planner view (toggled with its ? button).").define("showHints", true);
         FLY_TIP_SEEN = c.comment("The first-person camera's how-to card was shown (set false to see it again).").define("flyTipSeen", false);
-        ROAD_RAISE = c.comment("Road tool: how many blocks above (or below, negative) the ground new roads start (the panel's Raise row; Shift + wheel before the first click).").defineInRange("roadRaise", 0, -16, 16);
-        WALL_RAISE = c.comment("Wall tool: the same for new walls.").defineInRange("wallRaise", 0, -16, 16);
+        ROAD_RAISE = c.comment("Road tool: how many blocks above (or below, negative) the ground new roads start (the panel's Raise row; Shift + wheel before the first click).").defineInRange("roadStartHeight", 1, -16, 16);
+        WALL_RAISE = c.comment("Wall tool: the same for new walls.").defineInRange("wallStartHeight", 0, -16, 16);
         LINE_TIPS_SEEN = c.comment("The road / wall tool's first-use tips were shown (set false to see them again).").define("lineTipsSeen", false);
         ROUTE_TIP_SEEN = c.comment("The road tool's Route tip was shown (set false to see it again).").define("routeTipSeen", false);
         ROUTE_MAX_LENGTH = c.comment("Route (road tool): the longest road it plans between two clicks, blocks.").defineInRange("routeMaxLength", 256, 32, 1024);

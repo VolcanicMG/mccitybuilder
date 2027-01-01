@@ -114,6 +114,12 @@ final class LineView {
         if (LineWheel.draft) LineWheel.stepUntil = 0;
     }
 
+    /** @return the height of what starts at c: a road or wall already there is gone on from at its own, no step at the join */
+    static int heightFrom(int[] c) {
+        for (Plan.Line l : PlanView.lines) if (l.tool().equals(tool) && onLine(l, c)) return l.dy();
+        return dy;
+    }
+
     /** Sets the height of the chain being drawn, or before its first click the height new ones start at. */
     static void raiseTo(int v) {
         dy = Math.max(-16, Math.min(16, v));
@@ -361,6 +367,7 @@ final class LineView {
         probeRefused = List.of();
         liveOwner = new java.util.IdentityHashMap<>();
         Plan.Line nl = next(a, b);
+        if (held) nl = nl.withHeight(nl.height(), heightFrom(hover), nl.base());
         boolean complete;
         liveY = Integer.MIN_VALUE;
         if (start == null && !probe) {
@@ -571,6 +578,7 @@ final class LineView {
         checkpoint();
         start = pts.get(0).clone();
         LineFloor.surface(start);
+        dy = heightFrom(start);
         PlanLines.splitAt(start);
         PlanLines.splitBuiltAt(start, tool);
         // Chain mode: drop() lifts the chain to liveSegMax, which only the live segment's layout sets: the route's level instead.
@@ -632,6 +640,7 @@ final class LineView {
             checkpoint();
             start = hover != null ? hover : LineSnap.snapStart(hit.getLocation().x, hit.getLocation().z, segments());
             LineFloor.begin(start);
+            dy = heightFrom(start);
             int before = PlanView.lines.size();
             PlanLines.splitAt(start);
             startSplit = PlanView.lines.size() > before ? start.clone() : null;

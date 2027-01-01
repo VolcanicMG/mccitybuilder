@@ -1261,7 +1261,8 @@ cells past its last piece.
   `LineView.onward`); `endChain` and the tool going off set it back to 0, the undo snapshots hold it.
 - Before the first click `dy` is the tool's own start height (`Config.ROAD_RAISE` / `WALL_RAISE`, `LineView.raiseTo`): the panel's
   Raise row, PgUp / PgDn and Shift + wheel over anything but a planned segment set it, and the hover preview stands at it. While
-  drawing `dy` is that chain's; its end goes back to the start height (`dropDy`).
+  drawing `dy` is that chain's; its end goes back to the start height (`dropDy`). Roads default to +1. Starting on a
+  road or wall takes its `dy` (`LineView.heightFrom`), so extending an older one makes no step.
 - Shift + wheel on a hovered planned segment (road / wall tool on, not drawing, not editing) changes its `dy` (the PgUp / PgDn offset);
   Ctrl + wheel changes `PlanView.pieceDy` for the hovered piece (key: `Plan.pieceKey` = tool + the piece's box corner, not the segment's own key, which changes on a split / join, so steps survive a branch start, a T, drawing across and their Undo; `prunePieceDy` drops keys whose corner lies inside no same-tool segment any more). A hut ghost keeps Shift + wheel,
   the camera zoom keeps the plain wheel.

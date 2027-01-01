@@ -179,6 +179,11 @@ else
   tat $bx $py $bz $((lx - bx + 4)) $((rz - bz + 3)) >/dev/null; sleep 1.5; sc=$(B snapcell); li=$(B lineinfo | head -1)
   [ "$(tfield red "$sc")" = true ] && [[ "$li" == liveClash=true* ]] && step "snap: a run overlapping the segment's side still shows red" ok || step "snap: a run overlapping the segment's side shows red" fail "$sc / $li"
   B key escape >/dev/null; sleep 0.6
+  # A raised start height doesn't step the join: starting on a road takes that road's height.
+  c=$(B anchor raise_up); set -- $c; B mouse "click $5 $6" >/dev/null; sleep 0.4; h1=$(B stepstate)
+  s=$(tat $bx $py $bz $((rx - bx)) $((rz - bz))); sleep 0.5; B mouse "click $s" >/dev/null; sleep 0.8; h2=$(B stepstate)
+  B key escape >/dev/null; sleep 0.8; h3=$(B stepstate); c=$(B anchor raise_down); set -- $c; B mouse "click $5 $6" >/dev/null; sleep 0.4
+  [ "$(tfield drawDy "$h1")" = 1 ] && [ "$(tfield drawDy "$h2")" = 0 ] && [ "$(tfield drawDy "$h3")" = 1 ] && step "draw: starting on a road takes its height (start height 1, there 0, after 1)" ok || step "draw: starting on a road takes its height" fail "$h1; $h2; $h3"
   # Start off the right end, aim near, then onto it.
   s=$(tat $bx $py $bz $((rx - bx)) $((rz - bz + 16))); B mouse "click $s" >/dev/null; sleep 1
   # (aimed past the snap radius, a little further each try: the cursor lands a cell or two short of the aim)

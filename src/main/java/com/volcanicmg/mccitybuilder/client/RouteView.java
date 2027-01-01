@@ -440,8 +440,12 @@ final class RouteView {
         List<Plan.Line> all = new ArrayList<>(PlanView.lines);
         PlanRoute.split(all, pts.get(0), PlanLines::locked);
         PlanRoute.split(all, pts.get(pts.size() - 1), PlanLines::locked);
-        int first = all.size();
-        for (int k = 0; k + 1 < pts.size(); k++) all.add(fills(k, pts.size() - 1) ? LineView.next(pts.get(k), pts.get(k + 1)).withFill(true) : LineView.next(pts.get(k), pts.get(k + 1)));
+        int first = all.size(), dy = LineView.heightFrom(pts.get(0));
+        for (int k = 0; k + 1 < pts.size(); k++) {
+            Plan.Line l = LineView.next(pts.get(k), pts.get(k + 1));
+            l = l.withHeight(l.height(), dy, l.base());
+            all.add(fills(k, pts.size() - 1) ? l.withFill(true) : l);
+        }
         PieceCatalog.Layout lay = PieceCatalog.layout(all, PlanView.jointTypes);
         base = Plan.NO_BASE;
         if (LineView.heightMode != Plan.CHAIN) return new Laid(all, first, lay);
