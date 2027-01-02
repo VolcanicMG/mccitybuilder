@@ -103,6 +103,8 @@ final class LineView {
 
     static void use(String t) {
         tool = t.equals(tool) ? null : t;
+        // Another tool's selection isn't what its keys act on next.
+        LineEdit.select(List.of(), false);
         RouteView.reset();
         endChain();
         dropDy();

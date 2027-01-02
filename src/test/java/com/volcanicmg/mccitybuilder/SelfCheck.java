@@ -3525,6 +3525,17 @@ public final class SelfCheck {
         want.put(fam + "/fancy" + PieceSets.RUN, null);
         check(both2.keySet().equals(java.util.Set.of(fam, fam + "/fancy")) && sole2.keySet().equals(java.util.Set.of(fam)), "the fancy set takes the folder's name");
         check(PieceSets.carried(both2, sole2, dirs2).equals(want), "and brings its own direction: " + PieceSets.carried(both2, sole2, dirs2));
+        // The same there and back over two clicks: the plain set finds its own direction and picks again.
+        Map<String, Map<String, String>> kept = new java.util.HashMap<>();
+        Map<String, String> live = new java.util.HashMap<>(dirs2);
+        java.util.function.Consumer<Map<String, String>> put = m -> m.forEach((k, v) -> {
+            if (v == null) live.remove(k);
+            else live.put(k, v);
+        });
+        put.accept(PieceSets.carried(both2, sole2, Map.copyOf(live), Map.copyOf(live), kept));
+        check(live.equals(Map.of(fam + PieceSets.RUN, "z")), "taken over: " + live);
+        put.accept(PieceSets.carried(sole2, both2, Map.copyOf(live), Map.copyOf(live), kept));
+        check(live.equals(dirs2), "a set taken apart and put back has its settings: " + live);
         want.clear();
         want.put(fam + "/fancy" + PieceSets.RUN, "z");
         want.put(fam + PieceSets.RUN, null);

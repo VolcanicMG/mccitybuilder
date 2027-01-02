@@ -131,17 +131,21 @@ final class PieceSetScreen extends Screen {
         return m;
     }
 
+    // What each piece's set had before it was taken out, since the last save ({@link PieceSets#carried}).
+    private final Map<String, Map<String, String>> kept = new java.util.HashMap<>();
+
     /**
      * Makes a change to which pieces are in a set; what that renames or splits takes its own settings (direction, role
      * picks) along, as further unsaved changes ({@link PieceSets#carried}).
      */
     private void changeSet(Runnable change) {
         List<Blueprints.Hut> hs = huts();
-        Map<String, PieceSets.Family> before = hs == null ? Map.of() : preview(hs, setup());
+        Map<String, String> was = setup();
+        Map<String, PieceSets.Family> before = hs == null ? Map.of() : preview(hs, was);
         change.run();
         if (hs == null) return;
         Map<String, String> now = setup(), saved = PieceCatalogSetup.overrides(pack);
-        PieceSets.carried(before, preview(hs, now), now).forEach((k, v) -> {
+        PieceSets.carried(before, preview(hs, now), was, now, kept).forEach((k, v) -> {
             if (java.util.Objects.equals(v, saved.get(k))) changes.remove(k);
             else changes.put(k, v);
         });
@@ -780,6 +784,7 @@ final class PieceSetScreen extends Screen {
     private void save() {
         if (!changes.isEmpty()) PieceCatalogSetup.setSetup(pack, changes);
         changes.clear();
+        kept.clear();
         saved = true;
     }
 

@@ -825,6 +825,30 @@ public final class PieceSets {
         return out;
     }
 
+    /**
+     * {@link #carried} over several clicks: a set taken apart and put back finds its settings, though another set had its key
+     * meanwhile.
+     *
+     * @param was  the settings before the change
+     * @param kept per piece path the settings of the set it was last in, by what follows the key; updated here
+     */
+    public static Map<String, String> carried(Map<String, Family> before, Map<String, Family> after, Map<String, String> was, Map<String, String> setup, Map<String, Map<String, String>> kept) {
+        before.forEach((key, f) -> {
+            Map<String, String> own = new LinkedHashMap<>();
+            was.forEach((k, v) -> {
+                if (k.startsWith(key + "|")) own.put(k.substring(key.length()), v);
+            });
+            for (String p : paths(f.roles().values())) kept.put(p, own);
+        });
+        Map<String, String> out = carried(before, after, setup);
+        after.forEach((key, f) -> {
+            // Made of nothing that was in a set just before.
+            if (before.values().stream().anyMatch(b -> shared(b, f) > 0)) return;
+            paths(f.roles().values()).stream().filter(kept::containsKey).sorted().findFirst().ifPresent(p -> kept.get(p).forEach((what, v) -> out.put(key + what, v)));
+        });
+        return out;
+    }
+
     /** @return how much two families have in common: their shared pieces, a straight counting far more (roads of one folder share corners) */
     private static int shared(Family a, Family b) {
         if (a == null || b == null) return 0;
